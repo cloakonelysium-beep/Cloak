@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cloak Roadmap</title>
-<meta name="description" content="What Cloak has shipped, what comes with mainnet, and what comes next.">
+<meta name="description" content="What Cloak has shipped on mainnet, what comes next, and what comes after.">
 <link rel="icon" href="/logo.svg">
 <style>
   :root { --ink: #10161a; --paper: #f8f7f4; --signal: #2d7388; --mute: #5b6266; --line: #e4e3df; --card: #ffffff; }
@@ -42,45 +42,44 @@
       <li><b>Private balances.</b> Shield HYPE, USDC and launch tokens, then swap, send and withdraw without linking your wallet.</li>
       <li><b>Batch trading.</b> Orders are grouped and settled at one price, so single trades can't be front-run or traced.</li>
       <li><b>Payment links.</b> Send money as a link, split it into shares, or request a payment.</li>
-      <li><b>Receive addresses.</b> A normal address anyone can pay, from a wallet or an exchange, that lands in your private balance. Bridging in from 20 chains through Relay comes with mainnet.</li>
+      <li><b>Receive addresses.</b> A normal address anyone can pay, from a wallet or an exchange, that lands in your private balance, and bridging in from 20 chains through Relay.</li>
       <li><b>Private bids.</b> Bid in a launch straight from your private balance.</li>
       <li><b>Sealed NFT drops.</b> Mint without gas wars, auction NFTs you already own, and sell whitelist spots fairly.</li>
       <li><b>Uniswap v4 launches</b> with creator fees and anti-snipe protection.</li>
       <li><b>For builders.</b> A TypeScript SDK and an MCP server so AI agents can use Cloak.</li>
       <li><b>.ely names.</b> Withdraw to a name instead of an address, and see names across the app.</li>
-    </ul>
-  </section>
-
-  <section>
-    <span class="tag">Next</span>
-    <h2>Mainnet on Elysium</h2>
-    <ul>
       <li><b>Built on Gloam's live vault.</b> HYPE and USDC sit in Gloam's main vault, on Gloam's audited code and final ceremony keys. Cloak's launch and ecosystem vaults are Cloak's own.</li>
-      <li><b>Deposit caps that grow with Gloam.</b> They start small. Bigger deposits, trades and bids go in parts automatically, so the caps never limit what you can do.</li>
-      <li><b>External security audit</b> of Cloak's own contracts, then higher bid caps.</li>
       <li><b>Every contract source-verified</b>, with a public 3-day delay on loosening any rule.</li>
     </ul>
   </section>
 
   <section>
-    <span class="tag">After mainnet</span>
+    <span class="tag">Next</span>
+    <h2>Audit and higher caps</h2>
+    <ul>
+      <li><b>External security audit</b> of Cloak's own contracts, then higher bid caps.</li>
+      <li><b>Deposit caps that grow with Gloam.</b> They start small. Bigger deposits, trades and bids go in parts automatically, so the caps never limit what you can do.</li>
+    </ul>
+  </section>
+
+  <section>
+    <span class="tag">After that</span>
     <h2>Growing the private layer</h2>
     <ul>
       <li><b>$CLOAK buyback.</b> Half of Cloak's revenue buys back $CLOAK, and half of that is burned, by a contract anyone can check.</li>
       <li><b>xStocks.</b> Tokenized stocks, held and traded privately.</li>
       <li><b>Graduation.</b> When Gloam lists a token from Cloak's vaults, its holders move their private balances across, privately.</li>
       <li><b>Spicenet.</b> A second way to bridge into your private balance, next to Relay.</li>
-      <li><b>GLOAK.</b> An experiment: a token that can only ever be held privately.</li>
       <li><b>Launches into Ramses.</b> A second launch path, after the audit: a sealed auction settles straight into a Ramses v3 pool on Elysium at its clearing price, with the liquidity locked for good and its trading fees shared between the creator, Cloak and growing the position. Then private trading on those pools through Cloak.</li>
       <li><b>Partner launchpads.</b> A shared private vault for tokens from other Elysium launchpads, so their users get the same privacy.</li>
       <li><b>Creator dashboard</b> and launch pages that keep working after a launch ends.</li>
       <li><b>Private holder proofs.</b> Prove you hold a token without revealing your wallet.</li>
       <li><b>Notifications</b> for bids, fills and claims.</li>
-      <li><b>Cloak's own Telegram helper bot.</b> A helper in t.me/cloakdesk that answers questions from Cloak's docs, removes scams and leaked seed phrases, welcomes people, saves bug reports, posts launch and GLOAK activity, and gives the team a daily report. Built as its own service.</li>
+      <li><b>Cloak's own Telegram helper bot.</b> A helper in t.me/cloakdesk that answers questions from Cloak's docs, removes scams and leaked seed phrases, welcomes people, saves bug reports, posts launch activity, and gives the team a daily report. Built as its own service.</li>
       <li><b>A team workspace on Slack.</b> Shared channels with partners like Gloam, and alerts in one place: the keeper's health and gas, site deploys, test runs, and partner changes such as new vault limits.</li>
       <li><b>More chains, one site.</b> When Cloak goes beyond Elysium, every network lives at one address with a network picker in the header, instead of a site per chain.</li>
       <li><b>A stricter security policy on the claim page.</b> The page that opens a payment link will only be allowed to talk to Cloak's own servers and the chain, so even an injected script couldn't send a claim code anywhere else. Tested with every wallet connection before it goes live.</li>
-      <li><b>A 2-of-3 Safe for Cloak's owner wallet.</b> Cloak's rules, the vault guards, the trade fee and GLOAK's admin move to a 2-of-3 Safe, built on Safe 1.3.0, which is live on Elysium. The owner wallet can't move anyone's money even today; the Safe makes changing Cloak's settings need two signers instead of one. Each handover is two steps and never touches users' funds.</li>
+      <li><b>A 2-of-3 Safe for Cloak's owner wallet.</b> Cloak's rules, the vault guards and the trade fee move to a 2-of-3 Safe, built on Safe 1.3.0, which is live on Elysium. The owner wallet can't move anyone's money even today; the Safe makes changing Cloak's settings need two signers instead of one. Each handover is two steps and never touches users' funds.</li>
       <li><b>Run-your-own keeper and relayer</b>, so anyone can operate the infrastructure.</li>
       <li><b>Compliance tools.</b> Sanctions screening, and proofs that private funds are clean without revealing whose they are.</li>
       <li><b>More names everywhere</b>, so payment links and agents show who sent and claimed.</li>

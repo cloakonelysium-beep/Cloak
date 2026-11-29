@@ -53,7 +53,7 @@ export function loadSettings(env: NodeJS.ProcessEnv = process.env): Settings {
   let rpcUrl: string;
   if (network === "mainnet" && env.CLOAK_ALLOW_MAINNET !== "1") throw new Error("CLOAK_NETWORK=mainnet needs CLOAK_ALLOW_MAINNET=1 as well. Mainnet moves real money.");
   // mainnet is live for the server as soon as the SDK carries Cloak's mainnet deployment
-  if (network === "mainnet" && !deployments[elysium.id]) throw new Error("Cloak mainnet isn't live yet. Use CLOAK_NETWORK=testnet.");
+  if (network === "mainnet" && !deployments[elysium.id]) throw new Error("This version of the SDK has no Cloak mainnet deployment. Update @cloakely/mcp, or use CLOAK_NETWORK=testnet.");
   if (network === "custom") {
     if (!env.CLOAK_DEPLOYMENT_FILE) throw new Error("CLOAK_NETWORK=custom needs CLOAK_DEPLOYMENT_FILE");
     const f = JSON.parse(readFileSync(env.CLOAK_DEPLOYMENT_FILE, "utf8")) as DeploymentFile;

@@ -6,8 +6,8 @@ yourself. Ask the person only for what you can't do, in plain words, one thing a
 **What Cloak is:** private trading on Elysium (Kinetiq's chain). Tokens launch with sealed bids, and trades, sends and
 withdrawals run from a private balance: each one is proven on this machine and sent by a relayer, so the wallet never
 appears on it. New launches open a normal Uniswap v4 pool at their clearing price, so their tokens trade anywhere, and
-private trades use that same pool. **It is on testnet only. Everything uses free play money (testnet HYPE). Never use
-real funds.** Every protocol rule (caps, fees, penalties, batch guards) with its number:
+private trades use that same pool. **Cloak is live on mainnet, but this guide is for testnet only. Everything here uses free play money (testnet
+HYPE). Never use real funds.** Every protocol rule (caps, fees, penalties, batch guards) with its number:
 https://oncloak.xyz/docs#rules
 
 ## Rules
@@ -17,7 +17,7 @@ https://oncloak.xyz/docs#rules
 2. Before anything that spends, say what you're about to do and how much, and wait for a yes. Use `dry_run: true` first
    when you're unsure.
 3. Talk to the person in plain words. Don't show them JSON, file paths or commands unless they ask.
-4. Testnet only. If anything asks for mainnet or real money, stop and tell the person.
+4. Testnet only. If anything asks for mainnet or real money, stop and tell the person: this guide doesn't cover it.
 
 ## Step 1: work out where you are running
 
