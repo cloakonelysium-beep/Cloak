@@ -186,7 +186,7 @@ Everything lands at one of the account's receive addresses on Elysium, never at 
 - **Relay** (live, mainnet): a one-time deposit address on the source chain, or the connected wallet signing on its
   own chain, from 20 chains. Before anything is shown or signed, the SDK checks the source, the destination, that the
   recipient is exactly the receive address, and that any approval is exact. Cloak takes no fee on bridging.
-- **Pay by card (Spicenet)**: built and off until a live test (`VITE_SPICENET_99901`). Spicenet's escrow on Elysium pays
+- **Pay by card (Spicenet)**: live on mainnet. Spicenet's escrow on Elysium pays
   USDC to a fresh receive address, 10 to 500 USDC per payment. The page credits only what the Elysium receipt shows
   arrived, never the callback's number, and allows one deposit at a time so nothing gets lost between browsers.
 - **The privacy cost**, said on the page: the bridge sees both ends, and amounts and timing can be matched.

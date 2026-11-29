@@ -17,7 +17,8 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
 - Both keepers on Render (`cloak-mainnet-keeper`, `cloak-testnet-keeper`), one Vercel project serving both networks
   by hostname.
 - Relay bridging from 20 chains, and the Deposit page (receive address, bridge, pay by card).
-- Spicenet card payments built (Spice Flow UI 5.0.2), off by default (`VITE_SPICENET_99901`).
+- **Pay by card (Spicenet) is on** on mainnet (`VITE_SPICENET_99901=1` in Vercel). No card payment has been delivered
+  yet: Spicenet's escrow still held 187.21 USDC on Nov 29, the same as on Nov 18.
 - Review fixes R-01 (top-up lock), R-02 (creator refusing HYPE), R-03 (relay locks), R-06 (split withdrawals use
   the secure random source, Nov 29; ships with the next SDK release); W-08 (reveal window capped at
   7 days); O-16 (part 13's reveal window).
@@ -79,8 +80,9 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
 
 ## Next: product
 
-- [ ] **Pay by card (Spicenet):** one live deposit on mainnet and one interrupted deposit resumed, then switch it on
-  (`docs/WHITEPAPER.md` section 7; the full Spicenet notes are in the archive).
+- [ ] **Pay by card (Spicenet):** watch the first real card payment end to end (it reaches the receive address, the
+  receipt check records the delivered amount, it lands in the private balance), and resume one interrupted payment
+  without paying twice.
 - [ ] **Deposits after a browser is cleared** (`docs/specs/BROWSER-RECOVERY.md`): choose option A, B or C.
 - [ ] **v1 to v2 migration** for v1 users (the `Migration` branch, `docs/MIGRATION-V1.md`).
 - [ ] **$CLOAK** (the `Cloak` branch): the five open questions in `docs/CLOAK.md`, then `CloakBuyback`.
