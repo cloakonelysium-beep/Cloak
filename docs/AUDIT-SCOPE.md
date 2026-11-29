@@ -79,8 +79,8 @@ of Elysium mainnet and are skipped unless `MAINNET_RPC` is set.
 
 ## Earlier reviews
 
-All findings so far and what we did about each are in [`docs/REVIEW-RESPONSES.md`](REVIEW-RESPONSES.md) and the
-review log in [`SECURITY.md`](../SECURITY.md). Known issues we've accepted for the beta are listed there too, such as
+All findings so far and what we did about each are in [`SECURITY.md`](../SECURITY.md): the review log, and every
+finding in detail under "Findings in detail". Known issues we've accepted for the beta are listed there too, such as
 W-01, where one well-funded bidder can fill a launch's deposit cap while the beta caps are on.
 
 ## Contact
