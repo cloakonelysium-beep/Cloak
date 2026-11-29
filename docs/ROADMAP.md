@@ -36,6 +36,9 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
   O-14 and O-16 are fixed, C-14 is by design, and graduation is out for the beta.
 - **No longer needed:** the two Cloak v1 patches and the v1 to v2 move. v1 only ever ran on testnet and was retired on
   Nov 22; its pool holds 14.0026 testnet WHYPE, which is play money.
+- **The token list answers again on both networks** (Nov 29, `1d1ef6b` on `main`). It had answered 503 since Nov 17
+  on testnet and on mainnet by Nov 29, because the site's server routes read only Kinetiq's public RPC; every route
+  now falls back to the backup RPCs.
 - Gloam's SDK (0.9.1, Nov 23) names the mainnet memo board Cloak deployed, so Gloam's app and Cloak share it.
 
 ## Confirm (probably done, not recorded)
@@ -75,11 +78,6 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
 - [ ] **Urgent, Bob: top up the mainnet keeper** `0x4039…5442`. It holds **0.018 HYPE** (Nov 29), under the 0.03
   line, and at about 0.001 HYPE a relayed transaction it can stop relaying, revealing and settling soon. The treasury
   holds only 0.0002 HYPE, so the top-up has to come from outside. The owner wallet holds 0.028 HYPE for its own calls.
-- [ ] **The token list is down on both networks** (`/tokenlist.json`, `/api/tokenlist`: 503 "the network didn't
-  answer", testnet since Nov 17, mainnet by Nov 29). The site's server routes read only Kinetiq's public RPC, which
-  doesn't answer them from Vercel. **Fixed on `continuous-innovation` (Nov 29):** every route (token list, previews,
-  share cards, NFT metadata, media) falls back to the backup RPCs, as the site already does, and the token list goes
-  out without logos rather than not at all when no RPC can read logs. Live once merged into `main`.
 - [ ] **The keeper** keeps its state in memory on a free host that sleeps: budgets, locks, sends in flight and queued
   withdrawal pieces are lost on a restart. A host that doesn't sleep and state on disk (G2), then a CDN in front (G1).
 - [ ] **Alchemy's free plan** reads logs only 10 blocks at a time, so log reads rely on the main RPC.
