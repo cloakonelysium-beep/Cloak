@@ -119,17 +119,11 @@ export function Docs() {
 
           <h2 id="clearing-price">The clearing price</h2>
           <p>Bids are grouped by price level. Settlement walks from the highest level down until demand covers supply. That level is the <b>clearing price</b>, and every winner pays it, including people who bid higher. Bids at exactly that level share what's left pro rata. Bids below it get their whole deposit back.</p>
-          <p>Because the price doesn't depend on order, bidding early, fast or with more gas earns nothing. That's the whole point on a fee-ordered chain.</p>
+          <p>Because the price doesn't depend on order, bidding early, fast or with more gas earns nothing. That's the whole point on a chain where getting in first usually decides who wins.</p>
 
           <h2 id="liquidity">Locked liquidity</h2>
           <p>A share of the raise (default 50%) plus matching tokens opens the token's pool <b>at exactly the clearing price</b>, so trading opens at the fair price with no first-block arbitrage. The creator picks what happens to the LP: <b>locked forever, with the creator earning the trading fees</b> (the default), or burned. Cloak keeps 20% of the trading fee and the creator gets 80%. Unsold tokens, and any tokens the pool didn't need, are burned. Whatever HYPE the pool didn't need goes to the creator.</p>
-          <p>A pool's address is known before it exists, so someone could try to send it tokens or WHYPE early and make the launch open at a silly price. Settlement handles every case:</p>
-          <ul>
-            <li>Anything sent to the pool's address before it has reserves is swept to the burn address.</li>
-            <li>If someone synced reserves into it, the launch tops up the other side so the pool still opens at the clearing price. Whoever sent them just loses them.</li>
-            <li>If someone already put their own liquidity in the pool (which needs launch tokens before settlement), that pool is ignored and the launch opens a Cloak pool instead, so nobody else's position sets the price.</li>
-            <li>The Uniswap step always gets a fixed 6,000,000 gas, and settlement refuses to run with less, so nobody can force the fallback by sending too little gas.</li>
-          </ul>
+          <p>Nobody can open a launch's pool early or put liquidity in it first. Only Cloak's hook can create the pool and add its liquidity, and it does both at settlement, so the pool always opens at the clearing price.</p>
 
           <h3>Creator fees</h3>
           <p>Every trade on a launch's pool, public or private, pays the pool's fee: 0.3%, or more in the first 5 minutes after listing. With "locked forever", the creator earns <b>80%</b> of it and Cloak <b>20%</b>, paid out by the hook whenever anyone triggers it. The creator earns from trading but can never take the liquidity itself. With "burned", the creator's 80% goes to the burn address. Bidding pays the creator through the raise.</p>
@@ -191,7 +185,7 @@ export function Docs() {
           <p>An instant private trade hides <i>who</i> traded, but its size still shows on the public pool. Batch mode hides the size too:</p>
           <ul>
             <li>Your amount is split into <b>standard sizes</b> (1, 2, 5 × 10ⁿ), the same sizes everyone uses.</li>
-            <li>Orders collect into a <b>round</b> (30 s on testnet).</li>
+            <li>Orders collect into a <b>round</b> of 60 seconds.</li>
             <li>When it ends, buys and sells <b>cross at the pool's average price over the round</b> (no pool fee, no impact), and only the net trades on the pool.</li>
             <li>Everyone on one side of a round gets the <b>same price</b>, and outputs return as private notes.</li>
           </ul>
@@ -203,7 +197,7 @@ export function Docs() {
           <h2 id="payment-links">Payment links</h2>
           <p>Money and requests that travel as a link, for HYPE and USDC. Make them on <Link to="/app/links" className="link">Payment links</Link>.</p>
           <ul>
-            <li><b>Send money as a link.</b> The link holds its own private account, funded by a private send from yours. Whoever opens it claims the money into their private balance, or straight to any wallet. The relayer submits the claim and takes its fee from the link, so the person claiming needs no gas and no Cloak account. You can cover that fee so they get the full amount. Until someone claims it, you can take it back.</li>
+            <li><b>Send money as a link.</b> The link holds its own private account, funded by a private send from yours. Whoever opens it claims the money into their private balance, or straight to any wallet. The relayer submits the claim and Cloak pays the gas, so the person claiming needs no gas and no Cloak account. Until someone claims it, you can take it back.</li>
             <li><b>Lock it with a passcode.</b> The link alone then opens nothing. Send the code another way, or show a riddle on the claim page whose answer is the code: post it in public and the first person to solve it wins. A guessable answer can be guessed by anyone with the link, so use a phrase for real money.</li>
             <li><b>Split it into shares.</b> A red envelope: one link, several equal shares, and each person who opens it claims one, first come first served. Drop it in a group chat.</li>
             <li><b>Request a payment.</b> A link that asks to be paid, with an amount (or none, for a tip jar), a note and your name. It pays your cloak: address privately, or a 0x wallet from the payer's private balance. Show it as a QR code for in-person payments.</li>
