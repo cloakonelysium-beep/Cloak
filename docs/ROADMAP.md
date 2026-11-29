@@ -26,16 +26,15 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
   and is the launch pauser, with nothing pending anywhere; the treasury receives the config's, the trade fee's and the
   hook's fees. The deployer holds no role and about 0.00009 HYPE (dust), so it's retired. The hook's one-time admin
   is spent (its factory is set).
+- The Vercel firewall on the `cloak` project (`docs/VERCEL-FIREWALL.md`), and Alchemy as the backup RPC.
 - Testnet runs Cloak's own test vault (Gloam agreed Nov 13), so waiting for Gloam's testnet vault is no longer needed.
 
 ## Confirm (probably done, not recorded)
 
-- [ ] **Bob:** `@cloakely/sdk` and `@cloakely/mcp` published again with the v2 READMEs and the mainnet entry.
-- [ ] **Bob with Gloam:** the launch announcement, and Gloam listing Cloak as a live partner on Elysium.
+- [ ] **Gloam:** listing Cloak as a live partner on Elysium (the joint announcement didn't happen).
 - [ ] **Claude:** Gloam sent the mainnet addresses (router, batcher, bids), so they can count Cloak's flow for the 50/50
   share of their 0.5%.
 - [ ] **Bob:** the reviewers credited on X (Haider Ali, Ghost), as promised.
-- [ ] **Bob:** the Vercel firewall on the `cloak` project (`docs/VERCEL-FIREWALL.md`).
 - [ ] **Bob:** Alchemy's site key limited to oncloak.xyz and testnet.oncloak.xyz, and the keepers on their own key.
 - [ ] **Bob:** the two Cloak v1 patches applied (`docs/patches/v1-min-reveal-window.patch`,
   `docs/patches/v1-batcher-band-and-deadline.patch`).
@@ -46,8 +45,9 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
 
 - [ ] **The outside audit of Cloak's own contracts.** Gloam is asking their reviewer for a quote. Higher caps, Ramses,
   a $CLOAK listing in Gloam's vault and partner launchpads all wait on it.
-  - **Settle the scope first.** `docs/AUDIT-SCOPE.md` (frozen at `e55dde9`, Nov 12) covers the launch side only, about
-    2,680 lines, and leaves everything on Gloam's vault to Gloam's process. `SECURITY.md` lists both, about 4,450 lines.
+  - `docs/AUDIT-SCOPE.md` is what the auditor gets: the launch side, about 2,720 lines, frozen at `3d5d4e2` (the code
+    on mainnet; moved there on Nov 29 from `e55dde9`, which predated the GLOAK audit fixes and is no longer on any
+    branch). `SECURITY.md` is the public picture of where Cloak stands on security, so it lists more.
 - [ ] **A 2-of-3 Safe for the owner wallet** (Safe 1.3.0, live on Elysium). Today one software wallet owns the rules,
   both vault guards, the trade fee and the pauser.
 - [ ] **Kinetiq:** how Elysium orders transactions (E-3). The docs say both "by priority fee" and "first come, first
@@ -64,6 +64,9 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
 
 ## Now: operations
 
+- [ ] **Bob: publish the SDK and MCP server.** npm still has `@cloakely/sdk` and `@cloakely/mcp` 0.9.2 from Nov 8,
+  before mainnet, so neither knows Cloak's mainnet contracts. Bump both (with the mainnet entry, the v2 READMEs and
+  R-06) and publish. The MCP server's error for a missing mainnet entry already tells users to update.
 - [ ] **Run the routine checks** (`docs/ROUTINE-CHECKS.md`). Last run Nov 20.
 - [ ] **Urgent, Bob: top up the mainnet keeper** `0x4039…5442`. It holds **0.018 HYPE** (Nov 29), under the 0.03
   line, and at about 0.001 HYPE a relayed transaction it can stop relaying, revealing and settling soon. The treasury

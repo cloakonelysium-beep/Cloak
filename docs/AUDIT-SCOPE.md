@@ -1,8 +1,14 @@
 # Cloak v2: audit scope
 
 **Repository:** https://github.com/cloakonelysium-beep/Cloak
-**Commit:** `e55dde9e445eee1c6b9eab7fdadd8684985cbba6` (`main`, Nov 12, 2026). The code in scope is frozen at this commit
-until the audit is done.
+**Commit:** `3d5d4e2f2966a4d9f9030cd9eb474d4a250e7917` (`main`, Nov 13, 2026). This is the code deployed on Elysium
+mainnet (the explorer's verified source matches it), and the code in scope is frozen at this commit until the audit is
+done. Every later commit on `main` up to Nov 29 leaves `contracts/src` and `contracts-v4/src` unchanged.
+
+**Changed since the scope of Nov 12** (`e55dde9`, which is no longer on any branch): the fixes from the GLOAK audit of
+Nov 13. `CloakAuction` sends a failed launch's tokens to the dead address when the token came through the factory's
+one-time door (GLOAK); `CloakVesting`'s one-time door checks the factory and maker it's given; `CloakV4Market` honours
+a token's own swap gate and measures what a buy actually delivers. About 40 lines in all.
 
 This replaces the scope we shared on Nov 6, which was for Cloak v1 (github.com/NECOKIZZ/Cloak). Cloak v2 is a new
 repository: launches now settle into Uniswap v4 pools, and private balances run on Gloam's shielded vault instead of our
@@ -32,15 +38,15 @@ Counted without blank lines or comments:
 |---|---|---|
 | `contracts/src/CloakConfig.sol` | 334 | Launch rules (launch fee, bid and deposit caps). Loosening a rule waits a 3-day timelock once setup ends. |
 | `contracts/src/CloakFactory.sol` | 105 | Creates a launch: the token, its auction and its vesting. |
-| `contracts/src/CloakAuction.sol` | 444 | Commit, reveal, settle and claim, the no-reveal penalty, and pull-based payouts. |
+| `contracts/src/CloakAuction.sol` | 460 | Commit, reveal, settle and claim, the no-reveal penalty, and pull-based payouts. |
 | `contracts/src/CloakToken.sol` | 49 | The launched ERC-20. |
-| `contracts/src/CloakVesting.sol` | 92 | Linear vesting for a creator's allocation, and the deployer that makes launch tokens and vesting contracts for the factory. |
+| `contracts/src/CloakVesting.sol` | 98 | Linear vesting for a creator's allocation, and the deployer that makes launch tokens and vesting contracts for the factory. |
 | `contracts/src/CloakDrop.sol` | 555 | `CloakDrop` and `CloakDropFactory`: one NFT collection and its sealed sale (guaranteed spots, sealed bids with a whitelist boost, one clearing price, a fair draw for ties). |
 | `contracts/src/CloakEscrowDrop.sol` | 535 | `CloakEscrowDrop` and `CloakEscrowDropFactory`: a sealed auction of NFTs that already exist, held in escrow from creation. |
 | `contracts/src/CloakSpotBook.sol` | 87 | Whitelist spot sales on drops: winners name the wallets to whitelist. |
 | `contracts-v4/src/CloakV4Hook.sol` | 351 | The factory's seeder and Uniswap v4 hook: at settlement it opens a HYPE / token pool at the clearing price as one permanent full-range position, then runs the anti-snipe fee and splits trading fees (20% to Cloak, the rest to the creator). |
-| `contracts-v4/src/CloakV4Market.sol` | 134 | A launch's v4 pool as Cloak's contracts and SDK see a market: native HYPE in and out, reserves and a time-weighted price. |
-| **Total** | **about 2,680** | |
+| `contracts-v4/src/CloakV4Market.sol` | 143 | A launch's v4 pool as Cloak's contracts and SDK see a market: native HYPE in and out, reserves and a time-weighted price. |
+| **Total** | **about 2,720** | |
 
 **Compiler settings:**
 - `contracts/`: solc 0.8.24, `shanghai`, optimizer at 200 runs, `via_ir`.
@@ -63,7 +69,7 @@ Please flag anything you see in how roles are assigned.
 
 ```bash
 git clone https://github.com/cloakonelysium-beep/Cloak && cd Cloak
-git checkout e55dde9e445eee1c6b9eab7fdadd8684985cbba6
+git checkout 3d5d4e2f2966a4d9f9030cd9eb474d4a250e7917
 cd contracts && forge test
 cd ../contracts-v4 && forge test
 ```
