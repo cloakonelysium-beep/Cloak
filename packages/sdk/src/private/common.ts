@@ -28,12 +28,22 @@ export interface ScheduledPiece {
 }
 
 /**
+ * A number in [0, 1) from the platform's secure random source, not `Math.random`. Piece sizes and times are a privacy
+ * feature, so they mustn't be predictable from a generator's state (review R-06).
+ */
+export function secureRandom(): number {
+  const b = new Uint32Array(1);
+  globalThis.crypto.getRandomValues(b);
+  return b[0] / 2 ** 32;
+}
+
+/**
  * `amount` in `k` pieces of different, ordinary-looking sizes: random shares rounded to 2 significant digits, the
  * last one taking the remainder. Every piece is above zero.
  */
 export function splitAmount(amount: bigint, k: number): bigint[] {
   if (amount < BigInt(k) * 100n) return [amount];
-  const w = Array.from({ length: k }, () => 0.6 + Math.random());
+  const w = Array.from({ length: k }, () => 0.6 + secureRandom());
   const sum = w.reduce((a, b) => a + b, 0);
   const round2 = (x: bigint) => {
     const d = x.toString().length;

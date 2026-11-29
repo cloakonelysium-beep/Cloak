@@ -18,7 +18,8 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
   by hostname.
 - Relay bridging from 20 chains, and the Deposit page (receive address, bridge, pay by card).
 - Spicenet card payments built (Spice Flow UI 5.0.2), off by default (`VITE_SPICENET_99901`).
-- Review fixes R-01 (top-up lock), R-02 (creator refusing HYPE), R-03 (relay locks); W-08 (reveal window capped at
+- Review fixes R-01 (top-up lock), R-02 (creator refusing HYPE), R-03 (relay locks), R-06 (split withdrawals use
+  the secure random source, Nov 29; ships with the next SDK release); W-08 (reveal window capped at
   7 days); O-16 (part 13's reveal window).
 - CI runs `contracts/`, `contracts-gloam/` and `contracts-v4/` weekly and by hand.
 - Testnet runs Cloak's own test vault (Gloam agreed Nov 13), so waiting for Gloam's testnet vault is no longer needed.
@@ -48,8 +49,6 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
     2,680 lines, and leaves everything on Gloam's vault to Gloam's process. `SECURITY.md` lists both, about 4,450 lines.
 - [ ] **A 2-of-3 Safe for the owner wallet** (Safe 1.3.0, live on Elysium). Today one software wallet owns the rules,
   both vault guards, the trade fee and the pauser.
-- [ ] **Claude:** split-withdrawal sizes and times from `crypto.getRandomValues`, not `Math.random` (R-06,
-  `packages/sdk/src/private/common.ts`, `packages/sdk/src/core/gloamPrivate.ts`).
 - [ ] **Kinetiq:** how Elysium orders transactions (E-3). The docs say both "by priority fee" and "first come, first
   served". Then make the docs and the site say one thing.
 - [ ] **Kinetiq:** whether Elysium has EIP-2537, so a reveal could prove a sealed bid opens to its commitment (closes W-03).

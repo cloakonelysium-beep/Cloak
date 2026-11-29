@@ -22,7 +22,7 @@ import { encodeAbiParameters, encodeFunctionData, keccak256, parseAbi, toBytes, 
 import * as gloam from "@gloamtrade/sdk";
 import { privateKeyToAccount } from "viem/accounts";
 import { ACCOUNT_TYPED_DATA } from "../private/crypto.js";
-import { splitAmount, type ScheduledPiece, type Status } from "../private/common.js";
+import { secureRandom, splitAmount, type ScheduledPiece, type Status } from "../private/common.js";
 import { GloamCore, gloamKeysFromSignature, type GloamAccountKeys, type GloamCoreConfig, type OwnedGloamNote } from "./gloam.js";
 import { announce, finishPending, hypeCoreOf, launchRoute, launchRouteV4, launchSwap, type LaunchRecord } from "./launchVault.js";
 import { notesFor, type HolderProver } from "./gloamProofs.js";
@@ -1057,7 +1057,7 @@ export class GloamPrivate {
     }
     // times are spread over the window by the chain's clock, not the device's
     const now = Number((await this.cfg.publicClient.getBlock()).timestamp);
-    const times = Array.from({ length: notes.length }, () => now + 60 + Math.floor(Math.random() * (windowSecs - 60))).sort((a, b) => a - b);
+    const times = Array.from({ length: notes.length }, () => now + 60 + Math.floor(secureRandom() * (windowSecs - 60))).sort((a, b) => a - b);
     const out: ScheduledPiece[] = [];
     for (let i = 0; i < notes.length; i++) {
       onStatus(`Proving withdrawal ${i + 1} of ${notes.length}…`);
