@@ -22,13 +22,14 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
   the secure random source, Nov 29; ships with the next SDK release); W-08 (reveal window capped at
   7 days); O-16 (part 13's reveal window).
 - CI runs `contracts/`, `contracts-gloam/` and `contracts-v4/` weekly and by hand.
+- **Roles checked on chain (Nov 29):** the owner wallet owns CloakConfig and CloakTradeFee, controls both vault guards
+  and is the launch pauser, with nothing pending anywhere; the treasury receives the config's, the trade fee's and the
+  hook's fees. The deployer holds no role and about 0.00009 HYPE (dust), so it's retired. The hook's one-time admin
+  is spent (its factory is set).
 - Testnet runs Cloak's own test vault (Gloam agreed Nov 13), so waiting for Gloam's testnet vault is no longer needed.
 
 ## Confirm (probably done, not recorded)
 
-- [ ] **Bob:** the deployer key `0xBCB8…259d` emptied into the treasury and retired.
-- [ ] **Claude:** read every role on chain: the guards' controller, the config's owner and the trade fee's owner are the
-  owner wallet; the treasury is set everywhere; the deployer holds nothing.
 - [ ] **Bob:** `@cloakely/sdk` and `@cloakely/mcp` published again with the v2 READMEs and the mainnet entry.
 - [ ] **Bob with Gloam:** the launch announcement, and Gloam listing Cloak as a live partner on Elysium.
 - [ ] **Claude:** Gloam sent the mainnet addresses (router, batcher, bids), so they can count Cloak's flow for the 50/50
@@ -64,7 +65,9 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
 ## Now: operations
 
 - [ ] **Run the routine checks** (`docs/ROUTINE-CHECKS.md`). Last run Nov 20.
-- [ ] **Mainnet keeper gas:** 0.057 HYPE on Nov 20, top up below 0.03.
+- [ ] **Urgent, Bob: top up the mainnet keeper** `0x4039…5442`. It holds **0.018 HYPE** (Nov 29), under the 0.03
+  line, and at about 0.001 HYPE a relayed transaction it can stop relaying, revealing and settling soon. The treasury
+  holds only 0.0002 HYPE, so the top-up has to come from outside. The owner wallet holds 0.028 HYPE for its own calls.
 - [ ] **Testnet `/api/tokenlist`** answers 503 from Vercel since Nov 17.
 - [ ] **The keeper** keeps its state in memory on a free host that sleeps: budgets, locks, sends in flight and queued
   withdrawal pieces are lost on a restart. A host that doesn't sleep and state on disk (G2), then a CDN in front (G1).
