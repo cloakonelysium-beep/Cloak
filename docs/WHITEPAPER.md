@@ -27,7 +27,7 @@ contract each one lives in. Last revised Nov 29, 2026.
 ## 1. The problem
 
 Elysium is Kinetiq's EVM chain on Hyperliquid's stack: fast blocks (about 0.1 to 0.3 s), gas paid in HYPE, and a
-single sequencer that orders every transaction. Two things follow.
+single sequencer that orders every transaction, first come, first served. Two things follow.
 
 - **Launches turn into bot wars.** On a bonding curve or a first-come sale, whoever lands first gets the best price.
   With sub-second blocks a human can't compete, and the sequencer sees every transaction in plaintext.
@@ -86,7 +86,7 @@ Nothing expires. A recipient that can't take HYPE can't block anyone else.
 
 **The rules around it:**
 - **Unrevealed bids** lose the creator's penalty, at least 20% and at most 50% of the deposit, burned. This prices the
-  one trick sealed bids allow (W-03): a bidder with their own script can post a commitment beside a ciphertext that
+  one trick sealed bids allow today (W-03; the next auction version closes it with EIP-2537, section 14): a bidder with their own script can post a commitment beside a ciphertext that
   won't open, then decide after seeing every other bid whether to reveal. The launch page shows how many sealed bids
   the beacon couldn't open.
 - **Launch floors:** the pool gets at least 50% of the net raise; a creator may set a minimum raise (Cloak requires
@@ -304,8 +304,9 @@ Cloak runs on Vercel's and Render's free plans, so the code is built to use litt
 - **Batch privacy needs company.** Alone in a round, your orders add up to your trade.
 - **Timing can link you.** Shielding 1 HYPE and buying with exactly 1 HYPE right after is easy to connect.
 - **The relay** can refuse or delay a call and sees your IP. It can't change anything. Anyone can run one.
-- **Sealed bids rely on drand.** A threshold of its members colluding could open bids early. Proving that a sealed bid
-  opens to its commitment needs BLS12-381 on chain (EIP-2537), not yet confirmed on Elysium.
+- **Sealed bids rely on drand.** A threshold of its members colluding could open bids early. Proving on chain that a
+  sealed bid opens to its commitment needs BLS12-381 (EIP-2537), which Elysium has (checked Nov 29); the next auction
+  version uses it.
 - **The sequencer** can delay or reorder transactions, and has a theoretical say in the NFT drops' tie draw (E-1, to be
   seeded from drand in the next drop factory).
 - **Not audited yet.** Cloak's own contracts are reviewed internally; an outside audit comes next. Until then the caps

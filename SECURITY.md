@@ -105,12 +105,10 @@ rehearsals run on anvil, where `block.number` is the chain's own number, so they
   `startBlock > block.number` never fires: it can't block a real registration, it just checks nothing. The registry is
   a Cloak v1 feature and is empty on v2's mainnet config. **Fix (next config):** compare with `ArbSys.arbBlockNumber()`,
   or drop the check.
-- **E-3 (Low, to confirm): how Elysium orders transactions.** The article says by priority fee within each block;
-  Cloak's first design said the same, but Report 2.1 below and the site (landing, Docs, pitch) say first come,
-  first served. Sealed bids are safe either way. Settling launches, rounds and drops, and opening bids, can be called by
-  anyone and give the same result whoever calls first, so racing them gains nothing; the batch round settles at a
-  time-weighted price within a slippage bound either way. **To do:** confirm with Kinetiq, then make the docs and the
-  site say one thing.
+- **E-3 (none): how Elysium orders transactions.** Measured on mainnet on Nov 29: first come, first served (in 40
+  recent blocks, none had its transactions sorted by priority fee), as Report 2.1 below said, not by priority fee
+  as the article said. Sealed bids are safe either way, and settling, revealing and batch rounds give the same result
+  whoever calls first.
 - **E-4 (none): timestamps.** Blocks come about every 0.1 to 0.3 s and several share one `block.timestamp`. Every window
   we use (bidding, reveals, the 3-day timelocks, rounds, the time-weighted price) is seconds to days, so nothing
   changes. Rule for new code: never assume the timestamp or `block.number` moves with every block.
@@ -175,7 +173,7 @@ All 12 findings were handled in Cloak v1 on Nov 7 (v1's `SECURITY.md`). The cont
 - **Done now:** the keeper's reveal pass already found these bids ("cannot unseal") but only logged them. `revealAll` now returns them (`unopenable`), and the keeper publishes them at `GET /unopenable?auction=0x…` from the moment the drand round passes. A launch page can then show "N sealed bids can't be opened by the beacon, only their bidders can reveal them", while the reveal window is still open.
 - **Proposed for the next factory (Cloak v1's repo, not changed here):**
   1. A higher default no-reveal penalty for new launches (for example 25%).
-  2. Check whether Elysium has EIP-2537. If it does, a reveal can carry the drand signature for its round, and the contract can check that the ciphertext opens to the commitment. A commit that doesn't open then can't be revealed at all, which removes the option.
+  2. Check whether Elysium has EIP-2537 (**it does**, checked on mainnet on Nov 29). With it, a reveal can carry the drand signature for its round, and the contract can check that the ciphertext opens to the commitment. A commit that doesn't open then can't be revealed at all, which removes the option.
 - **Who orders transactions on Elysium:** it's an Arbitrum Orbit chain with a single sequencer, run through Conduit, that orders first come first served. There's no public mempool and no priority-fee auction. We still need to ask Kinetiq whether Timeboost (an express lane) is on.
 
 #### 2.2 The batcher's price window: the first order sets `cumStart`/`spotStart`, and the window runs until whoever calls `settle`

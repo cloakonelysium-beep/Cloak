@@ -29,6 +29,14 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
   is spent (its factory is set).
 - The Vercel firewall on the `cloak` project (its settings are in the archive), and Alchemy as the backup RPC.
 - Testnet runs Cloak's own test vault, so no Gloam testnet vault is needed.
+- **Answered on chain (Nov 29):** Elysium mainnet has EIP-2537 (BLS12-381 addition and pairing both return correct
+  results), and it orders transactions first come, first served (in 40 recent blocks, none was sorted by priority fee).
+- **Settled since:** W-01 is accepted for the beta, W-03's floor is 20% and built, CL-02 is by design (the creator sets
+  the minimum price), R-04 and R-05 need no change (`SECURITY.md`), W-11 is fixed (a link over the balance says so),
+  O-14 and O-16 are fixed, C-14 is by design, and graduation is out for the beta.
+- **No longer needed:** the two Cloak v1 patches and the v1 to v2 move. v1 only ever ran on testnet and was retired on
+  Nov 22; its pool holds 14.0026 testnet WHYPE, which is play money.
+- Gloam's SDK (0.9.1, Nov 23) names the mainnet memo board Cloak deployed, so Gloam's app and Cloak share it.
 
 ## Confirm (probably done, not recorded)
 
@@ -37,8 +45,6 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
   share of their 0.5%.
 - [ ] **Bob:** the reviewers credited on X (Haider Ali, Ghost), as promised.
 - [ ] **Bob:** Alchemy's site key limited to oncloak.xyz and testnet.oncloak.xyz, and the keepers on their own key.
-- [ ] **Bob:** the two Cloak v1 patches applied (`v1-min-reveal-window.patch` and
-  `v1-batcher-band-and-deadline.patch`, in the archive).
 - [ ] **Bob:** the incident plan, both seed phrases restored from the written copies, and the monthly routine
   (the old mainnet checklist's section 8, in the archive).
 
@@ -51,17 +57,14 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
     branch). `SECURITY.md` is the public picture of where Cloak stands on security, so it lists more.
 - [ ] **A 2-of-3 Safe for the owner wallet** (Safe 1.3.0, live on Elysium). Today one software wallet owns the rules,
   both vault guards, the trade fee and the pauser.
-- [ ] **Kinetiq:** how Elysium orders transactions (E-3). The docs say both "by priority fee" and "first come, first
-  served". Then make the docs and the site say one thing.
-- [ ] **Kinetiq:** whether Elysium has EIP-2537, so a reveal could prove a sealed bid opens to its commitment (closes W-03).
-- [ ] **Bob:** the stress-test decisions: W-01 (one wallet can fill a launch's cap), W-03 (the no-reveal penalty floor,
-  10% today, 25% on drops), CL-02 (a notional floor per price tick).
 - [ ] **For the next contract versions** (each needs a redeploy, so batch them, and put them in the audit):
+  - **Provable sealed bids (closes W-03 for good).** EIP-2537 is live, so a reveal can carry the drand signature for
+    its round and the auction can check that the ciphertext opens to the commitment. A bid that doesn't open could then
+    never be revealed, so the option to withhold disappears;
   - E-1: the drop tie draw seeded from a drand round, not `blockhash`;
-  - E-2: `CloakConfig._register()` compares Elysium's block number (`ArbSys.arbBlockNumber()`), or drops the check;
-  - R-04: checked `uint128` casts in the batcher's settlement;
-  - R-05: the batcher checks an escrow's code before opening it;
-  - W-01's fix, if chosen.
+  - E-2: `CloakConfig._register()` compares Elysium's block number (`ArbSys.arbBlockNumber()`), or drops the check
+    (harmless today: the registry is empty on mainnet);
+  - W-01's fix after the beta: count each bid's cost toward the cap, or drop the per-launch total.
 
 ## Now: operations
 
@@ -72,11 +75,16 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
 - [ ] **Urgent, Bob: top up the mainnet keeper** `0x4039…5442`. It holds **0.018 HYPE** (Nov 29), under the 0.03
   line, and at about 0.001 HYPE a relayed transaction it can stop relaying, revealing and settling soon. The treasury
   holds only 0.0002 HYPE, so the top-up has to come from outside. The owner wallet holds 0.028 HYPE for its own calls.
-- [ ] **Testnet `/api/tokenlist`** answers 503 from Vercel since Nov 17.
+- [ ] **The token list is down on both networks** (`/tokenlist.json`, `/api/tokenlist`: 503 "the network didn't
+  answer", testnet since Nov 17, mainnet by Nov 29). The site's server routes read only Kinetiq's public RPC, which
+  doesn't answer them from Vercel. **Fixed on `continuous-innovation` (Nov 29):** every route (token list, previews,
+  share cards, NFT metadata, media) falls back to the backup RPCs, as the site already does, and the token list goes
+  out without logos rather than not at all when no RPC can read logs. Live once merged into `main`.
 - [ ] **The keeper** keeps its state in memory on a free host that sleeps: budgets, locks, sends in flight and queued
   withdrawal pieces are lost on a restart. A host that doesn't sleep and state on disk (G2), then a CDN in front (G1).
 - [ ] **Alchemy's free plan** reads logs only 10 blocks at a time, so log reads rely on the main RPC.
-- [ ] **Recheck the open site items from the stress test** (the old hand checks, in the archive): W-10 to W-19.
+- [ ] **Recheck in a browser** the small site items from the stress test: W-10 (unlock after a reload mid-withdrawal),
+  W-12 (dust links are refused only when a share rounds to zero), and W-14 to W-19 (cosmetic).
 
 ## Next: product
 
@@ -84,7 +92,6 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
   receipt check records the delivered amount, it lands in the private balance), and resume one interrupted payment
   without paying twice.
 - [ ] **Deposits after a browser is cleared** (`docs/specs/BROWSER-RECOVERY.md`): choose option A, B or C.
-- [ ] **v1 to v2 migration** for v1 users (the `Migration` branch, `docs/MIGRATION-V1.md`).
 - [ ] **$CLOAK** (the `Cloak` branch): the five open questions in `docs/CLOAK.md`, then `CloakBuyback`.
 - [ ] **Listings:** DexScreener and GeckoTerminal chain requests, the DefiLlama pull request, and the token list to the
   explorer (the message drafts are in the archive).

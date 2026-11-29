@@ -2,9 +2,9 @@
 //   /api/nft/<drop>/<id>          ERC-721 metadata JSON: "<name> #<id>", the collection's description and image
 //   /api/nft/<drop>/<id>?img=1    the image itself, when the drop stored it on chain as a data URI
 // Only drops made by Cloak's factory are served, and only token ids that exist.
-import { createPublicClient, http } from "viem";
+import { createPublicClient } from "viem";
 import { CloakDrops, cloakDropAbi } from "@cloakely/sdk";
-import { netOf } from "./_chain.js";
+import { netOf, transportOf } from "./_chain.js";
 
 export const config = { maxDuration: 15 };
 
@@ -18,7 +18,7 @@ export async function GET(req) {
   if (!/^0x[0-9a-f]{40}$/.test(drop) || !/^[1-9]\d{0,5}$/.test(id)) return bad(400, "bad drop or id");
   const d = n.d;
   if (!d?.dropFactory) return bad(404, "no drops here");
-  const pub = createPublicClient({ chain: n.chain, transport: http(undefined, { timeout: 8000 }) });
+  const pub = createPublicClient({ chain: n.chain, transport: transportOf(n) });
   const drops = new CloakDrops(pub, undefined, d.dropFactory, d.dropFactoryBlock ?? 0n);
   const c = { address: drop, abi: cloakDropAbi };
   const [details, name, supply] = await Promise.all([

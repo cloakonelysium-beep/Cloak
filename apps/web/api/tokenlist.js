@@ -3,9 +3,9 @@
 //   /tokenlist.json        a standard Uniswap token list (https://tokenlists.org), for any app that imports token lists
 //   /api/tokenlist?feed=1  the same launches with their pool, launch page, clearing price and description, for partners
 //                          that list new tokens automatically
-import { createPublicClient, formatEther, http } from "viem";
+import { createPublicClient, formatEther } from "viem";
 import { Cloak, cloakFactoryAbi } from "@cloakely/sdk";
-import { netOf } from "./_chain.js";
+import { netOf, transportOf } from "./_chain.js";
 import hidden from "../src/hidden.json" with { type: "json" };
 
 // Cloak's own test and demo launches stay off the list (src/hidden.json)
@@ -34,11 +34,13 @@ const okSymbol = (s) => typeof s === "string" && /^[a-zA-Z0-9+\-%/$.]{1,20}$/.te
 async function fromChain(n) {
   const d = n.d;
   if (!d) throw new Error("Cloak isn't on this network yet");
-  const pub = createPublicClient({ chain: n.chain, transport: http(undefined, { timeout: 8000 }) });
+  const pub = createPublicClient({ chain: n.chain, transport: transportOf(n) });
   const c = new Cloak(pub, undefined, d.factory);
   const [list, logs] = await Promise.all([
     c.listLaunches(),
-    pub.getContractEvents({ address: d.factory, abi: cloakFactoryAbi, eventName: "LaunchCreated", fromBlock: d.factoryBlock, strict: true }),
+    // metadata (logos, descriptions) only lives in the factory's events: if no RPC can read the logs (Alchemy's free
+    // plan reads 10 blocks at a time), the list still goes out with names and symbols, just without them
+    pub.getContractEvents({ address: d.factory, abi: cloakFactoryAbi, eventName: "LaunchCreated", fromBlock: d.factoryBlock, strict: true }).catch(() => []),
   ]);
   const launches = await Promise.all(list.map((l) => c.getAuction(l.auction)));
   return { at: Date.now(), launches, meta: logs.map((l) => ({ auction: l.args.auction, metadataURI: l.args.metadataURI })) };
