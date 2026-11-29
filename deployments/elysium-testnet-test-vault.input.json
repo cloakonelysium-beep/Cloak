@@ -2,7 +2,7 @@
   "name": "elysium-testnet-test-vault",
   "chainId": 99801,
   "rpcUrl": "https://testnet-rpc.elysium.kinetiq.xyz",
-  "_why": "Cloak's test vault on Elysium testnet: Cloak's own copy of Gloam's open-source (MIT) guarded vault, with HYPE, USDC and KNTQ. Gloam agreed to it on Nov 13 on two conditions: testnet only, and never labelled as Gloam's vault anywhere users can see it. Deployed and controlled by the testnet main wallet.",
+  "_why": "Cloak's test vault on Elysium testnet: Cloak's own copy of Gloam's open-source (MIT) guarded vault, with HYPE, USDC and KNTQ. It is testnet only, and never labelled as Gloam's vault anywhere users can see it. Deployed and controlled by the testnet main wallet.",
   "deployer": "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
   "_deployer": "The testnet main wallet: it deploys the vault and runs its guard. The script checks DEPLOYER_PK is this address.",
   "poseidon": "0xa404af78405ab37e37958ee4c96870182625440a",

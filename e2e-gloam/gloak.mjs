@@ -1,4 +1,4 @@
-// GLOAK's launch (docs/GLOAK.md): the launch plan with its checks, the maker that gives GLOAK
+// GLOAK's launch (docs/GLOAK-EXPERIMENT.md): the launch plan with its checks, the maker that gives GLOAK
 // its private zone, and the owner wallet's one call through the launch deployer's one-time door.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

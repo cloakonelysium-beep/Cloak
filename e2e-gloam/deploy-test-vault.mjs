@@ -3,7 +3,7 @@
 // deployed by Gloam's own MainnetDeploy._deployMainnetGuarded (contracts-gloam/gloam-root/DeployCloakGloam.s.sol), plus a
 // copy of Gloam's payment-memo board. Listed: native HYPE, Kinetiq's test USDC and a test KNTQ.
 //
-// Testnet only, and never called Gloam's anywhere users see it: that's what Gloam asked when they agreed to it (Nov 13).
+// Testnet only, and never called Gloam's anywhere users see it.
 // On mainnet Cloak uses Gloam's own vault.
 //
 // KNTQ has no contract on Elysium testnet, so `kntq.token` names a test KNTQ (deployed Nov 13, anyone can mint); leave

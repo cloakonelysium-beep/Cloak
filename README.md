@@ -73,7 +73,7 @@ The rest:
 
 ## Also on Elysium testnet (chain `99801`)
 
-v2 has **its own launch factory** (redeployed Nov 13 with the GLOAK audit fixes, from the testnet main wallet), apart from Cloak v1's. Its rules are copied from v1's: launch fee 1.5%, auctions capped at 100 HYPE per bid and 10,000 HYPE in total. Testnet runs **Cloak's test vault**: Cloak's own copy of Gloam's open-source (MIT) vault, unmodified, taking HYPE, USDC and a test KNTQ with mainnet's limits. It's run by Cloak, for testnet only, and it isn't Gloam's vault (Gloam agreed to it on those terms). On mainnet, Cloak uses Gloam's own vault. It's deployed and run by the testnet main wallet (since Nov 13). Cloak's launch vault and escrows are deployed around it.
+v2 has **its own launch factory** (redeployed Nov 13 with the GLOAK audit fixes, from the testnet main wallet), apart from Cloak v1's. Its rules are copied from v1's: launch fee 1.5%, auctions capped at 100 HYPE per bid and 10,000 HYPE in total. Testnet runs **Cloak's test vault**: Cloak's own copy of Gloam's open-source (MIT) vault, unmodified, taking HYPE, USDC and a test KNTQ with mainnet's limits. It's run by Cloak, for testnet only, and it isn't Gloam's vault. On mainnet, Cloak uses Gloam's own vault. It's deployed and run by the testnet main wallet (since Nov 13). Cloak's launch vault and escrows are deployed around it.
 
 | Contract | Address |
 |---|---|

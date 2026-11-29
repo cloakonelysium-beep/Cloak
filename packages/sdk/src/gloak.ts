@@ -2,7 +2,7 @@ import type { Address, PublicClient } from "viem";
 import { cloakFactoryAbi, cloakVestingDeployerAbi, gloakTokenAbi } from "./abis.js";
 
 /**
- * GLOAK, the one private-only token (docs/GLOAK.md). It lives in private vaults: shielding and private trading are
+ * GLOAK, the one private-only token (docs/GLOAK-EXPERIMENT.md). It lives in private vaults: shielding and private trading are
  * free, and every move to a public address burns a surcharge (10%, never raised). These helpers find it and read its
  * rules so an app can warn before a withdrawal, a payment to a wallet, or a router exit.
  */

@@ -239,7 +239,7 @@ export function Docs() {
               <tr><td>Admin</td><td>Can approve vaults and routers (3 days in public), remove approvals at once, lower the surcharge or renounce. Can't move anyone's GLOAK or exempt a wallet</td></tr>
             </tbody>
           </table>
-          <p>Live numbers (supply, burned, private and public supply, the pool and the price) are on the <Link to="/gloak">GLOAK page</Link>. The full write-up is <a href={`${GITHUB}/blob/main/docs/GLOAK.md`} target="_blank" rel="noreferrer">docs/GLOAK.md</a>.</p>
+          <p>Live numbers (supply, burned, private and public supply, the pool and the price) are on the <Link to="/gloak">GLOAK page</Link>. The full write-up is <a href={`${GITHUB}/blob/main/docs/GLOAK-EXPERIMENT.md`} target="_blank" rel="noreferrer">docs/GLOAK-EXPERIMENT.md</a>.</p>
 
           <div className="crumb" style={{ marginTop: 60 }}>Build</div>
           <h2 id="sdk">SDK</h2>

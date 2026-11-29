@@ -291,7 +291,7 @@ Cloak runs on Vercel's and Render's free plans, so the code is built to use litt
 | **Deadlines from the chain's clock** | A device whose clock ran behind had every swap refused as expired |
 | **Accept W-01 for the beta** | One wallet with about 10,000 HYPE can fill a launch's cap at the minimum price. It pays at least the creator's floor, and it disappears when the caps lift after the audit |
 | **One owner wallet at launch, a Safe next** | There was one person to sign. Timelocks limit what a stolen key can do; the Safe removes the single point |
-| **Cloak's own test vault on testnet** (Nov 13) | Gloam's testnet vault never arrived. Cloak runs an unmodified copy of Gloam's open-source vault, testnet only, never labelled as Gloam's |
+| **Cloak's own test vault on testnet** (Nov 13) | Gloam has no vault on Elysium testnet. Cloak runs an unmodified copy of Gloam's open-source vault, testnet only, never labelled as Gloam's |
 | **The keeper pings itself only while it has work** | A cron ping would burn the free plan's minutes and keep it awake for nothing |
 | **Mainnet first, behind caps** | Testnet-only features never get real users; caps limit the risk instead |
 
@@ -326,5 +326,5 @@ Cloak runs on Vercel's and Render's free plans, so the code is built to use litt
 | `e2e-gloam/` | End-to-end runs and the deploy scripts |
 | `deployments/` | Every deployment record, mainnet and testnet |
 
-Related reading: `docs/RULES.md` (every rule and number), `docs/GLOAK.md` (the private-only token),
+Related reading: `docs/RULES.md` (every rule and number), `docs/GLOAK-EXPERIMENT.md` (the private-only token),
 `docs/CLOAK.md` ($CLOAK), `SECURITY.md`, `docs/AUDIT-SCOPE.md` and `docs/ROADMAP.md`.

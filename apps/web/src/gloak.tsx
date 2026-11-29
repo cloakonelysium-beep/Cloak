@@ -6,14 +6,14 @@ import { CHAIN_ID, FACTORY } from "./config";
 import { tokens } from "./format";
 
 /**
- * GLOAK, the one private-only token (docs/GLOAK.md): free to shield and trade privately, 10% burned on every move to a
+ * GLOAK, the one private-only token (docs/GLOAK-EXPERIMENT.md): free to shield and trade privately, 10% burned on every move to a
  * public address. The app finds it through the launch factory's one-time door and warns before anything would burn.
  */
 
 /**
  * How often the site asks the chain whether GLOAK exists yet: once a day, after this hour (UTC). Until GLOAK is made, a
  * "not yet" answer is kept (in memory and in this browser) until the next check time, so visitors don't keep reading the
- * chain for a launch that isn't scheduled. Once GLOAK's launch is announced, shorten this (docs/GLOAK.md, "The site").
+ * chain for a launch that isn't scheduled. Once GLOAK's launch is announced, shorten this (docs/GLOAK-EXPERIMENT.md, "The site").
  */
 export const GLOAK_CHECK_HOUR_UTC = 8;
 

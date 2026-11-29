@@ -1,4 +1,4 @@
-# GLOAK
+# GLOAK: the private-only token experiment
 
 A token that lives in private vaults. This page explains how it works, for privacy protocols on Elysium that may want to hold and trade it, and for anyone checking its rules. Contract addresses are published at deploy.
 

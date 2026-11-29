@@ -12,8 +12,8 @@ import {MainnetDeploy} from "script/MainnetDeploy.sol";
  * the ceremony's final-key verifiers behind the same key gate (final-key proofs accepted, dev-key proofs refused, or
  * no pool), ShieldPoolPayments, deposit limits, the cash-out fee and a VaultOwnerGuard as owner from the first block.
  *
- * One difference from DeployElysiumTestnet: native HYPE may be listed (address 0 in LIMIT_ASSETS). Gloam's founder
- * said HYPE goes in the shared Elysium vault, and Cloak's private balances are mostly HYPE today.
+ * One difference from DeployElysiumTestnet: native HYPE may be listed (address 0 in LIMIT_ASSETS). On mainnet
+ * HYPE lives in Gloam's shared Elysium vault, and Cloak's private balances are mostly HYPE today.
  *
  * Runs on 99801 (anvil started with --chain-id 99801 rehearses it). A fork of mainnet (99901) needs
  * STANDIN_ON_MAINNET_FORK=1: there it stands in for Gloam's mainnet vault in part 22's rehearsal, never on mainnet

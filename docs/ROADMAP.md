@@ -27,11 +27,11 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
   hook's fees. The deployer holds no role and about 0.00009 HYPE (dust), so it's retired. The hook's one-time admin
   is spent (its factory is set).
 - The Vercel firewall on the `cloak` project (its settings are in the archive), and Alchemy as the backup RPC.
-- Testnet runs Cloak's own test vault (Gloam agreed Nov 13), so waiting for Gloam's testnet vault is no longer needed.
+- Testnet runs Cloak's own test vault, so no Gloam testnet vault is needed.
 
 ## Confirm (probably done, not recorded)
 
-- [ ] **Gloam:** listing Cloak as a live partner on Elysium (the joint announcement didn't happen).
+- [ ] **Gloam:** listing Cloak as a live partner on Elysium.
 - [ ] **Claude:** Gloam sent the mainnet addresses (router, batcher, bids), so they can count Cloak's flow for the 50/50
   share of their 0.5%.
 - [ ] **Bob:** the reviewers credited on X (Haider Ali, Ghost), as promised.
@@ -43,7 +43,7 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
 
 ## Now: security
 
-- [ ] **The outside audit of Cloak's own contracts.** Gloam is asking their reviewer for a quote. Higher caps, Ramses,
+- [ ] **The outside audit of Cloak's own contracts.** A quote is being sourced. Higher caps, Ramses,
   a $CLOAK listing in Gloam's vault and partner launchpads all wait on it.
   - `docs/AUDIT-SCOPE.md` is what the auditor gets: the launch side, about 2,720 lines, frozen at `3d5d4e2` (the code
     on mainnet; moved there on Nov 29 from `e55dde9`, which predated the GLOAK audit fixes and is no longer on any
@@ -106,6 +106,6 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
 
 ## Waiting on Gloam
 
-- The fee share: the number, from when, and any lower rate on exits into reviewed partner escrows.
-- A Cloak partner account with `relayApproved`, their review of Cloak's escrows, then Cloak's escrows on their relay.
+- Open partnership items are kept outside the repository, with Bob.
+- Cloak's escrows on Gloam's relay, after their review (until then Cloak runs its own relay).
 - The SDK release with the change-note seed, then bump `@gloamtrade/sdk` and rerun the end-to-end parts.

@@ -12,7 +12,7 @@ export const CHAIN_ID: number = Number(env.VITE_CHAIN_ID ?? chainIdForHost(typeo
 export const IS_MAINNET = CHAIN_ID === MAINNET;
 /**
  * What the main vault and memo board are called wherever users see them. On mainnet they are Gloam's. On testnet Cloak
- * runs its own copy of Gloam's open-source vault and memo board: Gloam asked (13 Nov) that it is never called theirs.
+ * runs its own copy of Gloam's open-source vault and memo board: it is never called Gloam's.
  */
 export const MAIN_VAULT = IS_MAINNET ? "Gloam's main vault" : "Cloak's test vault";
 export const MAIN_VAULT_SHORT = IS_MAINNET ? "Gloam's vault" : "the test vault";

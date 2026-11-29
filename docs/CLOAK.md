@@ -40,18 +40,6 @@ Cloak's own rules apply to us like anyone:
 - The raise is capped by the beta bid caps (10,000 HYPE per launch) until we raise them after the audit. Raising them waits 3 days in public, which doubles as an announcement.
 - Cloak is the creator, so the pool's trading fees come to us too: 80% as creator plus the 20% treasury share.
 
-## Gloam and $CLOAK (Gloam, Nov 10)
-
-Gloam's answer on listing $CLOAK in their main vault: **after Cloak's audit, and once $CLOAK has a market, they'll look at listing it, with starting caps through their usual 3-day public timelock.**
-
-What that means for us:
-- **The order holds.** We launch after the audit, then ask Gloam. If they list it, $CLOAK lives in Gloam's main vault, where the biggest private crowd is.
-- **No code needed for their vault.** Our router sends any token that isn't in Cloak's own vaults to Gloam's, so once they list it, private trading just works.
-- **Don't list it in our ecosystem vault while we wait for Gloam's answer.** Our listings are permanent, and once it's in our vault the router always sends it there.
-- **Starting caps will be small** (Gloam starts every asset small, like HYPE at 12 per deposit). Cloak's app already splits deposits, trades and bids to fit any cap, so small caps never limit what a holder can do.
-- **The pool must be one our router can trade:** a plain HYPE Uniswap v4 pool with no hook, or a Cloak launch pool.
-- **Announcements go out together with Gloam** (their ask).
-
 ## The buyback (decided Nov 10)
 
 Copying Gloam (their fees go to a treasury wallet; half buy back $GLOAM; half of that is burned and half kept):
@@ -72,7 +60,7 @@ On a $1,000 private round trip on a launch token, that's about $6.20 for Cloak.
 
 Bob's idea (Nov 10). **GLOAK is an experiment, not $CLOAK and not an ecosystem token.** It doesn't touch $CLOAK's plans or the ecosystem vault's rules.
 
-**Updated Nov 11: the build is in `docs/GLOAK.md`.** It replaces the plan below: withdrawals cost 10% (burned) instead of being blocked, it launches on Cloak through a one-time door, and other privacy protocols can hold it once approved.
+**Updated Nov 11: the build is in `docs/GLOAK-EXPERIMENT.md`.** It replaces the plan below: withdrawals cost 10% (burned) instead of being blocked, it launches on Cloak through a one-time door, and other privacy protocols can hold it once approved.
 
 - **What it is.** A token that can only ever be held privately. Every unit lives in a vault, withdrawals to outside wallets are blocked, so it can only be bought and sold privately through Cloak. Possibly the world's first completely private token.
 - **How it could work.** The token's own transfer rule allows only the vault, Cloak's router and its one-time escrows, and its Uniswap pool. A transfer to any other wallet reverts, so a withdrawal fails, and the way out is selling privately for HYPE.
@@ -88,5 +76,5 @@ None of these block mainnet. Answer whenever you're ready.
 1. **Where does $CLOAK launch?** On Cloak (sealed bids, one price, it lives in our launch vault), or on another launchpad (then Gloam's vault if they list it, else our ecosystem vault through that launchpad or vetted on its own). Gloam's vault is the goal either way.
 2. **Who gets the first allocation?** A Cloak launch means the sale is the distribution: no separate airdrop pot unless it comes out of the team's share. Another launchpad has its own rules.
 3. **If it launches on Cloak: the team's share and its unlock period.** 0% to 20% of the 500,000, unlocking a little every second over a period we pick (at least 30 days; 12 to 24 months is usual for a team).
-4. **When to ask Gloam to list it.** Their answer: after our audit and once it has a market. Hold off on our ecosystem vault until they answer, since our listings are permanent.
+4. **When to ask Gloam to list it.** After the audit, once it has a market. Hold off on our ecosystem vault meanwhile, since our listings are permanent.
 5. **The `CloakBuyback` contract.** Built once 1 and 4 are settled, since it has to know where $CLOAK trades.
