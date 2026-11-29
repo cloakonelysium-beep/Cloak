@@ -291,7 +291,7 @@ export function Claim() {
               {held.map((t) => (
                 <div key={t} className="row"><span className="mute">Relayer fee</span><span className="mono">{covered(t) ? "covered by the sender" : `${fmt(t, fees[`${t}${dest}`] ?? 0n)} ${t}`}</span></div>
               ))}
-              {dest === "wallet" && <div className="row"><span className="mute">Cloak's withdrawal fee</span><span className="mono">applies</span></div>}
+              {dest === "wallet" && <div className="row"><span className="mute">The vault's withdrawal fee</span><span className="mono">applies</span></div>}
             </div>
             <button className="btn btn-ink btn-lg btn-block" disabled={!!busy || unlocking} onClick={claim}>
               {busy || (dest === "private" ? (priv ? "Claim it" : wallet ? "Unlock and claim" : "Connect wallet and claim") : "Claim to this wallet")}
