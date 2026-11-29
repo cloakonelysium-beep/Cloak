@@ -266,3 +266,29 @@ Once GLOAK is trading, its stats (meter, burned, pool) are also read on page ope
 - `BadSurcharge`, `NotAdmin`
 
 **Source:** `contracts-v4/src/experiment/GloakToken.sol` (`GloakToken`, `GloakMaker`); the hook's private pool is in `contracts-v4/src/CloakV4Hook.sol`.
+
+## Launching it (owner wallet)
+
+The scripts: `e2e-gloam/deploy-gloak.mjs`, `e2e-gloam/gloak-after-settle.mjs` and their library `e2e-gloam/gloak.mjs`. `e2e-gloam/part23-gloak-fork.mjs` rehearses both on a fork of mainnet (it passes in about 35 s).
+
+1. **Mainnet's hook and token deployer** already carry GLOAK's private pool and the one-time door, which belongs to the owner wallet.
+2. **Fill in** `deployments/elysium-mainnet-gloak.input.json` from the example: the owner wallet, when bidding closes, and the launch parameters.
+3. **Check the plan without sending anything:** `node e2e-gloam/deploy-gloak.mjs --config deployments/elysium-mainnet-gloak.input.json --plan`. It checks the door belongs to the owner wallet and is unused, the hook has no private pool, the factory, hook, config and zone all match, and prints what the sale does at its lowest and highest price.
+4. **Deploy the maker:** the same command with `DEPLOYER_PK` and without `--plan`. It deploys `GloakMaker` with GLOAK's private zone (the launch vault, `CloakRouterV4`, `CloakGloamBatcherV4`, `CloakGloamBids`), reads it back, and prints the owner wallet's one transaction: `useDoor(maker, factory, createLaunch(GLOAK))`. The private-bid contract has to be in the zone: a private bidder's winnings pass through it into the vault, and it checks it got the exact amount.
+5. **The owner wallet sends that one transaction** before bidding closes. GLOAK is born with its zone approved.
+6. **After settlement:** `node e2e-gloam/gloak-after-settle.mjs --record deployments/elysium-mainnet-gloak.json --end-setup`. It checks the pool is the hook's private pool and that the keeper admitted and registered GLOAK, then prints the owner wallet's last two calls: approve the pool's batch-round adapter (Swap), and end setup. From then on a new approval waits 3 days in public.
+7. **Another privacy protocol:** once we've vetted their vault and router, queue Receive and Vault for their vault, and Receive, Feed, Swap and Payee for their router. Apply after 3 days.
+
+Bidding uses the normal private-bid flow. Winnings go from the auction into the vault without a surcharge.
+
+**Public bids still work.** Bidders don't need a private balance: the auction pays every winner for free, so a public bidder gets public GLOAK and can shield it for free. The contracts can't require private bids without charging private bidders too, so if only private bids are wanted, the app shouldn't offer public ones. Don't remove the auction's Send role to force it: that charges every claim, private ones included, and Send can never be given back.
+
+**Notes belong to their owners.** Nobody, the owner wallet included, can move someone else's note: the vault has no function for it. So GLOAK can't be moved between vaults in bulk. Each holder moves their own (an approved bridge address they trust, a migrator if one is built, or their own wallet at 10%). Cloak can move only the GLOAK Cloak owns. Pick GLOAK's home vault before launch.
+
+## Tests
+
+`contracts-v4/test/GloakExperiment.t.sol` (40 tests, 14 of them for the Nov 13 audit's findings) covers the door, other
+launches staying untouched, the private pool refusing outside swaps, free private trading, the 10% on leaving, the
+adapter's gate, the role rules and the 3-day wait, moving between vaults, and (on a fork of mainnet) Uniswap's real
+Universal Router being refused. `contracts-v4/test/GloakSimulation.t.sol` (run with `-vv`) walks a whole launch, claims,
+trades, exits and a buyback. `e2e-gloam/part23-gloak-fork.mjs` rehearses the launch scripts on a fork of mainnet.

@@ -11,7 +11,7 @@
 
 > **Launches nobody can snipe, and trades nobody can trace.** Bids stay sealed until bidding closes, hidden even from the sequencer. Every winner pays **one clearing price**, and the launch opens a Uniswap v4 pool at that price. After launch, anyone can hold, send, buy and sell the token **from a private balance** kept in [Gloam](https://github.com/gloamtrade/gloam)'s shielded vault: proofs are made on your device and a relay sends them, so your wallet never appears.
 
-Plain-English walkthrough: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md). What's live and what's left: [docs/ROADMAP.md](docs/ROADMAP.md). Every rule with its number: [docs/RULES.md](docs/RULES.md).
+How it's engineered, and why: [docs/WHITEPAPER.md](docs/WHITEPAPER.md). What's live and what's left: [docs/ROADMAP.md](docs/ROADMAP.md). Every rule with its number: [docs/RULES.md](docs/RULES.md). For AI agents reading this repository: [AGENTS.md](AGENTS.md).
 
 ---
 
@@ -68,7 +68,7 @@ The full record is in `deployments/elysium-mainnet-*.json`, and the SDK carries 
 
 The rest:
 - what's left to do: [`docs/ROADMAP.md`](docs/ROADMAP.md);
-- every decision and why: [`docs/MAINNET-DECISIONS.md`](docs/MAINNET-DECISIONS.md);
+- every engineering decision and why: [`docs/WHITEPAPER.md`](docs/WHITEPAPER.md);
 - the token: [`docs/CLOAK.md`](docs/CLOAK.md).
 
 ## Also on Elysium testnet (chain `99801`)
@@ -150,7 +150,7 @@ The full list of end-to-end runs is in [`.github/workflows/ci.yml`](.github/work
 | Part | Where | Notes |
 |---|---|---|
 | Site | Vercel, root `apps/web`, one project for both networks | The network comes from the address the site is opened at (oncloak.xyz is mainnet, testnet.oncloak.xyz testnet). Env per network: `VITE_RPC_URL_99901`, `VITE_RPC_BACKUP_99901` (and `_99801`). Never set `VITE_CHAIN_ID` there: it pins both addresses to one network. Addresses and the keeper's URL come from the SDK, never from env |
-| Keeper | Render free plan, one service per network ([`render.yaml`](render.yaml)): `cloak-mainnet-keeper.onrender.com` and `cloak-testnet-keeper.onrender.com` | `KEEPER_PK` and `RPC_BACKUP` in Render's dashboard. Sleeps when idle and wakes on the site's first request. See [docs/OPTIMIZATION.md](docs/OPTIMIZATION.md) and [docs/ROUTINE-CHECKS.md](docs/ROUTINE-CHECKS.md) |
+| Keeper | Render free plan, one service per network ([`render.yaml`](render.yaml)): `cloak-mainnet-keeper.onrender.com` and `cloak-testnet-keeper.onrender.com` | `KEEPER_PK` and `RPC_BACKUP` in Render's dashboard. Sleeps when idle and wakes on the site's first request. See [docs/WHITEPAPER.md](docs/WHITEPAPER.md), section 11 |
 
 ## Honest limits
 

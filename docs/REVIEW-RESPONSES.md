@@ -69,11 +69,11 @@ All 12 findings were handled in Cloak v1 on Nov 7 (v1's `SECURITY.md`). The cont
   - `REVEAL_MARGIN` between the drand round and the end of reveals goes from 30 seconds to 2 minutes.
   - The SDK refuses a shorter window before sending (`MIN_REVEAL_SECS`), drops pad to it, and the site's create form and Quick preset now start at 5 minutes.
   - Regression tests `test_haider_revealWindowTooShortIsRefused` (auction and drop). v1's suite is at 277 of 277 here.
-  - These are v1's contracts, so `docs/patches/v1-min-reveal-window.patch` carries the change for v1's repo. It applies cleanly to v1's `main` (`git apply`).
+  - These are v1's contracts, so a patch (`v1-min-reveal-window.patch`, kept outside this repository) carries the change for v1's repo. It applies cleanly to v1's `main` (`git apply`).
 - **Promised to Ghost: unopenable bids on the launch page.** Done. During the reveal window, the launch page shows how many sealed bids the time-lock key couldn't open and their total deposit, from the keeper's `GET /unopenable`, refreshed every 20 seconds.
 - **Promised to Ghost: the batcher fix "into the mainnet contracts".** Done for v2's batcher (2.2 above). v1's `PrivateBatcher` and `SharedBatcher` still anchor the band to the first order's spot. That fix sits with the held v1 batcher work, waiting for Bob's call.
 
-- **v1's batchers (report 2.2), done as a patch.** The band around the opening spot now **refuses** (and the round is refunded) instead of clamping, so a pinned opening spot can't pull an honest average. A settling deadline (`TooLate`) stops the settler from stretching the window. KupiaSec's held-price case stays covered: it's refunded, not crossed. Regression tests `test_ghost_*`, 287 of 287. `docs/patches/v1-batcher-band-and-deadline.patch` applies cleanly to v1's `main`. v2's Gloam batcher got the same band, and the live one was redeployed (`0x77a5…ea1b`).
+- **v1's batchers (report 2.2), done as a patch.** The band around the opening spot now **refuses** (and the round is refunded) instead of clamping, so a pinned opening spot can't pull an honest average. A settling deadline (`TooLate`) stops the settler from stretching the window. KupiaSec's held-price case stays covered: it's refunded, not crossed. Regression tests `test_ghost_*`, 287 of 287. The patch `v1-batcher-band-and-deadline.patch` (kept outside this repository) applies cleanly to v1's `main`. v2's Gloam batcher got the same band, and the live one was redeployed (`0x77a5…ea1b`).
 
 ## Report 3: the GLOAK audit (Nov 13)
 
@@ -97,4 +97,4 @@ GLOAK wasn't launched on any network yet, so every fix went in before launch. Te
 | B | No revealed bid sends the whole supply to the creator, tax-free | Real, unlikely | A failed launch of the door's token burns its supply to 0x…dEaD (plain launches unchanged), and GLOAK's reveal window is 6 hours, not 30 minutes. |
 
 Redeploys: the auction and token deployer changed (a new factory, hook and config), and the router and adapter changed
-(a new partner deploy). On testnet, from the main testnet wallet (docs/TESTNET-REDEPLOY.md); mainnet isn't deployed yet.
+(a new partner deploy). On testnet, from the main testnet wallet; mainnet was then deployed with the fixes in (Nov 13).

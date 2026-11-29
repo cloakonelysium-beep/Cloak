@@ -28,7 +28,7 @@ uniform-price auction:
 
 NFT drops use the same sealed bids: a new collection sold through `CloakDrop`, or NFTs that already exist sold through `CloakEscrowDrop`.
 
-The full rules are in [`docs/RULES.md`](RULES.md), and the design in [`docs/HOW-IT-WORKS.md`](HOW-IT-WORKS.md).
+The full rules are in [`docs/RULES.md`](RULES.md), and the design and its decisions in [`docs/WHITEPAPER.md`](WHITEPAPER.md).
 
 ## In scope
 

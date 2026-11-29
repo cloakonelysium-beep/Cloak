@@ -61,7 +61,7 @@ ended at deploy, and the withdrawal fee on Cloak's vaults is 0%. Mainnet's exact
 
 | Rule | Value | Where |
 |---|---|---|
-| Which pool | A Uniswap v4 pool, token / HYPE, on testnet's PoolManager `0x5102…2e68`, with `CloakV4Hook` | Contract (fixed per factory) |
+| Which pool | A Uniswap v4 pool, native HYPE / token, on Uniswap's PoolManager (mainnet `0xe2e1…23f1`, testnet `0x5102…2e68`), with `CloakV4Hook` | Contract (fixed per factory) |
 | Liquidity | The creator's share of the net raise (`lpBps`) plus matching tokens, at the clearing price | Contract (fixed) |
 | Opening price | **Exactly the clearing price**, so there is no first-block arbitrage | Contract (fixed) |
 
@@ -72,8 +72,8 @@ ended at deploy, and the withdrawal fee on Cloak's vaults is 0%. Mainnet's exact
 | Proofs | Gloam's circuits and final keys, made on your device. Cloak never changes them | Contract (fixed) |
 | Withdrawal fee | **0%** on Cloak's launch and ecosystem vaults on mainnet (testnet: 0.5%). Cloak's fee is the trade fee below | Vault owner |
 | Trade fee | Sales out of Cloak's vaults into Gloam's pay **0.25%** of what they bring, in HYPE or USDC, to the treasury, taken by the router and batch rounds. Buys pay none. The owner lowers it at once; raising it or moving the treasury waits **3 days**; never above **1%** (CloakTradeFee) | Contract (owner-changeable) |
-| Gloam's vault (Cloak's testnet instance) | USDC only, **500** per deposit, **25,000** in total | Vault owner |
-| Launch vault | HYPE **10** per deposit, **1,000** in total. Each launch token is admitted once its launch settles, with fixed caps | Vault owner |
+| Gloam's vault (mainnet) | Run by Gloam. On Nov 13: HYPE **12** per deposit and **600** in total, USDC **500** and **25,000**, KNTQ **1,400** and **70,000**. The app splits bigger amounts into parts. Testnet uses Cloak's own copy of Gloam's vault | Gloam |
+| Launch vault | Cloak launch tokens only on mainnet (HYPE lives in Gloam's vault). Each launch token is admitted once its launch settles, with fixed caps | Vault owner |
 | Who controls it | Gloam's `VaultOwnerGuard`. The launch pauser can only stop admissions, never touch funds | Contract (fixed) |
 | Graduation | Removed for the beta (each asset has one home). It comes back after the beta, for a token Gloam lists, so its holders can move their private balances across privately | Roadmap |
 
@@ -110,7 +110,11 @@ ended at deploy, and the withdrawal fee on Cloak's vaults is 0%. Mainnet's exact
 
 ## Read them yourself
 
-- Launch fee, bid caps, launch floors and setup mode: `CloakConfig` (`launchFeeBps`, `auctionLimit`, `launchFloors`, `setupMode`). On testnet: `0xfedf…4f1e`, which has no floors.
+Mainnet addresses (every one is in `deployments/elysium-mainnet-*.json` and the SDK's `deploymentFor(99901)`):
+- Launch fee, bid caps, launch floors and setup mode: `CloakConfig` `0xbf9d…3080` (`launchFeeBps`, `auctionLimit`,
+  `launchFloors`, `setupMode`).
 - Every launch's own terms, including its minimum raise: `CloakAuction.params()`, shown on its page under "Terms and maths".
-- Vault fees and caps: `withdrawFeeBps()` and the asset limits on Gloam's vault `0x8D15…cB44` and the launch vault `0x1305…288f`.
-- Batch settings: `CloakGloamBatcherV4` at `0xbd4a…28f8` (`roundSecs`, `maxSlippageBps`, `refundAfter`).
+- Vault fees and caps: `withdrawFeeBps()` and the asset limits on Gloam's vault `0x89d3…2164`, the launch vault
+  `0x8490…1726` and the ecosystem vault `0x5ab0…046d`.
+- The trade fee: `CloakTradeFee` `0xb6aa…5094`.
+- Batch settings: `CloakGloamBatcherV4` `0xabc1…b16a` (`roundSecs`, `maxSlippageBps`, `refundAfter`).

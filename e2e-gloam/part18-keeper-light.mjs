@@ -1,4 +1,4 @@
-// Part 18: the keeper on a free host (OPTIMIZATION.md S3, H1), the real keeper process over HTTP, on anvil.
+// Part 18: the keeper on a free host (docs/WHITEPAPER.md, section 11), the real keeper process over HTTP, on anvil.
 //
 //   node e2e-gloam/part18-keeper-light.mjs
 //

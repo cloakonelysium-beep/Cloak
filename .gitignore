@@ -14,3 +14,7 @@ circuits/package-lock.json
 contracts-gloam/out/
 contracts-gloam/cache/
 apps/web/public/circuits/gloam/
+
+# test output, kept out of the repository
+measurements/
+docs/stress/

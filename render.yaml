@@ -1,6 +1,6 @@
 # Cloak v2 testnet keeper on Render's free plan (Blueprint: New > Blueprint, this repo). The testnet site is on Vercel at testnet.oncloak.xyz; the keeper keeps its onrender.com address.
-# Testnet values from deployments/elysium-testnet-gloam.json and elysium-testnet-v2-factory.json (redeployed Nov 12, docs/TESTNET-REDEPLOY.md). For mainnet, swap in the mainnet addresses and blocks.
-# Free plan notes (docs/OPTIMIZATION.md):
+# Testnet values from deployments/elysium-testnet-gloam.json and elysium-testnet-v2-factory.json (redeployed Nov 12). For mainnet, swap in the mainnet addresses and blocks.
+# Free plan notes (docs/WHITEPAPER.md, section 11):
 #   - Render stops a free service after 15 minutes with no incoming request. The keeper requests its own address
 #     (RENDER_EXTERNAL_URL, set by Render) every 10 minutes only while it has work pending, so it sleeps when idle and
 #     the site's first request wakes it (about a minute).

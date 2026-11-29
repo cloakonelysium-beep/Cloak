@@ -1,4 +1,4 @@
-// GLOAK's launch, step 1 (docs/GLOAK-EXPERIMENT.md, "Running it"): check everything the one-time door depends on,
+// GLOAK's launch, step 1 (docs/GLOAK.md, "Launching it"): check everything the one-time door depends on,
 // print the launch plan, deploy GloakMaker with GLOAK's private zone, and prepare the owner wallet's one call,
 // useDoor(maker, factory, createLaunch(GLOAK)). With OWNER_PK set (a fork rehearsal) it sends that call too and reads
 // the launch back. Without it, it prints the call for the owner wallet to sign.

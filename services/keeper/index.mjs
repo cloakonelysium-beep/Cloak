@@ -199,7 +199,7 @@ const waitUntil = new Map(); // auctions with nothing to do until a later time (
 const log = (a, m) => console.log(`[${new Date().toISOString()}] ${a.slice(0, 10)} ${m}`);
 
 // the launch list only grows, so it is read again only when a factory's count changes (or every 5 minutes, to be safe),
-// not every tick: re-reading every launch every 3 s was the keeper's biggest steady RPC cost (OPTIMIZATION.md K1)
+// not every tick: re-reading every launch every 3 s was the keeper's biggest steady RPC cost (docs/WHITEPAPER.md, section 11)
 const listCache = { key: "", at: 0, list: [] };
 async function launchList() {
   // a count that can't be read forces a full read, as before this cache existed
@@ -213,7 +213,7 @@ async function launchList() {
   return listCache.list;
 }
 
-// when nothing is in progress (no launch past bidding, no drop to open or pay, no relay in the last two minutes) the loop waits IDLE_MS instead of POLL_MS between rounds (OPTIMIZATION.md K1)
+// when nothing is in progress (no launch past bidding, no drop to open or pay, no relay in the last two minutes) the loop waits IDLE_MS instead of POLL_MS between rounds (docs/WHITEPAPER.md, section 11)
 const IDLE_MS = Number(process.env.IDLE_MS ?? POLL_MS * 5); // 15 s at the default 3 s poll
 const work = { busy: false, relayAt: 0 };
 
@@ -351,7 +351,7 @@ async function tickDrops() {
 // queued, a relay in the last 15 minutes) it requests its own public address every
 // 10 minutes, which counts as incoming. With nothing pending it lets the host stop it: the next visitor's request starts
 // it again (about a minute on Render), and the site then re-sends anything the keeper forgot. KEEP_AWAKE=0 turns it off;
-// KEEP_AWAKE_URL overrides the address (Render sets RENDER_EXTERNAL_URL itself). OPTIMIZATION.md H1.
+// KEEP_AWAKE_URL overrides the address (Render sets RENDER_EXTERNAL_URL itself). docs/WHITEPAPER.md, section 11.
 const SELF_URL = (process.env.KEEP_AWAKE_URL ?? process.env.RENDER_EXTERNAL_URL ?? "").replace(/\/+$/, "");
 function pendingWork() {
   const why = [];

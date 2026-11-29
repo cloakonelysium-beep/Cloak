@@ -471,7 +471,7 @@ off, storage down).
 - Live numbers, such as which mainnets are live and since when, are computed rather than hard-coded.
 - Glim also keeps a known copycat token address, to warn people about.
 
-**Cloak:** build the facts from `docs/HOW-IT-WORKS.md`, `docs/RULES.md`, `docs/GLOAK.md`, the site's Docs page and
+**Cloak:** build the facts from `docs/WHITEPAPER.md`, `docs/RULES.md`, `docs/GLOAK.md`, the site's Docs page and
 `apps/web/public/llms.txt`.
 - **Must cover:** sealed-bid launches; the private balance (shield, send, withdraw, swap); batch trading; payment
   links; GLOAK and its 10% rule; Gloam's role (the vault); fees; networks (testnet, mainnet when live); common errors;

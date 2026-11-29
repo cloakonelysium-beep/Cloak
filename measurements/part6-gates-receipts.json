@@ -1,8 +1,0 @@
-{
-  "circuits": "funds + receipt (Gloam, final keys)",
-  "timingsMs": {
-    "fundsProofMs": 1772,
-    "receiptProofMs": 545
-  },
-  "seconds": 19
-}

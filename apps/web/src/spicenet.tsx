@@ -27,7 +27,7 @@ class Contained extends Component<{ children: ReactNode; onError: (m: string) =>
 }
 
 /**
- * Card, exchange or wallet into the private balance, through Spicenet (docs/BRIDGES.md). Spice Flow UI 5.0.2, one
+ * Card, exchange or wallet into the private balance, through Spicenet (docs/WHITEPAPER.md, section 7). Spice Flow UI 5.0.2, one
  * action (Spicenet's instructions, Nov 19): each deposit gets a fresh Cloak receive address and a single SpiceDeposit
  * that funds Spicenet and delivers USDC on Elysium to that address (spicenet-flow.tsx). The Receive page then moves what
  * is actually at the address into the private balance (collectReceived), as for any payment there.

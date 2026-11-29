@@ -2,7 +2,7 @@
  * Money in through Spicenet (Spice Flow): the user funds Spicenet from a wallet, a card or an exchange, and Spicenet's
  * escrow on Elysium pays canonical USDC, as a plain transfer, to a fresh Cloak receive address. The app then moves it
  * into the private balance as it does any payment there (`collectReceived`). Spicenet's handoff, Nov 15; our checks and
- * a mainnet-fork simulation of the payout, Nov 16: docs/BRIDGES.md.
+ * a mainnet-fork simulation of the payout, Nov 16: docs/WHITEPAPER.md, section 7.
  *
  * Elysium MAINNET only. A testnet receive address means nothing on mainnet (testnet's receive contract has no code
  * there), so USDC Spicenet paid to one could never be collected: `spicenetServes` is false everywhere else.

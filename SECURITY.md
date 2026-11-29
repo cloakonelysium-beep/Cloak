@@ -51,7 +51,7 @@ v1's batchers got the matching fix in v1's repository.
 **Nov 7 and 8, 2026, two outside reviews.** Every finding fixed or decided, finding by finding, in
 [`docs/REVIEW-RESPONSES.md`](docs/REVIEW-RESPONSES.md).
 
-**Nov 9, 2026, stress test.** Contract and relay findings and their fixes in [`docs/STRESS-REPORT.md`](docs/STRESS-REPORT.md).
+**Nov 9, 2026, stress test.** An overnight stress test of the contracts, the relay and the site, on testnet. Every finding was fixed or decided; the open decisions are in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 **Nov 10, 2026, code review.**
 - **R-01 (Medium), fixed.** A batch order whose spend lands alone could be blocked for good by a stranger topping up its public escrow (1 wei with no vault fee). The order now counts at most its size. Tests: `test_R01_a_topped_up_escrow_still_places`, `test_R01_one_wei_with_no_vault_fee` (both fail on the old code).
@@ -75,7 +75,7 @@ Thank you to the people who reviewed Cloak's code on their own time and reported
 
 ## Known issues (accepted for the beta)
 
-- **W-01 (High): one well-funded bidder can fill a launch's deposit cap.** With 100 wallets and about 10,000 HYPE, someone can fill a launch's 10,000 HYPE cap with bids at the creator's minimum price, lock others out, and buy the whole sale at that price. They always pay at least the creator's minimum, and their deposit beyond the cost comes back. It exists only while the beta caps do, and the fix (counting each bid's cost rather than its deposit, or dropping the total cap) waits for after the beta (`docs/MAINNET-DECISIONS.md`, A6).
+- **W-01 (High): one well-funded bidder can fill a launch's deposit cap.** With 100 wallets and about 10,000 HYPE, someone can fill a launch's 10,000 HYPE cap with bids at the creator's minimum price, lock others out, and buy the whole sale at that price. They always pay at least the creator's minimum, and their deposit beyond the cost comes back. It exists only while the beta caps do, and the fix (counting each bid's cost rather than its deposit, or dropping the total cap) waits for after the beta (`docs/WHITEPAPER.md`, section 13).
 
 ## To do: Elysium (ArbOS) findings, Nov 14
 
@@ -106,7 +106,7 @@ rehearsals run on anvil, where `block.number` is the chain's own number, so they
   a Cloak v1 feature and is empty on v2's mainnet config. **Fix (next config):** compare with `ArbSys.arbBlockNumber()`,
   or drop the check.
 - **E-3 (Low, to confirm): how Elysium orders transactions.** The article says by priority fee within each block;
-  `docs/DESIGN.md` says the same, but `docs/REVIEW-RESPONSES.md` 2.2 and the site (landing, Docs, pitch) say first come,
+  Cloak's first design said the same, but `docs/REVIEW-RESPONSES.md` 2.2 and the site (landing, Docs, pitch) say first come,
   first served. Sealed bids are safe either way. Settling launches, rounds and drops, and opening bids, can be called by
   anyone and give the same result whoever calls first, so racing them gains nothing; the batch round settles at a
   time-weighted price within a slippage bound either way. **To do:** confirm with Kinetiq, then make the docs and the

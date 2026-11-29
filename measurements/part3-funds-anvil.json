@@ -1,7 +1,0 @@
-{
-  "circuit": "funds (Gloam, final keys)",
-  "timingsMs": {
-    "fundsProofMs": 2634
-  },
-  "wallMs": 13115
-}

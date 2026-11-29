@@ -25,5 +25,5 @@
     "metadataURI": "",
     "_commitEnd": "PLACEHOLDER (Nov 13): only so the maker can be deployed now. The owner call deploy-gloak prints is GLOAK's launch itself: don't sign it. On launch day, set the real close time here and rerun with --maker <the recorded maker> to print the real call."
   },
-  "_admin": "Mainnet owner wallet (docs/WALLETS.md): GLOAK's admin and the only key that can use the door, once."
+  "_admin": "Mainnet owner wallet (docs/WHITEPAPER.md, section 9): GLOAK's admin and the only key that can use the door, once."
 }

@@ -1,0 +1,55 @@
+# Brief for AI agents and LLMs reading this repository
+
+Cloak gives Elysium (chain `99901`) sealed-bid token launches nobody can snipe, and private trading, sending and
+holding on Gloam's shielded vault. This is the whole product: contracts, SDK, MCP server, keeper and site. It's live on
+mainnet with beta caps, and Cloak's own contracts aren't externally audited yet.
+
+## Read these, in this order
+
+| File | What it tells you |
+|---|---|
+| `README.md` | What Cloak v2 is, the contract addresses, the layout, how to run it |
+| `docs/WHITEPAPER.md` | How it's engineered and why: every mechanism, the decisions behind them, the limits |
+| `docs/RULES.md` | Every protocol rule with its number and which contract enforces it. When numbers disagree, the contracts and `deployments/*.json` win, then this file |
+| `SECURITY.md` | What nobody can do, the review log, known issues, how to report a vulnerability |
+| `docs/AUDIT-SCOPE.md` | What the outside audit covers, at which frozen commit |
+| `docs/ROADMAP.md` | What's done, what's open, who it waits on |
+
+Specs for work not built yet are in `docs/specs/`. `docs/GLOAK.md` and `docs/CLOAK.md` cover the GLOAK experiment and
+the planned $CLOAK token.
+
+## Where the code is
+
+| Path | What | Check it with |
+|---|---|---|
+| `contracts/` | Launches and NFT drops (solc 0.8.24) | `cd contracts && forge test` |
+| `contracts-gloam/` | Cloak's vaults and escrows around Gloam's vault | `cd contracts-gloam && forge test` |
+| `contracts-v4/` | The Uniswap v4 hook, market and venues (solc 0.8.26) | `cd contracts-v4 && forge test` |
+| `packages/sdk/` | `@cloakely/sdk` | `pnpm --filter @cloakely/sdk build && pnpm --filter @cloakely/sdk test` |
+| `packages/mcp/` | `@cloakely/mcp`, the MCP server for agents | `cd packages/mcp && npm run build && npm test` |
+| `services/keeper/` | Reveals, settles and relays | `node services/keeper/index.mjs` (settings in `render.yaml`) |
+| `apps/web/` | The site at oncloak.xyz | `cd apps/web && npx tsc --noEmit -p . && npx vite build` |
+| `e2e-gloam/` | End-to-end runs (anvil, forks, live) and the deploy scripts | see `.github/workflows/ci.yml` |
+| `deployments/` | Every deployment record. The source of truth for addresses | |
+| `vendor/gloam/` | Gloam's repository, pinned. **Never edit it** | |
+
+Setup: Node 22, pnpm, Foundry. `pnpm install`, then `pnpm build` and `pnpm test` from the root. In a container, Node's
+`fetch` may need `NODE_USE_ENV_PROXY=1`. Rebuild the SDK after changing it: the e2e scripts and the site use `dist`.
+
+## Rules if you change anything
+
+- **Gloam's circuits, ceremony keys, verifiers and note format are fixed.** Build around them, never change them.
+- **Never move users' funds, and never add a function that could.** Loosening any rule goes through the 3-day timelock.
+- **Never commit or paste a private key, seed phrase or `.env`.** Use testnet (chain `99801`) and a fresh key for
+  anything you run; never real funds unless the owner asks.
+- **The code at the audit's frozen commit stays frozen** (`contracts/src`, `contracts-v4/src`). A contract fix means a
+  new deployment next to the old one and a note in `docs/ROADMAP.md`.
+- **On-screen copy** (the site, posts): no em dashes, no colons, no semicolons. Plain words, facts only, never "audited"
+  for Cloak's own contracts until the audit is done.
+- **Keep the docs in step:** a change to a rule or a number updates `docs/RULES.md`, and a finished or new to-do updates
+  `docs/ROADMAP.md`, the public roadmap (`apps/web/public/roadmap.html`) and the pitch's roadmap slide.
+
+## Using Cloak, not building it
+
+An agent helping a person use Cloak should read `https://oncloak.xyz/agent.md` (also `apps/web/public/agent.md`) and
+`https://oncloak.xyz/llms.txt`, or run the MCP server (`packages/mcp/README.md`).
