@@ -86,6 +86,14 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
 
 ## Next: product
 
+- [ ] **Sign in with Google (priority, build fast).** Open a Cloak private account without a wallet app: Google sign-in
+  makes an embedded wallet (Privy is already in the site for Spicenet; it needs Cloak's own Privy app id), and that
+  wallet signs the usual account message, so it's the same private account on every device that signs in. Say plainly
+  on the page that Google and the wallet provider know who signed in (they can't see what the private account holds or
+  does), and offer exporting the wallet's key. Mainnet and testnet.
+- [ ] **$CLOAK in Gloam's launch vault.** Once $CLOAK exists, ask Gloam to list it in their launch vault so it can be
+  held and traded privately on Gloam's side too. Pick its home vault first: Cloak's router always sends a token to the
+  vault it's listed in, and listings are permanent.
 - [ ] **Pay by card (Spicenet):** watch the first real card payment end to end (it reaches the receive address, the
   receipt check records the delivered amount, it lands in the private balance), and resume one interrupted payment
   without paying twice.
