@@ -73,11 +73,32 @@ The listing form, the SDK and the keeper refuse these, and the team removes list
 
 ## 3. Ways to sell
 
+**Why drops and OTC are one page.** A drop and an OTC block sale run the same sealed auction. What differs is:
+- **what is sold:** a new mint, or something that already exists;
+- **the format:** one-to-many or one-to-one.
+
+So the page asks two separate questions, and every card shows both answers:
+- **What:** Tokens · NFTs I own · New collection · WL/GTD spots. These are the browse tabs. "Drops" stays as the
+  name of the New collection tab, because a launch is an event people look for.
+- **How:** **Sealed auction**, one-to-many: everyone sees the item, the amount and the countdown, and the bids stay
+  sealed. Or **Deal link**, one-to-one at an agreed price. Or a **Wanted post**, buyer-led (below).
+
 | Format | How it works | Best for |
 |---|---|---|
 | **Sealed auction** (exists) | Everyone bids sealed, bids open at close, winners pay one clearing price | Blocks with several buyers, NFTs, spots |
 | **Deal link** (new) | A fixed price for one buyer: a named wallet or `.ely` name, or whoever holds the link's secret code. The seller's item waits in escrow until the buyer pays, or the link expires | A deal already agreed in DMs. The fastest thing to ship |
-| **Request for quote** (Phase 2) | A buyer posts "I want 2M TOKEN", listed market makers answer with sealed quotes, the buyer takes the best | Large buyers, once market makers are on board |
+| **Wanted post** (new, Phase 1) | Buyer-led. Anyone posts "I want $250K of TOKEN, offers open for 24 hours" and locks the payment first. Holders answer with sealed offers that only that buyer can read, and the buyer accepts one. The seller deposits and the swap settles in one transaction. Market makers answering wanted posts at scale is the old "request for quote", so it no longer needs its own format | A holder finding a buyer for a bag without selling into the pool. Buyers with size |
+
+**Wanted posts in detail:**
+- **The buyer pays first.** The payment is locked when the post goes up, so a seller never deposits into a deal with
+  an unfunded buyer. Offers are free to send.
+- **Sealed offers.** Each offer is encrypted to a one-time public key the buyer's post carries, and goes through the
+  relay. Not even Cloak can read it. It is not sealed only by our server, as on some OTC desks.
+- **One offer, several posts.** A seller can answer several wanted posts for the same token at once. The first
+  buyer to accept wins, and the seller's other offers close.
+- **Split fills.** A seller holding more than one post wants can fill several posts in one go.
+- **Demand board.** The page lists open wanted posts by token and size, so holders see where demand is building.
+  Prices stay sealed.
 
 Options on a sealed auction:
 - **Hidden reserve.** The seller's minimum price is sealed to the same drand round as the bids, so buyers can't bid exactly at the floor. If no bid reaches it, everything goes back. "Size and price stay sealed."
@@ -137,7 +158,18 @@ Changes to the core for OTC:
 - The secret code can be stolen from a link someone leaked, so the page says to send links privately. A named buyer is safer when you know the wallet.
 - Private side: a buyer takes the deal from a private balance through a one-time account (Gloam's escrow pattern, as in `CloakGloamBids`). A seller creates it from a private balance through a seller account (Phase 2).
 
-### 5.3 Fees
+### 5.3 Rules every format follows
+
+- **Always a way out.** Before settlement, either side can cancel and take their deposit back: the seller before
+  the first bid on an auction, as in 5.1. After a deadline, anyone can unwind a deal and return every deposit. This
+  includes an auction whose settlement never ran, for example because the keeper was down. No deposit can be stuck
+  because one party or Cloak disappeared.
+- **Gasless deposits for token sellers.** The seller signs an EIP-2612 permit and an EIP-712 "fund" message, and the
+  relay sends the deposit and pays its gas. The relay can only submit what was signed; it can't redirect anything.
+  The seller can still send the deposit directly. This is also what lets a Phase 2 private seller account, which
+  holds no gas money, deposit at all.
+
+### 5.4 Fees
 
 Today `launchFeeBps` (1.5%) comes off the seller's proceeds. Proposal, to be decided (section 9):
 
@@ -153,6 +185,9 @@ Fees come from `CloakConfig`, as today, so they can change later behind the same
 ---
 
 ## 6. WL and GTD spots: the partner's sign-off
+
+**On every spot listing, in plain words:** "Cloak can't guarantee this whitelist. The partner delivers the spots,
+not the contract." The sign-off below is a layer on top of that notice, not a guarantee.
 
 Today a spot sale's payment goes to the seller when it settles, and buyers trust that the partner collection will whitelist the winners. Two additions, both in `CloakSpotBook`:
 
@@ -183,7 +218,7 @@ This is the most complex type, and the most exposed legally. Build it last and g
 `/app/drops` becomes **`/app/otc`**; the old paths redirect so links keep working.
 
 **Browse** (today's Drops page):
-- Tabs: **All · Tokens · NFTs · Spots · Deals · Ending soon**. Search, the verified badge and the progress bar stay.
+- Tabs: **All · Tokens · NFTs · Drops (new collections) · Spots · Deals · Wanted · Ending soon**. Each card also shows its format: Sealed auction, Private deal or Wanted. Search, the verified badge and the progress bar stay.
 - Each card shows: the item, the amount for sale, the floor (or "Hidden reserve"), the time left, the badge, and for tokens the **pool price** and the floor's discount or premium against it.
 
 **Sell** (today's DropCreate and EscrowCreate, merged):
@@ -197,13 +232,25 @@ This is the most complex type, and the most exposed legally. Build it last and g
 
 **Deals:** a "Create deal link" form and a page the link opens, built like the payment-link claim page (and under its stricter security policy, from the roadmap).
 
-**SDK and MCP:** `CloakOtc` in `@cloakely/sdk` (`createSale`, `bid`, `bidPrivate`, `createDeal`, `takeDeal`, `claim`), and matching MCP tools so agents can sell and buy blocks.
+**Wanted:** the demand board (open wanted posts by token and size) and a "Post a wanted" form. A seller's view
+shows the posts for tokens they hold.
+
+**SDK and MCP:** `CloakOtc` in `@cloakely/sdk` (`createSale`, `bid`, `bidPrivate`, `createDeal`, `takeDeal`,
+`postWanted`, `offer`, `acceptOffer`, `claim`), and matching MCP tools so agents can sell and buy blocks.
+
+**For agents, as well as the SDK:**
+- An `llms.txt` for the desk: what can be sold, each format's steps, fees and limits.
+- A **check before you send** list in the SDK and the docs. Decode every returned transaction and check the chain,
+  the contract (against the published addresses), the item, the amount, the recipient, and that any approval is for
+  the escrow and no more than the amount. The SDK runs these checks itself before it signs.
+- A **referral share:** half the fee on deals that come through a partner's `?ref=` link goes to that partner.
+  Fee split rules live in `CloakConfig`, behind the same public delay.
 
 ---
 
 ## 9. Decisions for the team
 
-1. Fees per sale type (section 5.3).
+1. Fees per sale type (section 5.4).
 2. USDC payment at launch, or HYPE only first?
 3. Which tokens can be listed: anything with a warning, or only Cloak launches and ecosystem-listed tokens at first? (Recommendation: Cloak launches and listed tokens only until the audit.)
 4. Bid caps for OTC. Today drops share the launch caps (100 HYPE per bid, 10,000 HYPE total on testnet). Token blocks will want higher caps, which means after the audit.
@@ -218,12 +265,12 @@ This is the most complex type, and the most exposed legally. Build it last and g
 |---|---|
 | 1 | Pull the auction core out of `CloakEscrowDrop` into `CloakSealedAuction`, with `CloakEscrowDrop`'s tests passing unchanged on top of it |
 | 2 | `ERC20Lots` sale + factory, tests (fee-on-transfer, rebasing and pausable tokens refused, lots, partial fills, refunds), and private bids through `CloakGloamBids` on a fork |
-| 3 | `CloakDealLink` (HYPE and USDC), tests |
+| 3 | `CloakDealLink` (HYPE and USDC) and wanted posts (buyer pays first, offers encrypted to the post's key, first accept wins), gasless permit deposits through the relay, the unwind-after-deadline path on every format; tests |
 | 4 | The page: rename, Tokens tab, merged Sell flow, deal pages. Keeper reveals and settles the new sales |
-| 5 | SDK `CloakOtc` and MCP tools |
+| 5 | SDK `CloakOtc` (with the check-before-you-send list) and MCP tools, the desk's `llms.txt`, referral share |
 | 6 | Hidden reserve; partner sign-off for spots |
 | 7 | External audit of the OTC contracts with the rest of Cloak's own contracts; then higher caps |
-| 8 | Phase 2: ERC-1155, vesting, LP and fee rights, private seller accounts, request for quote |
+| 8 | Phase 2: ERC-1155, vesting, LP and fee rights, private seller accounts, market makers on wanted posts |
 | 9 | Phase 3: pre-market with collateral |
 
 **What stays the same:** `CloakDrop`, `CloakEscrowDrop` and `CloakSpotBook` sales already live keep working where they are; the new page reads them alongside the new sales.
