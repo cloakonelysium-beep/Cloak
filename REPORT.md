@@ -1,5 +1,7 @@
 # Cloak v2 on Gloam: test report
 
+> **History, not the current plan.** This is the build log from before mainnet (Nov 8 to 13). For what's live and what's left, see [`docs/ROADMAP.md`](docs/ROADMAP.md).
+
 **Status:** Parts 0 to 2 are built and tested, and Part 3 is partly done. The plan in section 16 (Cloak's launch vault,
 graduation, launch swaps, the fee-paid relay, app follow-ups, allocation gates and receipts) is built and ran live on
 Elysium testnet on Nov 8 (16.8). **Not done yet:** the site pages and the MCP tools on the seam, and receive addresses. Every number here comes from a script in this

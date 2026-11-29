@@ -29,7 +29,7 @@ nothing).
   the money in as soon as it arrives.
 - **No Cloak fee on bridging.** Relay can add an app fee (`appFees`); not set.
 
-## Spicenet (Spice Flow): built on the `spicenet` branch, off until checked live (see Nov 19 below)
+## Spicenet (Spice Flow): built and merged into `main` (Nov 19), off until checked live (see Nov 19 below)
 
 From their docs (spiceflow-docs.spicenet.io, read Nov 10):
 
@@ -90,7 +90,7 @@ remaining item); and what happens to the user's money if a payout fails after fu
 
 ### Update, Nov 19: one action, Spice Flow UI 5.0.2 (Spicenet's final instructions). Built, off
 
-Built on the `spicenet` branch (`apps/web/src/spicenet-flow.tsx`, `spicenet.tsx`, `spicenet-lock.ts`,
+Built on the `spicenet` branch, merged into `main` on Nov 19 (`apps/web/src/spicenet-flow.tsx`, `spicenet.tsx`, `spicenet-lock.ts`,
 `spicenet-state.ts`; `packages/sdk/src/bridge/spicenet.ts`). Off unless `VITE_SPICENET_99901=1`, which is set nowhere.
 Packages pinned exactly: `@spicenet-io/spiceflow-ui@5.0.2`, `@spicenet-io/spiceflow-core@0.10.3`; Privy, wagmi and viem
 unchanged. This replaces 5.0.1's two steps (SpiceDeposit into the Spicenet balance, then a separate SpiceWithdraw).

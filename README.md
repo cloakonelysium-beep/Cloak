@@ -7,11 +7,11 @@
 
 # Cloak v2: private launches and private trading for Elysium, on Gloam
 
-**Site: [oncloak.xyz](https://oncloak.xyz)** (mainnet, keeper at keeper.oncloak.xyz) and [testnet.oncloak.xyz](https://testnet.oncloak.xyz) (testnet). Cloak v1 stays at [cloak.boblabs.tech](https://cloak.boblabs.tech) and lives in its own repository.
+**Site: [oncloak.xyz](https://oncloak.xyz)** (mainnet) and [testnet.oncloak.xyz](https://testnet.oncloak.xyz) (testnet). Cloak v1 stays at [cloak.boblabs.tech](https://cloak.boblabs.tech) and lives in its own repository.
 
 > **Launches nobody can snipe, and trades nobody can trace.** Bids stay sealed until bidding closes, hidden even from the sequencer. Every winner pays **one clearing price**, and the launch opens a Uniswap v4 pool at that price. After launch, anyone can hold, send, buy and sell the token **from a private balance** kept in [Gloam](https://github.com/gloamtrade/gloam)'s shielded vault: proofs are made on your device and a relay sends them, so your wallet never appears.
 
-Plain-English walkthrough: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md). Handover for whoever works on this next: [HANDOVER.md](HANDOVER.md). Things to check after hosting: [CHECK.md](CHECK.md).
+Plain-English walkthrough: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md). What's live and what's left: [docs/ROADMAP.md](docs/ROADMAP.md). Every rule with its number: [docs/RULES.md](docs/RULES.md).
 
 ---
 
@@ -67,7 +67,7 @@ The full record is in `deployments/elysium-mainnet-*.json`, and the SDK carries 
 - **Keys:** one owner wallet and a separate treasury, with a multisig later.
 
 The rest:
-- the plan step by step: [`docs/MAINNET-CHECKLIST.md`](docs/MAINNET-CHECKLIST.md);
+- what's left to do: [`docs/ROADMAP.md`](docs/ROADMAP.md);
 - every decision and why: [`docs/MAINNET-DECISIONS.md`](docs/MAINNET-DECISIONS.md);
 - the token: [`docs/CLOAK.md`](docs/CLOAK.md).
 
@@ -143,14 +143,14 @@ pnpm test                       # forge (contracts, contracts-gloam, contracts-v
 node e2e-gloam/part7-adapter.mjs  # the site's backend end to end on anvil, real proofs
 ```
 
-The full list of end-to-end runs is in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) and [HANDOVER.md](HANDOVER.md).
+The full list of end-to-end runs is in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (weekly, or by hand).
 
 ### Hosting
 
 | Part | Where | Notes |
 |---|---|---|
-| Site | Vercel, root `apps/web` | Env `VITE_CHAIN_ID` (99801 or 99901), `VITE_RPC_URL`, `VITE_RPC_BACKUP` (backup RPCs, failover), `VITE_KEEPER_URL` and `VITE_RELAYER_URL`. Addresses come from the SDK, never from env |
-| Keeper | Render free plan, [`render.yaml`](render.yaml) | `KEEPER_PK` and `RPC_BACKUP` in Render's dashboard. Sleeps when idle and wakes on the site's first request. See [docs/OPTIMIZATION.md](docs/OPTIMIZATION.md) |
+| Site | Vercel, root `apps/web`, one project for both networks | The network comes from the address the site is opened at (oncloak.xyz is mainnet, testnet.oncloak.xyz testnet). Env per network: `VITE_RPC_URL_99901`, `VITE_RPC_BACKUP_99901` (and `_99801`). Never set `VITE_CHAIN_ID` there: it pins both addresses to one network. Addresses and the keeper's URL come from the SDK, never from env |
+| Keeper | Render free plan, one service per network ([`render.yaml`](render.yaml)): `cloak-mainnet-keeper.onrender.com` and `cloak-testnet-keeper.onrender.com` | `KEEPER_PK` and `RPC_BACKUP` in Render's dashboard. Sleeps when idle and wakes on the site's first request. See [docs/OPTIMIZATION.md](docs/OPTIMIZATION.md) and [docs/ROUTINE-CHECKS.md](docs/ROUTINE-CHECKS.md) |
 
 ## Honest limits
 

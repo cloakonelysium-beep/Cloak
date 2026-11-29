@@ -1,5 +1,7 @@
 # Cloak v2 stress test: report (Nov 9)
 
+> **History, not the current plan.** This is the stress test of Nov 9, on testnet. For what's live and what's left, see [`docs/ROADMAP.md`](ROADMAP.md).
+
 Three testers worked overnight, in parallel:
 1. **Contracts:** attacked every Cloak escrow and the launch vault.
 2. **Off-chain:** the relay, keeper, SDK and agent tools, under load and with hostile input.

@@ -1,5 +1,7 @@
 # What a $1,000 private round trip costs
 
+> **Worked out before the fee decisions of Nov 10.** On mainnet Cloak's vaults charge no withdrawal fee (0%), and Cloak takes 0.25% of a private sale out of its vaults instead (`docs/RULES.md`). The "0.25%" rows below are close to today's cost; the "0.5%" rows are not.
+
 Nov 10. Worked out from the contracts' own fee rules, not on a fork: start with $1,000 of a Cloak launch token in the launch vault, sell it privately into HYPE (which lands in Gloam's vault), then buy the token straight back with all of that HYPE. HYPE at $73.
 
 ## Where each fee is taken

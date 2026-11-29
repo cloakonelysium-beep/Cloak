@@ -1,5 +1,7 @@
 # Cloak v2: optimization for free hosting (Vercel + Render)
 
+> **History, not the current plan.** This is the free-hosting pass of Nov 9. For what's live and what's left, see [`docs/ROADMAP.md`](ROADMAP.md).
+
 Nov 9. Builds on Cloak v1's `OPTIMIZATION.md` (Nov 7). The v1 items already in this code are K1 (launch lists re-read only on a count change, a slower loop when idle), R1 (fee collection every two days), ETags with 304s on `/snapshot` and `/leaves`, hidden tabs not polling, and the keeper build filter. This pass adds the items below. Each one has a test.
 
 **Free plan limits, as we understand them:**

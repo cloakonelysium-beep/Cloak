@@ -1,5 +1,7 @@
 # Questions for the Gloam founder
 
+> **History, not the current plan.** This is questions and answers from Nov 8 to 10. For what's live and what's left, see [`docs/ROADMAP.md`](docs/ROADMAP.md).
+
 Questions 1 to 9 and the upgrade list were answered by Gloam's founder (Duke) on Nov 8: see "Answers from Gloam's founder" below, which overrides the LLM-read answers further down wherever they differ. Background for each is in REPORT.md.
 
 ## Founder's partnership answers (Nov 8, evening), vetted

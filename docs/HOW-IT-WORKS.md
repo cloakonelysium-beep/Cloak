@@ -30,7 +30,7 @@ On a normal exchange, every trade is stamped with your wallet address forever. A
 6. **Send privately.** You can pay anyone with a `cloak:` address straight from your private balance. Nobody can see who paid whom, or how much.
 7. **Batch mode: hide how much you trade.** A normal private trade still shows its size on the public pool. In batch mode:
    - Your amount is chopped into **standard sizes** that everybody uses (like coins: 0.2 + 0.1 + 0.05 + 0.02).
-   - Those orders wait in a **round** of about 30 seconds alongside everyone else's.
+   - Those orders wait in a **round** of about 60 seconds alongside everyone else's.
    - When the round ends, buyers and sellers are **matched against each other first**, at the pool's fair middle price with no fee. Only the leftover difference trades on the pool, as one combined trade.
    - Everyone on the same side of the round gets **the same price**, and the tokens come back into each person's private balance.
    - From outside you only see "this round had 7 small orders and the net was +0.4 HYPE." Nobody can tell which orders were yours or how much you moved in total.

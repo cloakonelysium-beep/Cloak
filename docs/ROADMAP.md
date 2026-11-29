@@ -1,0 +1,102 @@
+# Cloak: the live roadmap and to-do list
+
+**This is the one list to keep up to date.** Last reviewed Nov 29, 2026, on `continuous-innovation`. It replaces the
+to-do lists in `docs/MAINNET-V2.md`, `docs/MAINNET-CHECKLIST.md`, `CHECK.md`, `HANDOVER.md` and
+`docs/ENGINEERING-REVIEW.md`, which are kept as history from before mainnet (Nov 8 to 13).
+
+Who does it: **Bob**, **Claude**, **Gloam**, **Kinetiq** (Elysium), or a partner. **Confirm** means it may already be
+done but nothing in the repository says so.
+
+The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap slide). Keep them in step with this file.
+
+## Done since the old lists were written
+
+- Mainnet: private from Nov 13, public from Nov 16. Every contract deployed, and all 24 source-verified on the
+  Elysium explorer (Nov 13). The SDK's mainnet entry (`deploymentFor(99901)`) is in.
+- NFT drops (drop factory, escrow drops, WL spot book) on mainnet.
+- Both keepers on Render (`cloak-mainnet-keeper`, `cloak-testnet-keeper`), one Vercel project serving both networks
+  by hostname.
+- Relay bridging from 20 chains, and the Deposit page (receive address, bridge, pay by card).
+- Spicenet card payments built (Spice Flow UI 5.0.2), off by default (`VITE_SPICENET_99901`).
+- Review fixes R-01 (top-up lock), R-02 (creator refusing HYPE), R-03 (relay locks); W-08 (reveal window capped at
+  7 days); O-16 (part 13's reveal window).
+- CI runs `contracts/`, `contracts-gloam/` and `contracts-v4/` weekly and by hand.
+- Testnet runs Cloak's own test vault (Gloam agreed Nov 13), so waiting for Gloam's testnet vault is no longer needed.
+
+## Confirm (probably done, not recorded)
+
+- [ ] **Bob:** the deployer key `0xBCB8…259d` emptied into the treasury and retired.
+- [ ] **Claude:** read every role on chain: the guards' controller, the config's owner and the trade fee's owner are the
+  owner wallet; the treasury is set everywhere; the deployer holds nothing.
+- [ ] **Bob:** `@cloakely/sdk` and `@cloakely/mcp` published again with the v2 READMEs and the mainnet entry.
+- [ ] **Bob with Gloam:** the launch announcement, and Gloam listing Cloak as a live partner on Elysium.
+- [ ] **Claude:** Gloam sent the mainnet addresses (router, batcher, bids), so they can count Cloak's flow for the 50/50
+  share of their 0.5%.
+- [ ] **Bob:** the reviewers credited on X (Haider Ali, Ghost), as promised.
+- [ ] **Bob:** the Vercel firewall on the `cloak` project (`docs/VERCEL-FIREWALL.md`).
+- [ ] **Bob:** Alchemy's site key limited to oncloak.xyz and testnet.oncloak.xyz, and the keepers on their own key.
+- [ ] **Bob:** the two Cloak v1 patches applied (`docs/patches/v1-min-reveal-window.patch`,
+  `docs/patches/v1-batcher-band-and-deadline.patch`).
+- [ ] **Bob:** the incident plan, both seed phrases restored from the written copies, and the monthly routine
+  (`docs/MAINNET-CHECKLIST.md` section 8).
+
+## Now: security
+
+- [ ] **The outside audit of Cloak's own contracts.** Gloam is asking their reviewer for a quote. Higher caps, Ramses,
+  a $CLOAK listing in Gloam's vault and partner launchpads all wait on it.
+  - **Settle the scope first.** `docs/AUDIT-SCOPE.md` (frozen at `e55dde9`, Nov 12) covers the launch side only, about
+    2,680 lines, and leaves everything on Gloam's vault to Gloam's process. `SECURITY.md` lists both, about 4,450 lines.
+- [ ] **A 2-of-3 Safe for the owner wallet** (Safe 1.3.0, live on Elysium). Today one software wallet owns the rules,
+  both vault guards, the trade fee and the pauser.
+- [ ] **Claude:** split-withdrawal sizes and times from `crypto.getRandomValues`, not `Math.random` (R-06,
+  `packages/sdk/src/private/common.ts`, `packages/sdk/src/core/gloamPrivate.ts`).
+- [ ] **Kinetiq:** how Elysium orders transactions (E-3). The docs say both "by priority fee" and "first come, first
+  served". Then make the docs and the site say one thing.
+- [ ] **Kinetiq:** whether Elysium has EIP-2537, so a reveal could prove a sealed bid opens to its commitment (closes W-03).
+- [ ] **Bob:** the stress-test decisions: W-01 (one wallet can fill a launch's cap), W-03 (the no-reveal penalty floor,
+  10% today, 25% on drops), CL-02 (a notional floor per price tick).
+- [ ] **For the next contract versions** (each needs a redeploy, so batch them, and put them in the audit):
+  - E-1: the drop tie draw seeded from a drand round, not `blockhash`;
+  - E-2: `CloakConfig._register()` compares Elysium's block number (`ArbSys.arbBlockNumber()`), or drops the check;
+  - R-04: checked `uint128` casts in the batcher's settlement;
+  - R-05: the batcher checks an escrow's code before opening it;
+  - W-01's fix, if chosen.
+
+## Now: operations
+
+- [ ] **Run the routine checks** (`docs/ROUTINE-CHECKS.md`). Last run Nov 20.
+- [ ] **Mainnet keeper gas:** 0.057 HYPE on Nov 20, top up below 0.03.
+- [ ] **Testnet `/api/tokenlist`** answers 503 from Vercel since Nov 17.
+- [ ] **The keeper** keeps its state in memory on a free host that sleeps: budgets, locks, sends in flight and queued
+  withdrawal pieces are lost on a restart. A host that doesn't sleep and state on disk (G2), then a CDN in front (G1).
+- [ ] **Alchemy's free plan** reads logs only 10 blocks at a time, so log reads rely on the main RPC.
+- [ ] **Recheck the open site items from the stress test** (`CHECK.md` section 4): W-10 to W-19.
+
+## Next: product
+
+- [ ] **Pay by card (Spicenet):** one live deposit on mainnet and one interrupted deposit resumed, then switch it on
+  (`docs/BRIDGES.md`).
+- [ ] **Deposits after a browser is cleared** (`docs/BROWSER-RECOVERY-FOR-DEPOSITS.md`): choose option A, B or C.
+- [ ] **v1 to v2 migration** for v1 users (the `Migration` branch, `docs/MIGRATION-V1.md`).
+- [ ] **$CLOAK** (the `Cloak` branch): the five open questions in `docs/CLOAK.md`, then `CloakBuyback`.
+- [ ] **Listings:** DexScreener and GeckoTerminal chain requests, the DefiLlama pull request, and the token list to the
+  explorer (`docs/PARTNERS.md`).
+- [ ] **Cloak OTC** (`docs/OTC-SPEC.md`).
+- [ ] **Launches into Ramses v3 pools**, after the audit (`docs/MAINNET-V2.md`, product work).
+- [ ] **More swap pairs** without an aggregator: `CloakLaunchSwapV4` on Gloam's vault, after Gloam says yes.
+- [ ] **The Telegram helper bot** (`docs/TELEGRAM-BOT-SPEC.md`): the open decisions in its section 15.
+- [ ] **Solana deposits** through Relay (needs a Relay API key and a small server route).
+
+## Later
+
+- Confidential tokens on Elysium (a design doc first), Cloak on Solana (`docs/solana/CLOAK-ON-SOLANA.md`), xStocks,
+  partner launchpads, creator dashboard, private holder proofs, notifications, run-your-own keeper and relayer,
+  compliance tools, a stricter security policy on the claim page, a team workspace on Slack.
+- **Claude:** a smaller bundle (lighter Poseidon), and escrows that post their payout's memo in the same transaction
+  (waiting on Gloam's memo board).
+
+## Waiting on Gloam
+
+- The fee share: the number, from when, and any lower rate on exits into reviewed partner escrows.
+- A Cloak partner account with `relayApproved`, their review of Cloak's escrows, then Cloak's escrows on their relay.
+- The SDK release with the change-note seed, then bump `@gloamtrade/sdk` and rerun the end-to-end parts.

@@ -1,5 +1,7 @@
 # Cloak v2 on Gloam: handover
 
+> **History, not the current plan.** This is a handover from Nov 8, when v2 lived in NECOKIZZ/Cloak-v2 and ran on testnet only. The repo, the hosting and the rules for sessions have moved on since. For what's live and what's left, see [`docs/ROADMAP.md`](docs/ROADMAP.md).
+
 For whoever (person or LLM) picks this up next. Read this first, then `REPORT.md` (section 16 onwards is the build log, section 17 the direction) and `GLOAM_QUESTIONS.md`. Everything below was true on Nov 8 at commit time.
 
 ## 1. Rules (from the owner, Bob / NECOKIZZ). Follow them exactly

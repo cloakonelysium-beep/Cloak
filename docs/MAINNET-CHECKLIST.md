@@ -1,5 +1,7 @@
 # Mainnet checklist: private mainnet, then public
 
+> **History, not the current plan.** This is the checklist of Nov 10 to 13, before the mainnet deploy. Many boxes here were done without being ticked. For what's live and what's left, see [`docs/ROADMAP.md`](ROADMAP.md).
+
 Nov 10. Everything to do from now until the public launch, in order. **Private mainnet** means it's real and live on Elysium mainnet, but only the team knows the URL and uses it, with small amounts. Public goes live only when every box above "Public launch" is ticked.
 
 Who does it: **Bob**, **Claude**, or **Gloam**.

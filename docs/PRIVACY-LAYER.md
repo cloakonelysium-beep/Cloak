@@ -1,5 +1,7 @@
 # Cloak as a privacy layer for tokens (design, for review)
 
+> **History, not the current plan.** This is a design draft from Nov 1, from Cloak v1's era. Some of it shipped differently in v2 (Gloam's vault, three vaults, Uniswap v4). For what's live and what's left, see [`docs/ROADMAP.md`](ROADMAP.md).
+
 Status: **draft for review, nothing built.** Written Nov 1, 2026. Decided: one vault per token (section 0). Open questions for the Elysium team are at the end.
 
 ## The vision in one paragraph

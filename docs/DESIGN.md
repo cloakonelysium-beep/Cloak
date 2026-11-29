@@ -1,5 +1,7 @@
 # Cloak — sealed-bid fair launches for Elysium
 
+> **History, not the current plan.** This is Cloak's original design (v1, early November): its own pair, shielded pool and `CloakPrivate`. v2 keeps the sealed-bid launch and runs everything private on Gloam's vault; see `README.md` and `docs/HOW-IT-WORKS.md`. For what's live and what's left, see [`docs/ROADMAP.md`](ROADMAP.md).
+
 > **Nobody can see your bid until it can no longer be front-run: not bots, not other bidders, not the sequencer.**
 > Everyone pays one clearing price. Liquidity is seeded at that price and locked by the contract.
 

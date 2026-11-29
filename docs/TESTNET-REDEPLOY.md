@@ -1,5 +1,7 @@
 # Testnet redeploy (Nov 12, 2026)
 
+> **History, not the current plan.** This is the testnet redeploys of Nov 12 and 13. For what's live and what's left, see [`docs/ROADMAP.md`](ROADMAP.md).
+
 The Elysium testnet redeploy with the new testnet wallets (`docs/WALLETS.md`). Rehearsed end to end on a fork of
 testnet on Nov 12 with these exact configs (Foundry 1.5.1): factory 0.014 HYPE, launch vault and escrows 0.030 HYPE;
 the main wallet's three acceptances worked, and none of the 27 contracts kept the deploy wallet as owner, controller,

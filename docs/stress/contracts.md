@@ -1,5 +1,7 @@
 # Cloak v2 contracts: stress test (Nov 8)
 
+> **History, not the current plan.** This is part of the stress test of Nov 8 to 9, on testnet. For what's live and what's left, see [`docs/ROADMAP.md`](../ROADMAP.md).
+
 Scope: Cloak's own contracts around Gloam's vault (`contracts-gloam/src`, plus `CloakV4Hook` / `CloakV4Market` where the v4 venues use them). Gloam's vault (`vendor/gloam`) was not attacked or changed. Everything ran locally in forge. Nothing was sent to any chain.
 
 New tests: 31 in `contracts-gloam/test/stress/` and 2 in `contracts-v4/test/stress/` (the v4 file inherits the v4 batcher suite, so its run shows 26). No existing file was changed. All existing tests still pass (contracts-gloam: 153 = 122 old + 31 new).

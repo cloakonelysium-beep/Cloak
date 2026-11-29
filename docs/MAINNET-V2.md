@@ -1,5 +1,7 @@
 # Cloak v2 on Gloam: mainnet roadmap and to-do list
 
+> **History, not the current plan.** This is the roadmap of Nov 8 to 13. Many boxes here were done without being ticked. For what's live and what's left, see [`docs/ROADMAP.md`](ROADMAP.md).
+
 Status on Nov 8 (night). Tick items as they land. Each says who it waits on: **Bob**, **Gloam**, **Kinetiq** (Elysium), or **Claude** (can be built now).
 
 ## Where v2 stands

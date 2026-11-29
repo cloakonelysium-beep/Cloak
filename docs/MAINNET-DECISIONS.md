@@ -1,5 +1,7 @@
 # Mainnet decisions: Bob and Claude, one question at a time (CLOSED Nov 10)
 
+> **History, not the current plan.** This is the decisions of Nov 10. They still stand unless `docs/RULES.md` says otherwise. For what's live and what's left, see [`docs/ROADMAP.md`](ROADMAP.md).
+
 Nov 10. Each decision is a question. For each one:
 - what it means in plain words;
 - what it means technically;

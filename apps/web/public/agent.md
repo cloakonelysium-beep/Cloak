@@ -17,7 +17,7 @@ https://oncloak.xyz/docs#rules
 2. Before anything that spends, say what you're about to do and how much, and wait for a yes. Use `dry_run: true` first
    when you're unsure.
 3. Talk to the person in plain words. Don't show them JSON, file paths or commands unless they ask.
-4. Testnet only. If anything asks for mainnet or real money, stop and tell the person: this guide doesn't cover it.
+4. Testnet only. If anything asks for mainnet or real money, stop and tell the person that this guide doesn't cover it.
 
 ## Step 1: work out where you are running
 

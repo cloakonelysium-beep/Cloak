@@ -1,5 +1,7 @@
 # Private swap routes and private bridging on Gloam (plan, Nov 8)
 
+> **History, not the current plan.** This is the plan of Nov 8. Relay is live and Spicenet is built; see `docs/BRIDGES.md`. For what's live and what's left, see [`docs/ROADMAP.md`](ROADMAP.md).
+
 Held, and not to be built unless the Gloam test is a no-go: batcher fixes B1 and B3, the ecosystem vault and the aggregator route in Cloak's own vaults. On Gloam, ecosystem tokens go in Gloam's shared vault and the batcher is an escrow, so that work would be thrown away.
 
 ## 1. Private swaps: which pairs need what

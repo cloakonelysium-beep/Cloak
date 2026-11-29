@@ -1,5 +1,7 @@
 # Engineering review (Nov 10)
 
+> **History, not the current plan.** This is the review of Nov 10. R-01 to R-03 are fixed, CI now runs `contracts/`, and mainnet is deployed. What's left is in `docs/ROADMAP.md`. For what's live and what's left, see [`docs/ROADMAP.md`](ROADMAP.md).
+
 A full read of Cloak's own code: `contracts-gloam/src`, `contracts-v4/src`, the keeper, and a pass over the SDK and the site. Nothing in the code was changed. Every finding has a suggested fix, and the three with code are in `docs/patches/review-nov10-proposed-fixes.patch` (not applied).
 
 **Tests as they stand:** `contracts` 119 of 119, `contracts-gloam` 171 of 171, `contracts-v4` 205 of 205. The SDK, MCP, site build and end-to-end runs were not run in this review.

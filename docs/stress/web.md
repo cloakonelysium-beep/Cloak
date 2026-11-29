@@ -1,5 +1,7 @@
 # Cloak v2 site and launches: stress test (web)
 
+> **History, not the current plan.** This is part of the stress test of Nov 8 to 9, on testnet. For what's live and what's left, see [`docs/ROADMAP.md`](../ROADMAP.md).
+
 Runs: Nov 8, 23:30 to Nov 9, 00:25 UTC (pages, flows, launch runs), plus a short auction-rules run on Nov 9 (see the end). All on a local anvil fork of Elysium testnet with a local Gloam relay and a local keeper stand-in. Nothing was sent to a live chain. The site ran from `apps/web` with Vite (`VITE_CORE=gloam`) in headless Chromium, with an injected EIP-6963 test wallet backed by anvil dev keys.
 
 Caveats, read these first:

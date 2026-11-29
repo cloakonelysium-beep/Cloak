@@ -1,5 +1,7 @@
 # Off-chain stress test: relay, keeper, SDK, MCP (Cloak v2 on Gloam)
 
+> **History, not the current plan.** This is part of the stress test of Nov 8 to 9, on testnet. For what's live and what's left, see [`docs/ROADMAP.md`](../ROADMAP.md).
+
 Nov 8, on local anvil chains (chain id 99801) and one fork of Elysium testnet. No transaction went to a live chain. Every number below comes from a script in `e2e-gloam/stress/`. No existing file was changed.
 
 Machine: 4 cores, Node 22. Proofs are Gloam's final ceremony keys (snarkjs in Node). Anvil runs with automine unless noted, so "rest" times below are the relay's checks, simulation and RPC round trips, not block time. On Elysium add about one block per relayed transaction.

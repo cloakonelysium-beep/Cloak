@@ -40,7 +40,7 @@ Receives the money. Never needs to sign anything for the protocol to work.
 
 ### Keeper `0x4039…5442`
 The hot key. Sends transactions for the service, holds no role in any contract.
-- Lives only in Render's dashboard as `KEEPER_PK` on the mainnet keeper service (`keeper.oncloak.xyz`).
+- Lives only in Render's dashboard as `KEEPER_PK` on the mainnet keeper service (`cloak-mainnet-keeper`, at cloak-mainnet-keeper.onrender.com).
 - Reveals sealed bids, settles launches and batch rounds, relays users' private actions (it pays their gas).
 - If it leaks, only its gas balance is at risk: it can't move users' funds or change any rule.
 - Funding: 3 HYPE to start, topped up from the treasury (about 0.001 HYPE per relayed transaction).

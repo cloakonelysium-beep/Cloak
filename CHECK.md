@@ -1,5 +1,7 @@
 # Checks to run by hand once v2 is hosted
 
+> **History, not the current plan.** This is hand checks written before hosting (Nov 9). The open items are tracked in `docs/ROADMAP.md`. For what's live and what's left, see [`docs/ROADMAP.md`](docs/ROADMAP.md).
+
 For Bob, on oncloak.xyz with the v2 keeper on Render. Tick each one off. Where something is wrong, note what you saw and when. Details are in `docs/STRESS-REPORT.md`, `docs/stress/web.md` and `docs/OPTIMIZATION.md`.
 
 ## 1. Hosting setup
