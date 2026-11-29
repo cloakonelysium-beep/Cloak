@@ -306,7 +306,7 @@ await priv.batch(token, "buy", parseEther("0.37"));`}</pre>
               <table>
                 <tbody>
                   <tr><td>Deposits and private sends</td><td>Free</td></tr>
-                  <tr><td>Withdrawals, private buys, batch orders and bids from {MAIN_VAULT_SHORT}</td><td>{IS_MAINNET ? "0.5% of what leaves the vault (Gloam's vault fee, part of which Gloam shares with Cloak)" : "0.5% of what leaves the vault (the test vault's fee, the same as Gloam's on mainnet)"}</td></tr>
+                  <tr><td>Withdrawals, private buys, batch orders and bids from {MAIN_VAULT_SHORT}</td><td>{IS_MAINNET ? "0.5% of what leaves the vault (Gloam's vault fee, half of which Gloam shares with Cloak every month)" : "0.5% of what leaves the vault (the test vault's fee, the same as Gloam's on mainnet)"}</td></tr>
                   {G?.router && <tr><td>Private sales out of Cloak's vaults</td><td>0.25% of what the sale brings, in HYPE or USDC, to Cloak (Cloak's own vaults charge nothing on the way out)</td></tr>}
                   <tr><td>Launch fee</td><td>1.5% of a successful raise, taken at settlement. Nothing if the launch doesn't fill (hard cap 3%)</td></tr>
                   <tr><td>Relayer</td><td>Free for you. Cloak pays the gas</td></tr>

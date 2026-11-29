@@ -99,7 +99,7 @@ All three run Gloam's vault code and keys. The last two are Cloak's own, and Clo
 | Action | Fee |
 |---|---|
 | Deposits and private sends | free |
-| Withdrawals, private buys, batch orders and bids from Gloam's vault | 0.5%, Gloam's vault fee (Gloam shares part of it with Cloak) |
+| Withdrawals, private buys, batch orders and bids from Gloam's vault | 0.5%, Gloam's vault fee (Gloam shares half of it with Cloak, monthly) |
 | Private sales out of Cloak's vaults | 0.25% of what the sale brings, in HYPE or USDC |
 | Successful launch | 1.5% of the raise |
 | Launch pool trading | 0.3% (10% at listing, falling over 5 minutes): 80% to the creator, 20% to Cloak |
