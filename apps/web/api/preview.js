@@ -6,10 +6,10 @@
 //   /api/preview?kind=claim   a claim link (/claim#…) or a payment request (/pay#…). Link fetchers never see what's
 //   /api/preview?kind=pay     after the #, so these cards are the same for every link: no amount, no names.
 //   /api/preview?drop=0x…     an NFT drop (/app/drop/0x…): its name, status and price, with a share card from /api/card
-import { createPublicClient, formatEther, http } from "viem";
+import { createPublicClient, formatEther } from "viem";
 import { Cloak, cloakFactoryAbi } from "@cloakely/sdk";
 import { dropSummary, loadDrop } from "./_drop.js";
-import { netOf } from "./_chain.js";
+import { netOf, transportOf } from "./_chain.js";
 
 export const config = { maxDuration: 15 };
 
@@ -34,7 +34,7 @@ const left = (s) => {
 async function load(a, n) {
   const d = n.d;
   if (!d) return { s: null, uri: undefined };
-  const pub = createPublicClient({ chain: n.chain, transport: http(undefined, { timeout: 8000 }) });
+  const pub = createPublicClient({ chain: n.chain, transport: transportOf(n) });
   const [s, logs] = await Promise.all([
     new Cloak(pub, undefined, d.factory).getAuction(a).catch(() => null),
     pub.getContractEvents({ address: d.factory, abi: cloakFactoryAbi, eventName: "LaunchCreated", args: { auction: a }, fromBlock: d.factoryBlock, strict: true }).catch(() => []),

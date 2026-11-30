@@ -1,6 +1,6 @@
 #!/bin/sh
 # Vercel's "Ignored Build Step" (apps/web/vercel.json): exit 0 skips the build, exit 1 builds.
-# The claude/ branch only mirrors main, and spicenet works with Privy only on oncloak.xyz: neither builds a preview.
+# Work branches don't build previews, and spicenet works with Privy only on oncloak.xyz.
 case "$VERCEL_GIT_COMMIT_REF" in claude/*|spicenet) exit 0 ;; esac
 cd ../..
 PREV="${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}"
