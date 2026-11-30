@@ -196,26 +196,34 @@ Not financial advice.
 
 ## References
 
-On the secret ballot
-
-* Cicero, De Lege Agraria II.4, 63 BC
-* Lex Gabinia tabellaria, 139 BC, the first of Rome's ballot laws
-* Electoral Act 1856, Colony of Victoria, the first secret ballot ("the Australian ballot")
-* Ballot Act 1872, Parliament of the United Kingdom
-
-On governance and privacy
-
-* [Polkadot Wiki, Polkadot OpenGov and conviction voting](https://wiki.polkadot.network/learn/learn-polkadot-opengov/)
-* [Vitalik Buterin, Moving beyond coin voting governance, August 2021](https://vitalik.eth.limo/general/2021/08/16/voting3.html)
-* [Vitalik Buterin, On Collusion, April 2019](https://vitalik.eth.limo/general/2019/04/03/collusion.html)
-* [Eric Hughes, A Cypherpunk's Manifesto, March 1993](https://www.activism.net/cypherpunk/manifesto.html)
-
-On Cloak and Elysium
-
-* [What is Elysium](https://elysium.kinetiq.xyz/docs/what-is-elysium)
-* [Elysium explorer](https://elysium.kinetiq.xyz/explorer)
-* [Montra docs](https://montramarkets.xyz/docs)
-* [Gloam](https://gloam.trade/token)
-* [Cloak docs](https://oncloak.xyz/docs)
-
-cc @montra [Gloam handle] [Kinetiq / Elysium handle]
+* Cicero, "De Lege Agraria," Book II, section 4, 63 BC. 
+* Lex Gabinia Tabellaria, Roman Republic, 139 BC. 
+* Parliament of Victoria, "Electoral Act 1856," March 1856. 
+* Parliament of the United Kingdom, "Ballot Act 1872," July 1872. 
+* Eric Hughes, "A Cypherpunk's Manifesto," March 1993,
+https://www.activism.net/cypherpunk/manifesto.html
+. 
+* Vitalik Buterin, "On Collusion," April 2019,
+https://vitalik.eth.limo/general/2019/04/03/collusion.html
+. 
+* Vitalik Buterin, "Moving beyond coin voting governance," August 2021,
+https://vitalik.eth.limo/general/2021/08/16/voting3.html
+. 
+* Polkadot Wiki, "Polkadot OpenGov," accessed November 2026,
+https://wiki.polkadot.network/learn/learn-polkadot-opengov/
+. 
+* Kinetiq, "What is Elysium," accessed November 2026,
+https://elysium.kinetiq.xyz/docs/what-is-elysium
+. 
+* Elysium Explorer, accessed November 2026,
+https://elysium.kinetiq.xyz/explorer
+. 
+* Montra Documentation, accessed November 2026,
+https://montramarkets.xyz/docs
+. 
+* Gloam, "Token," accessed November 2026,
+https://gloam.trade/token
+. 
+* Cloak Documentation, accessed November 2026,
+https://oncloak.xyz/docs
+. 
