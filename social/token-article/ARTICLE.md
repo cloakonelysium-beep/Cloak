@@ -1,10 +1,10 @@
 # Vindex Tacitae Libertatis
 
-> "Tabella, vindex tacitae libertatis."
+> "Tabellam, vindicem tacitae libertatis."
 >
 > The ballot, guardian of silent freedom.
 >
-> Cicero, De Lege Agraria, 63 BC
+> Cicero, De Lege Agraria II.4, 63 BC
 
 Cicero wasn't talking about a feeling. He was talking about a small wax tablet.
 
@@ -80,7 +80,7 @@ So someone who buys the day before a vote, swings it and sells the day after get
 
 Anyone can make a proposal by posting a deposit of 10,000 $CLOAK. It moves to a vote once someone places a decision deposit of 500,000 $CLOAK, which comes back whatever the result. Without one, the proposal expires after 3 days.
 
-Voting runs for 7 days, and the result has to hold through the final 24 hours, so nobody can flip it with a last-minute buy. To pass, a proposal needs more than half of the conviction-weighted vote and at least 1% of circulating $CLOAK taking part. Anything that loosens a rule then waits another 3 days in public before it takes effect.
+Voting runs for 7 days, and the result has to hold through the final 24 hours, so nobody can push it through with a last-minute buy. To pass, a proposal needs more than half of the conviction-weighted vote and at least 1% of circulating $CLOAK taking part. Anything that loosens a rule then waits another 3 days in public before it takes effect.
 
 Up to 3 proposals are voted on at a time, and the rest wait in line. Spam can be cancelled or killed by Cloak, always with a public reason.
 
@@ -100,7 +100,9 @@ And every token locked to vote is a token that isn't for sale until the lock end
 
 ### Where it stands
 
-The governor is written and tested, with 28 unit and fuzz tests and 4 invariants run over 25,600 random calls each. The app, the governance page and the security passes come next. Private governance goes live soon, once Gloam lists $CLOAK.
+The governor is written and tested, with 28 unit and fuzz tests and 4 invariants run over 25,600 random calls each.
+
+You'll be able to try private governance on Cloak's testnet first. It comes to mainnet once Gloam lists $CLOAK.
 
 ## Utility two. Premium sealed bids
 
@@ -114,9 +116,9 @@ Say a launch clears at 1 HYPE. Everyone else pays 1 HYPE. A holder pays about 0.
 
 It works for both token launches and NFT drops on Cloak. Creators get a committed crowd that's ready to buy. Holders get better prices on what launches through Cloak.
 
-The 15% boost and the 1,000,000 threshold can change as Cloak grows, but every change waits in public for 3 days first, and holders will be able to vote on it. The contracts cap the boost at 30%.
+The 15% boost and the 1,000,000 threshold can change as Cloak grows, but every change waits in public for 3 days first, and holders will be able to vote on it. The boost is capped at 30%.
 
-Premium sealed bids are coming soon.
+Premium sealed bids arrive on testnet first, then on mainnet once Gloam lists $CLOAK.
 
 ## Private from the first trade
 
@@ -130,7 +132,9 @@ Private swaps of $CLOAK inside the Cloak app itself are next. The router that tr
 
 The next big step is listing $CLOAK in Gloam's main vault, where it becomes a fully shielded asset you can swap, send and pay with privately, just like HYPE and USDC.
 
-Every new asset in Gloam's vault goes through a public 3-day timelock before it's live. We'll put $CLOAK forward as soon as it has a market. Private governance and everything that runs on shielded $CLOAK switch on soon after the listing clears.
+Every new asset in Gloam's vault goes through a public 3-day timelock before it's live, and the listing is Gloam's decision to make. We'll put $CLOAK forward as soon as it has a market.
+
+That listing is what unlocks private governance, premium sealed bids and everything else that runs on shielded $CLOAK on mainnet. Until then, you can use all of it on testnet.
 
 ## Tokenomics
 
@@ -148,7 +152,7 @@ Bots rushing the opening pay up to 99% in the first minutes, falling to normal o
 
 ## Keeping $CLOAK healthy
 
-Everything Cloak earns goes to the buyback.
+Everything Cloak earns is split the same way.
 
 * 1.5% of every successful launch raise, and nothing if a launch fails
 * 20% of the trading fees in every Cloak launch pool, with the other 80% going to the creator
@@ -164,7 +168,7 @@ The remaining $15 of $CLOAK goes to the ecosystem reserve. It pays for the thing
 
 [Image: burn engine graphic]
 
-Burns go through a contract with no owner. Nothing can leave it except by being burned, and anyone can press burn on the token page and watch it happen. Every burn shows who pressed it and how much went.
+Burns will go through a contract with no owner. Nothing will be able to leave it except by being burned, and anyone will be able to press burn on the token page and watch it happen. Every burn will show who pressed it and how much went. You can try it on testnet first.
 
 Until the buyback contract is live, we buy and burn by hand and publish every round. Once it's live, it buys in small pieces near the average price at a random time each day, so nobody can trade ahead of it.
 
@@ -182,7 +186,17 @@ If Cloak earns, the team earns. If it doesn't, we don't. Our pay reflects the wo
 
 **Pay your launch fee in $CLOAK.** Creators launching on Cloak will be able to pay their fee in $CLOAK, bought on the market and burned.
 
-**Private holder lists.** Prove you hold enough $CLOAK for holder perks with a zero-knowledge proof instead of a public snapshot.
+**Private holder lists for NFT drops.** Holders prove privately that they qualify, the same way premium bids will.
+
+## Try it first on testnet
+
+Everything in this article that isn't on mainnet yet runs on Cloak's testnet first. Private governance, premium sealed bids, the burn button and the token page.
+
+Want to see where Cloak is heading? Try it at testnet.oncloak.xyz. Test tokens are free, and every contract is public.
+
+[Testnet contract addresses]
+
+Mainnet follows once Gloam lists $CLOAK.
 
 ## Token day
 
@@ -190,7 +204,7 @@ $CLOAK launches on Montra on [DATE] at [TIME UTC].
 
 The contract address goes out in our Telegram first at launch time, then here on X. Any address you see before then is fake.
 
-Private governance and premium sealed bids follow soon after.
+Private governance and premium sealed bids are on testnet first, and come to mainnet once Gloam lists $CLOAK.
 
 ---
 
