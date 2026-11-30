@@ -40,7 +40,7 @@ Cloak is a privacy protocol on Elysium.
 
 We've spent the past months building ways to hold, send, swap, bridge and bid on Elysium without ever showing your wallet. Sealed-bid launches nobody can snipe. Private balances inside Gloam's shielded vault. Private payment links. Private buys and holdings of Montra tokens.
 
-None of it is a promise. It's already on Elysium mainnet, source-verified, and anyone can read it.
+None of it is a promise. It's already live on Elysium, source-verified, and anyone can read it.
 
 * [Cloak launch factory](https://elysium.kinetiq.xyz/explorer/address/0x01BbBA502E4a9bef60F261Cf04d8D04e48F2fB12) `0x01BbBA502E4a9bef60F261Cf04d8D04e48F2fB12`
 * [Sealed-bid NFT drop factory](https://elysium.kinetiq.xyz/explorer/address/0x6b10a7c9873a99d69a68456bfc34b204b85c0ca3) `0x6b10a7c9873a99d69a68456bfc34b204b85c0ca3`
