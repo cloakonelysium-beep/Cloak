@@ -198,13 +198,15 @@ Want to see where Cloak is heading? Try it at testnet.oncloak.xyz. Test tokens a
 
 Mainnet follows once Gloam lists $CLOAK.
 
-## Token day
+## The timeline
 
-$CLOAK launches on Montra on [DATE] at [TIME UTC].
+**Testnet goes live.** [DATE]. Private governance, premium sealed bids, the burn button and the token page, all open to try at testnet.oncloak.xyz.
 
-The contract address goes out in our Telegram first at launch time, then here on X. Any address you see before then is fake.
+**$CLOAK launches on Montra.** [DATE] at [TIME UTC]. The contract address goes out in our Telegram first at launch time, then here on X. Any address you see before then is fake.
 
-Private governance and premium sealed bids are on testnet first, and come to mainnet once Gloam lists $CLOAK.
+**$CLOAK goes through Gloam's listing.** A public 3-day timelock once Gloam takes it on. Date to follow.
+
+**Mainnet features go live.** Private governance, premium sealed bids and burns on mainnet, as soon as the listing clears. Date to follow.
 
 ---
 
