@@ -36,23 +36,15 @@ The same is true of everything else onchain. On Elysium, every buy, every bid an
 
 ## Who we are
 
-Cloak is a privacy protocol on Elysium.
+Cloak is a privacy protocol on Elysium. We build ways to hold, send, swap, bridge and bid on Elysium without ever showing your wallet. Sealed-bid launches nobody can snipe, private balances, private payment links, and private buys of Montra tokens.
 
-We've spent the past months building ways to hold, send, swap, bridge and bid on Elysium without ever showing your wallet. Sealed-bid launches nobody can snipe. Private balances inside Gloam's shielded vault. Private payment links. Private buys and holdings of Montra tokens.
-
-None of it is a promise. It's already live on Elysium, source-verified, and anyone can read it.
-
-* [Cloak launch factory](https://elysium.kinetiq.xyz/explorer/address/0x01BbBA502E4a9bef60F261Cf04d8D04e48F2fB12) `0x01BbBA502E4a9bef60F261Cf04d8D04e48F2fB12`
-* [Sealed-bid NFT drop factory](https://elysium.kinetiq.xyz/explorer/address/0x6b10a7c9873a99d69a68456bfc34b204b85c0ca3) `0x6b10a7c9873a99d69a68456bfc34b204b85c0ca3`
-* [Private launch vault](https://elysium.kinetiq.xyz/explorer/address/0x849097aa6081aa9977ceaf30b6d1cd8467b01726) `0x849097aa6081aa9977ceaf30b6d1cd8467b01726`
-* [Ecosystem vault](https://elysium.kinetiq.xyz/explorer/address/0x5ab0ecc7cc6654cf1bfc7247cfeee1ab2887046d) `0x5ab0ecc7cc6654cf1bfc7247cfeee1ab2887046d`
-* [Private swap router](https://elysium.kinetiq.xyz/explorer/address/0x13de29b8801fcaba9d476c68869a4286cf3203b3) `0x13de29b8801fcaba9d476c68869a4286cf3203b3`
+It's already live, and every contract is public and source-verified. The details are in our docs at oncloak.xyz/docs.
 
 $CLOAK is the token that ties all of it together.
 
-## Utility one. Private governance
+## Private governance
 
-Its first job is the one we think matters most and that nobody has done properly yet. Letting a community decide things without anyone watching who decided.
+$CLOAK's first job is the one we think matters most and that nobody has done properly yet. Letting a community decide things without anyone watching who decided.
 
 We'll follow one holder, Jane Doe. She holds 200,000 $CLOAK in her private balance, and there's a proposal on the table.
 
@@ -98,11 +90,9 @@ Proposals that are rejected, expire or get killed lose their deposit, and that $
 
 And every token locked to vote is a token that isn't for sale until the lock ends.
 
-### Where it stands
+The governor is already written and tested, with 28 unit and fuzz tests and 4 invariants run over 25,600 random calls each.
 
-The governor is written and tested, with 28 unit and fuzz tests and 4 invariants run over 25,600 random calls each.
-
-## Utility two. Premium sealed bids
+## Premium sealed bids for holders
 
 Cloak runs sealed-bid auctions for token launches and NFT drops. Everyone bids in private and nobody can see the book. When bidding closes, every winner pays the same clearing price. No sniping, no gas wars, no bots taking the first block.
 
@@ -178,11 +168,9 @@ If Cloak earns, the team earns. If it doesn't, we don't. Our pay reflects the wo
 
 ## What's next
 
-**Holder lists for NFT drops.** Guaranteed spots and whitelist access for $CLOAK holders in drops on Cloak, once the rules are proven.
+**Holder lists for NFT drops.** Guaranteed spots and whitelist access for $CLOAK holders in drops on Cloak, with holders proving privately that they qualify.
 
 **Pay your launch fee in $CLOAK.** Creators launching on Cloak will be able to pay their fee in $CLOAK, bought on the market and burned.
-
-**Private holder lists for NFT drops.** Holders prove privately that they qualify, the same way premium bids will.
 
 ## The timeline
 
@@ -228,6 +216,6 @@ On Cloak and Elysium
 * [Elysium explorer](https://elysium.kinetiq.xyz/explorer)
 * [Montra docs](https://montramarkets.xyz/docs)
 * [Gloam](https://gloam.trade/token)
-* [Cloak](https://oncloak.xyz)
+* [Cloak docs](https://oncloak.xyz/docs)
 
 cc @montra [Gloam handle] [Kinetiq / Elysium handle]
