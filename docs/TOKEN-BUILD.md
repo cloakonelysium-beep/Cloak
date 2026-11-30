@@ -48,6 +48,15 @@ Decisions (Bob, Nov 30):
 - [ ] The governance page (`/app/govern`).
 - [ ] The token page (with Bob): supply, burns, the burn button, buybacks.
 
+**Testnet first (ASAP, Bob's request, Nov 30): for testers and the X article's "[Testnet contract addresses]"**
+- [ ] A test $CLOAK on Elysium testnet that anyone can mint (like test KNTQ), listed in Cloak's test vault. Listing needs
+  the testnet main wallet (the test vault's guard controller): Bob signs, or hands a deploy session the key.
+- [ ] Deploy to testnet: `CloakGovernor`, `CloakBurner`, the premium-bid auction and factory, the drop holder gate,
+  the holder proof, and `CloakRouterV4Montra` where it applies (Montra is mainnet only, so private $CLOAK swaps on
+  testnet go through a plain test pool).
+- [ ] The governance page and the token page (supply, burns, the burn button) on testnet.oncloak.xyz.
+- [ ] Publish the testnet addresses (deployment records, the SDK's testnet entry, and a list for the article).
+
 **Before mainnet**
 - [ ] End to end on anvil and a mainnet fork with real proofs, a stress run, and a written security review of every new
   contract.
