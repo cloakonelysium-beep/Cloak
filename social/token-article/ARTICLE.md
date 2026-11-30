@@ -1,6 +1,18 @@
-# Private Governance, Powered by Cloak
+# Vindex Tacitae Libertatis
 
-In 1856, the colony of Victoria in Australia tried something strange. It printed the ballot papers itself, put each voter alone behind a screen, and let them mark their choice where nobody could see.
+> "Tabella, vindex tacitae libertatis."
+>
+> The ballot, guardian of silent freedom.
+>
+> Cicero, De Lege Agraria, 63 BC
+
+Cicero wasn't talking about a feeling. He was talking about a small wax tablet.
+
+In 139 BC, Rome passed a law that let citizens cast their vote on a tablet instead of calling it out loud. For the first time, a Roman could vote against a powerful man without that man ever finding out. Cicero saw what that tablet really protected. It wasn't the vote. It was the freedom to cast it without fear. A freedom that only works when it stays silent.
+
+Then the idea was lost. For centuries after the Roman Republic fell, voting went back to being something you did in public.
+
+In 1856, the colony of Victoria in Australia brought it back. It printed the ballot papers itself, put each voter alone behind a screen, and let them mark their choice where nobody could see.
 
 Before that, voting in much of the world was a public act. You said your choice out loud or raised your hand, in front of the man who paid your wages and the man who wanted your vote. Bribes were easy to check. Threats were easy to carry out. Britain followed Victoria in 1872, and America over the decades after. We still call it the Australian ballot.
 
@@ -182,11 +194,13 @@ Private governance and premium sealed bids follow soon after.
 
 ---
 
-Elections got the secret ballot in 1856.
+Rome had the tablet. Victoria had the screen.
 
-Onchain governance never did.
+Onchain governance has had neither.
 
 Until now.
+
+Vindex tacitae libertatis.
 
 Not financial advice.
 
@@ -194,6 +208,8 @@ Not financial advice.
 
 On the secret ballot
 
+* Cicero, De Lege Agraria II.4, 63 BC
+* Lex Gabinia tabellaria, 139 BC, the first of Rome's ballot laws
 * Electoral Act 1856, Colony of Victoria, the first secret ballot ("the Australian ballot")
 * Ballot Act 1872, Parliament of the United Kingdom
 
