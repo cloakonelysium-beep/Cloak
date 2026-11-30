@@ -181,7 +181,7 @@ export function Pay() {
             <p className="note">
               {toCloak
                 ? "A private transfer inside the vault: nobody can see who paid whom, or how much. Your proof is made on this device and a relayer submits it."
-                : "Paid from your private balance by a relayer, so your wallet never shows. The amount and the receiving wallet are public, like any transfer, and you cover Cloak's withdrawal fee so they get the exact amount."}
+                : "Paid from your private balance by a relayer, so your wallet never shows. The amount and the receiving wallet are public, like any transfer, and you cover the vault's withdrawal fee so they get the exact amount."}
             </p>
           </div>
         )}

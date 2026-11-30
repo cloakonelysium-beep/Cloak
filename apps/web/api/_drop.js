@@ -1,13 +1,14 @@
 // A drop's public state and details for link previews (api/preview.js) and the share card image (api/card.js).
 // Files starting with _ are not routes. Read from the chain with a short timeout; null when the drop can't be read.
-import { createPublicClient, formatEther, http } from "viem";
+import { createPublicClient, formatEther } from "viem";
+import { transportOf } from "./_chain.js";
 import { CloakDrops } from "@cloakely/sdk";
 
 /** `n` is the request's network (netOf in _chain.js). */
 export async function loadDrop(a, n) {
   const d = n.d;
   if (!d?.dropFactory) return null;
-  const pub = createPublicClient({ chain: n.chain, transport: http(undefined, { timeout: 8000 }), batch: { multicall: true } });
+  const pub = createPublicClient({ chain: n.chain, transport: transportOf(n), batch: { multicall: true } });
   const c = new CloakDrops(pub, undefined, d.dropFactory, BigInt(d.dropFactoryBlock ?? 0), d.escrowDropFactory);
   const s = await c.get(a).catch(() => null);
   if (!s) return null;
