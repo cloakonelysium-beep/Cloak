@@ -1,0 +1,724 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+import {IGloamVault} from "gloam/GloamVaultSwap.sol";
+
+interface IERC20Gov {
+    function balanceOf(address) external view returns (uint256);
+    function totalSupply() external view returns (uint256);
+    function transfer(address, uint256) external returns (bool);
+    function approve(address, uint256) external returns (bool);
+}
+
+interface IFeeBpsGov {
+    function withdrawFeeBps() external view returns (uint16);
+}
+
+/// @notice One private governance action's own address. The vault's unshield proof names it as `to`, so everything in
+///         the action's key (the note, the owner key, the action itself) is bound by the proof. Only its factory can
+///         move what it holds.
+contract GovAccount {
+    address public immutable factory;
+
+    constructor() {
+        factory = msg.sender;
+    }
+
+    function run(address target, bytes calldata data) external returns (bytes memory ret) {
+        require(msg.sender == factory, "factory");
+        bool ok;
+        (ok, ret) = target.call(data);
+        if (!ok) {
+            assembly {
+                revert(add(ret, 0x20), mload(ret))
+            }
+        }
+    }
+}
+
+/**
+ * @title CloakGovernor
+ * @notice $CLOAK governance by conviction voting (Polkadot's model, scaled down), from private balances only.
+ *
+ * Every proposal, deposit and vote is a note of $CLOAK spent from the vault (Gloam's) to a one-time account whose
+ * CREATE2 address is derived from its Key: the note, the owner key, a fallback and the action (propose this content,
+ * place a decision deposit on that proposal, vote this way with this conviction). The unshield proof names that
+ * address, so a copier can't change any of it. The governor takes what arrived (the note less the vault's fee) and
+ * holds it until the action's lock ends, then puts it back into the vault as new notes the owner key signs for. No
+ * wallet ever acts: the relay sends everything, so the public sees the action and the amount, never who.
+ *
+ * Rules (per proposal, snapshot at submission):
+ *  - a submission deposit opens a proposal; back if it passes or is cancelled, burned if it's rejected, expires or
+ *    is killed;
+ *  - a decision deposit (anyone, from a private balance) starts it deciding; back at the end, burned if killed;
+ *    without one within `decideTimeout` it expires;
+ *  - at most `maxDeciding` decide at once, the rest queue in order;
+ *  - votes: Aye, Nay or Abstain, weighted by conviction (0.1x with no lock, then 1x..6x for 1..32 lock periods);
+ *  - it passes when, after the voting period, Ayes beat `minApprovalBps` of Aye+Nay (conviction-weighted) and
+ *    Aye+Abstain reach `minSupportBps` of $CLOAK's supply, and that has held for `confirmPeriod`; a proposal that
+ *    becomes passing late keeps voting open until it has held that long (or stops passing);
+ *  - a winning vote with conviction stays locked for its lock periods after the end; every other vote is free at the
+ *    end, and a removed vote at once.
+ *
+ * The guardian (Cloak's owner wallet) can cancel or kill a proposal with a public reason, lower the cap on what the
+ * governor holds, and change the rules after a public delay. It can't move anyone's $CLOAK: every way out of the
+ * governor is a note back into the vault or a transfer the owner key signed, except the burns the rules above name.
+ * Results bind by process in v1: the guardian carries out what passes.
+ */
+contract CloakGovernor {
+    // ───────────────────────────── types ─────────────────────────────
+
+    struct Spend {
+        bytes proof;
+        bytes32 root;
+        bytes32 nullifier;
+        uint256 amount;
+    }
+
+    /// @notice A private action's key. `action` is actionPropose/actionDecide/actionVote; `exitAfter` 0 turns the
+    ///         timeout exit off.
+    struct Key {
+        bytes32 nullifier;
+        uint256 amount;
+        address ownerKey;
+        address fallbackTo;
+        uint256 exitAfter;
+        bytes32 action;
+    }
+
+    /// @notice A note back into the vault (its shield proof binds the commitment to the amount).
+    struct Deposit {
+        bytes proof;
+        bytes32 commitment;
+        uint256 amount;
+    }
+
+    struct Params {
+        uint128 submissionDeposit;
+        uint128 decisionDeposit;
+        uint32 decideTimeout;
+        uint32 votingPeriod;
+        uint32 confirmPeriod;
+        uint32 enactDelay;
+        uint32 lockPeriod;
+        uint16 maxDeciding;
+        uint16 minApprovalBps;
+        uint16 minSupportBps;
+    }
+
+    enum State {
+        None,
+        Submitted,
+        Queued,
+        Deciding,
+        Approved,
+        Rejected,
+        Expired,
+        Cancelled,
+        Killed
+    }
+
+    enum Kind {
+        None,
+        Propose,
+        Decide,
+        Vote
+    }
+
+    enum Choice {
+        None,
+        Aye,
+        Nay,
+        Abstain
+    }
+
+    struct Proposal {
+        State state;
+        uint64 submittedAt;
+        uint64 decidingAt;
+        uint64 endsAt;
+        uint64 confirmingSince;
+        uint64 finishedAt;
+        uint64 enactAt;
+        address proposer;
+        address decider;
+        bytes32 content;
+        uint256 ayes;
+        uint256 nays;
+        uint256 support;
+        Params p;
+    }
+
+    struct Position {
+        Kind kind;
+        Choice choice;
+        uint8 conviction;
+        bool removed;
+        uint256 proposalId;
+        uint256 amount; // what the governor holds for this account (what goes back)
+        uint256 votedAmount; // a vote's counted amount (amount less nothing; kept apart so burns never touch tallies)
+    }
+
+    // ───────────────────────────── state ─────────────────────────────
+
+    IERC20Gov public immutable cloak;
+    IGloamVault public immutable vault;
+    address public constant DEAD = 0x000000000000000000000000000000000000dEaD;
+    uint256 public constant PARAMS_DELAY = 3 days;
+    uint8 public constant MAX_CONVICTION = 6;
+
+    bytes32 private constant PROPOSE = keccak256("cloak.gov.propose.v1");
+    bytes32 private constant DECIDE = keccak256("cloak.gov.decide.v1");
+    bytes32 private constant VOTE = keccak256("cloak.gov.vote.v1");
+    bytes32 private constant REVOTE_DOMAIN = keccak256("cloak.gov.revote.v1");
+    bytes32 private constant REMOVE_DOMAIN = keccak256("cloak.gov.remove.v1");
+    bytes32 private constant FINISH_DOMAIN = keccak256("cloak.gov.finish.v1");
+    bytes32 private constant EXIT_DOMAIN = keccak256("cloak.gov.exit.v1");
+    bytes32 public constant ACCOUNT_CODE_HASH = keccak256(type(GovAccount).creationCode);
+
+    address public guardian;
+    address public pendingGuardian;
+    Params public params;
+    Params public queuedParams;
+    uint256 public queuedParamsAt; // 0: none queued
+    /// @notice Most $CLOAK the governor may hold. The guardian lowers it at once; raising it goes with the rules.
+    uint256 public maxLocked;
+    uint256 public queuedMaxLocked;
+    uint256 public totalLocked;
+
+    Proposal[] internal _proposals;
+    mapping(address => Position) public positions;
+    /// @notice Owner-signed changes made per account (each signature names the next nonce).
+    mapping(address => uint256) public nonces;
+    uint256 public deciding;
+    uint256[] internal _queue;
+    uint256 public queueHead;
+
+    uint256 private _entered;
+
+    event Proposed(uint256 indexed id, address indexed account, bytes32 content, string uri, uint256 deposit);
+    event DecisionDeposit(uint256 indexed id, address indexed account, uint256 deposit, bool queued);
+    event DecidingStarted(uint256 indexed id, uint64 endsAt);
+    event Voted(uint256 indexed id, address indexed account, Choice choice, uint8 conviction, uint256 amount);
+    event VoteRemoved(uint256 indexed id, address indexed account);
+    event Finished(uint256 indexed id, State state, uint256 ayes, uint256 nays, uint256 support, uint64 enactAt);
+    event Expired(uint256 indexed id);
+    event Cancelled(uint256 indexed id, string reason);
+    event Killed(uint256 indexed id, string reason);
+    event Burned(uint256 indexed id, address indexed account, uint256 amount);
+    event Released(address indexed account, uint256 amount, uint256 notes);
+    event Exited(address indexed account, address indexed to, uint256 amount);
+    event ParamsQueued(Params p, uint256 maxLocked, uint256 at);
+    event ParamsApplied(Params p, uint256 maxLocked);
+    event MaxLockedLowered(uint256 maxLocked);
+    event GuardianOffered(address to);
+    event GuardianChanged(address to);
+
+    error Reentrancy();
+    error BadKey();
+    error BadAction();
+    error BadState();
+    error BadParams();
+    error BadSignature();
+    error NotGuardian();
+    error TooEarly();
+    error TooLate();
+    error Short(uint256 have, uint256 want);
+    error OverCap();
+    error Locked(uint256 until);
+    error NotSpent();
+
+    modifier nonReentrant() {
+        if (_entered == 1) revert Reentrancy();
+        _entered = 1;
+        _;
+        _entered = 0;
+    }
+
+    modifier onlyGuardian() {
+        if (msg.sender != guardian) revert NotGuardian();
+        _;
+    }
+
+    constructor(address cloak_, address vault_, address guardian_, Params memory p, uint256 maxLocked_) {
+        if (cloak_ == address(0) || vault_ == address(0) || guardian_ == address(0)) revert BadParams();
+        _check(p);
+        cloak = IERC20Gov(cloak_);
+        vault = IGloamVault(vault_);
+        guardian = guardian_;
+        params = p;
+        maxLocked = maxLocked_;
+    }
+
+    // ───────────────────────────── keys and actions ─────────────────────────────
+
+    function actionPropose(bytes32 content) public pure returns (bytes32) {
+        return keccak256(abi.encode(PROPOSE, content));
+    }
+
+    function actionDecide(uint256 id) public pure returns (bytes32) {
+        return keccak256(abi.encode(DECIDE, id));
+    }
+
+    function actionVote(uint256 id, Choice choice, uint8 conviction) public pure returns (bytes32) {
+        return keccak256(abi.encode(VOTE, id, choice, conviction));
+    }
+
+    /// @notice The address an action's unshield proof must name as `to`.
+    function accountFor(Key calldata k) public view returns (address) {
+        return address(uint160(uint256(keccak256(abi.encodePacked(bytes1(0xff), address(this), keccak256(abi.encode(k)), ACCOUNT_CODE_HASH)))));
+    }
+
+    // ───────────────────────────── actions (anyone sends them; the relay does) ─────────────────────────────
+
+    /// @notice Open a proposal with a submission deposit. `content` is the hash of the text at `uri`.
+    function propose(Spend calldata s, Key calldata k, bytes32 content, string calldata uri) external nonReentrant returns (uint256 id) {
+        if (k.action != actionPropose(content) || content == bytes32(0)) revert BadAction();
+        (address account, uint256 amount) = _take(s, k);
+        Params memory p = params;
+        if (amount < p.submissionDeposit) revert Short(amount, p.submissionDeposit);
+        id = _proposals.length;
+        Proposal storage pr = _proposals.push();
+        pr.state = State.Submitted;
+        pr.submittedAt = uint64(block.timestamp);
+        pr.proposer = account;
+        pr.content = content;
+        pr.p = p;
+        positions[account] = Position(Kind.Propose, Choice.None, 0, false, id, amount, 0);
+        emit Proposed(id, account, content, uri, amount);
+    }
+
+    /// @notice Place a proposal's decision deposit; it starts deciding, or queues when `maxDeciding` are deciding.
+    function placeDecisionDeposit(Spend calldata s, Key calldata k, uint256 id) external nonReentrant {
+        if (k.action != actionDecide(id)) revert BadAction();
+        Proposal storage pr = _proposals[id];
+        if (pr.state != State.Submitted) revert BadState();
+        if (block.timestamp > pr.submittedAt + pr.p.decideTimeout) revert TooLate();
+        (address account, uint256 amount) = _take(s, k);
+        if (amount < pr.p.decisionDeposit) revert Short(amount, pr.p.decisionDeposit);
+        pr.decider = account;
+        positions[account] = Position(Kind.Decide, Choice.None, 0, false, id, amount, 0);
+        bool queued = deciding >= params.maxDeciding;
+        if (queued) {
+            pr.state = State.Queued;
+            _queue.push(id);
+        } else {
+            _startDeciding(id);
+        }
+        emit DecisionDeposit(id, account, amount, queued);
+    }
+
+    /// @notice Vote with everything the note brought.
+    function vote(Spend calldata s, Key calldata k, uint256 id, Choice choice, uint8 conviction) external nonReentrant {
+        if (k.action != actionVote(id, choice, conviction)) revert BadAction();
+        _checkVote(choice, conviction);
+        Proposal storage pr = _proposals[id];
+        if (!_open(pr)) revert BadState();
+        (address account, uint256 amount) = _take(s, k);
+        positions[account] = Position(Kind.Vote, choice, conviction, false, id, amount, amount);
+        _tally(pr, choice, conviction, amount, true);
+        emit Voted(id, account, choice, conviction, amount);
+    }
+
+    function revoteDigest(address account, Choice choice, uint8 conviction, uint256 nonce) public view returns (bytes32) {
+        return keccak256(abi.encode(REVOTE_DOMAIN, block.chainid, address(this), account, choice, conviction, nonce));
+    }
+
+    /// @notice Change a vote while voting is open, as the owner key signed.
+    function revote(Key calldata k, Choice choice, uint8 conviction, bytes calldata sig) external nonReentrant {
+        address account = accountFor(k);
+        Position storage pos = positions[account];
+        if (pos.kind != Kind.Vote || pos.removed) revert BadState();
+        _checkVote(choice, conviction);
+        _checkSigned(revoteDigest(account, choice, conviction, nonces[account]), sig, k.ownerKey);
+        nonces[account]++;
+        Proposal storage pr = _proposals[pos.proposalId];
+        if (!_open(pr)) revert BadState();
+        _tally(pr, pos.choice, pos.conviction, pos.votedAmount, false);
+        pos.choice = choice;
+        pos.conviction = conviction;
+        _tally(pr, choice, conviction, pos.votedAmount, true);
+        emit Voted(pos.proposalId, account, choice, conviction, pos.votedAmount);
+    }
+
+    function removeDigest(address account, uint256 nonce) public view returns (bytes32) {
+        return keccak256(abi.encode(REMOVE_DOMAIN, block.chainid, address(this), account, nonce));
+    }
+
+    /// @notice Take a vote back while voting is open, as the owner key signed. Its $CLOAK is free at once.
+    function removeVote(Key calldata k, bytes calldata sig) external nonReentrant {
+        address account = accountFor(k);
+        Position storage pos = positions[account];
+        if (pos.kind != Kind.Vote || pos.removed) revert BadState();
+        _checkSigned(removeDigest(account, nonces[account]), sig, k.ownerKey);
+        nonces[account]++;
+        Proposal storage pr = _proposals[pos.proposalId];
+        if (!_open(pr)) revert BadState();
+        _tally(pr, pos.choice, pos.conviction, pos.votedAmount, false);
+        pos.removed = true;
+        emit VoteRemoved(pos.proposalId, account);
+    }
+
+    // ───────────────────────────── lifecycle (anyone) ─────────────────────────────
+
+    /// @notice End a proposal whose voting is over: approved, or rejected. Then the next queued one starts.
+    function finish(uint256 id) external nonReentrant {
+        Proposal storage pr = _proposals[id];
+        if (pr.state != State.Deciding) revert BadState();
+        if (block.timestamp < pr.endsAt) revert TooEarly();
+        bool pass = _passing(pr);
+        if (pass) {
+            if (pr.confirmingSince == 0) {
+                // passing now but nothing recorded it (the supply fell): it starts confirming here
+                pr.confirmingSince = uint64(block.timestamp);
+                return;
+            }
+            if (block.timestamp < pr.confirmingSince + pr.p.confirmPeriod) revert TooEarly();
+            pr.state = State.Approved;
+            pr.enactAt = uint64(block.timestamp + pr.p.enactDelay);
+        } else {
+            pr.state = State.Rejected;
+            _burnDeposit(id, pr.proposer, pr.p.submissionDeposit);
+        }
+        pr.finishedAt = uint64(block.timestamp);
+        emit Finished(id, pr.state, pr.ayes, pr.nays, pr.support, pr.enactAt);
+        _freeSlot();
+    }
+
+    /// @notice A proposal nobody placed a decision deposit on in time expires; its submission deposit is burned.
+    function expire(uint256 id) external nonReentrant {
+        Proposal storage pr = _proposals[id];
+        if (pr.state != State.Submitted) revert BadState();
+        if (block.timestamp <= pr.submittedAt + pr.p.decideTimeout) revert TooEarly();
+        pr.state = State.Expired;
+        pr.finishedAt = uint64(block.timestamp);
+        _burnDeposit(id, pr.proposer, pr.p.submissionDeposit);
+        emit Expired(id);
+    }
+
+    /// @notice Start the next queued proposal when a slot is free (finish, cancel and kill do this already).
+    function advance() external nonReentrant {
+        _fillSlots();
+    }
+
+    // ───────────────────────────── guardian ─────────────────────────────
+
+    /// @notice Stop a proposal; every deposit and vote comes back.
+    function cancel(uint256 id, string calldata reason) external nonReentrant onlyGuardian {
+        Proposal storage pr = _proposals[id];
+        State st = pr.state;
+        if (st != State.Submitted && st != State.Queued && st != State.Deciding) revert BadState();
+        pr.state = State.Cancelled;
+        pr.finishedAt = uint64(block.timestamp);
+        emit Cancelled(id, reason);
+        if (st == State.Deciding) _freeSlot();
+    }
+
+    /// @notice Stop a proposal as spam or malicious: its submission and decision deposits are burned, votes come back.
+    function kill(uint256 id, string calldata reason) external nonReentrant onlyGuardian {
+        Proposal storage pr = _proposals[id];
+        State st = pr.state;
+        if (st != State.Submitted && st != State.Queued && st != State.Deciding) revert BadState();
+        pr.state = State.Killed;
+        pr.finishedAt = uint64(block.timestamp);
+        _burnDeposit(id, pr.proposer, pr.p.submissionDeposit);
+        if (pr.decider != address(0)) _burnDeposit(id, pr.decider, pr.p.decisionDeposit);
+        emit Killed(id, reason);
+        if (st == State.Deciding) _freeSlot();
+    }
+
+    /// @notice Queue new rules (and cap); they apply after PARAMS_DELAY, to proposals submitted after that.
+    function queueParams(Params calldata p, uint256 maxLocked_) external onlyGuardian {
+        _check(p);
+        queuedParams = p;
+        queuedMaxLocked = maxLocked_;
+        queuedParamsAt = block.timestamp;
+        emit ParamsQueued(p, maxLocked_, block.timestamp);
+    }
+
+    function applyParams() external {
+        if (queuedParamsAt == 0) revert BadState();
+        if (block.timestamp < queuedParamsAt + PARAMS_DELAY) revert TooEarly();
+        params = queuedParams;
+        maxLocked = queuedMaxLocked;
+        queuedParamsAt = 0;
+        emit ParamsApplied(params, maxLocked);
+        _fillSlots();
+    }
+
+    /// @notice Lower the cap at once (new actions above it are refused; nothing held moves).
+    function lowerMaxLocked(uint256 to) external onlyGuardian {
+        if (to >= maxLocked) revert BadParams();
+        maxLocked = to;
+        emit MaxLockedLowered(to);
+    }
+
+    function offerGuardian(address to) external onlyGuardian {
+        pendingGuardian = to;
+        emit GuardianOffered(to);
+    }
+
+    function acceptGuardian() external {
+        if (msg.sender != pendingGuardian || msg.sender == address(0)) revert NotGuardian();
+        guardian = msg.sender;
+        pendingGuardian = address(0);
+        emit GuardianChanged(msg.sender);
+    }
+
+    // ───────────────────────────── getting $CLOAK back ─────────────────────────────
+
+    function finishDigest(address account, Deposit[] calldata ds) public view returns (bytes32) {
+        bytes32[] memory parts = new bytes32[](ds.length);
+        for (uint256 i = 0; i < ds.length; i++) parts[i] = keccak256(abi.encode(ds[i].commitment, ds[i].amount));
+        return keccak256(abi.encode(FINISH_DOMAIN, block.chainid, address(this), account, nonces[account], keccak256(abi.encodePacked(parts))));
+    }
+
+    /**
+     * @notice Put an action's $CLOAK back into the vault as exactly these notes, as the owner key signed, once it's
+     *         free. Anyone can send it. What the notes don't cover stays for a later release or exit. If the vault
+     *         won't take it yet (its caps), this reverts and the $CLOAK waits here.
+     */
+    function release(Key calldata k, Deposit[] calldata ds, bytes calldata sig) external nonReentrant {
+        address account = accountFor(k);
+        _checkSigned(finishDigest(account, ds), sig, k.ownerKey);
+        nonces[account]++;
+        _gather(k, account);
+        Position storage pos = positions[account];
+        _checkFree(pos);
+        uint256 total;
+        for (uint256 i = 0; i < ds.length; i++) total += ds[i].amount;
+        if (total > pos.amount) revert Short(pos.amount, total);
+        pos.amount -= total;
+        totalLocked -= total;
+        cloak.approve(address(vault), total);
+        for (uint256 i = 0; i < ds.length; i++) vault.shieldBound(address(cloak), ds[i].amount, ds[i].commitment, ds[i].proof);
+        cloak.approve(address(vault), 0);
+        emit Released(account, total, ds.length);
+    }
+
+    function exitDigest(address account, address to, uint256 nonce) public view returns (bytes32) {
+        return keccak256(abi.encode(EXIT_DOMAIN, block.chainid, address(this), account, to, nonce));
+    }
+
+    /// @notice The owner key sends an action's free $CLOAK to `to`, in the clear (its own choice).
+    function exit(Key calldata k, address to, bytes calldata sig) external nonReentrant {
+        address account = accountFor(k);
+        _checkSigned(exitDigest(account, to, nonces[account]), sig, k.ownerKey);
+        nonces[account]++;
+        _exit(k, account, to);
+    }
+
+    /// @notice After the key's timeout (if it set one), anyone may send its free $CLOAK to the key's fallback.
+    function exitAfterTimeout(Key calldata k) external nonReentrant {
+        if (k.exitAfter == 0 || block.timestamp < k.exitAfter) revert TooEarly();
+        _exit(k, accountFor(k), k.fallbackTo);
+    }
+
+    // ───────────────────────────── views ─────────────────────────────
+
+    /// @notice An action's position, as one struct.
+    function positionOf(address account) external view returns (Position memory) {
+        return positions[account];
+    }
+
+    function proposalCount() external view returns (uint256) {
+        return _proposals.length;
+    }
+
+    function proposal(uint256 id) external view returns (Proposal memory) {
+        return _proposals[id];
+    }
+
+    function queued() external view returns (uint256[] memory out) {
+        out = new uint256[](_queue.length - queueHead);
+        for (uint256 i = 0; i < out.length; i++) out[i] = _queue[queueHead + i];
+    }
+
+    /// @notice Whether a proposal would pass if voting ended now.
+    function passing(uint256 id) external view returns (bool) {
+        return _passing(_proposals[id]);
+    }
+
+    /// @notice When an action's $CLOAK is free (0: now; type(uint256).max: not yet known, the proposal is still on).
+    function freeAt(address account) public view returns (uint256) {
+        return _freeAtPos(positions[account]);
+    }
+
+    /// @notice $CLOAK's supply less what sits at the dead address: what support is measured against.
+    function circulating() public view returns (uint256) {
+        return cloak.totalSupply() - cloak.balanceOf(DEAD);
+    }
+
+    /// @notice A vote's weight for `amount` at `conviction`: 0.1x, 1x, 2x .. 6x.
+    function weight(uint256 amount, uint8 conviction) public pure returns (uint256) {
+        if (conviction == 0) return amount / 10;
+        return amount * conviction;
+    }
+
+    // ───────────────────────────── internals ─────────────────────────────
+
+    function _periods(uint8 c) private pure returns (uint256) {
+        return c == 0 ? 0 : 1 << (c - 1); // 1, 2, 4, 8, 16, 32
+    }
+
+    function _check(Params memory p) private pure {
+        if (
+            p.votingPeriod < 1 hours || p.votingPeriod > 90 days || p.confirmPeriod > p.votingPeriod || p.decideTimeout < 1 hours
+                || p.decideTimeout > 30 days || p.enactDelay > 30 days || p.lockPeriod < 1 hours || p.lockPeriod > 30 days
+                || p.maxDeciding == 0 || p.maxDeciding > 50 || p.minApprovalBps < 5000 || p.minApprovalBps >= 10_000
+                || p.minSupportBps == 0 || p.minSupportBps > 10_000
+        ) revert BadParams();
+    }
+
+    function _checkVote(Choice choice, uint8 conviction) private pure {
+        if (choice == Choice.None || conviction > MAX_CONVICTION || (choice == Choice.Abstain && conviction != 0)) revert BadAction();
+    }
+
+    /// @dev Spend the note to the action's account (unless it was spent there already) and move what the note
+    ///      brought into the governor. Takes the arrived amount, not the account's balance: a stranger's top-up
+    ///      can't change what's locked or counted (it stays for the owner's release or exit).
+    function _take(Spend calldata s, Key calldata k) private returns (address account, uint256 amount) {
+        if (s.nullifier != k.nullifier || s.amount != k.amount || k.ownerKey == address(0)) revert BadKey();
+        account = accountFor(k);
+        if (positions[account].kind != Kind.None) revert BadState();
+        if (!vault.isSpent(s.nullifier)) {
+            vault.unshield(s.proof, s.root, s.nullifier, address(cloak), account, s.amount);
+        }
+        amount = _arrived(k.amount);
+        if (cloak.balanceOf(account) < amount) revert Short(cloak.balanceOf(account), amount);
+        if (amount == 0) revert Short(0, 1);
+        if (totalLocked + amount > maxLocked) revert OverCap();
+        _pull(k, account, amount);
+        totalLocked += amount;
+    }
+
+    /// @dev Moves `amount` from the account into the governor, checking what actually arrived.
+    function _pull(Key calldata k, address account, uint256 amount) private {
+        GovAccount a = _openAccount(k, account);
+        uint256 before = cloak.balanceOf(address(this));
+        a.run(address(cloak), abi.encodeCall(IERC20Gov.transfer, (address(this), amount)));
+        if (cloak.balanceOf(address(this)) - before != amount) revert Short(cloak.balanceOf(address(this)) - before, amount);
+    }
+
+    /// @dev Moves anything left at the account (a note spent alone and never acted on, or a stranger's top-up) into
+    ///      the action's position, so release or exit returns it to the owner. Never counted in any tally.
+    function _gather(Key calldata k, address account) private {
+        uint256 bal = cloak.balanceOf(account);
+        if (bal == 0) return;
+        if (!vault.isSpent(k.nullifier) && account.code.length == 0) revert NotSpent();
+        _pull(k, account, bal);
+        positions[account].amount += bal;
+        totalLocked += bal;
+    }
+
+    function _exit(Key calldata k, address account, address to) private {
+        if (to == address(0) || to == account || to == address(this) || to == address(vault)) revert BadKey();
+        _gather(k, account);
+        Position storage pos = positions[account];
+        _checkFree(pos);
+        uint256 amt = pos.amount;
+        pos.amount = 0;
+        totalLocked -= amt;
+        if (amt > 0 && !cloak.transfer(to, amt)) revert Short(0, amt);
+        emit Exited(account, to, amt);
+    }
+
+    function _checkFree(Position storage pos) private view {
+        uint256 at = _freeAtPos(pos);
+        if (at == type(uint256).max || block.timestamp < at) revert Locked(at);
+    }
+
+    function _freeAtPos(Position storage pos) private view returns (uint256) {
+        if (pos.kind == Kind.None) return 0;
+        if (pos.kind == Kind.Vote && pos.removed) return 0;
+        Proposal storage pr = _proposals[pos.proposalId];
+        State st = pr.state;
+        if (st == State.Submitted || st == State.Queued || st == State.Deciding) return type(uint256).max;
+        if (pos.kind != Kind.Vote || pos.conviction == 0) return 0;
+        Choice won = st == State.Approved ? Choice.Aye : st == State.Rejected ? Choice.Nay : Choice.None;
+        if (pos.choice != won) return 0;
+        return uint256(pr.finishedAt) + uint256(pr.p.lockPeriod) * _periods(pos.conviction);
+    }
+
+    function _open(Proposal storage pr) private view returns (bool) {
+        if (pr.state != State.Deciding) return false;
+        if (block.timestamp < pr.endsAt) return true;
+        // after the voting period: open only while it's passing and still confirming
+        return pr.confirmingSince != 0 && block.timestamp < pr.confirmingSince + pr.p.confirmPeriod && _passing(pr);
+    }
+
+    function _tally(Proposal storage pr, Choice choice, uint8 conviction, uint256 amount, bool add) private {
+        uint256 w = weight(amount, conviction);
+        if (choice == Choice.Aye) {
+            pr.ayes = add ? pr.ayes + w : pr.ayes - w;
+            pr.support = add ? pr.support + amount : pr.support - amount;
+        } else if (choice == Choice.Nay) {
+            pr.nays = add ? pr.nays + w : pr.nays - w;
+        } else {
+            pr.support = add ? pr.support + amount : pr.support - amount;
+        }
+        bool pass = _passing(pr);
+        if (pass && pr.confirmingSince == 0) pr.confirmingSince = uint64(block.timestamp);
+        else if (!pass) pr.confirmingSince = 0;
+    }
+
+    function _passing(Proposal storage pr) private view returns (bool) {
+        uint256 a = pr.ayes;
+        if (a == 0) return false;
+        bool approval = a * 10_000 > (a + pr.nays) * pr.p.minApprovalBps;
+        bool support = pr.support * 10_000 >= circulating() * pr.p.minSupportBps;
+        return approval && support;
+    }
+
+    function _startDeciding(uint256 id) private {
+        Proposal storage pr = _proposals[id];
+        pr.state = State.Deciding;
+        pr.decidingAt = uint64(block.timestamp);
+        pr.endsAt = uint64(block.timestamp + pr.p.votingPeriod);
+        deciding++;
+        emit DecidingStarted(id, pr.endsAt);
+    }
+
+    function _freeSlot() private {
+        deciding--;
+        _fillSlots();
+    }
+
+    function _fillSlots() private {
+        uint256 cap = params.maxDeciding;
+        while (deciding < cap && queueHead < _queue.length) {
+            uint256 id = _queue[queueHead++];
+            if (_proposals[id].state == State.Queued) _startDeciding(id);
+        }
+    }
+
+    /// @dev Burns up to `deposit` of an action's held $CLOAK (what's above the deposit stays the owner's).
+    function _burnDeposit(uint256 id, address account, uint256 deposit) private {
+        Position storage pos = positions[account];
+        uint256 amt = deposit < pos.amount ? deposit : pos.amount;
+        if (amt == 0) return;
+        pos.amount -= amt;
+        totalLocked -= amt;
+        if (!cloak.transfer(DEAD, amt)) revert Short(0, amt);
+        emit Burned(id, account, amt);
+    }
+
+    function _arrived(uint256 amount) private view returns (uint256) {
+        uint256 bps = IFeeBpsGov(address(vault)).withdrawFeeBps();
+        return amount - ((amount / 10_000) * bps + ((amount % 10_000) * bps) / 10_000);
+    }
+
+    function _openAccount(Key calldata k, address account) private returns (GovAccount) {
+        if (account.code.length == 0) {
+            GovAccount created = new GovAccount{salt: keccak256(abi.encode(k))}();
+            if (address(created) != account) revert BadKey();
+        }
+        return GovAccount(account);
+    }
+
+    function _checkSigned(bytes32 digest, bytes calldata sig, address key) private pure {
+        if (key == address(0) || sig.length != 65) revert BadSignature();
+        address got = ecrecover(digest, uint8(sig[64]), bytes32(sig[0:32]), bytes32(sig[32:64]));
+        if (got != key) revert BadSignature();
+    }
+}
