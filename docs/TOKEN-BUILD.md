@@ -46,7 +46,12 @@ Decisions (Bob, Nov 30):
 - [ ] $CLOAK on the swaps page through `CloakRouterV4Montra`.
 - [ ] SDK calls for governance (propose, decision deposit, vote, revote, remove, release, read) and the holder proof.
 - [ ] The governance page (`/app/govern`).
-- [ ] The token page (with Bob): supply, burns, the burn button, buybacks.
+- [ ] **`/token` page** (with Bob), in the spirit of gloam.trade/token: $CLOAK's contract and supply, total burned, the
+  burn button (`CloakBurner`), every buyback and burn round with its transaction, revenue sources and the split
+  (40 / 60, 75% of the 60 burned), the ecosystem reserve, and how governance and premium bids use $CLOAK.
+- [ ] **`/security` page**: every Cloak contract on mainnet named, with its address and explorer link (source-verified),
+  who controls what (owner wallet, guards, timelocks), audit status and scope, the review log and known issues (from
+  `SECURITY.md`), and how to report a vulnerability. Kept in step with `deployments/` and `SECURITY.md`.
 
 **Testnet first (ASAP, Bob's request, Nov 30): for testers and the X article's "[Testnet contract addresses]"**
 - [ ] A test $CLOAK on Elysium testnet that anyone can mint (like test KNTQ), listed in Cloak's test vault. Listing needs
