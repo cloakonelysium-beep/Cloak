@@ -18,7 +18,7 @@ import { startLeaves } from "./leaves.mjs";
 import { startSchedule } from "./schedule.mjs";
 import { createGloamRelay } from "./gloam.mjs";
 import { createGloamLoop } from "./gloamLoop.mjs";
-import { createPublicClient, createWalletClient, encodeFunctionData, fallback, http, keccak256 } from "viem";
+import { createPublicClient, createWalletClient, encodeFunctionData, fallback, formatEther, http, keccak256, parseEther } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { Cloak, CloakDrops, anvilLocal, deploymentFor, elysium, elysiumTestnet, drandRoundTime, cloakAuctionAbi, cloakDropFactoryAbi, cloakFactoryAbi } from "@cloakely/sdk";
 
@@ -422,6 +422,28 @@ const limited = (req) => {
   return n > LIMIT;
 };
 
+// ───────────── the keeper's own gas ─────────────
+// Shown on /health and warned about in the log when low, so an empty keeper is seen before users hit it (Nov 30: it ran
+// dry for an hour and refused nothing only because nobody tried). Read from the chain at most once a minute.
+const GAS_LOW = parseEther(process.env.GAS_LOW_HYPE ?? "0.05");
+let gasAt = 0;
+let gasWei;
+let gasWarnedAt = 0;
+async function keeperGas() {
+  if (Date.now() - gasAt > 60_000) {
+    gasAt = Date.now();
+    gasWei = await publicClient.getBalance({ address: account.address }).catch(() => gasWei);
+    if (gasWei !== undefined && gasWei < GAS_LOW && Date.now() - gasWarnedAt > 3600_000) {
+      gasWarnedAt = Date.now();
+      console.error(`[gas] low: ${formatEther(gasWei)} HYPE left on ${account.address}, top it up (relays stop at 0)`);
+    }
+  }
+  return gasWei === undefined ? undefined : { hype: formatEther(gasWei), low: gasWei < GAS_LOW };
+}
+
+/** One line per refused request, so refusals show in the log: when, the reason and the status. Nothing about who. */
+const refused = (what, code, reason) => console.error(`[${what}] refused ${code}: ${String(reason).slice(0, 160)}`);
+
 const send = (req, res, code, obj) => {
   const origin = req.headers.origin;
   const allow = ORIGINS.includes("*") ? "*" : origin && ORIGINS.includes(origin) ? origin : ORIGINS[0];
@@ -439,7 +461,7 @@ createServer((req, res) => {
   }
   if (req.method === "POST" && path === "/gloam/relay") {
     if (!gloamRelay) return send(req, res, 503, { error: "Gloam relay is off on this keeper" });
-    if (limited(req)) return send(req, res, 429, { error: "too many requests, try again in a minute" });
+    if (limited(req)) return refused("gloam relay", 429, "rate limit"), send(req, res, 429, { error: "too many requests, try again in a minute" });
     let body = "";
     req.on("data", (c) => {
       body += c;
@@ -451,6 +473,7 @@ createServer((req, res) => {
         try {
           parsed = JSON.parse(body);
         } catch {
+          refused("gloam relay", 400, "malformed request");
           return send(req, res, 400, { error: "malformed request" });
         }
         work.relayAt = Date.now();
@@ -458,6 +481,7 @@ createServer((req, res) => {
       } catch (e) {
         // an error with no status is ours (the node, a receipt wait): the call may still land, so say try again
         if (!e.status) console.error(`[gloam relay] ${e.shortMessage ?? e.message}`);
+        else refused("gloam relay", e.status, e.message);
         send(req, res, e.status ?? 503, { error: e.status ? e.message : "the relay hit a problem sending this; check your balance before trying again" });
       }
     });
@@ -486,6 +510,7 @@ createServer((req, res) => {
         const ids = await schedule.add(JSON.parse(body), clientIp(req));
         send(req, res, 200, { ids });
       } catch (e) {
+        refused("schedule", e.status ?? 400, e.shortMessage ?? e.message ?? "malformed request");
         send(req, res, e.status ?? 400, { error: e.status || e.shortMessage ? e.shortMessage ?? e.message : "malformed request" });
       }
     });
@@ -512,7 +537,8 @@ createServer((req, res) => {
   }
   if (req.method === "GET" && (path === "/" || path === "/health")) {
     status.awake.why = pendingWork(); // live, not as of the last self-ping (up to 10 minutes old)
-    return send(req, res, 200, { ...status, relay: !!gloamRelay, schedule: !!gloamRelay, leaves: leafVaults.map((v) => v.address), claimDelay: CLAIM_DELAY, pushClaims: PUSH_CLAIMS });
+    keeperGas().then((gas) => send(req, res, 200, { ...status, gas, relay: !!gloamRelay, schedule: !!gloamRelay, leaves: leafVaults.map((v) => v.address), claimDelay: CLAIM_DELAY, pushClaims: PUSH_CLAIMS }));
+    return;
   }
   send(req, res, 404, { error: "not found" });
 }).listen(Number(process.env.PORT ?? 3001), () => console.log(`keeper ${account.address} on ${chain.name}, factory ${FACTORY}${gloamRelay ? ", relaying for Gloam's vaults" : ""}`));
