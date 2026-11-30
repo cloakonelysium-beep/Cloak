@@ -24,17 +24,17 @@ The same is true of everything else onchain. On Elysium, every buy, every bid an
 
 ## Who we are
 
-Cloak is the privacy protocol on Elysium.
+Cloak is a privacy protocol on Elysium.
 
 We've spent the past months building ways to hold, send, swap, bridge and bid on Elysium without ever showing your wallet. Sealed-bid launches nobody can snipe. Private balances inside Gloam's shielded vault. Private payment links. Private buys and holdings of Montra tokens.
 
-None of it is a promise. It's already on Elysium mainnet, and anyone can read it.
+None of it is a promise. It's already on Elysium mainnet, source-verified, and anyone can read it.
 
-* Cloak launch factory `0x01BbBA502E4a9bef60F261Cf04d8D04e48F2fB12`
-* Sealed-bid NFT drop factory `0x6b10a7c9873a99d69a68456bfc34b204b85c0ca3`
-* Private launch vault `0x849097aa6081aa9977ceaf30b6d1cd8467b01726`
-* Ecosystem vault `0x5ab0ecc7cc6654cf1bfc7247cfeee1ab2887046d`
-* Private swap router `0x13de29b8801fcaba9d476c68869a4286cf3203b3`
+* [Cloak launch factory](https://elysium.kinetiq.xyz/explorer/address/0x01BbBA502E4a9bef60F261Cf04d8D04e48F2fB12) `0x01BbBA502E4a9bef60F261Cf04d8D04e48F2fB12`
+* [Sealed-bid NFT drop factory](https://elysium.kinetiq.xyz/explorer/address/0x6b10a7c9873a99d69a68456bfc34b204b85c0ca3) `0x6b10a7c9873a99d69a68456bfc34b204b85c0ca3`
+* [Private launch vault](https://elysium.kinetiq.xyz/explorer/address/0x849097aa6081aa9977ceaf30b6d1cd8467b01726) `0x849097aa6081aa9977ceaf30b6d1cd8467b01726`
+* [Ecosystem vault](https://elysium.kinetiq.xyz/explorer/address/0x5ab0ecc7cc6654cf1bfc7247cfeee1ab2887046d) `0x5ab0ecc7cc6654cf1bfc7247cfeee1ab2887046d`
+* [Private swap router](https://elysium.kinetiq.xyz/explorer/address/0x13de29b8801fcaba9d476c68869a4286cf3203b3) `0x13de29b8801fcaba9d476c68869a4286cf3203b3`
 
 $CLOAK is the token that ties all of it together.
 
@@ -44,7 +44,7 @@ Its first job is the one we think matters most and that nobody has done properly
 
 We'll follow one holder, Jane Doe. She holds 200,000 $CLOAK in her private balance, and there's a proposal on the table.
 
-**Jane locks.** The Cloak app takes 200,000 $CLOAK from her private balance in Gloam's vault and moves it into a one-time escrow, created for this vote alone. The escrow carries her choice, how long she wants to lock, and a return key only she holds. Cloak's relay sends the transaction, so no wallet of hers ever touches the chain.
+**Jane locks.** The Cloak app takes 200,000 $CLOAK from her private balance in Gloam's vault and moves it into a one-time escrow, created for this vote alone. The escrow carries her choice, how long she wants to lock, and a return key only she holds. Cloak's relay sends the transaction and pays the gas, so no wallet of hers ever touches the chain.
 
 **Jane votes.** The escrow locks her $CLOAK in Cloak's governor and records a Yes. She chose to lock for 8 weeks, which gives her vote 4x conviction. Her 200,000 tokens count as 800,000 votes.
 
@@ -70,7 +70,9 @@ Anyone can make a proposal by posting a deposit of 10,000 $CLOAK. It moves to a 
 
 Voting runs for 7 days, and the result has to hold through the final 24 hours, so nobody can flip it with a last-minute buy. To pass, a proposal needs more than half of the conviction-weighted vote and at least 1% of circulating $CLOAK taking part. Anything that loosens a rule then waits another 3 days in public before it takes effect.
 
-Up to 3 proposals are voted on at a time, and the rest wait in line. Spam can be cancelled or killed, always with a public reason.
+Up to 3 proposals are voted on at a time, and the rest wait in line. Spam can be cancelled or killed by Cloak, always with a public reason.
+
+In this first version, Cloak's wallet carries out what passes, and every result links to the transaction that did it. Governance that executes on its own comes after an outside audit.
 
 These are starting values. Once $CLOAK has a market, holders can vote to change them.
 
@@ -78,25 +80,31 @@ These are starting values. Once $CLOAK has a market, holders can vote to change 
 
 Every vote moves $CLOAK through Gloam's shielded vault, and that grows the private pool every holder hides in. The bigger the pool, the harder it is to pick anyone out of it.
 
-Gloam charges 0.5% when assets leave the vault, and half of that comes back to Cloak. It flows into the buyback.
+Gloam charges 0.5% when $CLOAK leaves the vault to vote. That's the cost of a private vote, and half of it comes back to Cloak and flows into the buyback.
 
-Proposals that are rejected, expire or get killed lose their deposit, and that $CLOAK is burned.
+Proposals that are rejected, expire or get killed lose their deposit, and that $CLOAK is burned for good.
 
 And every token locked to vote is a token that isn't for sale until the lock ends.
 
-## Utility two. Premium sealed bids for holders
+### Where it stands
+
+The governor is written and tested, with 28 unit and fuzz tests and 4 invariants run over 25,600 random calls each. The app, the governance page and the security passes come next. Private governance goes live soon, once Gloam lists $CLOAK.
+
+## Utility two. Premium sealed bids
 
 Cloak runs sealed-bid auctions for token launches and NFT drops. Everyone bids in private and nobody can see the book. When bidding closes, every winner pays the same clearing price. No sniping, no gas wars, no bots taking the first block.
 
 $CLOAK holders bid with an edge.
 
-Hold 1,000,000 $CLOAK and every bid you place gets a 20% premium. Your bid ranks as if it were 20% higher, and you pay the clearing price divided by 1.2.
+Hold at least 1,000,000 $CLOAK and your bids in Cloak's auctions get a 15% boost. A boosted bid ranks as if it were 15% higher, and pays the clearing price divided by 1.15.
 
-Say a launch clears at 1 HYPE. Everyone else pays 1 HYPE. You pay about 0.83 HYPE, roughly 17% less. And a bid of 0.9 HYPE from you ranks as 1.08, so you win the spot over a public bid of 1 HYPE.
+Say a launch clears at 1 HYPE. Everyone else pays 1 HYPE. A holder pays about 0.87 HYPE, roughly 13% less. And a holder's bid of 0.9 HYPE ranks as 1.035, so it wins the spot over a public bid of 1 HYPE.
 
-It works the same way for token launches and NFT drops on Cloak. Creators get a committed crowd that's ready to buy. Holders get better prices on everything launched through Cloak.
+It works for both token launches and NFT drops on Cloak. Creators get a committed crowd that's ready to buy. Holders get better prices on what launches through Cloak.
 
-Every week Cloak publishes the holder list from a snapshot taken at a random block, announced only afterwards. Buying the day before and selling the day after doesn't work.
+The 15% boost and the 1,000,000 threshold can change as Cloak grows, but every change waits in public for 3 days first, and holders will be able to vote on it. The contracts cap the boost at 30%.
+
+Premium sealed bids are coming soon.
 
 ## Private from the first trade
 
@@ -104,15 +112,17 @@ Most tokens become private months after launch, if they ever do. $CLOAK is priva
 
 Through Cloak's Montra page at elysium.oncloak.xyz, you can buy, hold and sell $CLOAK from your private balance. Each holding sits at a fresh one-time address, funded from Gloam's vault and sent by Cloak's relay, so your wallet never appears. The size of a trade shows on the pool. Who made it doesn't.
 
+Private swaps of $CLOAK inside the Cloak app itself are next. The router that trades it is built and tested on a fork of mainnet, including USDC to HYPE to $CLOAK in one private swap.
+
 ### The road to Gloam's main vault
 
-The next step is listing $CLOAK in Gloam's main vault, where it becomes a fully shielded asset you can swap, send and pay with privately, just like HYPE and USDC.
+The next big step is listing $CLOAK in Gloam's main vault, where it becomes a fully shielded asset you can swap, send and pay with privately, just like HYPE and USDC.
 
-Every new asset in Gloam's vault goes through a public 3-day timelock before it's live. We'll submit $CLOAK as soon as it has a market. That means private governance and everything that runs on shielded $CLOAK switch on about 3 days after token day, once the timelock clears.
+Every new asset in Gloam's vault goes through a public 3-day timelock before it's live. We'll put $CLOAK forward as soon as it has a market. Private governance and everything that runs on shielded $CLOAK switch on soon after the listing clears.
 
 ## Tokenomics
 
-1,000,000,000 $CLOAK. Fixed. Nothing can ever mint more, and every burn lowers the total supply.
+1,000,000,000 $CLOAK. Fixed. Nothing can ever mint more.
 
 $CLOAK launches on Montra, paired with HYPE. The whole supply goes into one Uniswap v4 position whose liquidity can never be removed.
 
@@ -120,13 +130,21 @@ No team allocation. No presale. No private round.
 
 No airdrop farm either. Rewards for the people who actually build, test and spread Cloak come from the buyback instead, and they're paid in $CLOAK bought on the open market.
 
-Bots rushing the opening pay up to 99% in the first 15 minutes, falling to normal over that window. Real buyers wait a few minutes. Snipers pay for trying.
+Bots rushing the opening pay up to 99% in the first minutes, falling to normal over the anti-snipe window. Real buyers wait a few minutes. Snipers pay for trying.
 
 [Image: tokenomics graphic]
 
 ## Keeping $CLOAK healthy
 
-Everything Cloak earns goes to the buyback. Fees from every successful launch, a share of every launch pool's trading, our part of every private buy, sale and bid, NFT drops and partner integrations.
+Everything Cloak earns goes to the buyback.
+
+* 1.5% of every successful launch raise, and nothing if a launch fails
+* 20% of the trading fees in every Cloak launch pool, with the other 80% going to the creator
+* 0.25% of every private sale out of Cloak's vaults
+* Half of Gloam's 0.5% fee on value leaving Gloam's vault through Cloak, from private buys, bids and withdrawals
+* Cloak's fee on NFT drop sales
+
+Deposits, private sends and the relay stay free. Cloak pays the gas.
 
 Of every $100 Cloak earns, $40 runs Cloak. The other $60 buys $CLOAK in the market. Three quarters of that, $45, is burned for good.
 
@@ -134,7 +152,9 @@ The remaining $15 of $CLOAK goes to the ecosystem reserve. It pays for the thing
 
 [Image: burn engine graphic]
 
-The buyback buys in small pieces, only within 1% of the 30-minute average price, at a random time each day, so nobody can trade ahead of it. Every buy and every burn is on chain and listed on the token page.
+Burns go through a contract with no owner. Nothing can leave it except by being burned, and anyone can press burn on the token page and watch it happen. Every burn shows who pressed it and how much went.
+
+Until the buyback contract is live, we buy and burn by hand and publish every round. Once it's live, it buys in small pieces near the average price at a random time each day, so nobody can trade ahead of it.
 
 More launches, more private trades and more drops mean more $CLOAK bought and burned.
 
@@ -146,7 +166,7 @@ If Cloak earns, the team earns. If it doesn't, we don't. Our pay reflects the wo
 
 ## What's next
 
-**Holder lists for NFT drops.** Guaranteed spots and whitelist access for $CLOAK holders in drops on Cloak, starting with our own.
+**Holder lists for NFT drops.** Guaranteed spots and whitelist access for $CLOAK holders in drops on Cloak, once the rules are proven.
 
 **Pay your launch fee in $CLOAK.** Creators launching on Cloak will be able to pay their fee in $CLOAK, bought on the market and burned.
 
@@ -158,7 +178,7 @@ $CLOAK launches on Montra on [DATE] at [TIME UTC].
 
 The contract address goes out in our Telegram first at launch time, then here on X. Any address you see before then is fake.
 
-Private governance and premium sealed bids go live in token week, with governance switching on once Gloam's 3-day timelock clears.
+Private governance and premium sealed bids follow soon after.
 
 ---
 
@@ -187,6 +207,7 @@ On governance and privacy
 On Cloak and Elysium
 
 * [What is Elysium](https://elysium.kinetiq.xyz/docs/what-is-elysium)
+* [Elysium explorer](https://elysium.kinetiq.xyz/explorer)
 * [Montra docs](https://montramarkets.xyz/docs)
 * [Gloam](https://gloam.trade/token)
 * [Cloak](https://oncloak.xyz)
