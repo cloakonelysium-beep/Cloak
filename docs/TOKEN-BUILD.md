@@ -1,0 +1,56 @@
+# $CLOAK build: what's done and what's left
+
+Internal, on `cloak-token`. Nothing here is deployed. **Everything below waits for $CLOAK to be in Gloam's vault**
+(their public 3-day listing timelock), so it all switches on together, "soon", with no public date.
+
+Decisions (Bob, Nov 30):
+- Utilities in this order: 1) private governance, 2) premium sealed bids, 3) GTD and whitelist holder lists for NFT
+  drops (later, once its rules are proven).
+- Premium bids: **15% boost for holders of at least 1,000,000 $CLOAK**, on token launches and NFT drops. A boosted bid
+  ranks as price × 1.15 and pays clearing ÷ 1.15. The contracts cap the boost at 30%.
+- Holders prove it **privately**: a zero-knowledge proof of holding at least the threshold in Gloam's vault
+  (the `CloakFundsGate` approach), bound to the bid. No public snapshots.
+- Every delicate number (boost, threshold, governance deposits and periods) is changeable only after a **public
+  3-day timelock**, and can follow a governance vote.
+- Burns: the token's own `burn()` first (lowers total supply), the dead address as the fallback.
+- Contract changes are fine at today's low volume: launches and drops can move to new contract versions.
+
+## Done (tested, not deployed)
+
+- [x] **`CloakGovernor`** (`contracts-gloam/src/CloakGovernor.sol`): private conviction voting from private balances
+  only. Spec: `docs/GOVERNANCE.md`. 28 unit and fuzz tests, 4 invariants over 25,600 random calls each.
+- [x] **`CloakRouterV4Montra`** (`contracts-gloam/src/CloakRouterV4Montra.sol`): private swaps through $CLOAK's own
+  Montra pool. Fork-tested on mainnet with Montra's real hook: buy, sell, USDC → HYPE → token in one swap.
+- [x] All existing suites still pass: `contracts` 128, `contracts-gloam` 192, `contracts-v4` 267 (+5 Montra fork tests).
+
+## To build
+
+**Contracts**
+- [ ] **`CloakBurner`**: no owner; nothing leaves except by burning. `burn()` for anyone (they pay gas) burns the whole
+  balance with the token's `burn()`, falling back to the dead address; emits who and how much. Any source just sends
+  $CLOAK to it (buyback, governance deposits, new sources later), so adding a source never needs a new contract.
+- [ ] Point `CloakGovernor`'s burned deposits at `CloakBurner` instead of the dead address.
+- [ ] **Holder proof**: a check that a bid's account belongs to someone who privately holds at least the threshold of
+  $CLOAK in Gloam's vault (zero-knowledge, `CloakFundsGate` style), bound to that bid so it can't be reused or lent.
+- [ ] **Premium sealed bids for token launches**: a new `CloakAuction` version with the boost (rank × (1 + boost), pay
+  clearing ÷ (1 + boost), never below the creator's price), gated by the holder proof; a new factory for it.
+- [ ] **Premium bids for NFT drops**: the same holder gate on `CloakDrop` (it already has the boost maths, up to 30%).
+- [ ] **Timelocked settings** for the boost and the threshold (raise or loosen after 3 days, lower at once).
+- [ ] **`CloakBuyback`**: 60% of revenue buys $CLOAK in small pieces within 1% of the 30-minute average at a random
+  time each day; 75% of what it buys goes to `CloakBurner`, the rest to the ecosystem reserve. Until it exists, buys and
+  burns are done by hand and published.
+
+**App and SDK**
+- [ ] One $CLOAK entry per network in the SDK; a test $CLOAK on testnet listed in Cloak's test vault.
+- [ ] $CLOAK in payment links and private sends.
+- [ ] $CLOAK on the swaps page through `CloakRouterV4Montra`.
+- [ ] SDK calls for governance (propose, decision deposit, vote, revote, remove, release, read) and the holder proof.
+- [ ] The governance page (`/app/govern`).
+- [ ] The token page (with Bob): supply, burns, the burn button, buybacks.
+
+**Before mainnet**
+- [ ] End to end on anvil and a mainnet fork with real proofs, a stress run, and a written security review of every new
+  contract.
+- [ ] Caps on what the governor holds until an outside audit.
+- [ ] The keeper's relay allowlist gains the governor and the new router.
+- [ ] Validate the X article against this build before it goes out (the Poster session sends the final).
