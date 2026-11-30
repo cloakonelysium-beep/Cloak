@@ -102,8 +102,6 @@ And every token locked to vote is a token that isn't for sale until the lock end
 
 The governor is written and tested, with 28 unit and fuzz tests and 4 invariants run over 25,600 random calls each.
 
-You'll be able to try private governance on Cloak's testnet first. It comes to mainnet once Gloam lists $CLOAK.
-
 ## Utility two. Premium sealed bids
 
 Cloak runs sealed-bid auctions for token launches and NFT drops. Everyone bids in private and nobody can see the book. When bidding closes, every winner pays the same clearing price. No sniping, no gas wars, no bots taking the first block.
@@ -118,15 +116,13 @@ It works for both token launches and NFT drops on Cloak. Creators get a committe
 
 The 15% boost and the 1,000,000 threshold can change as Cloak grows, but every change waits in public for 3 days first, and holders will be able to vote on it. The boost is capped at 30%.
 
-Premium sealed bids arrive on testnet first, then on mainnet once Gloam lists $CLOAK.
-
 ## Private from the first trade
 
 Most tokens become private months after launch, if they ever do. $CLOAK is private from its first trade.
 
 Through Cloak's Montra page at elysium.oncloak.xyz, you can buy, hold and sell $CLOAK from your private balance. Each holding sits at a fresh one-time address, funded from Gloam's vault and sent by Cloak's relay, so your wallet never appears. The size of a trade shows on the pool. Who made it doesn't.
 
-Private swaps of $CLOAK inside the Cloak app itself are next. The router that trades it is built and tested on a fork of mainnet, including USDC to HYPE to $CLOAK in one private swap.
+Private swaps of $CLOAK inside the Cloak app itself are next, including USDC to HYPE to $CLOAK in one private swap.
 
 ### The road to Gloam's main vault
 
@@ -134,7 +130,7 @@ The next big step is listing $CLOAK in Gloam's main vault, where it becomes a fu
 
 Every new asset in Gloam's vault goes through a public 3-day timelock before it's live, and the listing is Gloam's decision to make. We'll put $CLOAK forward as soon as it has a market.
 
-That listing is what unlocks private governance, premium sealed bids and everything else that runs on shielded $CLOAK on mainnet. Until then, you can use all of it on testnet.
+That listing is what switches on private governance, premium sealed bids and everything else that runs on shielded $CLOAK.
 
 ## Tokenomics
 
@@ -168,7 +164,7 @@ The remaining $15 of $CLOAK goes to the ecosystem reserve. It pays for the thing
 
 [Image: burn engine graphic]
 
-Burns will go through a contract with no owner. Nothing will be able to leave it except by being burned, and anyone will be able to press burn on the token page and watch it happen. Every burn will show who pressed it and how much went. You can try it on testnet first.
+Burns go through a contract with no owner. Nothing can leave it except by being burned, and anyone can press burn on the token page and watch it happen. Every burn shows who pressed it and how much went.
 
 Until the buyback contract is live, we buy and burn by hand and publish every round. Once it's live, it buys in small pieces near the average price at a random time each day, so nobody can trade ahead of it.
 
@@ -188,25 +184,15 @@ If Cloak earns, the team earns. If it doesn't, we don't. Our pay reflects the wo
 
 **Private holder lists for NFT drops.** Holders prove privately that they qualify, the same way premium bids will.
 
-## Try it first on testnet
-
-Everything in this article that isn't on mainnet yet runs on Cloak's testnet first. Private governance, premium sealed bids, the burn button and the token page.
-
-Want to see where Cloak is heading? Try it at testnet.oncloak.xyz. Test tokens are free, and every contract is public.
-
-[Testnet contract addresses]
-
-Mainnet follows once Gloam lists $CLOAK.
-
 ## The timeline
-
-**Testnet goes live.** [DATE]. Private governance, premium sealed bids, the burn button and the token page, all open to try at testnet.oncloak.xyz.
 
 **$CLOAK launches on Montra.** [DATE] at [TIME UTC]. The contract address goes out in our Telegram first at launch time, then here on X. Any address you see before then is fake.
 
 **$CLOAK goes through Gloam's listing.** A public 3-day timelock once Gloam takes it on. Date to follow.
 
-**Mainnet features go live.** Private governance, premium sealed bids and burns on mainnet, as soon as the listing clears. Date to follow.
+**Private governance, premium sealed bids and burns go live.** As soon as the listing clears. Date to follow.
+
+All of these features are already live on testnet at testnet.oncloak.xyz. Mainnet deployment follows once Gloam lists $CLOAK.
 
 ---
 
