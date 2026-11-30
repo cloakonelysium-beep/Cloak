@@ -38,7 +38,7 @@ The same is true of everything else onchain. On Elysium, every buy, every bid an
 
 Cloak is a privacy protocol on Elysium. We build ways to hold, send, swap, bridge and bid on Elysium without ever showing your wallet. Sealed-bid launches nobody can snipe, private balances, private payment links, and private buys of Montra tokens.
 
-It's already live, and every contract is public and source-verified. The details are in our docs at oncloak.xyz/docs.
+It's already live, and Cloak's contracts are public and source-verified. The details are in our docs at oncloak.xyz/docs.
 
 $CLOAK is the token that ties all of it together.
 
