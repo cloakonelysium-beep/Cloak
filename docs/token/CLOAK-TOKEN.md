@@ -69,11 +69,13 @@ How each dollar is used:
      runs Cloak                  buys $CLOAK in its pool
  (audits, gas, team)      ┌──────────────┴─────────────┐
                          75%                          25%
-                   burned (burn())           ecosystem reserve
-                                       (the private pool, grants, drops)
+                   burned (burn())           treasury
+                                (also the ecosystem reserve: the private pool, grants, drops)
 ```
 
 - **45% of everything Cloak earns becomes burned $CLOAK.**
+- All revenue reaches `CloakBuyback` first, and the treasury only through it (D-06, D-07 in `docs/token/DECISIONS.md`;
+  spec in `docs/token/BUYBACK.md`).
 - The $CLOAK side of $CLOAK's own pool fees is burned at once, 100%.
 - Fees in other tokens are sold for HYPE first. Cloak never holds other projects' tokens.
 - Buys come in small pieces, only within 1% of the 30-minute average price, at a random time each day, so nobody can trade ahead of them.

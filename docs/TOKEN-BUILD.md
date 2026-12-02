@@ -3,6 +3,12 @@
 Internal, on `cloak-token`. Nothing here is deployed. **Everything below waits for $CLOAK to be in Gloam's vault**
 (their public 3-day listing timelock), so it all switches on together, "soon", with no public date.
 
+Every decision is logged, numbered and dated, in `docs/token/DECISIONS.md`; the specs and deployments are indexed in
+`docs/token/README.md`.
+
+Decisions (Bob, Dec 2): the ecosystem reserve is the treasury; all revenue goes to `CloakBuyback` first; testnet first
+for everything (buyback and governance included); every contract, deployment and decision documented for reference.
+
 Decisions (Bob, Nov 30):
 - Utilities in this order: 1) private governance, 2) premium sealed bids, 3) GTD and whitelist holder lists for NFT
   drops (later, once its rules are proven).
@@ -31,6 +37,11 @@ Decisions (Bob, Nov 30):
   out what waits in the burner. The invariant run now burns at random too: what reached the burner equals what's
   waiting there plus what it burned, and the supply fell by exactly what it burned.
 - [x] `TestCloak` (`contracts-gloam/src/TestToken.sol`): the test $CLOAK, anyone mints, anyone burns their own.
+- [x] **`CloakBuyback`** (`contracts-gloam/src/CloakBuyback.sol`, spec `docs/token/BUYBACK.md`): all revenue lands
+  here first. 40% of HYPE to the treasury, 60% buys $CLOAK in its pool in small pieces (per-buy, per-day and depth
+  limits, a gap between buys, within 1% of the median of 30 minutes of samples); 75% of each buy to `CloakBurner`,
+  25% to the treasury. Other tokens: 40% to the treasury, 60% sold for HYPE by the keeper (HYPE can only come back).
+  No owner. Tested on the real v4 PoolManager (`contracts-v4/test/CloakBuyback.t.sol`).
 - [x] All existing suites still pass: `contracts` 128, `contracts-gloam` 192, `contracts-v4` 267 (+5 Montra fork tests).
 
 ## To build
@@ -42,9 +53,6 @@ Decisions (Bob, Nov 30):
   clearing ÷ (1 + boost), never below the creator's price), gated by the holder proof; a new factory for it.
 - [ ] **Premium bids for NFT drops**: the same holder gate on `CloakDrop` (it already has the boost maths, up to 30%).
 - [ ] **Timelocked settings** for the boost and the threshold (raise or loosen after 3 days, lower at once).
-- [ ] **`CloakBuyback`**: 60% of revenue buys $CLOAK in small pieces within 1% of the 30-minute average at a random
-  time each day; 75% of what it buys goes to `CloakBurner`, the rest to the ecosystem reserve. Until it exists, buys and
-  burns are done by hand and published.
 
 **App and SDK**
 - [ ] One $CLOAK entry per network in the SDK; a test $CLOAK on testnet listed in Cloak's test vault.

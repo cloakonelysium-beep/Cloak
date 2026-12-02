@@ -1,0 +1,19 @@
+# $CLOAK decision log
+
+Every decision about $CLOAK, newest first, with the date, who made it and what it changes. A later entry overrides an
+earlier one. Where another doc disagrees with this log, this log wins until that doc is updated.
+
+| # | Date | Decided by | Decision | Changes |
+|---|---|---|---|---|
+| D-07 | Dec 2, 2026 | Bob | **The ecosystem reserve is the treasury.** There's one treasury address, and the 25% of bought $CLOAK that isn't burned goes there. | `CloakBuyback` has one `treasury`. "Ecosystem reserve" in older docs means the treasury. |
+| D-06 | Dec 2, 2026 | Bob | **All revenue goes to `CloakBuyback` first.** It sends 40% to the treasury and buys $CLOAK with 60%. Of what it buys, 75% goes to `CloakBurner` and 25% to the treasury. Nothing reaches the treasury except through it. | Every fee recipient (launch fee, trade fee, pool share, Gloam's share, drops, Montra) is pointed at `CloakBuyback`. |
+| D-05 | Dec 2, 2026 | Bob | **Testnet first, for everything.** The buyback, the burner, governance, premium bids and every page run on Elysium testnet (chain 99801) before anything goes to mainnet. | Each mainnet step waits for its testnet run, recorded in `docs/token/TESTNET.md`. |
+| D-04 | Dec 2, 2026 | Bob | **Documentation for reference.** Each contract gets a spec (what it does, what nobody can do, its limits), each deployment a record and a runbook, and each decision an entry here. | `docs/token/README.md` indexes them. |
+| D-03 | Nov 30, 2026 | Bob | Burns use the token's own `burn()` first (it lowers the total supply), with the dead address as the fallback. | `CloakBurner`. |
+| D-02 | Nov 30, 2026 | Bob | Utilities in this order: 1) private governance, 2) premium sealed bids (15% boost for holders of at least 1,000,000 $CLOAK, proven privately), 3) GTD and whitelist lists for drops. Every delicate number changes only after a public 3-day timelock. | `docs/TOKEN-BUILD.md`. |
+| D-01 | Nov 27, 2026 | Bob | $CLOAK launches on Montra: 1,000,000,000 supply, no team allocation. Revenue split 40 / 60, and 75% of what's bought is burned. | `docs/token/CLOAK-TOKEN.md`. |
+
+## How to add an entry
+
+Give it the next number, the date, who decided, the decision in one or two sentences, and what it changes (contracts,
+docs, config). Then update the docs it changes in the same commit.
