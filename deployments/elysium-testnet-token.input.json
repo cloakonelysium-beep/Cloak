@@ -1,0 +1,53 @@
+{
+  "name": "elysium-testnet-token",
+  "chainId": 99801,
+  "rpcUrl": "https://testnet-rpc.elysium.kinetiq.xyz",
+  "_why": "The $CLOAK stack on testnet (D-05): test $CLOAK, its pool, CloakBurner, CloakBuyback, CloakGovernor, and the queued listing in Cloak's test vault. Runbook: docs/token/TESTNET.md.",
+  "deployer": "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
+  "_deployer": "The testnet main wallet: DEPLOYER_PK. It's also the treasury, the keeper (until the keeper's own key is named), the governor's guardian, and the test vault guard's controller.",
+  "treasury": "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
+  "keeper": "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
+  "guardian": "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
+  "testVault": "0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678",
+  "testVaultGuard": "0x8660964d071B9FD6f8aB3E63b368bd8aab911cCD",
+  "poolManager": "0x51027076df8416e42ea8438b27a0c433d9662e68",
+  "whype": "0xe44b27113D4b947c0B1bDf4a93878D0e115f4bdD",
+  "listing": {
+    "perDeposit": "2500000000000000000000000",
+    "total": "200000000000000000000000000"
+  },
+  "_listing": "tCLOAK in the test vault: 2.5M per deposit, 200M in total. Queued now, executed after the vault's 3-day timelock.",
+  "pool": {
+    "fee": 3000,
+    "tickSpacing": 60,
+    "sqrtPriceX96": "79228162514264337593543950336000",
+    "liquidity": "100000000000000000000",
+    "hype": "0.11"
+  },
+  "_pool": "Native HYPE / tCLOAK, no hook, 0.3%: 1 HYPE = 1,000,000 tCLOAK (sqrt 1000), about 0.1 HYPE and 100,000 tCLOAK in range (the main wallet held 0.28 test HYPE on Dec 2; more from the faucet before the week of buyback rounds).",
+  "buyback": {
+    "maxPerBuy": "10000000000000000",
+    "maxPerDay": "50000000000000000",
+    "minGap": 3600,
+    "maxImpactBps": 50,
+    "maxDeviationBps": 100,
+    "maxSlippageBps": 150,
+    "obsGap": 300,
+    "window": 1800,
+    "minObs": 4
+  },
+  "governor": {
+    "submissionDeposit": "10000000000000000000000",
+    "decisionDeposit": "500000000000000000000000",
+    "decideTimeout": 3600,
+    "votingPeriod": 7200,
+    "confirmPeriod": 1800,
+    "enactDelay": 600,
+    "lockPeriod": 3600,
+    "maxDeciding": 3,
+    "minApprovalBps": 5000,
+    "minSupportBps": 100,
+    "maxLocked": "50000000000000000000000000"
+  },
+  "_governor": "Testnet timing is short so a whole proposal (deposit, vote, confirm, locks) can be battle-tested in hours: voting 2 hours, lock period 1 hour (a 6x vote locks 32 hours). Mainnet uses docs/GOVERNANCE.md's values."
+}

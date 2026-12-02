@@ -18,13 +18,36 @@ Decisions: D-05 (testnet first), D-08 (battle-tested before `main`).
 
 Every address goes into `deployments/elysium-testnet-token.json` and the SDK's testnet entry, and into section 4 here.
 
-## 2. Before
+## 2. How to run it
+
+Config: `deployments/elysium-testnet-token.input.json`. Script: `e2e-gloam/deploy-token.mjs`.
+
+```
+node e2e-gloam/deploy-token.mjs --config deployments/elysium-testnet-token.input.json --rehearse
+NODE_USE_ENV_PROXY=1 node e2e-gloam/deploy-token.mjs --config deployments/elysium-testnet-token.input.json
+```
+
+The rehearsal runs on a local fork of testnet as the main wallet (no key needed), checks every setting read back from
+the chain, then jumps 3 days, executes the listing, and runs one buyback round (revenue, split, samples, a keeper buy,
+the burn). **Rehearsed Dec 2, 2026: every check passed** (block 33433101): 8 read-back checks, the listing after 3 days,
+the 40 / 60 split to the wei, a buy within its floor, and 75% of it burned in the same transaction with the supply down by
+exactly that. Gas is tiny; the real run spends about 0.11 test HYPE, almost all of it the pool's seed.
+
+Three days after the real run, the main wallet calls `executeChange(listing.call)` on the test vault's guard (the call
+is in the deployment record).
+
+Found by the rehearsal and fixed: `CloakGovernor`'s code was 1,001 bytes over the 24,576-byte limit, so it couldn't
+have been deployed on any network. `contracts-gloam/foundry.toml` now compiles it alone with via-IR (21,399 bytes);
+its 31 tests and 4 invariants (25,600 calls each) pass on that build.
+
+## 3. Before
 
 - `DEPLOYER_PK` in the session's environment (never printed, never committed). Deleted again when the deploy is done.
-- The main wallet holds enough testnet HYPE (faucet: elysium.kinetiq.xyz).
+- The main wallet holds enough testnet HYPE (faucet: elysium.kinetiq.xyz). It held 0.28 on Dec 2: enough to deploy
+  (about 0.11), not for a week of buyback rounds and governance votes. Top it up first.
 - A rehearsal of the whole deploy on a fork of testnet (`--rehearse`), with every read-back check passing.
 
-## 3. Battle-test checklist (all of it before `main`, D-08)
+## 4. Battle-test checklist (all of it before `main`, D-08)
 
 Each line is run on the deployed testnet contracts, with the transaction recorded in section 5. "Wrong role" means a
 fresh wallet that holds nothing special.
@@ -79,11 +102,11 @@ fresh wallet that holds nothing special.
 - [ ] `docs/token/ACCESS-REVIEW.md` redone against the deployed code, with nothing open.
 - [ ] Bob signs off. Then, and only then, `cloak-token` goes to `main`, and mainnet follows its own checklist.
 
-## 4. Addresses
+## 5. Addresses
 
 Filled in by the deploy.
 
-## 5. Battle-test log
+## 6. Battle-test log
 
 | Date | Check | Transaction | Result |
 |---|---|---|---|
