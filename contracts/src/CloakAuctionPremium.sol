@@ -491,20 +491,24 @@ contract CloakAuctionPremium {
         );
     }
 
-    /// @dev Finds the clearing score and how much of `supply` goes to public and to holder bids.
-    function _walk(uint256 supply) internal {
+    /// @dev Running totals of the walk below (a struct keeps the stack shallow).
+    struct Walk {
         uint256 cum;
         uint256 cumPub;
         uint256 cumHold;
-        int256 i = int256(uint256(params.numTicks)) - 1;
-        int256 j = i;
-        uint256 hb = holderBoostBps;
         uint256 lowScore;
         uint256 lowPub;
         uint256 lowHold;
+    }
+
+    /// @dev Finds the clearing score and how much of `supply` goes to public and to holder bids.
+    function _walk(uint256 supply) internal {
+        Walk memory w;
+        int256 i = int256(uint256(params.numTicks)) - 1;
+        int256 j = i;
         while (i >= 0 || j >= 0) {
             uint256 sp = i >= 0 ? priceAt(uint16(uint256(i))) * BPS : 0;
-            uint256 sh = j >= 0 ? priceAt(uint16(uint256(j))) * (BPS + hb) : 0;
+            uint256 sh = j >= 0 ? priceAt(uint16(uint256(j))) * (BPS + holderBoostBps) : 0;
             uint256 score = sp > sh ? sp : sh;
             uint256 dp;
             uint256 dh;
@@ -519,31 +523,36 @@ contract CloakAuctionPremium {
                 if (dp > 0 || dh == 0) t = uint16(uint256(i));
                 --i;
             }
-            uint256 d = dp + dh;
-            if (d == 0) continue;
-            if (cum + d >= supply) {
-                clearingScore = score;
-                clearingTick = t;
-                marginalRemaining = supply - cum;
-                marginalDemand = d;
-                sold = supply;
-                soldPublic = cumPub + (marginalRemaining * dp) / d;
-                soldHolder = cumHold + (marginalRemaining * dh) / d;
+            if (dp + dh == 0) continue;
+            if (w.cum + dp + dh >= supply) {
+                _clearAt(score, t, supply, w, dp, dh);
                 return;
             }
-            cum += d;
-            cumPub += dp;
-            cumHold += dh;
-            (lowScore, lowPub, lowHold) = (score, dp, dh);
+            w.cum += dp + dh;
+            w.cumPub += dp;
+            w.cumHold += dh;
+            (w.lowScore, w.lowPub, w.lowHold) = (score, dp, dh);
             clearingTick = t;
         }
         // never covered: everyone fills, at the lowest level anyone bid
-        clearingScore = lowScore;
-        marginalRemaining = lowPub + lowHold;
-        marginalDemand = lowPub + lowHold;
-        sold = cum;
-        soldPublic = cumPub;
-        soldHolder = cumHold;
+        clearingScore = w.lowScore;
+        marginalRemaining = w.lowPub + w.lowHold;
+        marginalDemand = w.lowPub + w.lowHold;
+        sold = w.cum;
+        soldPublic = w.cumPub;
+        soldHolder = w.cumHold;
+    }
+
+    /// @dev The level at `score` covers supply: it's the clearing level, and shares what's left pro rata.
+    function _clearAt(uint256 score, uint16 t, uint256 supply, Walk memory w, uint256 dp, uint256 dh) internal {
+        uint256 d = dp + dh;
+        clearingScore = score;
+        clearingTick = t;
+        marginalRemaining = supply - w.cum;
+        marginalDemand = d;
+        sold = supply;
+        soldPublic = w.cumPub + (marginalRemaining * dp) / d;
+        soldHolder = w.cumHold + (marginalRemaining * dh) / d;
     }
 
     // ───────────────────────────── claim ─────────────────────────────

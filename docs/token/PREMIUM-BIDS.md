@@ -97,6 +97,13 @@ proceeds, fee, and every bid's tokens, refund and penalty); a holder outranks a 
 the public; only holders bid as holders; premium off; and mixed bids fuzzed (5,000 runs): every claim succeeds, every
 winner pays at most its own price, what's paid covers the raise, and proceeds, fee and dust sweep all go through.
 
+### End to end on the real hook and gate
+
+`contracts-v4/test/CloakPremiumV4.t.sol` (3): on the real Uniswap v4 PoolManager and `CloakV4Hook`, with the real
+`CloakFundsGate` (only Gloam's proof check stubbed), a premium launch opens its own gate, a holder proves into it,
+outranks a public bid and pays clearing ÷ 1.15, and the hook opens the pool at the public price, unchanged; a holder
+whose notes are spent before opening loses the boost; one set of notes can't back two bid accounts.
+
 ## 6. Before mainnet
 
 - End-to-end on testnet with real funds proofs through the relay (`docs/token/TESTNET.md`).
