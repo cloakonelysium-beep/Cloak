@@ -13,35 +13,106 @@ html,body{margin:0;background:#000}
 .pg{right:60px;bottom:44px;font-family:'JetBrains Mono',monospace;font-size:15px;letter-spacing:.12em;color:var(--faint)}
 .k{font-family:'JetBrains Mono',monospace;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
 .v{font-size:40px;font-weight:500;letter-spacing:-.03em;margin-top:6px}
-.redact{display:inline-block;height:.78em;background:var(--ink);opacity:.88;border-radius:2px;vertical-align:-.06em}
+.eq{font-family:'JetBrains Mono',monospace;font-size:19px;color:var(--mute);letter-spacing:.01em}
+.eq b{color:var(--teal);font-weight:500}
+.redact{display:inline-block;height:.78em;background:var(--ink);opacity:.85;border-radius:2px;vertical-align:-.06em}
+.grid{inset:0;background-image:linear-gradient(rgba(108,182,203,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(108,182,203,.07) 1px,transparent 1px);background-size:40px 40px;-webkit-mask-image:radial-gradient(ellipse 75% 85% at 72% 45%,#000 30%,transparent 80%)}
+.f{font-family:'JetBrains Mono',monospace;color:rgba(238,241,240,.3);white-space:nowrap}
 </style></head><body>
 
-<!-- 1 · Yesterday in numbers: shielded volume through the app -->
-<div class="card" id="numbers">
+<!-- 1 · Title: Yesterday, in numbers (graph paper, e^x, Pythagoras, Euler) -->
+<div class="card" id="title">
+ <div class="grid"></div>
  <img class="logo" src="../../apps/web/public/brand/kit/cloak-wordmark-white.svg">
- <div class="eyebrow" style="left:72px;top:52px">Yesterday in numbers</div>
- <div style="left:66px;top:196px;font-size:210px;line-height:1;font-weight:500;letter-spacing:-.06em">$5.7K<span style="color:var(--teal)">+</span></div>
- <div style="left:74px;top:418px;font-size:34px;letter-spacing:-.02em">processed in <span style="color:var(--teal)">shielded volume</span></div>
+ <svg style="left:0;top:0" width="1200" height="675" viewBox="0 0 1200 675">
+  <defs><filter id="glow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+  <!-- axes -->
+  <g stroke="rgba(238,241,240,.38)" stroke-width="1.5" fill="none">
+   <line x1="640" y1="560" x2="1130" y2="560"/><line x1="640" y1="560" x2="640" y2="120"/>
+   <path d="M1124 554 L1132 560 L1124 566"/><path d="M634 126 L640 118 L646 126"/>
+  </g>
+  <g font-family="JetBrains Mono" font-size="15" fill="rgba(238,241,240,.5)">
+   <text x="1112" y="586">t</text><text x="652" y="130">volume</text><text x="618" y="580">0</text>
+  </g>
+  <g stroke="rgba(238,241,240,.18)"><line x1="740" y1="555" x2="740" y2="565"/><line x1="840" y1="555" x2="840" y2="565"/><line x1="940" y1="555" x2="940" y2="565"/><line x1="1040" y1="555" x2="1040" y2="565"/></g>
+  <!-- area + curve y = e^x -->
+  <path id="area" fill="rgba(108,182,203,.10)"/>
+  <path id="curve" fill="none" stroke="#6cb6cb" stroke-width="3.5" stroke-linecap="round" filter="url(#glow)"/>
+  <circle id="tip" r="7" fill="#6cb6cb" filter="url(#glow)"/>
+  <text x="886" y="300" font-family="JetBrains Mono" font-size="22" fill="#6cb6cb">f(t) = eᵗ</text>
+  <text x="760" y="520" font-family="JetBrains Mono" font-size="17" fill="rgba(108,182,203,.75)">∫₀ᵗ f(x) dx</text>
+  <!-- Pythagorean triangle -->
+  <g transform="translate(1000,388)">
+   <path d="M0 110 L120 110 L120 0 Z" fill="rgba(227,169,90,.06)" stroke="#e3a95a" stroke-width="1.6"/>
+   <path d="M106 110 L106 96 L120 96" fill="none" stroke="#e3a95a" stroke-width="1.2"/>
+   <g font-family="JetBrains Mono" font-size="15" fill="#e3a95a"><text x="54" y="132">a</text><text x="128" y="60">b</text><text x="44" y="48">c</text></g>
+  </g>
+ </svg>
+ <!-- formulas floating on the paper -->
+ <div class="f" style="left:690px;top:150px;font-size:18px">e<sup>iπ</sup> + 1 = 0</div>
+ <div class="f" style="left:880px;top:150px;font-size:17px">φ = 1.6180339…</div>
+ <div class="f" style="left:1004px;top:530px;font-size:15px;color:rgba(227,169,90,.75)">a² + b² = c²</div>
+ <div class="f" style="left:668px;top:402px;font-size:16px">e = Σ 1/n!</div>
+ <div class="f" style="left:760px;top:94px;font-size:15px">π = 3.14159265…</div>
+ <div class="f" style="left:668px;top:470px;font-size:15px">lim (1 + 1/n)ⁿ</div>
+ <!-- headline -->
+ <div class="eyebrow" style="left:72px;top:52px">Day one · $CLOAK</div>
+ <div style="left:66px;top:214px;font-size:112px;line-height:.98;font-weight:500;letter-spacing:-.05em">Yesterday,<br><span style="color:var(--teal)">in numbers.</span></div>
+ <div class="mono" style="left:74px;top:470px;font-size:22px;color:var(--mute)">Σ (day one) = <span style="color:var(--teal)">↓</span></div>
  <div class="url">oncloak.xyz</div>
- <div class="pg">1/3</div>
+ <div class="pg">1/5</div>
 </div>
 
-<!-- 2 · $CLOAK: the token, and what holders got -->
-<div class="card" id="holders">
+<!-- 2 · Shielded volume through the app -->
+<div class="card" id="shielded">
+ <div class="grid" style="opacity:.5"></div>
  <img class="logo" src="../../apps/web/public/brand/kit/cloak-wordmark-white.svg">
- <div class="eyebrow" style="left:72px;top:52px">$CLOAK · day one</div>
- <div style="left:66px;top:150px;font-size:150px;line-height:1;font-weight:500;letter-spacing:-.055em">42.7 <span style="color:var(--teal)">HYPE</span></div>
- <div style="left:74px;top:312px;font-size:30px;letter-spacing:-.02em">in creator fees <span style="color:var(--teal)">distributed to holders</span></div>
- <div style="left:72px;top:430px;width:1056px;display:flex;border-top:1px solid var(--line);padding-top:24px">
+ <div class="eyebrow" style="left:72px;top:52px">Through the Cloak app</div>
+ <div style="left:64px;top:128px;font-size:200px;line-height:1;font-weight:500;letter-spacing:-.06em">$5.7K<span style="color:var(--teal)">+</span></div>
+ <div style="left:74px;top:342px;font-size:40px;font-weight:500;letter-spacing:-.025em">processed in <span style="color:var(--teal)">shielded volume</span></div>
+ <div class="eq" style="left:74px;top:410px">85.94 HYPE × $66.76 = <b>$5,738</b></div>
+ <div style="left:72px;top:478px;width:1056px;display:flex;border-top:1px solid var(--line);padding-top:22px">
+  <div style="flex:1"><div class="k">Private transactions</div><div class="v">209</div></div>
+  <div style="flex:1"><div class="k">Shielded</div><div class="v">85.9 HYPE</div></div>
+  <div style="flex:1.2"><div class="k">Sent by</div><div class="v"><span class="redact" style="width:210px"></span></div></div>
+ </div>
+ <div class="pg">2/5</div>
+</div>
+
+<!-- 3 · $CLOAK volume first, then the details -->
+<div class="card" id="token">
+ <div class="grid" style="opacity:.5"></div>
+ <img class="logo" src="../../apps/web/public/brand/kit/cloak-wordmark-white.svg">
+ <div class="eyebrow" style="left:72px;top:52px">$CLOAK · first 24 hours</div>
+ <div style="left:62px;top:128px;font-size:200px;line-height:1;font-weight:500;letter-spacing:-.06em;color:var(--teal)">$508.7K</div>
+ <div style="left:74px;top:342px;font-size:40px;font-weight:500;letter-spacing:-.025em">in trading volume</div>
+ <div class="eq" style="left:74px;top:410px">Σ 5,782 trades = <b>7,617 HYPE</b></div>
+ <div style="left:72px;top:478px;width:1056px;display:flex;border-top:1px solid var(--line);padding-top:22px">
   <div style="flex:1"><div class="k">Trades</div><div class="v">5,782</div></div>
   <div style="flex:1"><div class="k">Holders</div><div class="v">398</div></div>
   <div style="flex:1"><div class="k">Market cap</div><div class="v">$63.7K</div></div>
+  <div style="flex:1.2"><div class="k" style="color:var(--teal)">Fees to holders</div><div class="v">42.7 HYPE</div></div>
  </div>
- <div class="url">oncloak.xyz</div>
- <div class="pg">2/3</div>
+ <div class="pg">3/5</div>
 </div>
 
-<!-- 3 · Day one: the road and the CA -->
+<!-- 4 · Paid back to holders -->
+<div class="card" id="holders">
+ <div class="grid" style="opacity:.5"></div>
+ <img class="logo" src="../../apps/web/public/brand/kit/cloak-wordmark-white.svg">
+ <div class="eyebrow" style="left:72px;top:52px">Paid from day one</div>
+ <div style="left:62px;top:128px;font-size:200px;line-height:1;font-weight:500;letter-spacing:-.06em">42.7 <span style="color:var(--teal)">HYPE</span></div>
+ <div style="left:74px;top:342px;font-size:40px;font-weight:500;letter-spacing:-.025em">in creator fees <span style="color:var(--teal)">back to holders</span></div>
+ <div class="eq" style="left:74px;top:410px">Σ<sub>i=1</sub><sup>23</sup> distribution<sub>i</sub> = <b>42.74 HYPE ≈ $2.85K</b></div>
+ <div style="left:72px;top:478px;width:1056px;display:flex;border-top:1px solid var(--line);padding-top:22px">
+  <div style="flex:1"><div class="k">Distributions</div><div class="v">23</div></div>
+  <div style="flex:1"><div class="k">Holders</div><div class="v">398</div></div>
+  <div style="flex:1.2"><div class="k">In dollars</div><div class="v">≈ $2.85K</div></div>
+ </div>
+ <div class="pg">4/5</div>
+</div>
+
+<!-- 5 · Day one: the road and the CA -->
 <div class="card" id="next">
  <img class="logo" src="../../apps/web/public/brand/kit/cloak-wordmark-white.svg">
  <div class="eyebrow" style="left:72px;top:52px">What's next</div>
@@ -52,11 +123,23 @@ html,body{margin:0;background:#000}
   <span class="mono" style="font-size:22px;letter-spacing:.01em">0x5Ded55d1B995088658fd9Cd7C4df7d7005a8d877</span>
  </div>
  <div class="url">oncloak.xyz</div>
- <div class="pg">3/3</div>
+ <div class="pg">5/5</div>
 </div>
 
 <script>
-// 3: the road
+// 1: y = e^x from the origin, drawn as a real curve
+(() => {
+  const ox = 640, oy = 560, w = 470, h = 420, pts = [];
+  for (let i = 0; i <= 80; i++) {
+    const t = i / 80, y = (Math.exp(t * 4) - 1) / (Math.exp(4) - 1);
+    pts.push([ox + t * w, oy - y * h]);
+  }
+  const d = 'M' + pts.map(p => p.map(n => n.toFixed(1)).join(' ')).join(' L');
+  document.getElementById('curve').setAttribute('d', d);
+  document.getElementById('area').setAttribute('d', d + ` L${ox + w} ${oy} L${ox} ${oy} Z`);
+  const tip = document.getElementById('tip'); tip.setAttribute('cx', pts[80][0]); tip.setAttribute('cy', pts[80][1]);
+})();
+// 5: the road
 (() => {
   const steps = [
     ['Live', '$CLOAK launched', true],
