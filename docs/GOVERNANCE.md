@@ -65,6 +65,12 @@ owner wallet in v1).
 - **Binding by process in v1.** The governor records results; the owner wallet carries out what passes within its
   existing powers, and the page links each execution. Governance executing on its own is v2, after the audit.
 
+## Holder rewards on locked $CLOAK (D-10)
+
+$CLOAK on Montra pays its holders HYPE. The governor holds everyone's locked $CLOAK, so it earns those rewards.
+Splitting them among private voters would show who they are, so anyone may call `forwardHolderRewards()`, which
+claims them and sends them to `CloakBuyback` (fixed at deploy), where they buy and burn $CLOAK like any revenue.
+
 ## Build plan
 
 1. A test $CLOAK on testnet, listed in Cloak's test vault, and one config entry per network.

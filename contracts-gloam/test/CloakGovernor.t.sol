@@ -21,7 +21,8 @@ contract CloakGovernorTest is Test {
     address relayer = address(0x5E1A);
     address mallory = address(0xBAD);
     address fallbackTo = address(0xFA11);
-    address BURNER; // CloakBurner: burned deposits land here
+    address BURNER; // CloakBurner: burned deposits land here, and are burned at once
+    address constant BUYBACK = address(0xB0B0); // stands in for CloakBuyback: holder rewards go here
 
     uint256 constant SUPPLY = 1_000_000_000e18;
     uint256 constant SUB = 10_000e18;
@@ -38,8 +39,13 @@ contract CloakGovernorTest is Test {
         cloak.mint(address(this), SUPPLY);
         pool.setDepositLimit(address(cloak), 100_000_000e18, 1_000_000_000e18);
         BURNER = address(new CloakBurner(address(cloak)));
-        gov = new CloakGovernor(address(cloak), address(pool), BURNER, guardian, _params(), type(uint256).max);
+        gov = new CloakGovernor(address(cloak), address(pool), BURNER, BUYBACK, guardian, _params(), type(uint256).max);
         cloak.approve(address(pool), type(uint256).max);
+    }
+
+    /// What reached the burner: still there, or burned (TestToken has no burn(), so to the dead address).
+    function _burned() internal view returns (uint256) {
+        return cloak.balanceOf(BURNER) + CloakBurner(BURNER).totalBurned();
     }
 
     function _poseidon() internal returns (address addr) {
@@ -201,7 +207,7 @@ contract CloakGovernorTest is Test {
         vm.expectRevert(CloakGovernor.TooLate.selector);
         gov.placeDecisionDeposit(ds, dk, id);
         gov.expire(id);
-        assertEq(cloak.balanceOf(BURNER), SUB);
+        assertEq(_burned(), SUB);
         assertEq(_held(k), _arrived(SUB * 2) - SUB);
         _releaseAll(k, 11, _arrived(SUB * 2) - SUB);
         assertEq(cloak.balanceOf(address(gov)), 0);
@@ -258,7 +264,7 @@ contract CloakGovernorTest is Test {
         CloakGovernor.Proposal memory p = gov.proposal(id);
         assertEq(uint8(p.state), uint8(CloakGovernor.State.Approved));
         assertEq(p.enactAt, block.timestamp + 1 days);
-        assertEq(cloak.balanceOf(BURNER), 0);
+        assertEq(_burned(), 0);
         // deposits and the losing side come back at once
         _releaseAll(pk, 1, _arrived(SUB * 2));
         _releaseAll(dk, 2, _arrived(DEC * 2));
@@ -283,7 +289,7 @@ contract CloakGovernorTest is Test {
         vm.warp(block.timestamp + 7 days);
         gov.finish(id);
         assertEq(uint8(gov.proposal(id).state), uint8(CloakGovernor.State.Rejected));
-        assertEq(cloak.balanceOf(BURNER), SUB);
+        assertEq(_burned(), SUB);
         assertEq(_held(pk), _arrived(SUB * 2) - SUB);
         assertEq(_held(dk), _arrived(DEC * 2));
         assertEq(gov.freeAt(gov.accountFor(nay)), uint256(gov.proposal(id).finishedAt) + 7 days);
@@ -359,7 +365,7 @@ contract CloakGovernorTest is Test {
         gov.kill(b, "spam");
         vm.stopPrank();
         assertEq(gov.deciding(), 0);
-        assertEq(cloak.balanceOf(BURNER), SUB + DEC);
+        assertEq(_burned(), SUB + DEC);
         _releaseAll(pa, 1, _arrived(SUB * 2));
         _releaseAll(da, 2, _arrived(DEC * 2));
         _releaseAll(va, 3, _arrived(1_000e18));
@@ -562,4 +568,60 @@ contract CloakGovernorTest is Test {
         if (conv == 0) assertEq(w, uint256(amount) / 10);
         else assertEq(w, uint256(amount) * conv);
     }
+
+    // ── holder rewards (Montra's $CLOAK pays its holders HYPE) ──
+
+    function test_holder_rewards_go_to_the_buyback() public {
+        RewardToken rt = new RewardToken();
+        CloakGovernor g = new CloakGovernor(address(rt), address(pool), BURNER, BUYBACK, guardian, _params(), type(uint256).max);
+        vm.deal(address(rt), 1 ether);
+        rt.setEarned(address(g), 0.3 ether);
+        // anyone may call it
+        vm.prank(mallory);
+        assertEq(g.forwardHolderRewards(), 0.3 ether);
+        assertEq(BUYBACK.balance, 0.3 ether);
+        assertEq(address(g).balance, 0);
+        // pushed rewards (anyone can push them) are forwarded too
+        vm.deal(address(this), 0.1 ether);
+        (bool ok,) = address(g).call{value: 0.1 ether}("");
+        assertTrue(ok);
+        g.forwardHolderRewards();
+        assertEq(BUYBACK.balance, 0.4 ether);
+        // nothing to forward
+        vm.expectRevert(abi.encodeWithSelector(CloakGovernor.Short.selector, 0, 1));
+        g.forwardHolderRewards();
+    }
+
+    function test_rewards_forward_works_without_holder_rewards() public {
+        vm.deal(address(this), 0.2 ether);
+        (bool ok,) = address(gov).call{value: 0.2 ether}("");
+        assertTrue(ok);
+        gov.forwardHolderRewards(); // TestToken has no claimRewards(): it just forwards
+        assertEq(BUYBACK.balance, 0.2 ether);
+    }
+
+    function test_needs_a_rewards_address() public {
+        vm.expectRevert(CloakGovernor.BadParams.selector);
+        new CloakGovernor(address(cloak), address(pool), BURNER, address(0), guardian, _params(), type(uint256).max);
+    }
+}
+
+/// $CLOAK as Montra made it, for the governor's purposes: a holder claims its HYPE rewards.
+contract RewardToken is TestToken {
+    mapping(address => uint256) public earned;
+
+    constructor() TestToken("Cloak", "CLOAK", 18) {}
+
+    function setEarned(address a, uint256 v) external {
+        earned[a] = v;
+    }
+
+    function claimRewards() external returns (uint256 v) {
+        v = earned[msg.sender];
+        earned[msg.sender] = 0;
+        (bool ok,) = payable(msg.sender).call{value: v}("");
+        require(ok, "push");
+    }
+
+    receive() external payable {}
 }

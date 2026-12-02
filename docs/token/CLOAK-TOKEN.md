@@ -36,7 +36,7 @@ $CLOAK is the token of Cloak, the privacy layer for Elysium. It launches on Mont
 | ☐ | Builder rebate | 25% of Montra's 0.4% on $CLOAK volume for 90 days, to Cloak |
 | ☐ | Fee recipient | `CloakMontraSink` (section 5.2). Only the current recipient can call the hook's `updateRecipient`, and the sink can't call it, so nobody can ever redirect $CLOAK's fees, Cloak included |
 | ☐ | Cloak's first buy | **2% of supply** (20,000,000) from the treasury, in the launch transaction (Montra exempts the creator's first buy from the anti-snipe fee). It goes straight into a public 12-month lock, for ecosystem use only (the private pool, grants, the genesis drop), never the team. **Alternative: 0%** |
-| ☐ | Montra's holders fee route | **Not used.** It pays holders from revenue, and it would leave privately held $CLOAK unpaid, since Gloam's vault can't claim rewards |
+| ☐ | Montra's holders fee route | **On, as launched** (Dec 2, `docs/token/MAINNET-TOKEN.md`). The plan was **not used.** It pays holders from revenue, and it would leave privately held $CLOAK unpaid, since Gloam's vault can't claim rewards |
 
 The team is paid from Cloak's operating revenue, never from $CLOAK.
 

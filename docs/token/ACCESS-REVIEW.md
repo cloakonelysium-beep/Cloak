@@ -1,7 +1,7 @@
 # $CLOAK contracts: access review
 
 Every function that changes state, who can call it, and the worst it can do. Reviewed Dec 2, 2026, on branch
-`cloak-token`, for `CloakBurner`, `CloakBuyback`, `CloakGovernor` and `TestCloak`. Redo this review whenever one of
+`cloak-token`, for `CloakBurner`, `CloakBuyback`, `CloakGovernor` `TestCloak`, and the live $CLOAK token (`MAINNET-TOKEN.md`). Redo this review whenever one of
 these contracts changes, and before mainnet (D-08).
 
 Read-only functions (`view`, `pure`) are left out: they can't change anything.
@@ -59,6 +59,8 @@ splits; change the splits, the pool, the burner, the treasury or a limit.
 | `queueParams(p, cap)` | guardian | queues new rules and cap, live after 3 days, within hard limits in the code | public 3-day notice; existing proposals keep their rules |
 | `lowerMaxLocked(to)` | guardian | lowers the cap at once; new actions above it are refused | the guardian pauses new governance actions. Nothing held moves |
 | `offerGuardian`, `acceptGuardian` | guardian, then the new guardian | two-step handover | none: the new guardian has to accept |
+| `receive()` | anyone | sends HYPE in (the token's holder rewards, pushed) | a gift that goes to the buyback |
+| `forwardHolderRewards()` | anyone | claims the governor's $CLOAK holder rewards and sends all its HYPE to `rewardsTo` (the buyback, fixed at deploy) | someone forwards earlier than the keeper would. Nothing can send the HYPE anywhere else |
 | `GovAccount.run` | the governor only | moves the action's $CLOAK into the governor | none: every other caller is refused |
 
 What nobody can do, the guardian included: move anyone's $CLOAK except back to its owner (as notes, or to an address
@@ -84,6 +86,9 @@ the owner signed, or the owner's own fallback), and the burns the rules name.
    burn totals meaningless: one wallet could out-vote everyone, or inflate the supply so no proposal reached support.
    Now it's capped at mainnet's 1,000,000,000, with 100,000 a day per address. Tests that need free minting use
    `TestBurnable`, which is never deployed.
+4. **The governor passes $CLOAK's holder rewards to the buyback** (D-10). Found on chain: $CLOAK pays holders HYPE,
+   and the governor holds locked $CLOAK for weeks with no way to take or pass on that HYPE. And burned deposits are
+   burned at once now, so the burner never sits on $CLOAK earning rewards it can't take.
 
 ## Open questions for Bob
 
@@ -92,6 +97,8 @@ the owner signed, or the owner's own fallback), and the burns the rules name.
    sign); let `kill` burn only the submission deposit; or remove `kill` and keep `cancel`.
 2. **The guardian can lower the cap at once** (`lowerMaxLocked`), which pauses new governance actions. That's a safety
    brake. Keep it?
+3. **Private $CLOAK's holder rewards land in Gloam's vault**, where its owners can't get them. See
+   `docs/token/MAINNET-TOKEN.md`.
 
 ## Still to test on testnet (D-08)
 

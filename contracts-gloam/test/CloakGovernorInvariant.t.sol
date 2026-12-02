@@ -130,13 +130,13 @@ contract GovHandler is Test {
         if (n == 0) return;
         uint256 id = seed % n;
         CloakGovernor.Proposal memory p = gov.proposal(id);
-        uint256 before = cloak.balanceOf(gov.burner());
+        uint256 before = _reached();
         if (p.state == CloakGovernor.State.Deciding && block.timestamp >= p.endsAt) {
             try gov.finish(id) {} catch {}
         } else if (p.state == CloakGovernor.State.Submitted && block.timestamp > p.submittedAt + 3 days) {
             gov.expire(id);
         }
-        burnedExpected += cloak.balanceOf(gov.burner()) - before;
+        burnedExpected += _reached() - before;
     }
 
     function guard(uint256 seed) external {
@@ -145,11 +145,17 @@ contract GovHandler is Test {
         uint256 id = seed % n;
         CloakGovernor.State st = gov.proposal(id).state;
         if (st != CloakGovernor.State.Submitted && st != CloakGovernor.State.Queued && st != CloakGovernor.State.Deciding) return;
-        uint256 before = cloak.balanceOf(gov.burner());
+        uint256 before = _reached();
         vm.prank(guardian);
         if (seed % 2 == 0) gov.cancel(id, "x");
         else gov.kill(id, "y");
-        burnedExpected += cloak.balanceOf(gov.burner()) - before;
+        burnedExpected += _reached() - before;
+    }
+
+    /// Everything that ever reached the burner: still there, or burned.
+    function _reached() internal view returns (uint256) {
+        CloakBurner b = CloakBurner(gov.burner());
+        return cloak.balanceOf(address(b)) + b.totalBurned();
     }
 
     /// Anyone may burn what the burner holds, at any time.
@@ -201,7 +207,7 @@ contract CloakGovernorInvariantTest is Test {
         pool.setWithdrawFee(50, address(0xFEE));
         cloak = new TestBurnable();
         gov = new CloakGovernor(
-            address(cloak), address(pool), address(new CloakBurner(address(cloak))), guardian, _params(), type(uint256).max
+            address(cloak), address(pool), address(new CloakBurner(address(cloak))), address(0xB0B0), guardian, _params(), type(uint256).max
         );
         h = new GovHandler(pool, cloak, gov, guardian);
         cloak.mint(address(h), SUPPLY0);

@@ -37,7 +37,7 @@ One spec per contract: what it does, what nobody can do, its settings, its limit
 | Network | Runbook and addresses | Record |
 |---|---|---|
 | Elysium testnet (99801) | [`TESTNET.md`](TESTNET.md) | `deployments/elysium-testnet-token.json` |
-| Elysium mainnet (99901) | after testnet (D-05) | |
+| Elysium mainnet (99901) | $CLOAK itself is live: [`MAINNET-TOKEN.md`](MAINNET-TOKEN.md) (address, pool, holder rewards). Cloak's $CLOAK contracts follow testnet (D-05, D-08) | |
 
 ## How $CLOAK's money moves
 

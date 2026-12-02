@@ -10,6 +10,15 @@ interface IERC20Gov {
     function approve(address, uint256) external returns (bool);
 }
 
+/// @notice $CLOAK on Montra pays its holders HYPE; the governor claims what its locked $CLOAK earns.
+interface IHolderRewardsGov {
+    function claimRewards() external returns (uint256);
+}
+
+interface IBurnerGov {
+    function burn() external returns (uint256, uint256);
+}
+
 interface IFeeBpsGov {
     function withdrawFeeBps() external view returns (uint16);
 }
@@ -166,6 +175,8 @@ contract CloakGovernor {
     address public constant DEAD = 0x000000000000000000000000000000000000dEaD;
     /// @notice Where burned deposits go (CloakBurner: it burns what it holds, and nothing leaves it otherwise).
     address public immutable burner;
+    /// @notice Where the HYPE that locked $CLOAK earns as holder rewards goes (CloakBuyback: it's revenue).
+    address public immutable rewardsTo;
     uint256 public constant PARAMS_DELAY = 3 days;
     uint8 public constant MAX_CONVICTION = 6;
 
@@ -210,6 +221,7 @@ contract CloakGovernor {
     event Burned(uint256 indexed id, address indexed account, uint256 amount);
     event Released(address indexed account, uint256 amount, uint256 notes);
     event Exited(address indexed account, address indexed to, uint256 amount);
+    event HolderRewardsForwarded(uint256 hype);
     event ParamsQueued(Params p, uint256 maxLocked, uint256 at);
     event ParamsApplied(Params p, uint256 maxLocked);
     event MaxLockedLowered(uint256 maxLocked);
@@ -246,17 +258,22 @@ contract CloakGovernor {
         address cloak_,
         address vault_,
         address burner_,
+        address rewardsTo_,
         address guardian_,
         Params memory p,
         uint256 maxLocked_
     ) {
-        if (cloak_ == address(0) || vault_ == address(0) || burner_ == address(0) || guardian_ == address(0)) {
+        if (
+            cloak_ == address(0) || vault_ == address(0) || burner_ == address(0) || rewardsTo_ == address(0)
+                || guardian_ == address(0)
+        ) {
             revert BadParams();
         }
         _check(p);
         cloak = IERC20Gov(cloak_);
         vault = IGloamVault(vault_);
         burner = burner_;
+        rewardsTo = rewardsTo_;
         guardian = guardian_;
         params = p;
         maxLocked = maxLocked_;
@@ -526,6 +543,23 @@ contract CloakGovernor {
         _exit(k, accountFor(k), k.fallbackTo);
     }
 
+    // ───────────────────────────── holder rewards ─────────────────────────────
+
+    /// @notice $CLOAK pays its holders HYPE, and the governor holds everyone's locked $CLOAK. Those rewards can't be
+    ///         split fairly among private voters without showing who they are, so they go to the buyback as revenue
+    ///         (D-10). Anyone may call this: it claims what the governor has earned and forwards every bit of HYPE it
+    ///         holds. A token without holder rewards just forwards what was sent.
+    receive() external payable {}
+
+    function forwardHolderRewards() external nonReentrant returns (uint256 hype) {
+        try IHolderRewardsGov(address(cloak)).claimRewards() {} catch {}
+        hype = address(this).balance;
+        if (hype == 0) revert Short(0, 1);
+        (bool ok,) = payable(rewardsTo).call{value: hype}("");
+        if (!ok) revert Short(0, hype);
+        emit HolderRewardsForwarded(hype);
+    }
+
     // ───────────────────────────── views ─────────────────────────────
 
     /// @notice An action's position, as one struct.
@@ -713,6 +747,7 @@ contract CloakGovernor {
         pos.amount -= amt;
         totalLocked -= amt;
         if (!cloak.transfer(burner, amt)) revert Short(0, amt);
+        try IBurnerGov(burner).burn() {} catch {} // burned now, so the burner never sits on $CLOAK
         emit Burned(id, account, amt);
     }
 
