@@ -24,37 +24,39 @@ html,body{margin:0;background:#000}
 <div class="card" id="title">
  <div class="grid"></div>
  <img class="logo" src="../../apps/web/public/brand/kit/cloak-wordmark-white.svg">
+ <!-- the coin at the center of the math: golden spiral, orbits, formulas around it -->
  <svg style="left:0;top:0" width="1200" height="675" viewBox="0 0 1200 675">
-  <defs><filter id="glow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
-  <!-- axes -->
-  <g stroke="rgba(238,241,240,.38)" stroke-width="1.5" fill="none">
-   <line x1="640" y1="560" x2="1130" y2="560"/><line x1="640" y1="560" x2="640" y2="120"/>
-   <path d="M1124 554 L1132 560 L1124 566"/><path d="M634 126 L640 118 L646 126"/>
+  <defs>
+   <radialGradient id="halo"><stop offset="0" stop-color="#6cb6cb" stop-opacity=".28"/><stop offset=".55" stop-color="#6cb6cb" stop-opacity=".06"/><stop offset="1" stop-color="#6cb6cb" stop-opacity="0"/></radialGradient>
+  </defs>
+  <circle cx="905" cy="350" r="300" fill="url(#halo)"/>
+  <g fill="none" stroke="rgba(238,241,240,.16)" stroke-width="1">
+   <circle cx="905" cy="350" r="196" stroke-dasharray="2 6"/>
+   <circle cx="905" cy="350" r="262"/>
+   <line x1="905" y1="60" x2="905" y2="640" stroke-dasharray="1 7"/>
+   <line x1="600" y1="350" x2="1200" y2="350" stroke-dasharray="1 7"/>
   </g>
-  <g font-family="JetBrains Mono" font-size="15" fill="rgba(238,241,240,.5)">
-   <text x="1112" y="586">t</text><text x="652" y="130">volume</text><text x="618" y="580">0</text>
+  <path id="spiral" fill="none" stroke="#e3a95a" stroke-opacity=".55" stroke-width="1.4"/>
+  <path id="rects" fill="none" stroke="rgba(227,169,90,.16)" stroke-width="1"/>
+  <!-- Pythagorean triangle on the outer orbit -->
+  <g transform="translate(1046,384)">
+   <path d="M0 70 L76 70 L76 0 Z" fill="rgba(227,169,90,.07)" stroke="#e3a95a" stroke-width="1.4"/>
+   <path d="M66 70 L66 60 L76 60" fill="none" stroke="#e3a95a" stroke-width="1"/>
+   <g font-family="JetBrains Mono" font-size="13" fill="#e3a95a"><text x="34" y="88">a</text><text x="82" y="40">b</text><text x="26" y="30">c</text></g>
   </g>
-  <g stroke="rgba(238,241,240,.18)"><line x1="740" y1="555" x2="740" y2="565"/><line x1="840" y1="555" x2="840" y2="565"/><line x1="940" y1="555" x2="940" y2="565"/><line x1="1040" y1="555" x2="1040" y2="565"/></g>
-  <!-- area + curve y = e^x -->
-  <path id="area" fill="rgba(108,182,203,.10)"/>
-  <path id="curve" fill="none" stroke="#6cb6cb" stroke-width="3.5" stroke-linecap="round" filter="url(#glow)"/>
-  <circle id="tip" r="7" fill="#6cb6cb" filter="url(#glow)"/>
-  <text x="886" y="300" font-family="JetBrains Mono" font-size="22" fill="#6cb6cb">f(t) = eᵗ</text>
-  <text x="760" y="520" font-family="JetBrains Mono" font-size="17" fill="rgba(108,182,203,.75)">∫₀ᵗ f(x) dx</text>
-  <!-- Pythagorean triangle -->
-  <g transform="translate(1000,388)">
-   <path d="M0 110 L120 110 L120 0 Z" fill="rgba(227,169,90,.06)" stroke="#e3a95a" stroke-width="1.6"/>
-   <path d="M106 110 L106 96 L120 96" fill="none" stroke="#e3a95a" stroke-width="1.2"/>
-   <g font-family="JetBrains Mono" font-size="15" fill="#e3a95a"><text x="54" y="132">a</text><text x="128" y="60">b</text><text x="44" y="48">c</text></g>
-  </g>
+  <!-- tick marks on the inner orbit -->
+  <g id="ticks" stroke="rgba(108,182,203,.55)" stroke-width="1.5"></g>
  </svg>
- <!-- formulas floating on the paper -->
- <div class="f" style="left:690px;top:150px;font-size:18px">e<sup>iπ</sup> + 1 = 0</div>
- <div class="f" style="left:880px;top:150px;font-size:17px">φ = 1.6180339…</div>
- <div class="f" style="left:1004px;top:530px;font-size:15px;color:rgba(227,169,90,.75)">a² + b² = c²</div>
- <div class="f" style="left:668px;top:402px;font-size:16px">e = Σ 1/n!</div>
- <div class="f" style="left:760px;top:94px;font-size:15px">π = 3.14159265…</div>
- <div class="f" style="left:668px;top:470px;font-size:15px">lim (1 + 1/n)ⁿ</div>
+ <img src="coin.png" style="left:752px;top:208px;width:306px;filter:drop-shadow(0 30px 40px rgba(0,0,0,.6)) drop-shadow(0 0 40px rgba(108,182,203,.25))">
+ <!-- formulas around the coin -->
+ <div class="f" style="left:812px;top:70px;font-size:18px;color:rgba(238,241,240,.45)">e<sup>iπ</sup> + 1 = 0</div>
+ <div class="f" style="left:1052px;top:150px;font-size:16px">φ = 1.6180339…</div>
+ <div class="f" style="left:640px;top:150px;font-size:16px">π = 3.14159…</div>
+ <div class="f" style="left:628px;top:440px;font-size:17px;color:rgba(108,182,203,.8)">f(t) = eᵗ</div>
+ <div class="f" style="left:1118px;top:300px;font-size:16px">∫ eᵗ dt</div>
+ <div class="f" style="left:648px;top:540px;font-size:16px">e = Σ 1/n!</div>
+ <div class="f" style="left:850px;top:600px;font-size:15px">lim (1 + 1/n)ⁿ</div>
+ <div class="f" style="left:1022px;top:478px;font-size:14px;color:rgba(227,169,90,.75)">a² + b² = c²</div>
  <!-- headline -->
  <div class="eyebrow" style="left:72px;top:52px">Day one · $CLOAK</div>
  <div style="left:66px;top:214px;font-size:112px;line-height:.98;font-weight:500;letter-spacing:-.05em">Yesterday,<br><span style="color:var(--teal)">in numbers.</span></div>
@@ -127,17 +129,26 @@ html,body{margin:0;background:#000}
 </div>
 
 <script>
-// 1: y = e^x from the origin, drawn as a real curve
+// 1: golden spiral r = a·φ^(2θ/π) out from the coin, with its golden rectangles, and orbit ticks
 (() => {
-  const ox = 640, oy = 560, w = 470, h = 420, pts = [];
-  for (let i = 0; i <= 80; i++) {
-    const t = i / 80, y = (Math.exp(t * 4) - 1) / (Math.exp(4) - 1);
-    pts.push([ox + t * w, oy - y * h]);
+  const cx = 905, cy = 350, phi = (1 + Math.sqrt(5)) / 2, b = Math.log(phi) / (Math.PI / 2);
+  let d = '';
+  for (let i = 0; i <= 900; i++) {
+    const th = i / 900 * 3.75 * Math.PI, r = 9 * Math.exp(b * th);
+    const x = cx + r * Math.cos(th + 0.7), y = cy - r * Math.sin(th + 0.7);
+    d += (i ? ' L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
   }
-  const d = 'M' + pts.map(p => p.map(n => n.toFixed(1)).join(' ')).join(' L');
-  document.getElementById('curve').setAttribute('d', d);
-  document.getElementById('area').setAttribute('d', d + ` L${ox + w} ${oy} L${ox} ${oy} Z`);
-  const tip = document.getElementById('tip'); tip.setAttribute('cx', pts[80][0]); tip.setAttribute('cy', pts[80][1]);
+  document.getElementById('spiral').setAttribute('d', d);
+  // nested golden rectangles, shrinking by φ, centred on the coin
+  let w = 520, h = w / phi, r = '';
+  for (let k = 0; k < 5; k++) { r += `M${cx - w / 2} ${cy - h / 2} h${w} v${h} h${-w} Z `; [w, h] = [h, h / phi]; }
+  document.getElementById('rects').setAttribute('d', r);
+  let t = '';
+  for (let k = 0; k < 60; k++) {
+    const a = k / 60 * 2 * Math.PI, l = k % 5 ? 5 : 11;
+    t += `<line x1="${cx + 196 * Math.cos(a)}" y1="${cy + 196 * Math.sin(a)}" x2="${cx + (196 + l) * Math.cos(a)}" y2="${cy + (196 + l) * Math.sin(a)}"/>`;
+  }
+  document.getElementById('ticks').innerHTML = t;
 })();
 // 5: the road
 (() => {
