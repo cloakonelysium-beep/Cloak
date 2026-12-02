@@ -37,6 +37,16 @@ export interface CloakDeployment {
   /** $CLOAK, Cloak's own token, and its pool (docs/token/MAINNET-TOKEN.md). Not in `assets`: it isn't in Gloam's vault yet,
    *  and its pool is behind Montra's hook, which only CloakRouterV4Montra (not deployed yet) trades. */
   cloak?: CloakTokenInfo;
+  /** $CLOAK's contracts on this chain, once deployed (testnet first, docs/token/TESTNET.md). */
+  token?: {
+    /** CloakGovernor: private conviction voting. */
+    governor?: Address;
+    governorBlock?: bigint;
+    /** CloakBuyback: all revenue lands here first. */
+    buyback?: Address;
+    /** CloakBurner: burns what it holds. */
+    burner?: Address;
+  };
   /** Gloam's vault and Cloak's launch vault and escrows on it. */
   gloam: GloamDeployment;
 }

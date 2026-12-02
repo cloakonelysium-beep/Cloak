@@ -66,7 +66,9 @@ Decisions (Bob, Nov 30):
 - [x] $CLOAK's mainnet entry in the SDK (`deployments[99901].cloak`: token, Montra pool, supply), kept out of the
   tradeable assets until `CloakRouterV4Montra` and Gloam's listing exist.
 - [ ] SDK calls for the holder proof.
-- [ ] The governance page (`/app/govern`).
+- [x] The governance page (`apps/web/src/pages/Govern.tsx`, `/app/govern`, under "$CLOAK" in the menu): "Coming
+  soon" until the governor is in the SDK's record for the network; then proposals, private votes with a lock picker,
+  decision deposits, proposing, and "Your locks" (take back, bring back). Live use is checked on testnet.
 - [ ] **`/token` page** (with Bob), in the spirit of gloam.trade/token: $CLOAK's contract and supply, total burned, the
   burn button (`CloakBurner`), every buyback and burn round with its transaction, revenue sources and the split
   (40 / 60, 75% of the 60 burned), the ecosystem reserve, and how governance and premium bids use $CLOAK.

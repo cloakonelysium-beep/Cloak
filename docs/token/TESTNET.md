@@ -64,6 +64,13 @@ fresh wallet that holds nothing special.
 - [ ] Lower the cap; an action above it is refused; nothing held moves.
 - [ ] Guardian handover to a second wallet and back.
 
+### The app (testnet.oncloak.xyz/app/govern)
+- [ ] The governor's address and block are in the SDK's testnet entry (`token.governor`, `token.governorBlock`), and the
+      keeper's relay allowlist takes the governor.
+- [ ] Propose, place a decision deposit, vote at each lock, take a vote back, and bring free $CLOAK back, all from the
+      page, with no wallet shown on any transaction.
+- [ ] "Your locks" survives a reload, and a second device with the same wallet can bring the $CLOAK back.
+
 ### Everything together
 - [ ] Revenue in, split, a token swept and sold, a buy, a burn, a governance deposit burned: the burner's total equals
       the sum of what was sent to it.

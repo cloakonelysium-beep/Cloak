@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { GloamPrivate, gloamRelaySubmitter, walletCoreSubmitter, type Wallet } from "@cloakely/sdk";
 import { ASSETS, DEPLOYMENT, RELAYER_URL, chain, GLOAM } from "./config";
-import { collectOnUnlock, gloamProvers, launchRecords, gloamPending } from "./gloam";
+import { collectOnUnlock, gloamProvers, govRecords, launchRecords, gloamPending } from "./gloam";
 import { friendly, Hint } from "./errors";
 import { WalletModal } from "./walletModal";
 import { connectProvider, ensureElysium, installedWallets, publicClient, silentReconnect, walletConnectProvider, walletFor, type Eip1193, type WalletOption } from "./wallet";
@@ -204,6 +204,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         receive: GLOAM.receive,
         bids: GLOAM.bids,
         records: launchRecords(w.account.address),
+        govRecords: govRecords(w.account.address),
         pendingStore: gloamPending(w.account.address),
         logChunk: 1_000_000n, // the public RPCs cap logs per call, not ranges: 1M blocks answer in under a second
       });

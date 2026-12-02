@@ -1,4 +1,4 @@
-import { gloamProvers as sdkProvers, toJson, fromJson, type GloamCoreConfig, type GloamPrivate, type LaunchRecord } from "@cloakely/sdk";
+import { gloamProvers as sdkProvers, toJson, fromJson, type GloamCoreConfig, type GloamPrivate, type GovRecord, type LaunchRecord } from "@cloakely/sdk";
 import type { Hex } from "viem";
 import { openBox } from "./deviceBox";
 import { CHAIN_ID } from "./config";
@@ -19,6 +19,27 @@ export function launchRecords(wallet: string): { load(): LaunchRecord[]; save(r:
       try {
         const s = localStorage.getItem(k);
         return s ? (fromJson(s) as LaunchRecord[]) : [];
+      } catch {
+        return [];
+      }
+    },
+    save(r) {
+      try {
+        localStorage.setItem(k, toJson(r));
+      } catch {}
+    },
+  };
+}
+
+/** This account's governance actions (votes, proposals, deposits), per wallet. No secrets: the keys come back from the
+ *  account's one signature. Lost storage means the $CLOAK comes back through the action's fallback after 400 days. */
+export function govRecords(wallet: string): { load(): GovRecord[]; save(r: GovRecord[]): void } {
+  const k = `cloak.gov.v1.${CHAIN_ID}.${wallet.toLowerCase()}`;
+  return {
+    load() {
+      try {
+        const s = localStorage.getItem(k);
+        return s ? (fromJson(s) as GovRecord[]) : [];
       } catch {
         return [];
       }
