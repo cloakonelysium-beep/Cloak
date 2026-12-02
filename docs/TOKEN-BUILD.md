@@ -60,7 +60,12 @@ Decisions (Bob, Nov 30):
 - [ ] One $CLOAK entry per network in the SDK; a test $CLOAK on testnet listed in Cloak's test vault.
 - [ ] $CLOAK in payment links and private sends.
 - [ ] $CLOAK on the swaps page through `CloakRouterV4Montra`.
-- [ ] SDK calls for governance (propose, decision deposit, vote, revote, remove, release, read) and the holder proof.
+- [x] SDK calls for governance (`packages/sdk/src/core/gloamGovern.ts`): propose, decision deposit, vote, revote,
+  remove, release, position, proposals, and the anyone-calls (finish, expire, advance, forwardHolderRewards). A test
+  checks every call against the compiled contract's ABI. End to end with real proofs and the relay: on testnet.
+- [x] $CLOAK's mainnet entry in the SDK (`deployments[99901].cloak`: token, Montra pool, supply), kept out of the
+  tradeable assets until `CloakRouterV4Montra` and Gloam's listing exist.
+- [ ] SDK calls for the holder proof.
 - [ ] The governance page (`/app/govern`).
 - [ ] **`/token` page** (with Bob), in the spirit of gloam.trade/token: $CLOAK's contract and supply, total burned, the
   burn button (`CloakBurner`), every buyback and burn round with its transaction, revenue sources and the split
