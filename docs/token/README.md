@@ -22,6 +22,9 @@ One spec per contract: what it does, what nobody can do, its settings, its limit
 | `CloakBuyback` | [`BUYBACK.md`](BUYBACK.md) | `contracts-gloam/src/CloakBuyback.sol` | built and tested |
 | `CloakBurner` | [`BURNER.md`](BURNER.md) | `contracts-gloam/src/CloakBurner.sol` | built and tested |
 | `CloakGovernor` | [`../GOVERNANCE.md`](../GOVERNANCE.md) | `contracts-gloam/src/CloakGovernor.sol` | built and tested |
+| `CloakPremiumConfig` | [`PREMIUM-BIDS.md`](PREMIUM-BIDS.md) | `contracts/src/CloakPremiumConfig.sol` | built and tested |
+| `CloakDropPremium` | [`PREMIUM-BIDS.md`](PREMIUM-BIDS.md) | `contracts/src/CloakDropPremium.sol` | built and tested |
+| Premium launch auction | [`PREMIUM-BIDS.md`](PREMIUM-BIDS.md) section 5 | | next |
 | `CloakRouterV4Montra` | the contract's own notes | `contracts-gloam/src/CloakRouterV4Montra.sol` | built, fork-tested |
 | `TestCloak` | the contract's own notes | `contracts-gloam/src/TestToken.sol` | testnet's $CLOAK |
 

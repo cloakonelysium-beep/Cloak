@@ -49,12 +49,15 @@ Decisions (Bob, Nov 30):
 ## To build
 
 **Contracts**
-- [ ] **Holder proof**: a check that a bid's account belongs to someone who privately holds at least the threshold of
-  $CLOAK in Gloam's vault (zero-knowledge, `CloakFundsGate` style), bound to that bid so it can't be reused or lent.
+- [x] **Holder proof**: `CloakFundsGate` itself (already on mainnet). Each premium sale opens its own gate for $CLOAK
+  at the threshold, closing a second before bidding closes; the proof is made for the bid account and that sale only,
+  and the same notes can't back two accounts in one sale. Spec: `docs/token/PREMIUM-BIDS.md`.
+- [x] **Timelocked settings**: `CloakPremiumConfig` (`contracts/src/CloakPremiumConfig.sol`). Less for holders at once,
+  more after 3 days in public; sales copy the numbers at birth. 6 tests.
+- [x] **Premium bids for NFT drops**: `CloakDropPremium` and its factory (`contracts/src/CloakDropPremium.sol`),
+  CloakDrop plus a holder class. 11 tests; the `contracts` suite is 145.
 - [ ] **Premium sealed bids for token launches**: a new `CloakAuction` version with the boost (rank × (1 + boost), pay
   clearing ÷ (1 + boost), never below the creator's price), gated by the holder proof; a new factory for it.
-- [ ] **Premium bids for NFT drops**: the same holder gate on `CloakDrop` (it already has the boost maths, up to 30%).
-- [ ] **Timelocked settings** for the boost and the threshold (raise or loosen after 3 days, lower at once).
 
 **App and SDK**
 - [ ] One $CLOAK entry per network in the SDK; a test $CLOAK on testnet listed in Cloak's test vault.

@@ -66,6 +66,24 @@ splits; change the splits, the pool, the burner, the treasury or a limit.
 What nobody can do, the guardian included: move anyone's $CLOAK except back to its owner (as notes, or to an address
 the owner signed, or the owner's own fallback), and the burns the rules name.
 
+## CloakPremiumConfig
+
+| Function | Who | What it can do | Worst case |
+|---|---|---|---|
+| `tighten(boost, threshold)` | owner | gives holders less at once (lower boost, higher threshold, premium off) | the owner turns premium off for sales made from now on. Live sales keep their numbers |
+| `queue(boost, threshold)`, `cancelQueued()` | owner | queues more for holders, public for 3 days | none before 3 days pass, in public |
+| `applyQueued()` | anyone, 3 days after `queue` | applies the queued numbers | none: it was public for 3 days |
+| `offerOwner`, `acceptOwner` | owner, then the new owner | two-step handover | none: the new owner has to accept |
+
+## CloakDropPremium (and its factory)
+
+Everything `CloakDrop` has, unchanged (reviewed with the audit), plus:
+
+| Function | Who | What it can do | Worst case |
+|---|---|---|---|
+| `commitHolder(commitment, sealedBid)` | a bid account in this drop's holder gate, notes unspent | places a holder bid | none: a non-holder is refused, and a holder whose notes are spent before opening bids as the public |
+| `createDrop` (factory) | anyone | makes a drop, which opens its own holder gate | someone opens gates nobody uses: they cost the creator gas only |
+
 ## TestCloak (testnet only)
 
 | Function | Who | What it can do | Worst case |
