@@ -55,9 +55,12 @@ Decisions (Bob, Nov 30):
 - [x] **Timelocked settings**: `CloakPremiumConfig` (`contracts/src/CloakPremiumConfig.sol`). Less for holders at once,
   more after 3 days in public; sales copy the numbers at birth. 6 tests.
 - [x] **Premium bids for NFT drops**: `CloakDropPremium` and its factory (`contracts/src/CloakDropPremium.sol`),
-  CloakDrop plus a holder class. 11 tests; the `contracts` suite is 145.
-- [ ] **Premium sealed bids for token launches**: a new `CloakAuction` version with the boost (rank × (1 + boost), pay
-  clearing ÷ (1 + boost), never below the creator's price), gated by the holder proof; a new factory for it.
+  CloakDrop plus a holder class. 11 tests.
+- [x] **Premium sealed bids for token launches**: `CloakAuctionPremium` and `CloakPremiumFactory`, CloakAuction plus
+  a holder class; identical to CloakAuction with no holder bids (fuzzed side by side), books balance with them
+  (fuzzed). 7 tests; the `contracts` suite is 152. Needs a new `CloakV4Hook` deployment pointed at the new factory.
+- [ ] App, SDK and keeper for premium sales: "Bid as a $CLOAK holder" (the funds proof for the bid account, then
+  `commitHolder`), the new factories read next to the old ones.
 
 **App and SDK**
 - [ ] One $CLOAK entry per network in the SDK; a test $CLOAK on testnet listed in Cloak's test vault.

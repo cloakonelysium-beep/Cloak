@@ -1,6 +1,6 @@
 # Premium bids for $CLOAK holders: specification
 
-Status: **drops built and tested; launches next. Not deployed.** Testnet first (D-05), battle-tested before `main`
+Status: **built and tested, drops and launches. Not deployed.** Testnet first (D-05), battle-tested before `main`
 (D-08). Decision: D-02 (15% boost for holders of at least 1,000,000 $CLOAK, proven privately, on token launches and NFT
 drops; contracts cap the boost at 30%; every delicate number behind a 3-day public timelock).
 
@@ -70,12 +70,32 @@ confirms; public, WL and holder bids ranked together; claims and books balance; 
 live drop; the existing `commit` still works. The proof itself is Gloam's circuit, already tested with
 `CloakFundsGate` in `contracts-gloam`; these tests use a stand-in gate with the same rules.
 
-## 5. Token launches: next
+## 5. Token launches: `CloakAuctionPremium` and `CloakPremiumFactory`
 
-A premium launch needs a new auction version (`CloakAuction` plus the holder class, the same way), a new factory, and a
-new deployment of `CloakV4Hook` pointed at that factory (the hook names one factory, once). Old launches aren't
-touched. The holder's discount comes out of the raise, so the creator gets a little less per token sold to holders;
-the creator's floor is never broken. Built and specified here next.
+Code: `contracts/src/CloakAuctionPremium.sol` and `contracts/src/CloakPremiumFactory.sol`. They're `CloakAuction` and
+`CloakFactory` plus the holder class; review them by diffing against those files. `Params` is unchanged, so
+`CloakV4Hook` and the seeders take the premium auction as they are.
+
+- `commit(...)` is unchanged; `commitHolder(commitment, sealedBid)` places a holder bid (same gate and confirm rules as
+  drops).
+- Public and holder bids have their own demand per price level (`demand`, `demandHolder`). Settlement walks both
+  together by score from the highest down. Above the clearing score bids fill; at it they share pro rata, as before.
+- **Prices.** Per token, public winners pay `clearingScore ÷ 10,000` and holder winners pay
+  `clearingScore ÷ (10,000 + boost)`, never under the creator's minimum price (`costAtClearing`). Every winner pays at
+  most its own bid's price (fuzzed).
+- **The pool** opens at the public price, or at the holders' price if only holders won (`clearingPrice`).
+- **The raise** is what was actually paid: public tokens at the public price plus holder tokens at the holders'
+  (`soldPublic`, `soldHolder`). The holders' discount comes out of the creator's proceeds; the launch fee and the
+  pool's share are taken from what was really raised.
+- **A new launch stack.** `CloakV4Hook` names one launch factory, once, so premium launches need a new hook deployment
+  (same code) pointed at `CloakPremiumFactory`. Old launches keep their factory and hook. The site, keeper and SDK read
+  the new factory alongside the old one.
+
+Tested (7): with no holder bids it's exactly `CloakAuction` (fuzzed side by side, 5,000 runs: clearing, sold, raise,
+proceeds, fee, and every bid's tokens, refund and penalty); a holder outranks a higher public bid and pays clearing ÷
+1.15; never under the minimum, and the pool opens at the holders' price when only holders won; a spent holder bids as
+the public; only holders bid as holders; premium off; and mixed bids fuzzed (5,000 runs): every claim succeeds, every
+winner pays at most its own price, what's paid covers the raise, and proceeds, fee and dust sweep all go through.
 
 ## 6. Before mainnet
 

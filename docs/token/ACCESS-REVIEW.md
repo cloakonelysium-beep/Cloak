@@ -84,6 +84,15 @@ Everything `CloakDrop` has, unchanged (reviewed with the audit), plus:
 | `commitHolder(commitment, sealedBid)` | a bid account in this drop's holder gate, notes unspent | places a holder bid | none: a non-holder is refused, and a holder whose notes are spent before opening bids as the public |
 | `createDrop` (factory) | anyone | makes a drop, which opens its own holder gate | someone opens gates nobody uses: they cost the creator gas only |
 
+## CloakAuctionPremium (and CloakPremiumFactory)
+
+Everything `CloakAuction` and `CloakFactory` have, unchanged (reviewed with the audit), plus:
+
+| Function | Who | What it can do | Worst case |
+|---|---|---|---|
+| `commitHolder(commitment, sealedBid)` | a bid account in this launch's holder gate, notes unspent | places a holder bid | none: a non-holder is refused; a holder whose notes are spent before opening bids as the public; a holder winner never pays under the creator's minimum or above its own bid |
+| `createLaunch` (factory) | anyone | makes a launch, which opens its own holder gate | as `CloakFactory` |
+
 ## TestCloak (testnet only)
 
 | Function | Who | What it can do | Worst case |
