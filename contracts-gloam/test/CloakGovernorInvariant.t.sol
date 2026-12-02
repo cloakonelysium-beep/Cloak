@@ -4,7 +4,7 @@ pragma solidity ^0.8.24;
 import {Test, stdJson} from "forge-std/Test.sol";
 import {ShieldPoolPayments} from "gloam/ShieldPoolPayments.sol";
 import {CloakGovernor} from "../src/CloakGovernor.sol";
-import {TestToken, TestCloak} from "../src/TestToken.sol";
+import {TestToken, TestBurnable} from "../src/TestToken.sol";
 import {CloakBurner} from "../src/CloakBurner.sol";
 import {AcceptVerifier, ToBindingVerifier} from "./CloakV2PairSwap.t.sol";
 
@@ -199,7 +199,7 @@ contract CloakGovernorInvariantTest is Test {
         pool = new ShieldPoolPayments(pos, address(new ToBindingVerifier()));
         pool.setShieldVerifier(address(new AcceptVerifier()));
         pool.setWithdrawFee(50, address(0xFEE));
-        cloak = new TestCloak();
+        cloak = new TestBurnable();
         gov = new CloakGovernor(
             address(cloak), address(pool), address(new CloakBurner(address(cloak))), guardian, _params(), type(uint256).max
         );
@@ -235,7 +235,7 @@ contract CloakGovernorInvariantTest is Test {
     function invariant_burns_are_only_deposits() public view {
         CloakBurner b = CloakBurner(gov.burner());
         assertEq(cloak.balanceOf(address(b)) + b.totalBurned(), h.burnedExpected());
-        assertEq(b.sentToDead(), 0); // TestCloak has burn(): nothing should need the dead address
+        assertEq(b.sentToDead(), 0); // TestBurnable has burn(): nothing should need the dead address
         assertEq(cloak.totalSupply() + b.burnedFromSupply(), SUPPLY0);
     }
 

@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
 import {CloakBurner} from "../src/CloakBurner.sol";
-import {TestToken, TestCloak} from "../src/TestToken.sol";
+import {TestToken, TestBurnable} from "../src/TestToken.sol";
 
 /// A token whose burn() returns fine but burns nothing.
 contract NoopBurnToken is TestToken {
@@ -87,7 +87,7 @@ contract CloakBurnerTest is Test {
     event Burned(address indexed caller, uint256 fromSupply, uint256 toDead);
 
     function test_burns_with_the_tokens_own_burn() public {
-        TestCloak t = new TestCloak();
+        TestBurnable t = new TestBurnable();
         CloakBurner b = new CloakBurner(address(t));
         t.mint(address(this), 1000e18);
         t.transfer(address(b), 400e18);
@@ -173,7 +173,7 @@ contract CloakBurnerTest is Test {
     }
 
     function test_nothing_to_burn_reverts() public {
-        TestCloak t = new TestCloak();
+        TestBurnable t = new TestBurnable();
         CloakBurner b = new CloakBurner(address(t));
         vm.expectRevert(CloakBurner.Nothing.selector);
         b.burn();
@@ -199,7 +199,7 @@ contract CloakBurnerTest is Test {
 
     /// Several rounds add up; anyone can call; nothing ever leaves except by burning.
     function testFuzz_rounds_add_up(uint96[5] memory amounts, address caller) public {
-        TestCloak t = new TestCloak();
+        TestBurnable t = new TestBurnable();
         CloakBurner b = new CloakBurner(address(t));
         uint256 sum;
         uint256 n;

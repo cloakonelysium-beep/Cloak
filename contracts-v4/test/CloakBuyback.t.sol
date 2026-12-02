@@ -15,7 +15,7 @@ import {PoolKey} from "gloam/GloamVaultSwapV4.sol";
 import {CloakBuyback} from "cloak-gloam/CloakBuyback.sol";
 import {CloakBurner} from "cloak-gloam/CloakBurner.sol";
 import {CloakWHYPE} from "cloak-gloam/CloakWHYPE.sol";
-import {TestToken, TestCloak} from "cloak-gloam/TestToken.sol";
+import {TestToken, TestBurnable} from "cloak-gloam/TestToken.sol";
 
 /// Opens HYPE / token pools, adds full-range liquidity, and swaps in either direction (anyone moving the price).
 contract Desk is IUnlockCallback {
@@ -81,7 +81,7 @@ contract Treasury {
  */
 contract CloakBuybackTest is Test {
     PoolManager pm;
-    TestCloak cloak;
+    TestBurnable cloak;
     TestToken usdc;
     CloakWHYPE whype;
     CloakBurner burner;
@@ -101,7 +101,7 @@ contract CloakBuybackTest is Test {
     function setUp() public {
         vm.warp(1_900_000_000);
         pm = new PoolManager(address(this));
-        cloak = new TestCloak();
+        cloak = new TestBurnable();
         usdc = new TestToken("USD Coin", "USDC", 6);
         whype = new CloakWHYPE();
         burner = new CloakBurner(address(cloak));
@@ -157,6 +157,11 @@ contract CloakBuybackTest is Test {
             bb.observe();
             skip(5 minutes);
         }
+    }
+
+    function _buy() internal returns (uint256, uint256) {
+        vm.prank(keeper);
+        return bb.buy();
     }
 
     function _fund(uint256 hype) internal {
@@ -294,8 +299,7 @@ contract CloakBuybackTest is Test {
         assertEq(amount, 1 ether); // maxPerBuy
         assertApproxEqRel(minOut, 985_000e18, 0.001e18); // 1M a HYPE, less 1.5%
 
-        vm.prank(anyone);
-        (uint256 spent, uint256 out) = bb.buy();
+        (uint256 spent, uint256 out) = _buy();
         assertEq(spent, 1 ether);
         assertGe(out, minOut);
         assertGt(out, 990_000e18); // 0.3% fee plus a little impact
@@ -311,16 +315,36 @@ contract CloakBuybackTest is Test {
         assertEq(bb.cloakBought(), out);
     }
 
+    /// Buys are the keeper's, so nobody picks the moment to trade around one; if the keeper stops for 2 days, anyone
+    /// may buy, so the engine never stops.
+    function test_only_the_keeper_buys_until_it_stops() public {
+        _fund(10 ether);
+        _samples();
+        vm.prank(anyone);
+        vm.expectRevert(CloakBuyback.NotKeeper.selector);
+        bb.buy();
+        _buy();
+        skip(2 days - 21 minutes);
+        _samples(); // 20 minutes
+        vm.prank(anyone);
+        vm.expectRevert(CloakBuyback.NotKeeper.selector);
+        bb.buy();
+        skip(1 minutes);
+        vm.prank(anyone);
+        bb.buy();
+        assertEq(bb.hypeSpent(), 2 ether);
+    }
+
     function test_buy_needs_samples() public {
         _fund(10 ether);
         bb.observe();
         vm.expectRevert(abi.encodeWithSelector(CloakBuyback.FewSamples.selector, 1, 4));
-        bb.buy();
+        _buy();
         // samples older than the window don't count
         _samples();
         skip(31 minutes);
         vm.expectRevert(abi.encodeWithSelector(CloakBuyback.FewSamples.selector, 0, 4));
-        bb.buy();
+        _buy();
     }
 
     function test_observe_at_most_once_per_gap() public {
@@ -336,14 +360,14 @@ contract CloakBuybackTest is Test {
     function test_gap_and_daily_limit() public {
         _fund(20 ether);
         _samples();
-        bb.buy();
+        _buy();
         vm.expectRevert(CloakBuyback.TooSoon.selector);
-        bb.buy();
+        _buy();
         // two more fit today (3 HYPE a day)
         for (uint256 i = 0; i < 2; i++) {
             skip(1 hours);
             _samples();
-            bb.buy();
+            _buy();
         }
         uint256 day = block.timestamp / 1 days;
         assertEq(bb.spentOn(day), 3 ether);
@@ -353,19 +377,19 @@ contract CloakBuybackTest is Test {
             (uint256 a,) = bb.nextBuy();
             assertEq(a, 0);
             vm.expectRevert(CloakBuyback.Nothing.selector);
-            bb.buy();
+            _buy();
         }
         // next day: buys again
         vm.warp((day + 1) * 1 days + 1);
         _samples();
-        bb.buy();
+        _buy();
         assertEq(bb.spentOn(day + 1), 1 ether);
     }
 
     function test_buy_limited_by_pool_depth() public {
         // a thin pool: ~10 HYPE in range, 0.5% is 0.05 HYPE
         CloakBuyback.Config memory c = _config();
-        TestCloak thin = new TestCloak();
+        TestBurnable thin = new TestBurnable();
         thin.mint(address(desk), 100_000_000e18);
         c.cloak = address(thin);
         c.burner = address(new CloakBurner(address(thin)));
@@ -377,7 +401,7 @@ contract CloakBuybackTest is Test {
         _samples();
         (uint256 a,) = bb.nextBuy();
         assertApproxEqRel(a, 0.05 ether, 0.01e18);
-        (uint256 spent,) = bb.buy();
+        (uint256 spent,) = _buy();
         assertEq(spent, a);
     }
 
@@ -391,12 +415,12 @@ contract CloakBuybackTest is Test {
         (uint160 sp,) = bb.poolState();
         (uint160 med,) = bb.median();
         vm.expectRevert(abi.encodeWithSelector(CloakBuyback.PriceOff.selector, sp, med));
-        bb.buy();
+        _buy();
         (uint256 a,) = bb.nextBuy();
         assertEq(a, 0);
         // the price comes back: the buy goes through
         desk.swap(_cloakKey(), got, false);
-        bb.buy();
+        _buy();
     }
 
     /// One poisoned sample can't move the median.
@@ -424,7 +448,7 @@ contract CloakBuybackTest is Test {
     function test_nothing_to_buy_with() public {
         _samples();
         vm.expectRevert(CloakBuyback.Nothing.selector);
-        bb.buy();
+        _buy();
     }
 
     function test_callback_only_from_a_swap() public {
@@ -463,7 +487,7 @@ contract CloakBuybackTest is Test {
             skip(uint256(waits[i]) * 1 minutes);
             bb.observe();
             (uint256 a,) = bb.nextBuy();
-            if (a > 0) bb.buy();
+            if (a > 0) _buy();
         }
         assertEq(address(bb).balance, bb.budget());
         assertEq(bb.hypeToTreasury(), address(treasury).balance);

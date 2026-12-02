@@ -36,7 +36,8 @@ Decisions (Bob, Nov 30):
 - [x] `CloakGovernor`'s burned deposits go to `CloakBurner` (constructor takes the burner), and `circulating()` leaves
   out what waits in the burner. The invariant run now burns at random too: what reached the burner equals what's
   waiting there plus what it burned, and the supply fell by exactly what it burned.
-- [x] `TestCloak` (`contracts-gloam/src/TestToken.sol`): the test $CLOAK, anyone mints, anyone burns their own.
+- [x] `TestCloak` (`contracts-gloam/src/TestToken.sol`): the test $CLOAK. Capped at 1,000,000,000 like mainnet, half to
+  the deployer, the rest from a faucet (100,000 a day per address); anyone burns their own.
 - [x] **`CloakBuyback`** (`contracts-gloam/src/CloakBuyback.sol`, spec `docs/token/BUYBACK.md`): all revenue lands
   here first. 40% of HYPE to the treasury, 60% buys $CLOAK in its pool in small pieces (per-buy, per-day and depth
   limits, a gap between buys, within 1% of the median of 30 minutes of samples); 75% of each buy to `CloakBurner`,
@@ -68,13 +69,16 @@ Decisions (Bob, Nov 30):
   `SECURITY.md`), and how to report a vulnerability. Kept in step with `deployments/` and `SECURITY.md`.
 
 **Testnet first (ASAP, Bob's request, Nov 30): for testers and the X article's "[Testnet contract addresses]"**
-- [ ] A test $CLOAK on Elysium testnet that anyone can mint (like test KNTQ), listed in Cloak's test vault. Listing needs
+- [ ] `TestCloak` on Elysium testnet (faucet: 100,000 a day per address), listed in Cloak's test vault (a 3-day queue). Listing needs
   the testnet main wallet (the test vault's guard controller): Bob signs, or hands a deploy session the key.
 - [ ] Deploy to testnet: `CloakGovernor`, `CloakBurner`, the premium-bid auction and factory, the drop holder gate,
   the holder proof, and `CloakRouterV4Montra` where it applies (Montra is mainnet only, so private $CLOAK swaps on
   testnet go through a plain test pool).
 - [ ] The governance page and the token page (supply, burns, the burn button) on testnet.oncloak.xyz.
 - [ ] Publish the testnet addresses (deployment records, the SDK's testnet entry, and a list for the article).
+
+**Before `main` (D-08)**: every line of the battle-test checklist in `docs/token/TESTNET.md`, on the deployed
+testnet contracts, and `docs/token/ACCESS-REVIEW.md` redone with nothing open. Then Bob signs off.
 
 **Before mainnet**
 - [ ] End to end on anvil and a mainnet fork with real proofs, a stress run, and a written security review of every new

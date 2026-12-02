@@ -39,7 +39,7 @@ interface ICloakBurner {
  *    The keeper sells it for HYPE in a HYPE / token pool (`sellToken`), and the HYPE joins the buy budget. The keeper
  *    can pick the pool and the price floor, but the HYPE can only come back here.
  *  - $CLOAK that arrives as revenue (the $CLOAK side of its own pool's fees) all goes to the burner (`split()`).
- *  - `buy()`: anyone may call it. It spends part of the budget on $CLOAK in $CLOAK's pool, then sends 75% of what it
+ *  - `buy()`: the keeper calls it (anyone may, once no buy has happened for 2 days). It spends part of the budget on $CLOAK in $CLOAK's pool, then sends 75% of what it
  *    bought to the burner (and burns it there) and 25% to the treasury.
  *
  * Buys are small and checked:
@@ -48,7 +48,8 @@ interface ICloakBurner {
  *  - the pool's price must be within `maxDeviationBps` of its recent median (samples anyone records with
  *    `observe()`, at most one per `obsGap`, of which at least `minObs` in the last `window`);
  *  - the buy must get at least the median's price less `maxSlippageBps` (the pool's fee and the buy's own impact).
- * The keeper buys at a random time each day, so nobody can trade ahead of a schedule.
+ * The keeper buys at a random time each day, so nobody can trade ahead of a schedule, or pick the moment to trade
+ * around a buy they trigger themselves.
  *
  * What nobody can do, the treasury and the keeper included: take the budget, the tokens waiting to be sold, or the
  * $CLOAK it buys anywhere but the splits above, or change the splits or the limits. Changing any of that means
@@ -84,6 +85,9 @@ contract CloakBuyback {
     uint256 public constant TREASURY_BPS = 4000; // of revenue
     uint256 public constant BURN_BPS = 7500; // of what's bought
     uint256 public constant OBS_SLOTS = 16;
+    /// @notice Buys are the keeper's (at its random time). If none has happened for this long, anyone may buy, so
+    ///         the engine never stops because the keeper did.
+    uint256 public constant OPEN_AFTER = 2 days;
     uint256 internal constant POOLS_SLOT = 6;
     uint256 internal constant LIQUIDITY_OFFSET = 3;
     uint160 internal constant MIN_SQRT_PRICE = 4295128739;
@@ -124,6 +128,8 @@ contract CloakBuyback {
     /// @notice HYPE spent on buys per UTC day (block.timestamp / 1 days).
     mapping(uint256 => uint256) public spentOn;
     uint256 public lastBuyAt;
+    /// @notice The last buy, or the deploy: anyone may buy once this is `OPEN_AFTER` old.
+    uint256 public keeperClockAt;
 
     Obs[16] internal _obs;
     uint256 public obsCount; // samples ever recorded; the newest is _obs[(obsCount - 1) % 16]
@@ -197,6 +203,7 @@ contract CloakBuyback {
         obsGap = c.obsGap;
         window = c.window;
         minObs = c.minObs;
+        keeperClockAt = block.timestamp;
         emit KeeperSet(c.keeper);
     }
 
@@ -287,7 +294,7 @@ contract CloakBuyback {
     }
 
     /// @notice Record the pool's price, at most once per `obsGap`. Anyone may call it; the keeper does regularly.
-    function observe() public returns (bool recorded) {
+    function observe() public nonReentrant returns (bool recorded) {
         if (obsCount > 0 && block.timestamp < _obs[(obsCount - 1) % OBS_SLOTS].at + obsGap) return false;
         (uint160 sp,) = poolState();
         if (sp == 0) revert BadPool();
@@ -339,8 +346,9 @@ contract CloakBuyback {
     }
 
     /// @notice Buy $CLOAK with the next piece of the budget; 75% of it to the burner (burned now), 25% to the
-    ///         treasury. Anyone may call it.
+    ///         treasury. The keeper calls it; anyone may once no buy has happened for `OPEN_AFTER`.
     function buy() external nonReentrant returns (uint256 spent, uint256 out) {
+        if (msg.sender != keeper && block.timestamp < keeperClockAt + OPEN_AFTER) revert NotKeeper();
         if (block.timestamp < lastBuyAt + minGap) revert TooSoon();
         (uint160 med, uint256 n) = median();
         if (n < minObs) revert FewSamples(n, minObs);
@@ -358,6 +366,7 @@ contract CloakBuyback {
         budget -= spent;
         spentOn[block.timestamp / 1 days] += spent;
         lastBuyAt = block.timestamp;
+        keeperClockAt = block.timestamp;
         hypeSpent += spent;
         cloakBought += out;
 

@@ -25,6 +25,13 @@ One spec per contract: what it does, what nobody can do, its settings, its limit
 | `CloakRouterV4Montra` | the contract's own notes | `contracts-gloam/src/CloakRouterV4Montra.sol` | built, fork-tested |
 | `TestCloak` | the contract's own notes | `contracts-gloam/src/TestToken.sol` | testnet's $CLOAK |
 
+## Security
+
+| Doc | What it's for |
+|---|---|
+| [`ACCESS-REVIEW.md`](ACCESS-REVIEW.md) | Every state-changing function, who can call it and the worst it can do, the changes the review made, and open questions |
+| [`TESTNET.md`](TESTNET.md) | The testnet runbook, addresses, and the battle-test checklist that must pass before `main` (D-08) |
+
 ## Deployments
 
 | Network | Runbook and addresses | Record |

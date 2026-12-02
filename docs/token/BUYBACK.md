@@ -36,8 +36,9 @@ and 15 HYPE's worth goes to the treasury as $CLOAK. The treasury is also the eco
 
 ## 3. Buying
 
-Anyone may call `buy()`. The keeper calls it once a day at a random time, so nobody can trade ahead of a schedule.
-Each call spends one piece of the budget:
+The keeper calls `buy()` once a day at a random time, so nobody can trade ahead of a schedule or pick the moment of a
+buy to trade around it. If no buy has happened for 2 days (`OPEN_AFTER`, counted from the deploy or the last buy),
+anyone may call it, so the engine never stops because the keeper did. Each call spends one piece of the budget:
 
 `piece = min(budget, maxPerBuy, maxPerDay − spent today, maxImpactBps × HYPE in the pool's current range)`
 
@@ -65,7 +66,7 @@ Not Cloak, not the treasury, not the keeper:
 - change the splits (40 / 60 and 75 / 25), the pool, the burner, the treasury or any limit;
 - sell $CLOAK, or sell a token into anything but HYPE that comes back to the contract.
 
-The treasury can do one thing: name the keeper (`setKeeper`), or name none. The keeper can do one thing: sell swept
+The keeper is the only one who buys, unless it has stopped for 2 days. The treasury can do one thing: name the keeper (`setKeeper`), or name none. The keeper can do one thing: sell swept
 tokens for HYPE, in a pool with no hook or one of two hooks fixed at deploy, with a price floor it picks. The worst a
 bad keeper can do is sell those tokens at a poor price. It can't send them anywhere.
 
@@ -111,4 +112,4 @@ Fixed at deploy. The testnet values are for the test pool; mainnet's are propose
 setup): the 40 / 60 split, $CLOAK revenue burned, tokens swept and sold by the keeper only, the sell floor, refused
 pools, wrapped HYPE, the keeper rule, the 75 / 25 buy with a real burn, samples and the window, the gap and the daily
 limit, the depth limit, a moved price refused, a poisoned sample that doesn't move the median, the callback guard, bad
-settings, and a fuzz run checking the books against the balances after random revenue and buys.
+settings, only the keeper buys until it has stopped for 2 days, and a fuzz run checking the books against the balances after random revenue and buys.

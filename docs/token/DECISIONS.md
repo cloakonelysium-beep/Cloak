@@ -5,6 +5,7 @@ earlier one. Where another doc disagrees with this log, this log wins until that
 
 | # | Date | Decided by | Decision | Changes |
 |---|---|---|---|---|
+| D-08 | Dec 2, 2026 | Bob | **Nothing merges to `main` until it's battle-tested on testnet.** Every state-changing function is called on the deployed contracts by the right role and the wrong one, every rule is pushed to its edge, and the results are written down. The checklist is in `docs/token/TESTNET.md`; the function-by-function review is in `docs/token/ACCESS-REVIEW.md`. | `cloak-token` stays a branch until the checklist is done and Bob signs it off. |
 | D-07 | Dec 2, 2026 | Bob | **The ecosystem reserve is the treasury.** There's one treasury address, and the 25% of bought $CLOAK that isn't burned goes there. | `CloakBuyback` has one `treasury`. "Ecosystem reserve" in older docs means the treasury. |
 | D-06 | Dec 2, 2026 | Bob | **All revenue goes to `CloakBuyback` first.** It sends 40% to the treasury and buys $CLOAK with 60%. Of what it buys, 75% goes to `CloakBurner` and 25% to the treasury. Nothing reaches the treasury except through it. | Every fee recipient (launch fee, trade fee, pool share, Gloam's share, drops, Montra) is pointed at `CloakBuyback`. |
 | D-05 | Dec 2, 2026 | Bob | **Testnet first, for everything.** The buyback, the burner, governance, premium bids and every page run on Elysium testnet (chain 99801) before anything goes to mainnet. | Each mainnet step waits for its testnet run, recorded in `docs/token/TESTNET.md`. |
