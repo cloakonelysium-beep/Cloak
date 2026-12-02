@@ -43,7 +43,8 @@ Decisions (Bob, Nov 30):
   limits, a gap between buys, within 1% of the median of 30 minutes of samples); 75% of each buy to `CloakBurner`,
   25% to the treasury. Other tokens: 40% to the treasury, 60% sold for HYPE by the keeper (HYPE can only come back).
   No owner. Tested on the real v4 PoolManager (`contracts-v4/test/CloakBuyback.t.sol`).
-- [x] All existing suites still pass: `contracts` 128, `contracts-gloam` 192, `contracts-v4` 267 (+5 Montra fork tests).
+- [x] All existing suites still pass: `contracts` 128, `contracts-v4` 267 (+5 Montra fork tests). Dec 2: `contracts-gloam` 175
+  (171 plus the governor's 4 invariants over 25,600 calls each), `CloakBuybackTest` 20 on the real v4 PoolManager.
 
 ## To build
 

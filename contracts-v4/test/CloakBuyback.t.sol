@@ -454,9 +454,11 @@ contract CloakBuybackTest is Test {
     function test_callback_only_from_a_swap() public {
         vm.expectRevert(CloakBuyback.NotPoolManager.selector);
         bb.unlockCallback("");
+        // the PoolManager itself, outside a swap the buyback started
+        bytes memory data = abi.encode(bb.poolKey(), true, uint256(1));
         vm.prank(address(pm));
         vm.expectRevert(CloakBuyback.NotPoolManager.selector);
-        bb.unlockCallback(abi.encode(bb.poolKey(), true, uint256(1)));
+        bb.unlockCallback(data);
     }
 
     function test_bad_config() public {
