@@ -21,15 +21,21 @@ Decisions (Bob, Nov 30):
   only. Spec: `docs/GOVERNANCE.md`. 28 unit and fuzz tests, 4 invariants over 25,600 random calls each.
 - [x] **`CloakRouterV4Montra`** (`contracts-gloam/src/CloakRouterV4Montra.sol`): private swaps through $CLOAK's own
   Montra pool. Fork-tested on mainnet with Montra's real hook: buy, sell, USDC → HYPE → token in one swap.
+- [x] **`CloakBurner`** (`contracts-gloam/src/CloakBurner.sol`): no owner; nothing leaves except by burning. `burn()`
+  for anyone burns the whole balance with the token's `burn()`, and whatever that doesn't remove goes to the dead
+  address. It counts as burned from supply only what the supply and its balance both show went away, and keeps the
+  totals (`burnedFromSupply`, `sentToDead`, `rounds`) for the token page. Any source just sends $CLOAK to it.
+  11 tests (a token with and without `burn`, a `burn` that does nothing, half, or moves instead of burning, no return
+  value, a failed transfer, re-entry, fuzzed rounds).
+- [x] `CloakGovernor`'s burned deposits go to `CloakBurner` (constructor takes the burner), and `circulating()` leaves
+  out what waits in the burner. The invariant run now burns at random too: what reached the burner equals what's
+  waiting there plus what it burned, and the supply fell by exactly what it burned.
+- [x] `TestCloak` (`contracts-gloam/src/TestToken.sol`): the test $CLOAK, anyone mints, anyone burns their own.
 - [x] All existing suites still pass: `contracts` 128, `contracts-gloam` 192, `contracts-v4` 267 (+5 Montra fork tests).
 
 ## To build
 
 **Contracts**
-- [ ] **`CloakBurner`**: no owner; nothing leaves except by burning. `burn()` for anyone (they pay gas) burns the whole
-  balance with the token's `burn()`, falling back to the dead address; emits who and how much. Any source just sends
-  $CLOAK to it (buyback, governance deposits, new sources later), so adding a source never needs a new contract.
-- [ ] Point `CloakGovernor`'s burned deposits at `CloakBurner` instead of the dead address.
 - [ ] **Holder proof**: a check that a bid's account belongs to someone who privately holds at least the threshold of
   $CLOAK in Gloam's vault (zero-knowledge, `CloakFundsGate` style), bound to that bid so it can't be reused or lent.
 - [ ] **Premium sealed bids for token launches**: a new `CloakAuction` version with the boost (rank × (1 + boost), pay

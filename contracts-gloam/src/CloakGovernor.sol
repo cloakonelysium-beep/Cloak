@@ -164,6 +164,8 @@ contract CloakGovernor {
     IERC20Gov public immutable cloak;
     IGloamVault public immutable vault;
     address public constant DEAD = 0x000000000000000000000000000000000000dEaD;
+    /// @notice Where burned deposits go (CloakBurner: it burns what it holds, and nothing leaves it otherwise).
+    address public immutable burner;
     uint256 public constant PARAMS_DELAY = 3 days;
     uint8 public constant MAX_CONVICTION = 6;
 
@@ -240,11 +242,21 @@ contract CloakGovernor {
         _;
     }
 
-    constructor(address cloak_, address vault_, address guardian_, Params memory p, uint256 maxLocked_) {
-        if (cloak_ == address(0) || vault_ == address(0) || guardian_ == address(0)) revert BadParams();
+    constructor(
+        address cloak_,
+        address vault_,
+        address burner_,
+        address guardian_,
+        Params memory p,
+        uint256 maxLocked_
+    ) {
+        if (cloak_ == address(0) || vault_ == address(0) || burner_ == address(0) || guardian_ == address(0)) {
+            revert BadParams();
+        }
         _check(p);
         cloak = IERC20Gov(cloak_);
         vault = IGloamVault(vault_);
+        burner = burner_;
         guardian = guardian_;
         params = p;
         maxLocked = maxLocked_;
@@ -544,9 +556,10 @@ contract CloakGovernor {
         return _freeAtPos(positions[account]);
     }
 
-    /// @notice $CLOAK's supply less what sits at the dead address: what support is measured against.
+    /// @notice $CLOAK's supply less what sits at the dead address and in the burner waiting to be burned: what support
+    ///         is measured against.
     function circulating() public view returns (uint256) {
-        return cloak.totalSupply() - cloak.balanceOf(DEAD);
+        return cloak.totalSupply() - cloak.balanceOf(DEAD) - cloak.balanceOf(burner);
     }
 
     /// @notice A vote's weight for `amount` at `conviction`: 0.1x, 1x, 2x .. 6x.
@@ -699,7 +712,7 @@ contract CloakGovernor {
         if (amt == 0) return;
         pos.amount -= amt;
         totalLocked -= amt;
-        if (!cloak.transfer(DEAD, amt)) revert Short(0, amt);
+        if (!cloak.transfer(burner, amt)) revert Short(0, amt);
         emit Burned(id, account, amt);
     }
 

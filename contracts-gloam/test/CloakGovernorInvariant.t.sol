@@ -4,7 +4,8 @@ pragma solidity ^0.8.24;
 import {Test, stdJson} from "forge-std/Test.sol";
 import {ShieldPoolPayments} from "gloam/ShieldPoolPayments.sol";
 import {CloakGovernor} from "../src/CloakGovernor.sol";
-import {TestToken} from "../src/TestToken.sol";
+import {TestToken, TestCloak} from "../src/TestToken.sol";
+import {CloakBurner} from "../src/CloakBurner.sol";
 import {AcceptVerifier, ToBindingVerifier} from "./CloakV2PairSwap.t.sol";
 
 /// Drives the governor with random actions from many private owners. The invariants check its books after each.
@@ -129,13 +130,13 @@ contract GovHandler is Test {
         if (n == 0) return;
         uint256 id = seed % n;
         CloakGovernor.Proposal memory p = gov.proposal(id);
-        uint256 before = cloak.balanceOf(gov.DEAD());
+        uint256 before = cloak.balanceOf(gov.burner());
         if (p.state == CloakGovernor.State.Deciding && block.timestamp >= p.endsAt) {
             try gov.finish(id) {} catch {}
         } else if (p.state == CloakGovernor.State.Submitted && block.timestamp > p.submittedAt + 3 days) {
             gov.expire(id);
         }
-        burnedExpected += cloak.balanceOf(gov.DEAD()) - before;
+        burnedExpected += cloak.balanceOf(gov.burner()) - before;
     }
 
     function guard(uint256 seed) external {
@@ -144,11 +145,18 @@ contract GovHandler is Test {
         uint256 id = seed % n;
         CloakGovernor.State st = gov.proposal(id).state;
         if (st != CloakGovernor.State.Submitted && st != CloakGovernor.State.Queued && st != CloakGovernor.State.Deciding) return;
-        uint256 before = cloak.balanceOf(gov.DEAD());
+        uint256 before = cloak.balanceOf(gov.burner());
         vm.prank(guardian);
         if (seed % 2 == 0) gov.cancel(id, "x");
         else gov.kill(id, "y");
-        burnedExpected += cloak.balanceOf(gov.DEAD()) - before;
+        burnedExpected += cloak.balanceOf(gov.burner()) - before;
+    }
+
+    /// Anyone may burn what the burner holds, at any time.
+    function burnNow() external {
+        CloakBurner b = CloakBurner(gov.burner());
+        if (b.pending() == 0) return;
+        b.burn();
     }
 
     function release(uint256 seed) external {
@@ -172,6 +180,7 @@ contract GovHandler is Test {
 }
 
 contract CloakGovernorInvariantTest is Test {
+    uint256 constant SUPPLY0 = 1_000_000_000_000e18;
     using stdJson for string;
 
     ShieldPoolPayments pool;
@@ -190,10 +199,12 @@ contract CloakGovernorInvariantTest is Test {
         pool = new ShieldPoolPayments(pos, address(new ToBindingVerifier()));
         pool.setShieldVerifier(address(new AcceptVerifier()));
         pool.setWithdrawFee(50, address(0xFEE));
-        cloak = new TestToken("Cloak", "CLOAK", 18);
-        gov = new CloakGovernor(address(cloak), address(pool), guardian, _params(), type(uint256).max);
+        cloak = new TestCloak();
+        gov = new CloakGovernor(
+            address(cloak), address(pool), address(new CloakBurner(address(cloak))), guardian, _params(), type(uint256).max
+        );
         h = new GovHandler(pool, cloak, gov, guardian);
-        cloak.mint(address(h), 1_000_000_000_000e18);
+        cloak.mint(address(h), SUPPLY0);
         targetContract(address(h));
     }
 
@@ -220,9 +231,12 @@ contract CloakGovernorInvariantTest is Test {
         assertEq(sum, gov.totalLocked());
     }
 
-    /// Only the rules' burns ever reach the dead address.
+    /// Only the rules' burns ever reach the burner, and all of it is either waiting there or burned.
     function invariant_burns_are_only_deposits() public view {
-        assertEq(cloak.balanceOf(gov.DEAD()), h.burnedExpected());
+        CloakBurner b = CloakBurner(gov.burner());
+        assertEq(cloak.balanceOf(address(b)) + b.totalBurned(), h.burnedExpected());
+        assertEq(b.sentToDead(), 0); // TestCloak has burn(): nothing should need the dead address
+        assertEq(cloak.totalSupply() + b.burnedFromSupply(), SUPPLY0);
     }
 
     /// Never more deciding than the cap, and the count matches the proposals in Deciding.

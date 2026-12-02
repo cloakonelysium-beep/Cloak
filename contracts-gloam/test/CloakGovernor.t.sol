@@ -5,6 +5,7 @@ import {Test, stdJson} from "forge-std/Test.sol";
 import {ShieldPoolPayments} from "gloam/ShieldPoolPayments.sol";
 import {CloakGovernor, GovAccount} from "../src/CloakGovernor.sol";
 import {TestToken} from "../src/TestToken.sol";
+import {CloakBurner} from "../src/CloakBurner.sol";
 import {AcceptVerifier, ToBindingVerifier} from "./CloakV2PairSwap.t.sol";
 
 /// CloakGovernor on Gloam's real vault code (ShieldPoolPayments with its 0.5% fee and deposit limits). The unshield
@@ -20,7 +21,7 @@ contract CloakGovernorTest is Test {
     address relayer = address(0x5E1A);
     address mallory = address(0xBAD);
     address fallbackTo = address(0xFA11);
-    address constant DEAD = 0x000000000000000000000000000000000000dEaD;
+    address BURNER; // CloakBurner: burned deposits land here
 
     uint256 constant SUPPLY = 1_000_000_000e18;
     uint256 constant SUB = 10_000e18;
@@ -36,7 +37,8 @@ contract CloakGovernorTest is Test {
         cloak = new TestToken("Cloak", "CLOAK", 18);
         cloak.mint(address(this), SUPPLY);
         pool.setDepositLimit(address(cloak), 100_000_000e18, 1_000_000_000e18);
-        gov = new CloakGovernor(address(cloak), address(pool), guardian, _params(), type(uint256).max);
+        BURNER = address(new CloakBurner(address(cloak)));
+        gov = new CloakGovernor(address(cloak), address(pool), BURNER, guardian, _params(), type(uint256).max);
         cloak.approve(address(pool), type(uint256).max);
     }
 
@@ -199,7 +201,7 @@ contract CloakGovernorTest is Test {
         vm.expectRevert(CloakGovernor.TooLate.selector);
         gov.placeDecisionDeposit(ds, dk, id);
         gov.expire(id);
-        assertEq(cloak.balanceOf(DEAD), SUB);
+        assertEq(cloak.balanceOf(BURNER), SUB);
         assertEq(_held(k), _arrived(SUB * 2) - SUB);
         _releaseAll(k, 11, _arrived(SUB * 2) - SUB);
         assertEq(cloak.balanceOf(address(gov)), 0);
@@ -256,7 +258,7 @@ contract CloakGovernorTest is Test {
         CloakGovernor.Proposal memory p = gov.proposal(id);
         assertEq(uint8(p.state), uint8(CloakGovernor.State.Approved));
         assertEq(p.enactAt, block.timestamp + 1 days);
-        assertEq(cloak.balanceOf(DEAD), 0);
+        assertEq(cloak.balanceOf(BURNER), 0);
         // deposits and the losing side come back at once
         _releaseAll(pk, 1, _arrived(SUB * 2));
         _releaseAll(dk, 2, _arrived(DEC * 2));
@@ -281,7 +283,7 @@ contract CloakGovernorTest is Test {
         vm.warp(block.timestamp + 7 days);
         gov.finish(id);
         assertEq(uint8(gov.proposal(id).state), uint8(CloakGovernor.State.Rejected));
-        assertEq(cloak.balanceOf(DEAD), SUB);
+        assertEq(cloak.balanceOf(BURNER), SUB);
         assertEq(_held(pk), _arrived(SUB * 2) - SUB);
         assertEq(_held(dk), _arrived(DEC * 2));
         assertEq(gov.freeAt(gov.accountFor(nay)), uint256(gov.proposal(id).finishedAt) + 7 days);
@@ -357,7 +359,7 @@ contract CloakGovernorTest is Test {
         gov.kill(b, "spam");
         vm.stopPrank();
         assertEq(gov.deciding(), 0);
-        assertEq(cloak.balanceOf(DEAD), SUB + DEC);
+        assertEq(cloak.balanceOf(BURNER), SUB + DEC);
         _releaseAll(pa, 1, _arrived(SUB * 2));
         _releaseAll(da, 2, _arrived(DEC * 2));
         _releaseAll(va, 3, _arrived(1_000e18));

@@ -53,3 +53,15 @@ contract TestToken {
         emit Transfer(from, to, amount);
     }
 }
+
+/// @notice Test $CLOAK for anvil and testnet: anyone can mint, and anyone can burn their own, as $CLOAK will.
+contract TestCloak is TestToken {
+    constructor() TestToken("Test Cloak", "tCLOAK", 18) {}
+
+    function burn(uint256 amount) external {
+        require(balanceOf[msg.sender] >= amount, "balance");
+        balanceOf[msg.sender] -= amount;
+        totalSupply -= amount;
+        emit Transfer(msg.sender, address(0), amount);
+    }
+}
