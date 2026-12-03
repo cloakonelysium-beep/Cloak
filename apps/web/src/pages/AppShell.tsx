@@ -59,6 +59,7 @@ const GROUPS: [string, Item[]][] = [
 const LEARN: Item[] = [
   { to: "/docs", label: "Docs", I: Icon.book, on: (p) => p === "/docs" },
   { to: "/sdk", label: "SDK", I: Icon.code, on: (p) => p === "/sdk" },
+  { to: "/token", label: "$CLOAK ↗", I: Icon.layers, on: (p) => p === "/token" },
 ];
 
 const GUIDE: Record<Step, { title: string; text: string; go: string }> = {

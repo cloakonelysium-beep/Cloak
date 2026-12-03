@@ -66,3 +66,57 @@ export const ASSETS: { symbol: string; token: Address; pool: Address; decimals: 
 
 /** Gloam's vault and Cloak's launch vault and escrows on this chain (the SDK's deployment record). */
 export const GLOAM = D?.gloam;
+
+/**
+ * $CLOAK on this network, for the token page (/token). Mainnet: the token on Montra and CloakBurner (D-09, D-11 in
+ * docs/token/DECISIONS.md). Testnet: test $CLOAK and the token stack on testnet (deployments/elysium-testnet-token.json).
+ * The buyback and the governor are on testnet only (D-08, D-15).
+ */
+export interface CloakTokenConfig {
+  token: Address;
+  /** The block the token was made in: transfers and pool changes are read from here (or from the snapshot). */
+  from: bigint;
+  /** The supply it launched with, in whole tokens. */
+  launchSupply: bigint;
+  burner: Address;
+  burnerBlock: bigint;
+  poolManager: Address;
+  poolId: `0x${string}`;
+  hook?: Address;
+  treasury: Address;
+  /** Gloam's vault (mainnet) or Cloak's test vault: $CLOAK held privately sits here. */
+  vault: Address;
+  buyback?: Address;
+  governor?: Address;
+  /** Where "Buy" opens (Montra's page); none on testnet. */
+  buyUrl?: string;
+}
+export const CLOAK_TOKEN: CloakTokenConfig | undefined = IS_MAINNET
+  ? {
+      token: "0x5ded55d1b995088658fd9cd7c4df7d7005a8d877",
+      from: 14513010n,
+      launchSupply: 1_000_001_010n,
+      burner: "0x93a79e56efe7e185653c22b6e5966bd2778d48f9",
+      burnerBlock: 16241463n,
+      poolManager: "0xE2e105d3F7209A9DA11f83cCf3E7398a753823F1",
+      poolId: "0xe7b54685ab653ace76253da797c738405b17768f4642c9a5e91d2ef7bd72e156",
+      hook: "0x6b1216A40B65c83e9c9e18a562C446697B8cf8EC",
+      treasury: "0xBB5Df281F605B886C3a4E73ECD6560847719936b",
+      vault: "0x89d3042390204f57b8b4F8949D3c2203E4002164",
+      buyUrl: "https://montramarkets.xyz/token/0x5ded55d1b995088658fd9cd7c4df7d7005a8d877",
+    }
+  : CHAIN_ID === TESTNET
+    ? {
+        token: "0xf1d464a1588f2ecf0be4e83516f15bbc207b2c3d",
+        from: 33657728n,
+        launchSupply: 500_000_000n,
+        burner: "0x17d958f94d5cfaf4536d4646c26d12b3b2f3237f",
+        burnerBlock: 33657728n,
+        poolManager: "0x51027076df8416e42ea8438b27a0c433d9662e68",
+        poolId: "0x49a0c51aedc7f16627cd5974afeee4b4f99c85cb5a28b1df3ee8aa5ca9bdb837",
+        treasury: "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
+        vault: "0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678",
+        buyback: "0x3af8fd3dd678671990e80bbfc57d9eacdbfa522f",
+        governor: "0x31ffd5cce54aaa6d4c2d2c17cd2214d9e3851478",
+      }
+    : undefined;
