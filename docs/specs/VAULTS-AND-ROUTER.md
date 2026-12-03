@@ -1,6 +1,6 @@
 # Open listings and one router for every pool (spec, for Bob to review)
 
-Status: **design only, nothing built.** Written Dec 3, 2026. Builds on `CloakEcosystemVault`, `CloakRouterV4` and the
+Status: **design agreed, nothing built.** Written Dec 3, 2026; decisions below. Builds on `CloakEcosystemVault`, `CloakRouterV4` and the
 one-off `CloakRouterV4Montra` (on `cloak-token`).
 
 ## The problem
@@ -125,10 +125,11 @@ fee (0.25% today, `CloakTradeFee`), now sent to `CloakBuyback` (D-06). Buys pay 
 - Moving a token's home between vaults privately (a migrator escrow), if it's ever needed.
 - Listings by governance vote instead of the owner wallet, once governance binds by code.
 
-## Questions for Bob
+## Decisions (Bob, Dec 3)
 
-1. **Caps:** start every new ecosystem token small, like Gloam (say the equivalent of 500 USDC per deposit), and raise
-   with use? Or caps set per token by its market?
-2. **Who lists:** the owner wallet for now (then the Safe, then governance)?
-3. **Tokens Gloam refused:** list them anyway when Cloak's own vetting passes, or treat Gloam's refusal as a no?
-4. **Order:** build this before or after the buyback's keeper job and the remaining testnet checks?
+1. **Caps:** every new ecosystem token starts with small caps, like Gloam's, and they're raised later through the
+   3-day wait as use grows.
+2. **Who lists:** the owner wallet for now; governance later, once it binds by code and has been built well.
+3. **Tokens Gloam refused:** Bob decides each one. If Gloam's reason doesn't hold up, the token can be listed here; if
+   it does, it isn't.
+4. **Order:** testnet first, like everything else (D-05). This spec is the design; the build goes on the testnet list.
