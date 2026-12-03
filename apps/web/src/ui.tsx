@@ -182,7 +182,7 @@ const LINKS = [
   { to: "/app/volume", label: "Volume", match: (p: string) => p.startsWith("/app/volume") },
   { to: "/sdk", label: "Developers", match: (p: string) => p.startsWith("/sdk") },
   { to: "/docs", label: "Docs", match: (p: string) => p.startsWith("/docs") },
-  { to: "/token", label: "$CLOAK ↗", match: (p: string) => p === "/token" },
+  { to: "/token", label: "$CLOAK", match: (p: string) => p === "/token", cls: "nav-cloak" },
 ];
 
 /** Open/close state for a full-screen mobile sheet: Escape closes it and the page behind stops scrolling. */
@@ -258,7 +258,7 @@ export function Nav() {
         <Link to="/" className="brand"><Logo />Cloak</Link>
         <nav className="nav-links" aria-label="Primary">
           {LINKS.map((l) => (
-            <Link key={l.to} to={l.to} className={l.match(path) ? "on" : ""}>{l.label}</Link>
+            <Link key={l.to} to={l.to} className={`${l.match(path) ? "on" : ""} ${"cls" in l ? l.cls : ""}`.trim() || undefined}>{l.label}</Link>
           ))}
         </nav>
         <div className="nav-right">
@@ -271,7 +271,7 @@ export function Nav() {
       {open && (
         <Sheet anchor={bar}>
           <nav aria-label="Mobile">
-            {LINKS.map((l) => <Link key={l.to} to={l.to} className="sheet-link">{l.label}</Link>)}
+            {LINKS.map((l) => <Link key={l.to} to={l.to} className={`sheet-link ${"cls" in l ? "sheet-cloak" : ""}`}>{"cls" in l ? <span className="nav-cloak">{l.label}</span> : l.label}</Link>)}
             <Link to="/pitch" className="sheet-link">Pitch</Link>
           </nav>
           <div className="sheet-row"><span className="small mute">Appearance</span><ThemeSeg /></div>

@@ -71,11 +71,11 @@
       "destination": "/brand.html"
     },
     {
-      "source": "/(docs|sdk|proof|agents|pitch|demo|claim|pay|app)",
+      "source": "/(docs|sdk|proof|agents|pitch|demo|claim|pay|app|token)",
       "destination": "/index.html"
     },
     {
-      "source": "/(docs|sdk|proof|agents|pitch|demo|claim|pay|app)/",
+      "source": "/(docs|sdk|proof|agents|pitch|demo|claim|pay|app|token)/",
       "destination": "/index.html"
     },
     {
