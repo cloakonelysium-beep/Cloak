@@ -40,6 +40,8 @@ Setup: Node 22, pnpm, Foundry. `pnpm install`, then `pnpm build` and `pnpm test`
 
 - **Gloam's circuits, ceremony keys, verifiers and note format are fixed.** Build around them, never change them.
 - **Never move users' funds, and never add a function that could.** Loosening any rule goes through the 3-day timelock.
+- **Commits are Bob's alone.** Author and commit as `NECOKIZZ <185366338+NECOKIZZ@users.noreply.github.com>`
+  (`git config user.name` / `user.email` before the first commit), and add no `Co-Authored-By` or session lines.
 - **Never commit or paste a private key, seed phrase or `.env`.** Use testnet (chain `99801`) and a fresh key for
   anything you run; never real funds unless the owner asks.
 - **The code at the audit's frozen commit stays frozen** (`contracts/src`, `contracts-v4/src`). A contract fix means a
