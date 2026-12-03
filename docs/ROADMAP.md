@@ -119,6 +119,17 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
 - **Claude:** a smaller bundle (lighter Poseidon), and escrows that post their payout's memo in the same transaction
   (waiting on Gloam's memo board).
 
+## Open problems (parked, decided by Bob)
+
+Kept open on purpose (Dec 3, 2026); nothing is built for them until Bob decides. Details:
+`docs/specs/TRADE-SPLITS-AND-FEES.md`.
+
+- [ ] **Trades in several parts (the multi-note router).** One trade spends one note and Gloam's circuits never merge
+  notes, so a much-used balance trades in many parts. The fix on the table is a new router that spends several notes
+  in one swap (new contract, testnet first). The app already says why a trade splits (`tradePlanWhy`). **Bob.**
+- [ ] **Gloam's 0.5% fee on trades.** Every private buy pays Gloam's vault withdrawal fee on the HYPE it spends, on top of
+  the pool fee. Gloam's to change; a partnership question for Bob and Gloam's founder. **Bob, Gloam.**
+
 ## Waiting on Gloam
 
 - Open partnership items are kept outside the repository, with Bob.
