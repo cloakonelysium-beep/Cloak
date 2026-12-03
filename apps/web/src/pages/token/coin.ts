@@ -3,8 +3,8 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 /**
  * The 3D $CLOAK coin (public/media/cloak-coin.glb, Bob's model, compressed from 16 MB to 2.5 MB) on a fixed canvas behind
- * the page. It flies to whichever `[data-coin]` anchor is nearest the middle of the screen, sized to it, and takes that
- * anchor's pose (data-coin='{"spin":-20,"tilt":-28}'). burst() spins it and heats it up for a burn.
+ * the page. It travels along the `[data-coin]` anchors as the page scrolls: at any moment it sits between the two anchors around the
+ * middle of the screen, blending their position, size and pose (data-coin='{"spin":-20,"tilt":-28}'). burst() spins it and heats it up for a burn.
  */
 export function startCoin(canvas: HTMLCanvasElement, root: HTMLElement): { burst: () => void; stop: () => void } {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -65,23 +65,35 @@ export function startCoin(canvas: HTMLCanvasElement, root: HTMLElement): { burst
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (!model) return;
-    let best: { o: Record<string, number>; r: DOMRect } | null = null, bd = Infinity;
+    // every anchor's centre on screen, top to bottom; the coin sits on the path between the two around the middle
+    const pts: { y: number; x: number; r: number; o: Record<string, number> }[] = [];
     for (const el of anchors()) {
       const r = el.getBoundingClientRect(); if (!r.width) continue;
-      const d = Math.abs(r.top + r.height / 2 - H * 0.5);
-      if (d < bd) { bd = d; best = { o: JSON.parse(el.dataset.coin || "{}"), r }; }
+      pts.push({ y: r.top + r.height / 2, x: r.left + r.width / 2, r: r.width / 2, o: JSON.parse(el.dataset.coin || "{}") });
     }
-    if (!best) return;
-    const { o, r } = best, u = upp();
-    const k = reduce ? 1 : 1 - Math.pow(0.003, dt);
-    cur.x += ((r.left + r.width / 2 - W / 2) * u - cur.x) * k;
-    cur.y += (-(r.top + r.height / 2 - H / 2) * u - cur.y) * k;
-    cur.r += ((r.width / 2) * u * 0.92 - cur.r) * k;
-    cur.spin += ((o.spin ?? 0) - cur.spin) * k * 0.7; cur.tilt += ((o.tilt ?? -24) - cur.tilt) * k * 0.7; cur.roll += ((o.roll ?? 0) - cur.roll) * k * 0.7;
-    cur.heat += (burst * 0.9 - cur.heat) * k * 0.5; burst = Math.max(0, burst - dt * 0.25);
+    if (!pts.length) return;
+    pts.sort((a, b) => a.y - b.y);
+    const mid = H * 0.5;
+    let a = pts[0], b = pts[0], f = 0;
+    if (mid >= pts[pts.length - 1].y) a = b = pts[pts.length - 1];
+    else if (mid > pts[0].y) {
+      for (let i = 0; i < pts.length - 1; i++) if (mid >= pts[i].y && mid < pts[i + 1].y) { a = pts[i]; b = pts[i + 1]; f = (mid - a.y) / (b.y - a.y); break; }
+    }
+    const e = f * f * (3 - 2 * f), mix = (p: number, q: number) => p + (q - p) * e;
+    // a little smaller while it travels, so it passes under the copy between anchors
+    const tx = mix(a.x, b.x), ty = mix(a.y, b.y), tr = mix(a.r, b.r) * (1 - 0.32 * Math.sin(Math.PI * f)), u = upp();
+    // light easing: the target already moves with the scroll, this only takes the edge off
+    const k = reduce ? 1 : 1 - Math.pow(0.00002, dt);
+    cur.x += ((tx - W / 2) * u - cur.x) * k;
+    cur.y += (-(ty - H / 2) * u - cur.y) * k;
+    cur.r += (tr * u * 0.92 - cur.r) * k;
+    const pose = (key: string, d: number) => mix(a.o[key] ?? d, b.o[key] ?? d);
+    cur.spin += (pose("spin", 0) - cur.spin) * k; cur.tilt += (pose("tilt", -24) - cur.tilt) * k; cur.roll += (pose("roll", 0) - cur.roll) * k;
+    const ks = reduce ? 1 : 1 - Math.pow(0.003, dt);
+    cur.heat += (burst * 0.9 - cur.heat) * ks * 0.5; burst = Math.max(0, burst - dt * 0.25);
     const intro = reduce ? 1 : 1 - Math.pow(1 - Math.min(1, (now - born) / 2400), 3);
     const boost = reduce ? 0 : 380 * Math.pow(1 - intro, 2) + 700 * burst;
-    if (boost > 1) spin += dt * boost; else spin += (Math.round(spin / 360) * 360 - spin) * k * 0.5;
+    if (boost > 1) spin += dt * boost; else spin += (Math.round(spin / 360) * 360 - spin) * ks * 0.5;
     const idle = reduce ? 0 : Math.sin(now / 2600) * 9;
     pivot.position.set(cur.x, cur.y + (reduce ? 0 : Math.sin(now / 1900) * cur.r * 0.035) - (1 - intro) * 2.2, -24 * (1 - intro));
     pivot.scale.setScalar(cur.r);
