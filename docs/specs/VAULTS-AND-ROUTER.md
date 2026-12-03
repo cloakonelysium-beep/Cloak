@@ -1,6 +1,7 @@
 # Open listings and one router for every pool (spec, for Bob to review)
 
-Status: **design agreed, nothing built.** Written Dec 3, 2026; decisions below. Builds on `CloakEcosystemVault`, `CloakRouterV4` and the
+Status: **built and tested, waiting to deploy on testnet** (Dec 3, 2026). Section 7 lists what was built and where it
+differs from this design. Written Dec 3, 2026; decisions below. Builds on `CloakEcosystemVault`, `CloakRouterV4` and the
 one-off `CloakRouterV4Montra` (on `cloak-token`).
 
 ## The problem
@@ -150,3 +151,39 @@ fee (0.25% today, `CloakTradeFee`), now sent to `CloakBuyback` (D-06). Buys pay 
 5. **Numbers are settings (D-16).** Every figure in the new vault and router (caps, the trade fee, the price buffer,
    the hop limit) changes through a public 3-day timelock, tighter at once, within hard bounds in the code. No
    redeploy to raise a cap or move a fee, so governance can take these over later.
+
+## 7. What was built (Dec 3, testnet first)
+
+Contracts in `contracts-gloam/src`, none on any network yet:
+
+| Contract | What it is |
+|---|---|
+| `CloakRouterV5` | Section 3: vaults read in order (launch v1, launch v2, ecosystem v1, ecosystem v2, Gloam's, `NotListed`), routes of kind V4 or V2 |
+| `CloakRouterSettings` | The approved hooks, V2 factories (each with its swap fee) and the hop limit, read by the router |
+| `CloakLaunchVault2` | Section 3.3: launches from a list of factories, the list and new launches' caps as settings |
+| `CloakEcosystemVault2` | Section 2: a token is listed when its first deposit limit passes the vault's own 3-day timelock |
+| `CloakDelayed` | The settings rule (D-16) shared by the settings and launch vault 2: loosening queued for 3 days then applied by anyone, tightening instant, admin moves in two steps |
+| `CloakQuoterV5` | Exact-output quotes for v4 routes, read with eth_call (deployed or not) |
+
+Tests: `contracts-gloam/test/CloakRouterV5.t.sol` (unit and fuzz), `CloakRouterV5Invariant.t.sol` (the router holds exactly
+what it owes, each asset keeps one home), `contracts-v4/test/CloakRouterV5.t.sol` (the real PoolManager and Cloak's hook,
+and a mainnet fork through Montra's real hook: buys, sells, two hops from USDC, a private $CLOAK buy, the quoter against
+the router). The SDK's route finder is `packages/sdk/src/core/routerV5.ts`, checked on a mainnet fork by
+`e2e-gloam/part22-route-finder.mjs`. The testnet deploy is `e2e-gloam/deploy-router-v5.mjs`, rehearsed on a fork.
+
+**Where the build differs from the design, and why:**
+- **One kind of pool per route.** A trade between a V2 token and a v4 token goes through HYPE as two swaps, which the app
+  chains. Mixing kinds in one exact-output route needs nested flash-swap callbacks, more code to audit for a rare case.
+- **The settings are their own contract.** With them inside, the router was 27.5 KB, over the 24 KB limit. Apart, it
+  is 23.6 KB, and a later router can read the same settings.
+- **Ecosystem listings are executed by the owner (through its guard), not by anyone.** That's Gloam's own timelock
+  (`ChangeTimelock`) unchanged, which only the owner can execute. Router settings and launch vault 2's settings are
+  applied by anyone, as designed.
+- **The price buffer isn't a contract setting.** It's how much more than the quote the trader signs for (`maxIn`), so
+  it's chosen in the app per trade. The router already refuses to spend more than that.
+- **The hop limit** is a setting from 1 to 3; 3 is also the router's own ceiling, so a setting can't go past it.
+- **A premium launch has its own `CloakConfig`** (copied from v2's), hook and vesting deployer, as every launch factory
+  does. Its launch fee and caps match v2's on testnet.
+- **`CloakLaunchSwapV4._swapExactOut` is now `virtual`** so router V5 can add the V2 kind. Its logic and the deployed
+  V4 contracts are unchanged.
+

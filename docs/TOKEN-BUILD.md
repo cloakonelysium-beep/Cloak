@@ -65,7 +65,11 @@ Decisions (Bob, Nov 30):
 **App and SDK**
 - [ ] One $CLOAK entry per network in the SDK; a test $CLOAK on testnet listed in Cloak's test vault.
 - [ ] $CLOAK in payment links and private sends.
-- [ ] $CLOAK on the swaps page through `CloakRouterV4Montra`.
+- [x] **Router V5** (Dec 3, `docs/specs/VAULTS-AND-ROUTER.md` section 7), in place of `CloakRouterV4Montra`, which won't be
+  deployed: `CloakRouterV5`, `CloakRouterSettings` (Montra's hook is a setting, not code), `CloakLaunchVault2` (premium
+  launches go private), `CloakEcosystemVault2`, `CloakQuoterV5`, and the SDK route finder (`core/routerV5.ts`). Tested on
+  a mainnet fork through $CLOAK's own Montra pool. Testnet deploy script rehearsed; the deploy needs the testnet key.
+- [ ] $CLOAK on the swaps page through router V5 (after its testnet deploy).
 - [x] SDK calls for governance (`packages/sdk/src/core/gloamGovern.ts`): propose, decision deposit, vote, revote,
   remove, release, position, proposals, and the anyone-calls (finish, expire, advance, forwardHolderRewards). A test
   checks every call against the compiled contract's ABI. End to end with real proofs and the relay: on testnet.

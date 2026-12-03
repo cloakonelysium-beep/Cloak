@@ -9,6 +9,7 @@ import {CloakLaunchSwapV4} from "cloak-gloam/CloakLaunchSwapV4.sol";
 import {CloakRouterV5} from "cloak-gloam/CloakRouterV5.sol";
 import {CloakRouterSettings} from "cloak-gloam/CloakRouterSettings.sol";
 import {CloakTradeFee} from "cloak-gloam/CloakTradeFee.sol";
+import {CloakQuoterV5} from "cloak-gloam/CloakQuoterV5.sol";
 import {CloakLaunchSwapV4Test, ToV, YesV} from "./CloakLaunchSwapV4.t.sol";
 
 /**
@@ -102,6 +103,19 @@ contract CloakRouterV5V4Test is CloakLaunchSwapV4Test {
         vm.prank(admin);
         st.removeHook(other);
         assertFalse(rv.poolAllowed(k), "removed at once");
+    }
+
+    /// The quoter's input is exactly what the router then spends: the trader's buffer is the rest.
+    function test_v5_quoterMatchesTheRouter() public {
+        _setUpV5(0);
+        CloakQuoterV5 q = new CloakQuoterV5(address(pm));
+        PoolKey[] memory hops = new PoolKey[](1);
+        hops[0] = _key();
+        bool[] memory z = new bool[](1);
+        z[0] = hops[0].currency0 == address(0); // HYPE in
+        uint256 quoted = q.quoteExactOut(hops, z, 300e18);
+        (, uint256 left) = _go(bytes32(uint256(0xA0)), address(0), 1 ether, address(token), 300e18, _v4(_key()));
+        assertEq(quoted, 0.995 ether - left, "quote == input the swap used (the note arrives less the vault's 0.5%)");
     }
 
     function test_v5_v4HopLimit() public {
@@ -219,6 +233,19 @@ contract CloakRouterV5MontraTest is Test {
 
     function swapExternal(bytes32 n, address assetIn, uint256 amountIn, address assetOut, uint256 amountOut, bytes memory route) external {
         _swap(n, assetIn, amountIn, assetOut, amountOut, route);
+    }
+
+    function test_montra_quoterMatchesTheRouter() public {
+        if (!live) return;
+        CloakQuoterV5 q = new CloakQuoterV5(PM);
+        PoolKey[] memory hops = new PoolKey[](1);
+        hops[0] = key;
+        bool[] memory z = new bool[](1);
+        z[0] = key.currency0 == address(0);
+        uint256 want = 1_000_000e18;
+        uint256 quoted = q.quoteExactOut(hops, z, want);
+        (, uint256 left) = _swap(bytes32(uint256(0xA1)), address(0), 2 ether, TOKEN, want, _route(key));
+        assertEq(quoted, 1.99 ether - left, "Montra's hook and fee included");
     }
 
     function test_montra_vaults() public view {
