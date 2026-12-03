@@ -111,9 +111,9 @@ launch factory it was built with** (`factory`, immutable). A launch from `CloakP
 pool and pay out as designed, but its token wouldn't get private balances or private trading on its own: that would
 take a 3-day vault listing per token (and the router recognizes launch tokens by that admission).
 
-Options (Bob to decide):
+Options (decided Dec 3: option 1, as a small release with router V5, `docs/specs/VAULTS-AND-ROUTER.md` section 3.4):
 
-1. **Premium launches join the next launch-stack redeploy** (the batch in `docs/ROADMAP.md`): a new launch vault that
+1. **Premium launches ship with router V5:** a new launch vault that
    admits launches from a list of factories, with the router and escrows that point at it. Recommended.
 2. Deploy premium launches now, public trading only, private trading added per token after 3 days.
 3. Test the auction mechanics on testnet now (they don't depend on the vault), and decide 1 or 2 before mainnet.

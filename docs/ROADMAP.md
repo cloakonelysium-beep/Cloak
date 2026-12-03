@@ -60,14 +60,7 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
     branch). `SECURITY.md` is the public picture of where Cloak stands on security, so it lists more.
 - [ ] **A 2-of-3 Safe for the owner wallet** (Safe 1.3.0, live on Elysium). Today one software wallet owns the rules,
   both vault guards, the trade fee and the pauser.
-- [ ] **For the next contract versions** (each needs a redeploy, so batch them, and put them in the audit):
-  - **Provable sealed bids (closes W-03 for good).** EIP-2537 is live, so a reveal can carry the drand signature for
-    its round and the auction can check that the ciphertext opens to the commitment. A bid that doesn't open could then
-    never be revealed, so the option to withhold disappears;
-  - E-1: the drop tie draw seeded from a drand round, not `blockhash`;
-  - E-2: `CloakConfig._register()` compares Elysium's block number (`ArbSys.arbBlockNumber()`), or drops the check
-    (harmless today: the registry is empty on mainnet);
-  - W-01's fix after the beta: count each bid's cost toward the cap, or drop the per-launch total.
+- Open findings that can wait (W-01, W-03, E-1, E-2) are tracked in `SECURITY.md`, "Known issues", not here.
 
 ## Now: operations
 

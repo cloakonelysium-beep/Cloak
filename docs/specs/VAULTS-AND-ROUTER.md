@@ -95,6 +95,20 @@ pools: exact-output buys and sells, both directions, its fees inside the swap (a
 **Adding a new kind of pool** (say a new exchange design) is still a new router version, but that's rare. Adding a new
 launchpad's hook or another V2 factory is a settings change.
 
+### 3.4 Launch vault V2 and premium launches (added Dec 3)
+
+Every launch now offers premium (D-18), and premium launches come from `CloakPremiumFactory`. Today's
+`CloakLaunchVault` admits tokens from one factory, fixed forever, so a premium launch's token would not go private.
+Shipped in the same testnet release as this router:
+
+- **`CloakLaunchVault2`**: the same vault, admitting launches from a **list** of factories. Adding a factory waits the
+  public 3-day timelock; removing one (no new admissions from it) is instant. Tokens already admitted stay.
+- **A new `CloakV4Hook`** (same code) pointed at `CloakPremiumFactory`, since the hook also names one factory.
+- **Router V5** checks launch vault V2 next to V1 in 3.1's first step.
+- Old launches stay in the old vault and keep working.
+
+The open findings W-01, W-03, E-1 and E-2 (`SECURITY.md`, Known issues) are **not** part of this release.
+
 ### 3.3 Fees
 
 Unchanged in spirit: a sale out of Cloak's vaults (launch or any ecosystem vault) into Gloam's vault pays Cloak's trade
