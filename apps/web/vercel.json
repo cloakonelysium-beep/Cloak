@@ -4,7 +4,7 @@
   "outputDirectory": "dist",
   "framework": null,
   "ignoreCommand": "sh scripts/vercel-ignore.sh",
-  "redirects": [{ "source": "/demo", "destination": "/docs#walkthrough", "permanent": true }],
+  "redirects": [{ "source": "/demo", "destination": "/docs#walkthrough", "permanent": true }, { "source": "/gloak", "destination": "/", "permanent": false }, { "source": "/gloak/", "destination": "/", "permanent": false }],
   "rewrites": [
     {
       "source": "/claim",
@@ -71,11 +71,11 @@
       "destination": "/brand.html"
     },
     {
-      "source": "/(docs|sdk|gloak|proof|agents|pitch|demo|claim|pay|app)",
+      "source": "/(docs|sdk|proof|agents|pitch|demo|claim|pay|app)",
       "destination": "/index.html"
     },
     {
-      "source": "/(docs|sdk|gloak|proof|agents|pitch|demo|claim|pay|app)/",
+      "source": "/(docs|sdk|proof|agents|pitch|demo|claim|pay|app)/",
       "destination": "/index.html"
     },
     {
