@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {CloakConfig} from "./CloakConfig.sol";
 import {CloakPremiumConfig, IHolderGate} from "./CloakPremiumConfig.sol";
+import {CodeStore} from "./CodeStore.sol";
 
 interface IERC721Receiver {
     function onERC721Received(address operator, address from, uint256 tokenId, bytes calldata data)
@@ -747,6 +748,8 @@ contract CloakDropPremium {
 contract CloakPremiumDropFactory {
     CloakConfig public immutable config;
     CloakPremiumConfig public immutable premium;
+    /// @notice Where CloakDropPremium's creation code is kept (CodeStore): too large to carry in this contract's code.
+    address[] internal _code;
     address[] public drops;
     /// Metadata for drops that bring no folder of their own: tokenURI = defaultBaseURI + drop + "/" + id.
     string public defaultBaseURI;
@@ -762,6 +765,7 @@ contract CloakPremiumDropFactory {
         require(address(premium_) != address(0), "premium");
         config = config_;
         premium = premium_;
+        _code = CodeStore.store(type(CloakDropPremium).creationCode);
         defaultBaseURI = defaultBaseURI_;
     }
 
@@ -774,10 +778,15 @@ contract CloakPremiumDropFactory {
     ) external returns (CloakDropPremium d) {
         require(bytes(details).length <= MAX_DETAILS, "details");
         p.creator = msg.sender;
-        d = new CloakDropPremium(p, name, symbol, baseURI, config, premium);
+        d = CloakDropPremium(payable(CodeStore.create(_code, abi.encode(p, name, symbol, baseURI, config, premium))));
         drops.push(address(d));
         emit DropCreated(drops.length - 1, address(d), msg.sender, name, symbol);
         emit DropDetails(address(d), details);
+    }
+
+    /// @notice The data contracts holding CloakDropPremium's creation code.
+    function codeChunks() external view returns (address[] memory) {
+        return _code;
     }
 
     function dropsCount() external view returns (uint256) {

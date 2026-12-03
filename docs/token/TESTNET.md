@@ -1,7 +1,9 @@
 # $CLOAK on Elysium testnet: runbook and battle-test checklist
 
-Status: **deployed Dec 3, 2026** (block 33657728, 0.101 test HYPE), every read-back check passed. tCLOAK's listing in the
-test vault executes after **Dec 6, 12:05 UTC**. Battle-testing (section 4) is next.
+Status: **deployed Dec 3, 2026** (block 33657728, 0.101 test HYPE), every read-back check passed. Premium settings and
+the premium drop factory are deployed too (`deployments/elysium-testnet-premium.json`). Battle-test round 1 (the burner
+and the buyback): 16 of 16 passed (section 6). tCLOAK's listing in the test vault executes after **Dec 6, 12:05 UTC**;
+the governance and holder-proof checks need it.
 Decisions: D-05 (testnet first), D-08 (battle-tested before `main`).
 
 ## 1. What gets deployed
@@ -54,20 +56,20 @@ Each line is run on the deployed testnet contracts, with the transaction recorde
 fresh wallet that holds nothing special.
 
 ### CloakBurner
-- [ ] Send tCLOAK to it, anyone calls `burn()`: supply falls by exactly that, `burnedFromSupply` matches.
-- [ ] `burn()` with nothing in it reverts.
+- [x] Send tCLOAK to it, anyone calls `burn()`: supply falls by exactly that, `burnedFromSupply` matches.
+- [x] `burn()` with nothing in it reverts.
 
 ### CloakBuyback
-- [ ] Send HYPE, `split()`: 40% at the treasury, 60% in `budget`, to the wei.
-- [ ] Send tCLOAK, `split()`: all burned.
+- [x] Send HYPE, `split()`: 40% at the treasury, 60% in `budget`, to the wei.
+- [x] Send tCLOAK, `split()`: all burned.
 - [ ] Send test USDC, `sweep()`: 40% at the treasury; the keeper sells the 60%; the HYPE lands in `budget`.
 - [ ] Wrong role calls `sellToken`: refused. Keeper sells through a pool with a hook it isn't allowed: refused.
       Keeper sells with a floor above the market: refused.
-- [ ] Wrong role calls `setKeeper`: refused. The treasury changes the keeper and back.
+- [x] Wrong role calls `setKeeper`: refused. The treasury changes the keeper and back.
 - [ ] `observe()` every 5 minutes for a day: one sample per gap, no more.
-- [ ] Keeper buys: 75% burned in the same transaction, 25% at the treasury, the piece within every limit.
-- [ ] Wrong role calls `buy()` within 2 days of the last buy: refused. After 2 days of no buy: accepted.
-- [ ] A second buy within an hour: refused. The day's limit reached: refused until the next day.
+- [x] Keeper buys: 75% burned in the same transaction, 25% at the treasury, the piece within every limit.
+- [ ] Wrong role calls `buy()` within 2 days of the last buy: refused (done). After 2 days of no buy: accepted.
+- [ ] A second buy within an hour: refused (done). The day's limit reached: refused until the next day.
 - [ ] Push the pool's price more than 1% and call `buy()`: refused. Bring it back: accepted.
 - [ ] One pushed sample among honest ones: the median doesn't move.
 - [ ] A week of daily buys by the keeper at random times, with the books (`hypeIn`, `budget`, totals) matching the
@@ -120,5 +122,25 @@ Record: `deployments/elysium-testnet-token.json`. Explorer: elysium.kinetiq.xyz/
 
 ## 6. Battle-test log
 
+Round 1, Dec 3 (`e2e-gloam/battle-token.mjs`, full hashes in `e2e-gloam/battle-token.last.json`): the burner and the
+buyback, 16 of 16 passed. "Simulated from a stranger" means the call was run from an address with no role and the
+contract refused it with the expected error, without spending gas.
+
 | Date | Check | Transaction | Result |
 |---|---|---|---|
+| Dec 3, 2026 | burner: 1,000 tCLOAK burned, the supply down by exactly that | `0xc45eaa5cc6…` | passed |
+| Dec 3, 2026 | burner: burn() with nothing in it is refused | simulated from a stranger | passed |
+| Dec 3, 2026 | buyback: 0.02 HYPE split 40 / 60 to the wei | `0xd617b1405c…` | passed |
+| Dec 3, 2026 | buyback: split() with nothing new is refused | simulated from a stranger | passed |
+| Dec 3, 2026 | buyback: 5,000 tCLOAK revenue all burned | `0x9cd9b72a9b…` | passed |
+| Dec 3, 2026 | buyback: sweep() refuses $CLOAK | simulated from a stranger | passed |
+| Dec 3, 2026 | buyback: a stranger can't sell tokens | simulated from a stranger | passed |
+| Dec 3, 2026 | buyback: a stranger can't name the keeper | simulated from a stranger | passed |
+| Dec 3, 2026 | buyback: a stranger can't buy within 2 days of the deploy | simulated from a stranger | passed |
+| Dec 3, 2026 | buyback: a stranger can't run the swap callback | simulated from a stranger | passed |
+| Dec 3, 2026 | buyback: the treasury changes the keeper and back | `0x3175b2ab0d…` | passed |
+| Dec 3, 2026 | buyback: 4 price samples, 5 minutes apart | `0x0760a7561b…` | passed |
+| Dec 3, 2026 | buyback: a second sample within the gap isn't recorded | simulated from a stranger | passed |
+| Dec 3, 2026 | buyback: the keeper buys 496.027303890107812554 tCLOAK for 0.0005 HYPE, at least 492.5 | `0xfbbf4e8745…` | passed |
+| Dec 3, 2026 | buyback: 75% burned in the same transaction, 25% to the treasury | simulated from a stranger | passed |
+| Dec 3, 2026 | buyback: a second buy within the hour is refused | simulated from a stranger | passed |

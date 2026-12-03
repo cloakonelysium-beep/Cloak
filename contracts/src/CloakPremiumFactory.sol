@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import {IMarketSeeder, IFeeLocker} from "./CloakAuction.sol";
 import {CloakAuctionPremium as CloakAuction} from "./CloakAuctionPremium.sol";
 import {CloakPremiumConfig} from "./CloakPremiumConfig.sol";
+import {CodeStore} from "./CodeStore.sol";
 import {CloakToken} from "./CloakToken.sol";
 import {CloakVesting, CloakVestingDeployer} from "./CloakVesting.sol";
 import {CloakConfig} from "./CloakConfig.sol";
@@ -33,6 +34,8 @@ contract CloakPremiumFactory {
     IFeeLocker public immutable feeLocker;
     /// @notice Holders' premium settings, copied by each launch at birth.
     CloakPremiumConfig public immutable premium;
+    /// @notice Where CloakAuctionPremium's creation code is kept (CodeStore): too large to carry in this contract's code.
+    address[] internal _code;
 
     struct Launch {
         address auction;
@@ -73,6 +76,7 @@ contract CloakPremiumFactory {
     ) {
         require(address(premium_) != address(0), "premium");
         premium = premium_;
+        _code = CodeStore.store(type(CloakAuction).creationCode);
         require(address(seeder_) != address(0), "seeder");
         config = config_;
         vestingDeployer = vestingDeployer_;
@@ -97,26 +101,10 @@ contract CloakPremiumFactory {
         require(timedLocks || params.lpLockUntil == 0 || params.lpLockUntil == type(uint64).max, "lock");
         uint256 sale = params.saleSupply + params.lpReserve;
         require(creatorAlloc * 10_000 <= (sale + creatorAlloc) * MAX_CREATOR_BPS, "creator share");
-        CloakAuction a = new CloakAuction(params, config, seeder, feeLocker, premium);
+        CloakAuction a = _newAuction(params);
         isAuction[address(a)] = true;
 
-        CloakVesting v;
-        uint64 vestEnd;
-        address[] memory to = new address[](2);
-        uint256[] memory amounts = new uint256[](2);
-        to[0] = address(a);
-        amounts[0] = sale;
-        if (creatorAlloc > 0) {
-            require(vestSecs >= MIN_VEST_SECS, "vesting");
-            vestEnd = params.revealEnd + vestSecs;
-            to[1] = address(this); // minted here, then locked in the vesting contract below
-            amounts[1] = creatorAlloc;
-        }
-        CloakToken t = vestingDeployer.deployToken(name, symbol, to, amounts);
-        if (creatorAlloc > 0) {
-            v = vestingDeployer.deploy(IERC20Min(address(t)), params.creator, params.revealEnd, vestEnd, creatorAlloc);
-            require(t.transfer(address(v), creatorAlloc), "vest");
-        }
+        (CloakToken t, CloakVesting v, uint64 vestEnd) = _token(a, name, symbol, sale, creatorAlloc, vestSecs, params);
         a.init(address(t));
 
         auction = address(a);
@@ -135,6 +123,44 @@ contract CloakPremiumFactory {
             address(v),
             vestEnd
         );
+    }
+
+    /// @dev The launch's token (the sale to the auction, the creator's share into vesting). CloakFactory's code, moved
+    ///      into its own function to keep createLaunch's stack shallow.
+    function _token(
+        CloakAuction a,
+        string calldata name,
+        string calldata symbol,
+        uint256 sale,
+        uint256 creatorAlloc,
+        uint64 vestSecs,
+        CloakAuction.Params memory params
+    ) internal returns (CloakToken t, CloakVesting v, uint64 vestEnd) {
+        address[] memory to = new address[](2);
+        uint256[] memory amounts = new uint256[](2);
+        to[0] = address(a);
+        amounts[0] = sale;
+        if (creatorAlloc > 0) {
+            require(vestSecs >= MIN_VEST_SECS, "vesting");
+            vestEnd = params.revealEnd + vestSecs;
+            to[1] = address(this); // minted here, then locked in the vesting contract below
+            amounts[1] = creatorAlloc;
+        }
+        t = vestingDeployer.deployToken(name, symbol, to, amounts);
+        if (creatorAlloc > 0) {
+            v = vestingDeployer.deploy(IERC20Min(address(t)), params.creator, params.revealEnd, vestEnd, creatorAlloc);
+            require(t.transfer(address(v), creatorAlloc), "vest");
+        }
+    }
+
+    /// @dev `new CloakAuctionPremium(params, config, seeder, feeLocker, premium)`, from the stored creation code.
+    function _newAuction(CloakAuction.Params memory params) internal returns (CloakAuction) {
+        return CloakAuction(payable(CodeStore.create(_code, abi.encode(params, config, seeder, feeLocker, premium))));
+    }
+
+    /// @notice The data contracts holding CloakAuctionPremium's creation code.
+    function codeChunks() external view returns (address[] memory) {
+        return _code;
     }
 
     function launchesCount() external view returns (uint256) {

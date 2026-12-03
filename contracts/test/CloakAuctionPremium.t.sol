@@ -263,4 +263,15 @@ contract CloakAuctionPremiumTest is Test {
         if (auction.feesOwed() > 0 && config.feeRecipient() != address(0)) auction.collectFees();
         auction.sweepDust();
     }
+
+    /// Foundry's tests don't enforce the 24,576-byte code limit (EIP-170) that every real network does: check it here,
+    /// for the factories and for what they create.
+    function test_everything_fits_the_code_size_limit() public {
+        _launchBoth();
+        assertLt(address(factory).code.length, 24_576, "premium launch factory");
+        assertLt(address(auction).code.length, 24_576, "premium auction");
+        assertLt(address(premium).code.length, 24_576, "premium config");
+        address[] memory chunks = factory.codeChunks();
+        for (uint256 i = 0; i < chunks.length; i++) assertLt(chunks[i].code.length, 24_576, "code chunk");
+    }
 }

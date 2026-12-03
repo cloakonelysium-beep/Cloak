@@ -311,6 +311,15 @@ contract CloakDropPremiumTest is Test {
         assertEq(drop.holderThreshold(), THRESHOLD);
     }
 
+    /// The real networks' 24,576-byte code limit (EIP-170), which Foundry's tests don't enforce.
+    function test_everything_fits_the_code_size_limit() public {
+        _make(5, false);
+        assertLt(address(factory).code.length, 24_576, "premium drop factory");
+        assertLt(address(drop).code.length, 24_576, "premium drop");
+        address[] memory chunks = factory.codeChunks();
+        for (uint256 i = 0; i < chunks.length; i++) assertLt(chunks[i].code.length, 24_576, "code chunk");
+    }
+
     function test_existing_commit_still_works() public {
         _make(5, true);
         B memory bp = _bid(_who(1), FLOOR, 1, 0);

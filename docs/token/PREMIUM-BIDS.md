@@ -104,6 +104,22 @@ winner pays at most its own price, what's paid covers the raise, and proceeds, f
 outranks a public bid and pays clearing ÷ 1.15, and the hook opens the pool at the public price, unchanged; a holder
 whose notes are spent before opening loses the boost; one set of notes can't back two bid accounts.
 
+### Found Dec 3: the launch vault trusts one factory
+
+`CloakLaunchVault` admits a launch's token into private balances the moment the launch settles, **but only for the
+launch factory it was built with** (`factory`, immutable). A launch from `CloakPremiumFactory` would settle, open its
+pool and pay out as designed, but its token wouldn't get private balances or private trading on its own: that would
+take a 3-day vault listing per token (and the router recognizes launch tokens by that admission).
+
+Options (Bob to decide):
+
+1. **Premium launches join the next launch-stack redeploy** (the batch in `docs/ROADMAP.md`): a new launch vault that
+   admits launches from a list of factories, with the router and escrows that point at it. Recommended.
+2. Deploy premium launches now, public trading only, private trading added per token after 3 days.
+3. Test the auction mechanics on testnet now (they don't depend on the vault), and decide 1 or 2 before mainnet.
+
+Premium **drops** don't depend on the launch vault (NFTs), so they can go to testnet as they are.
+
 ## 6. Before mainnet
 
 - End-to-end on testnet with real funds proofs through the relay (`docs/token/TESTNET.md`).
