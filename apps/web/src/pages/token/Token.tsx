@@ -196,7 +196,7 @@ export function Token() {
 
   return (
     <div className="tk" ref={root}>
-      <div className="tk-aura" aria-hidden><i /></div>
+      <div className="tk-aura" aria-hidden><span className="tk-flute" /><i /></div>
       <canvas className="tk-coin" ref={coinCanvas} aria-hidden />
 
       <header className={`tk-bar ${solid ? "solid" : ""}`}>
@@ -220,7 +220,7 @@ export function Token() {
               <a className="tk-btn tk-btn-primary" href={`/app/trade?token=${cfg.token}`}>Buy privately</a>
               {cfg.buyUrl && <a className="tk-btn tk-btn-ghost" href={cfg.buyUrl} target="_blank" rel="noreferrer">Buy</a>}
             </div>
-            <div className="tk-ca tk-fade" style={{ ["--d" as string]: "1100ms" }}><span>{cfg.token.slice(0, 10)}…{cfg.token.slice(-10)}</span><CopyBtn value={cfg.token} label="Copy the contract address" /></div>
+            <div className="tk-ca tk-fade" style={{ ["--d" as string]: "1100ms" }}><span>{cfg.token}</span><CopyBtn value={cfg.token} label="Copy the contract address" /></div>
           </div>
         </section>
 
@@ -439,11 +439,11 @@ function BurnSection({ cfg, data, reload, flameCanvas, fx }: { cfg: CloakTokenCo
       const r = await publicClient.waitForTransactionReceipt({ hash });
       if (r.status !== "success") throw new Error("The burn reverted. Nothing was burned.");
       // the burn happened: now the fire
-      fx.current.flare(1); fx.current.burst();
+      fx.current.flare(1.25); fx.current.burst();
       setFresh(hash); setStep(3);
       await reload();
       toast("Burned for good");
-      setTimeout(() => fx.current.flare(0), 4200);
+      setTimeout(() => fx.current.flare(0), 6000);
       setTimeout(() => setStep(-1), 5000);
     } catch (e) {
       const m = (e as { shortMessage?: string; message?: string }).shortMessage ?? (e as Error).message ?? "";

@@ -19,16 +19,16 @@ float flame(vec2 uv,float cols,float off,float H,float seed){
 }
 void main(){
   vec2 uv=gl_FragCoord.xy/r; float ar=r.x/r.y;
-  float H=.5+.6*k;
-  float cols=max(2.,floor(ar*1.6));
-  float c1=max(flame(uv,cols,0.,H,1.), flame(uv,cols,.5,H*.82,7.)*.9);
-  float bed=smoothstep(.1,0.,uv.y)*smoothstep(.35,.75,fbm(vec2(uv.x*14.,t*.7)))*.9;
-  c1=max(c1,bed*(.5+.5*k));
-  float glow=smoothstep(.6*H,0.,uv.y)*.13*(.5+.5*k);
+  float H=.22+.6*k;
+  float cols=max(4.,floor(ar*3.4));
+  float c1=max(max(flame(uv,cols,0.,H,1.), flame(uv,cols,.5,H*.8,7.)*.9), flame(uv,cols*.7,.27,H*.62,13.)*.8);
+  float bed=smoothstep(.12,0.,uv.y)*smoothstep(.3,.75,fbm(vec2(uv.x*18.,t*.7)))*.95;
+  c1=max(c1,bed*(.45+.55*k));
+  float glow=smoothstep(.7*H,0.,uv.y)*(.08+.16*k);
   c1=max(c1,glow*(.7+.3*fbm(vec2(uv.x*3.,t*.4))));
   vec3 col=vec3(1.5*c1,1.5*c1*c1*c1,c1*c1*c1*c1*c1*c1);
-  float edge=smoothstep(0.,.1,uv.x)*smoothstep(1.,.9,uv.x);
-  gl_FragColor=vec4(col*edge*(.85+.35*k),clamp(c1*1.3,0.,1.)*edge);
+  float edge=smoothstep(0.,.1,uv.x)*smoothstep(1.,.9,uv.x)*smoothstep(1.,.72,uv.y)*smoothstep(.04,.16,uv.y);
+  gl_FragColor=vec4(col*edge*(.42+1.05*k),clamp(c1*(.75+.8*k),0.,1.)*edge);
 }`;
 const VS = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
 
@@ -42,20 +42,21 @@ export function startFlames(canvas: HTMLCanvasElement): { flare: (v: number) => 
   const loc = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const uR = gl.getUniformLocation(pr, "r"), uT = gl.getUniformLocation(pr, "t"), uK = gl.getUniformLocation(pr, "k");
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const IDLE = 0.2;
-  let level = 0, to = IDLE, raf = 0, drawing = false, seen = false;
-  const t0 = performance.now();
+  const IDLE = 0.1;
+  let level = 0, to = IDLE, clock = 0, prev = performance.now(), raf = 0, drawing = false, seen = false;
   const draw = (now: number) => {
     if (!seen) { drawing = false; return; }
     raf = requestAnimationFrame(draw);
-    level += (to - level) * (to > level ? 0.06 : 0.02);
+    level += (to - level) * (to > level ? 0.08 : 0.015);
+    // the flames run faster as they rise: a calm flicker at rest, a roar during a burn
+    clock += (Math.min(0.05, (now - prev) / 1000)) * (1 + 1.6 * level); prev = now;
     const dpr = Math.min(1.5, devicePixelRatio), w = (canvas.clientWidth * dpr * 0.6) | 0, h = (canvas.clientHeight * dpr * 0.6) | 0;
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); }
-    gl.uniform2f(uR, w, h); gl.uniform1f(uT, reduce ? 0 : (now - t0) / 1000); gl.uniform1f(uK, level);
-    canvas.style.opacity = String(Math.min(1, 0.25 + level * 1.4));
+    gl.uniform2f(uR, w, h); gl.uniform1f(uT, reduce ? 0 : clock); gl.uniform1f(uK, level);
+    canvas.style.opacity = String(Math.min(1, 0.6 + level * 0.5));
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
-  const run = () => { if (!drawing) { drawing = true; raf = requestAnimationFrame(draw); } };
+  const run = () => { if (!drawing) { drawing = true; prev = performance.now(); raf = requestAnimationFrame(draw); } };
   const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) run(); }, { rootMargin: "100px" });
   io.observe(canvas);
   return {
