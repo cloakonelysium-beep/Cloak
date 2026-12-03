@@ -78,7 +78,7 @@ Decisions (Bob, Nov 30):
 - [ ] **`/token` page** (with Bob), in the spirit of gloam.trade/token: $CLOAK's contract and supply, total burned, the
   burn button (`CloakBurner`), every buyback and burn round with its transaction, revenue sources and the split
   (40 / 60, 75% of the 60 burned), the ecosystem reserve, and how governance and premium bids use $CLOAK.
-- [ ] **`/security` page**: every Cloak contract on mainnet named, with its address and explorer link (source-verified),
+- [x] **`/security` page** (`apps/web/src/pages/security`, Dec 3): every Cloak contract on mainnet named, with its address and explorer link (source-verified),
   who controls what (owner wallet, guards, timelocks), audit status and scope, the review log and known issues (from
   `SECURITY.md`), and how to report a vulnerability. Kept in step with `deployments/` and `SECURITY.md`.
 

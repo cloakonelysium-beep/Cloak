@@ -319,6 +319,7 @@ export function Footer() {
               <li><Link to="/sdk">SDK</Link></li>
               <li><Link to="/docs">Docs</Link></li>
               <li><Link to="/docs#contracts">Contracts</Link></li>
+              <li><Link to="/security">Security</Link></li>
               <li><a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a></li>
               <li><a href={TELEGRAM} target="_blank" rel="noreferrer">Telegram</a></li>
               <li><a href={LINKEDIN} target="_blank" rel="noreferrer">LinkedIn</a></li>
