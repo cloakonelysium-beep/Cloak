@@ -15,8 +15,8 @@ mainnet with beta caps, and Cloak's own contracts aren't externally audited yet.
 | `docs/AUDIT-SCOPE.md` | What the outside audit covers, at which frozen commit |
 | `docs/ROADMAP.md` | What's done, what's open, who it waits on |
 
-Specs for work not built yet are in `docs/specs/`. `docs/GLOAK-EXPERIMENT.md` and `docs/CLOAK.md` cover the GLOAK experiment and
-the planned $CLOAK token.
+Specs for work not built yet are in `docs/specs/`. `docs/CLOAK.md` covers $CLOAK, Cloak's token (live on mainnet, page at
+`/token`). GLOAK never launched and is hidden from the site. `docs/GLOAK-EXPERIMENT.md` is kept as history.
 
 ## Where the code is
 
