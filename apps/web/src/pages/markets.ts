@@ -3,6 +3,7 @@ import type { Address } from "viem";
 import { encodeAbiParameters, keccak256, parseAbi, toHex } from "viem";
 import { cloakPairAbi, cloakTokenAbi } from "@cloakely/sdk";
 import { ASSETS, DEPLOYMENT, GLOAM } from "../config";
+import { cloakAssetReady } from "../cloakAsset";
 import { publicClient } from "../wallet";
 import { friendly } from "../errors";
 import { save, saved } from "../snapshot";
@@ -73,11 +74,12 @@ const priceOf = (rH: bigint, rT: bigint, decimals: number) => (rT > 0n ? (rH * 1
 /** USDC and the deployment's other assets with a plain HYPE pool: tradeable through the router. */
 async function assetMarkets(): Promise<Market[]> {
   if (!GLOAM?.router) return [];
+  await cloakAssetReady(); // $CLOAK with a plain HYPE pool (testnet) trades like USDC once listed
   return Promise.all(
     ASSETS.filter((a) => a.hop).map(async (a): Promise<Market> => {
       const hop = { currency0: ZERO, currency1: a.token, fee: a.hop!.fee, tickSpacing: a.hop!.tickSpacing, hooks: ZERO };
       const [reserveHype, reserveToken] = await plainReserves(hop);
-      return { token: a.token, pool: a.pool, pair: a.token, symbol: a.symbol, name: a.symbol === "USDC" ? "USD Coin" : a.symbol, price: priceOf(reserveHype, reserveToken, a.decimals), reserveHype, reserveToken, batchable: false, decimals: a.decimals, kind: "asset", hop };
+      return { token: a.token, pool: a.pool, pair: a.token, symbol: a.symbol, name: a.symbol === "USDC" ? "USD Coin" : a.token.toLowerCase() === DEPLOYMENT?.cloak?.token.toLowerCase() ? "Cloak" : a.symbol, price: priceOf(reserveHype, reserveToken, a.decimals), reserveHype, reserveToken, batchable: false, decimals: a.decimals, kind: "asset", hop };
     }),
   );
 }

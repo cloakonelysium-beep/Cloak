@@ -1,0 +1,36 @@
+import { parseAbi, type Address } from "viem";
+import { ASSETS, DEPLOYMENT, GLOAM, IS_MAINNET } from "./config";
+import { publicClient } from "./wallet";
+
+/**
+ * $CLOAK as a private asset, once a vault on this network lists it (testnet: tCLOAK in Cloak's test vault, after its
+ * 3-day queue). Read from the chain, so it turns on by itself the moment the listing executes: no release needed.
+ * With a plain HYPE pool (testnet), it also trades privately like USDC. Mainnet's pool is behind Montra's hook, which
+ * only router V5 trades: until that's deployed there, $CLOAK is held, sent and paid but not swapped privately.
+ */
+const C = DEPLOYMENT?.cloak;
+export const CLOAK_SYMBOL = IS_MAINNET ? "CLOAK" : "tCLOAK";
+const LIMIT = parseAbi(["function depositLimit(address) view returns (uint128 perDeposit, uint128 total)"]);
+
+let ready: Promise<boolean> | null = null;
+
+/** Whether $CLOAK is listed here; adds it to ASSETS the first time it is. Never throws (unreadable means not yet). */
+export function cloakAssetReady(): Promise<boolean> {
+  return (ready ??= (async () => {
+    if (!C || !GLOAM) return false;
+    const vaults = [GLOAM.gloamVault, GLOAM.ecosystemVault].filter((v): v is Address => !!v);
+    const listed = await Promise.all(vaults.map((v) => publicClient.readContract({ address: v, abi: LIMIT, functionName: "depositLimit", args: [C.token] }).then(([, total]) => total > 0n, () => false)));
+    if (!listed.some(Boolean)) {
+      ready = null; // ask again next time: the listing may execute while the page is open
+      return false;
+    }
+    if (!ASSETS.some((a) => a.token.toLowerCase() === C.token.toLowerCase())) {
+      const plain = /^0x0{40}$/i.test(C.pool.hooks);
+      ASSETS.push({ symbol: CLOAK_SYMBOL, token: C.token, pool: C.token, decimals: C.decimals, hop: plain ? { fee: C.pool.fee, tickSpacing: C.pool.tickSpacing } : undefined });
+    }
+    return true;
+  })());
+}
+
+/** $CLOAK's entry in ASSETS, once listed. */
+export const cloakAsset = () => (C ? ASSETS.find((a) => a.token.toLowerCase() === C.token.toLowerCase()) : undefined);

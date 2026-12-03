@@ -66,13 +66,21 @@ Decisions (Bob, Nov 30):
 - [ ] The same for premium launches, once router V5's stack (launch vault V2 and the premium hook) is deployed.
 
 **App and SDK**
-- [ ] One $CLOAK entry per network in the SDK; a test $CLOAK on testnet listed in Cloak's test vault.
-- [ ] $CLOAK in payment links and private sends.
+- [x] One $CLOAK entry per network in the SDK (`deployments[chain].cloak`). The test $CLOAK's listing in Cloak's test
+  vault is queued and executes after Dec 6 (main wallet).
+- [x] **$CLOAK in payment links, private sends and private balances** (Dec 3). `CLOAK` is a link token (claim and
+  request links; a request for a token the app doesn't know is refused, never read as HYPE). The app adds $CLOAK as a
+  private asset the moment a vault lists it, read from the chain (`apps/web/src/cloakAsset.ts`), so testnet turns on
+  by itself when the listing executes. On testnet its plain HYPE pool also makes it tradeable privately through the
+  current router. End to end on a fork of testnet with the real listing executed: `e2e-gloam/part25-cloak-asset.mjs`
+  (hold, send, a request link, a claim link to a wallet, buy and sell privately: 9 checks). Mainnet: off until a vault
+  lists $CLOAK.
 - [x] **Router V5** (Dec 3, `docs/specs/VAULTS-AND-ROUTER.md` section 7), in place of `CloakRouterV4Montra`, which won't be
   deployed: `CloakRouterV5`, `CloakRouterSettings` (Montra's hook is a setting, not code), `CloakLaunchVault2` (premium
   launches go private), `CloakEcosystemVault2`, `CloakQuoterV5`, and the SDK route finder (`core/routerV5.ts`). Tested on
   a mainnet fork through $CLOAK's own Montra pool. Testnet deploy script rehearsed; the deploy needs the testnet key.
-- [ ] $CLOAK on the swaps page through router V5 (after its testnet deploy).
+- [ ] $CLOAK on the swaps page through router V5 (after its testnet deploy). On testnet tCLOAK already trades privately
+  through the current router once listed (plain pool); router V5 is needed for mainnet's Montra pool.
 - [x] SDK calls for governance (`packages/sdk/src/core/gloamGovern.ts`): propose, decision deposit, vote, revote,
   remove, release, position, proposals, and the anyone-calls (finish, expire, advance, forwardHolderRewards). A test
   checks every call against the compiled contract's ABI. End to end with real proofs and the relay: on testnet.
