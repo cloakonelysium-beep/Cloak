@@ -34,8 +34,35 @@ export interface CloakDeployment {
    * every launch token and outside token in one swap.
    */
   assets?: { symbol: string; token: Address; decimals: number; pool?: { fee: number; tickSpacing: number } }[];
+  /** $CLOAK, Cloak's own token, and its pool (docs/token/MAINNET-TOKEN.md). Not in `assets`: it isn't in Gloam's vault yet,
+   *  and its pool is behind Montra's hook, which only CloakRouterV4Montra (not deployed yet) trades. */
+  cloak?: CloakTokenInfo;
+  /** $CLOAK's contracts on this chain, once deployed (testnet first, docs/token/TESTNET.md). */
+  token?: {
+    /** CloakGovernor: private conviction voting. */
+    governor?: Address;
+    governorBlock?: bigint;
+    /** CloakBuyback: all revenue lands here first. */
+    buyback?: Address;
+    /** CloakBurner: burns what it holds. */
+    burner?: Address;
+  };
   /** Gloam's vault and Cloak's launch vault and escrows on it. */
   gloam: GloamDeployment;
+}
+
+/** $CLOAK on a chain: the token and the Uniswap v4 pool the buyback buys in. */
+export interface CloakTokenInfo {
+  token: Address;
+  decimals: number;
+  /** Supply at launch, in whole tokens (mainnet: 1,000,001,010, the ASCII codes of "cloak" summed, in binary). */
+  launchSupply: bigint;
+  /** Native HYPE / $CLOAK. `fee` 0x800000 is a dynamic fee set by the hook. */
+  pool: { fee: number; tickSpacing: number; hooks: Address; id: `0x${string}` };
+  /** Where it launched. */
+  launchpad: "montra" | "test";
+  /** The token pays its holders HYPE (Montra's holder rewards). */
+  holderRewards: boolean;
 }
 
 /** Where Cloak v2 on Gloam lives on a chain (deployments/<chain>-gloam.json). */
@@ -101,6 +128,20 @@ export const deployments: Record<number, CloakDeployment> = {
     spotBook: "0x6c3e17b589c5514b8db61d6533231612f5b012d7",
     escrowDropFactory: "0xa995207204e79459caed54f26580ed3676b0d7d9",
     assets: [{ symbol: "USDC", token: "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65", decimals: 6, pool: { fee: 3000, tickSpacing: 60 } }, { symbol: "KNTQ", token: "0xe45a355d9e9cAd2aD85F2d03E3eE3102A036acF0", decimals: 18, pool: { fee: 3000, tickSpacing: 60 } }],
+    // $CLOAK, live on Montra since Dec 2 (read on chain: docs/token/MAINNET-TOKEN.md)
+    cloak: {
+      token: "0x5ded55d1b995088658fd9cd7c4df7d7005a8d877",
+      decimals: 18,
+      launchSupply: 1_000_001_010n,
+      pool: {
+        fee: 0x800000,
+        tickSpacing: 200,
+        hooks: "0x6b1216A40B65c83e9c9e18a562C446697B8cf8EC",
+        id: "0xe7b54685ab653ace76253da797c738405b17768f4642c9a5e91d2ef7bd72e156",
+      },
+      launchpad: "montra",
+      holderRewards: true,
+    },
     gloam: {
       gloamVault: "0x89d3042390204f57b8b4F8949D3c2203E4002164",
       memoBoard: "0xb99db19cdeaf3779013a75f2cb7a13d0eecd075a",
@@ -128,6 +169,22 @@ export const deployments: Record<number, CloakDeployment> = {
     v4Hook: "0x04295229378E13f8bddE3014089b2C6625806A80",
     whype: "0xe44b27113D4b947c0B1bDf4a93878D0e115f4bdD",
     relayerUrl: "https://cloak-testnet-keeper.onrender.com",
+    // $CLOAK on testnet (Dec 3, deployments/elysium-testnet-token.json): TestCloak (faucet 100,000 a day), its HYPE / tCLOAK
+    // pool (no hook), and Cloak's token contracts. tCLOAK's listing in the test vault executes after Dec 6, 12:05 UTC.
+    cloak: {
+      token: "0xf1d464a1588f2ecf0be4e83516f15bbc207b2c3d",
+      decimals: 18,
+      launchSupply: 1_000_000_000n,
+      pool: { fee: 3000, tickSpacing: 60, hooks: "0x0000000000000000000000000000000000000000", id: "0x49a0c51aedc7f16627cd5974afeee4b4f99c85cb5a28b1df3ee8aa5ca9bdb837" },
+      launchpad: "test",
+      holderRewards: false,
+    },
+    token: {
+      governor: "0x31ffd5cce54aaa6d4c2d2c17cd2214d9e3851478",
+      governorBlock: 33663195n,
+      buyback: "0x3af8fd3dd678671990e80bbfc57d9eacdbfa522f",
+      burner: "0x17d958f94d5cfaf4536d4646c26d12b3b2f3237f",
+    },
     // v2's own NFT drop contracts (Nov 12, deployments/elysium-testnet-drops.json): sealed drops, WL spot sales and
     // escrow drops on v2's config. Nothing is shared with Cloak v1.
     dropFactory: "0x7981e75475ede391153adcbee7ff876923afefe5",

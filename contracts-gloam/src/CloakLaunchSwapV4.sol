@@ -85,7 +85,7 @@ contract CloakLaunchSwapV4 is CloakLaunchSwapBase {
 
     /// @notice Whether a route may use this pool: sorted currencies, and Cloak's own hook, or no hook for a pool without
     ///         the door's private-only token.
-    function poolAllowed(PoolKey memory k) public view returns (bool) {
+    function poolAllowed(PoolKey memory k) public view virtual returns (bool) {
         if (k.currency0 >= k.currency1) return false;
         if (allowedHook != address(0) && k.hooks == allowedHook) return true;
         if (k.hooks != address(0)) return false;

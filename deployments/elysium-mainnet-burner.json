@@ -1,0 +1,10 @@
+{
+  "chainId": 99901,
+  "cloak": "0x5ded55d1b995088658fd9cd7c4df7d7005a8d877",
+  "burner": "0x93a79e56efe7e185653c22b6e5966bd2778d48f9",
+  "deployer": "0xBCB87773362387812532a1403d8F75D4E13F259d",
+  "block": 16241463,
+  "tx": "0xe1905291959c8bb797c1462fa291021af04d0f521fd4369ff3af23f5f93c85e8",
+  "deployedAt": "2026-12-03T12:57:27.779Z",
+  "decision": "D-11"
+}

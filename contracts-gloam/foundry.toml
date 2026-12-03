@@ -17,3 +17,7 @@ optimizer = true
 optimizer_runs = 200
 evm_version = "shanghai"
 fs_permissions = [{ access = "read", path = "../vendor/gloam/contracts/test/fixtures" }]
+
+# CloakGovernor alone is compiled with via-IR: with the legacy pipeline its code is over the 24,576-byte limit.
+additional_compiler_profiles = [{ name = "governor", via_ir = true }]
+compilation_restrictions = [{ paths = "src/CloakGovernor.sol", via_ir = true }]

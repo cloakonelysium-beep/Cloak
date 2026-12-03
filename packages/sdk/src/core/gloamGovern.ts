@@ -1,0 +1,285 @@
+/**
+ * Private $CLOAK governance through CloakGovernor (contracts-gloam, spec docs/GOVERNANCE.md): every proposal, decision
+ * deposit and vote is a $CLOAK note spent from Gloam's vault to a one-time account whose address the governor derives
+ * from the action's key, so the public sees the action and the amount, never who. The relay sends everything.
+ *
+ * The owner key of each action is made from this account's seed and the note it spends (`exitKeyFor`), so any device
+ * that holds the account can change a vote, take it back, or bring the $CLOAK home later.
+ */
+import { encodeFunctionData, keccak256, parseAbi, toBytes, toHex, type Address, type Hex, type PublicClient } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import type { Status } from "../private/common.js";
+import type { GloamCore } from "./gloam.js";
+
+const SPEND = "(bytes proof, bytes32 root, bytes32 nullifier, uint256 amount)";
+const KEY = "(bytes32 nullifier, uint256 amount, address ownerKey, address fallbackTo, uint256 exitAfter, bytes32 action)";
+const DEPOSIT = "(bytes proof, bytes32 commitment, uint256 amount)";
+const PARAMS =
+  "(uint128 submissionDeposit, uint128 decisionDeposit, uint32 decideTimeout, uint32 votingPeriod, uint32 confirmPeriod, uint32 enactDelay, uint32 lockPeriod, uint16 maxDeciding, uint16 minApprovalBps, uint16 minSupportBps)";
+const PROPOSAL = `(uint8 state, uint64 submittedAt, uint64 decidingAt, uint64 endsAt, uint64 confirmingSince, uint64 finishedAt, uint64 enactAt, address proposer, address decider, bytes32 content, uint256 ayes, uint256 nays, uint256 support, ${PARAMS} p)`;
+const POSITION = "(uint8 kind, uint8 choice, uint8 conviction, bool removed, uint256 proposalId, uint256 amount, uint256 votedAmount)";
+
+export const CLOAK_GOVERNOR_ABI = parseAbi([
+  `function propose(${SPEND} s, ${KEY} k, bytes32 content, string uri) returns (uint256)`,
+  `function placeDecisionDeposit(${SPEND} s, ${KEY} k, uint256 id)`,
+  `function vote(${SPEND} s, ${KEY} k, uint256 id, uint8 choice, uint8 conviction)`,
+  `function revote(${KEY} k, uint8 choice, uint8 conviction, bytes sig)`,
+  `function removeVote(${KEY} k, bytes sig)`,
+  `function release(${KEY} k, ${DEPOSIT}[] ds, bytes sig)`,
+  `function exit(${KEY} k, address to, bytes sig)`,
+  `function exitAfterTimeout(${KEY} k)`,
+  "function finish(uint256 id)",
+  "function expire(uint256 id)",
+  "function advance()",
+  "function forwardHolderRewards() returns (uint256)",
+  `function accountFor(${KEY} k) view returns (address)`,
+  "function actionPropose(bytes32 content) pure returns (bytes32)",
+  "function actionDecide(uint256 id) pure returns (bytes32)",
+  "function actionVote(uint256 id, uint8 choice, uint8 conviction) pure returns (bytes32)",
+  "function revoteDigest(address account, uint8 choice, uint8 conviction, uint256 nonce) view returns (bytes32)",
+  "function removeDigest(address account, uint256 nonce) view returns (bytes32)",
+  `function finishDigest(address account, ${DEPOSIT}[] ds) view returns (bytes32)`,
+  "function exitDigest(address account, address to, uint256 nonce) view returns (bytes32)",
+  "function nonces(address) view returns (uint256)",
+  `function proposal(uint256 id) view returns (${PROPOSAL})`,
+  "function proposalCount() view returns (uint256)",
+  `function positionOf(address account) view returns (${POSITION})`,
+  "function freeAt(address account) view returns (uint256)",
+  "function passing(uint256 id) view returns (bool)",
+  "function circulating() view returns (uint256)",
+  `function params() view returns (${PARAMS})`,
+  "function maxLocked() view returns (uint256)",
+  "function totalLocked() view returns (uint256)",
+  "function cloak() view returns (address)",
+  "event Proposed(uint256 indexed id, address indexed account, bytes32 content, string uri, uint256 deposit)",
+  "event Voted(uint256 indexed id, address indexed account, uint8 choice, uint8 conviction, uint256 amount)",
+]);
+
+// Built from strings, so viem can't type the calls: an untyped handle, checked by the forge and e2e runs.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const GOV = CLOAK_GOVERNOR_ABI as any;
+
+export enum GovChoice {
+  Aye = 1,
+  Nay = 2,
+  Abstain = 3,
+}
+
+export const GOV_STATES = ["None", "Submitted", "Queued", "Deciding", "Approved", "Rejected", "Expired", "Cancelled", "Killed"] as const;
+export type GovState = (typeof GOV_STATES)[number];
+
+export interface GovKey {
+  nullifier: Hex;
+  amount: bigint;
+  ownerKey: Address;
+  fallbackTo: Address;
+  exitAfter: bigint;
+  action: Hex;
+}
+
+/** What the owner keeps to change or bring back an action. Rebuildable from the account seed and the note. */
+export interface GovRecord {
+  governor: Address;
+  kind: "propose" | "decide" | "vote";
+  key: GovKey;
+  account: Address;
+  proposalId?: bigint;
+  txHash: Hex;
+}
+
+/** The hash a proposal is published under: the text at its uri must hash to it. */
+export const proposalContent = (text: string): Hex => keccak256(toBytes(text));
+
+/** A vote's weight: 0.1x with no lock, then 1x to 6x for 1, 2, 4, 8, 16, 32 lock periods. */
+export function voteWeight(amount: bigint, conviction: number): bigint {
+  if (conviction < 0 || conviction > 6) throw new Error("conviction is 0 to 6");
+  return conviction === 0 ? amount / 10n : amount * BigInt(conviction);
+}
+
+/** How many lock periods a winning vote stays locked after the end. */
+export const lockPeriods = (conviction: number): number => (conviction === 0 ? 0 : 1 << (conviction - 1));
+
+interface ActionParams {
+  governor: Address;
+  /** $CLOAK to spend from the private balance: the governor counts what arrives (less the vault's cash-out fee). */
+  amount: bigint;
+  /** Where the $CLOAK may go in the clear after `exitAfter`, if the app is lost (0: never). */
+  fallbackTo: Address;
+  exitAfter: bigint;
+}
+
+async function act(
+  core: GloamCore,
+  p: ActionParams,
+  action: Hex,
+  kind: GovRecord["kind"],
+  call: (s: unknown, k: GovKey) => Hex,
+  onStatus: Status,
+  proposalId?: bigint,
+): Promise<GovRecord> {
+  const pub = core.config.publicClient;
+  const cloak = (await pub.readContract({ address: p.governor, abi: GOV, functionName: "cloak", args: [] })) as Address;
+  const note = await core.exactNote(cloak, p.amount, onStatus);
+  const nullifier = toHex(note.nullifier, { size: 32 });
+  const ownerKey = privateKeyToAccount(core.exitKeyFor(nullifier)).address;
+  const key: GovKey = { nullifier, amount: p.amount, ownerKey, fallbackTo: p.fallbackTo, exitAfter: p.exitAfter, action };
+  const account = (await pub.readContract({ address: p.governor, abi: GOV, functionName: "accountFor", args: [key] })) as Address;
+  const sp = await core.spendProof(note, account, onStatus);
+  const s = { proof: sp.proof, root: sp.root, nullifier: sp.nullifier, amount: sp.amount };
+  onStatus(kind === "vote" ? "Casting the vote" : kind === "propose" ? "Submitting the proposal" : "Placing the decision deposit");
+  const txHash = await core.config.submit({ kind: "escrow", to: p.governor, data: call(s, key) });
+  return { governor: p.governor, kind, key, account, proposalId, txHash };
+}
+
+/** Open a proposal with a submission deposit from the private balance. `uri` holds the text; `text` hashes to it. */
+export async function govPropose(core: GloamCore, p: ActionParams & { text: string; uri: string }, onStatus: Status = () => {}): Promise<GovRecord> {
+  const content = proposalContent(p.text);
+  const action = (await core.config.publicClient.readContract({ address: p.governor, abi: GOV, functionName: "actionPropose", args: [content] })) as Hex;
+  return act(core, p, action, "propose", (s, k) => encodeFunctionData({ abi: GOV, functionName: "propose", args: [s, k, content, p.uri] }), onStatus);
+}
+
+/** Place a proposal's decision deposit from the private balance, so it starts deciding (or queues). */
+export async function govDecide(core: GloamCore, p: ActionParams & { id: bigint }, onStatus: Status = () => {}): Promise<GovRecord> {
+  const action = (await core.config.publicClient.readContract({ address: p.governor, abi: GOV, functionName: "actionDecide", args: [p.id] })) as Hex;
+  return act(core, p, action, "decide", (s, k) => encodeFunctionData({ abi: GOV, functionName: "placeDecisionDeposit", args: [s, k, p.id] }), onStatus, p.id);
+}
+
+/** Vote with `amount` of private $CLOAK. Abstain carries no conviction. */
+export async function govVote(core: GloamCore, p: ActionParams & { id: bigint; choice: GovChoice; conviction: number }, onStatus: Status = () => {}): Promise<GovRecord> {
+  if (p.choice === GovChoice.Abstain && p.conviction !== 0) throw new Error("An abstain vote carries no conviction.");
+  voteWeight(0n, p.conviction);
+  const action = (await core.config.publicClient.readContract({ address: p.governor, abi: GOV, functionName: "actionVote", args: [p.id, p.choice, p.conviction] })) as Hex;
+  return act(
+    core,
+    p,
+    action,
+    "vote",
+    (s, k) => encodeFunctionData({ abi: GOV, functionName: "vote", args: [s, k, p.id, p.choice, p.conviction] }),
+    onStatus,
+    p.id,
+  );
+}
+
+const signer = (core: GloamCore, rec: GovRecord) => privateKeyToAccount(core.exitKeyFor(rec.key.nullifier));
+const nonceOf = (pub: PublicClient, rec: GovRecord) => pub.readContract({ address: rec.governor, abi: GOV, functionName: "nonces", args: [rec.account] }) as Promise<bigint>;
+
+/** Change a vote while voting is open. */
+export async function govRevote(core: GloamCore, rec: GovRecord, choice: GovChoice, conviction: number): Promise<Hex> {
+  const pub = core.config.publicClient;
+  const digest = (await pub.readContract({ address: rec.governor, abi: GOV, functionName: "revoteDigest", args: [rec.account, choice, conviction, await nonceOf(pub, rec)] })) as Hex;
+  const sig = await signer(core, rec).sign({ hash: digest });
+  return core.config.submit({ kind: "escrow", to: rec.governor, data: encodeFunctionData({ abi: GOV, functionName: "revote", args: [rec.key, choice, conviction, sig] }) });
+}
+
+/** Take a vote back while voting is open; its $CLOAK is free at once. */
+export async function govRemoveVote(core: GloamCore, rec: GovRecord): Promise<Hex> {
+  const pub = core.config.publicClient;
+  const digest = (await pub.readContract({ address: rec.governor, abi: GOV, functionName: "removeDigest", args: [rec.account, await nonceOf(pub, rec)] })) as Hex;
+  const sig = await signer(core, rec).sign({ hash: digest });
+  return core.config.submit({ kind: "escrow", to: rec.governor, data: encodeFunctionData({ abi: GOV, functionName: "removeVote", args: [rec.key, sig] }) });
+}
+
+/** What an action holds and when it's free (0: now; null: the proposal is still on). */
+export async function govPosition(pub: PublicClient, rec: GovRecord) {
+  const pos = (await pub.readContract({ address: rec.governor, abi: GOV, functionName: "positionOf", args: [rec.account] })) as {
+    kind: number;
+    choice: number;
+    conviction: number;
+    removed: boolean;
+    proposalId: bigint;
+    amount: bigint;
+    votedAmount: bigint;
+  };
+  const at = (await pub.readContract({ address: rec.governor, abi: GOV, functionName: "freeAt", args: [rec.account] })) as bigint;
+  return { ...pos, freeAt: at === 2n ** 256n - 1n ? null : at };
+}
+
+/**
+ * Once free, put the action's $CLOAK back into the private balance as new notes (several when it's over the vault's
+ * per-deposit cap).
+ */
+export async function govRelease(core: GloamCore, rec: GovRecord, onStatus: Status = () => {}): Promise<Hex[]> {
+  const pub = core.config.publicClient;
+  const pos = await govPosition(pub, rec);
+  if (pos.freeAt === null || pos.freeAt > BigInt(Math.floor(Date.now() / 1000))) throw new Error("This $CLOAK is still locked.");
+  if (pos.amount === 0n) throw new Error("Nothing to bring back.");
+  const cloak = (await pub.readContract({ address: rec.governor, abi: GOV, functionName: "cloak", args: [] })) as Address;
+  const LIMIT = [{ type: "function", name: "depositLimit", stateMutability: "view", inputs: [{ type: "address" }], outputs: [{ type: "uint128" }, { type: "uint128" }] }] as const;
+  const [per] = await pub.readContract({ address: core.config.pool, abi: LIMIT, functionName: "depositLimit", args: [cloak] }).catch(() => [0n, 0n] as const);
+  onStatus("Proving the returning notes");
+  const made = [];
+  for (let left = pos.amount; left > 0n; ) {
+    const part = per > 0n && left > per ? per : left;
+    made.push(await core.depositFor(cloak, part));
+    left -= part;
+  }
+  const ds = made.map((m) => ({ proof: m.deposit.proof, commitment: m.deposit.commitment, amount: m.deposit.amount }));
+  const digest = (await pub.readContract({ address: rec.governor, abi: GOV, functionName: "finishDigest", args: [rec.account, ds] })) as Hex;
+  const sig = await signer(core, rec).sign({ hash: digest });
+  onStatus("Bringing the $CLOAK back to the private balance");
+  const tx = await core.config.submit({ kind: "escrow", to: rec.governor, data: encodeFunctionData({ abi: GOV, functionName: "release", args: [rec.key, ds, sig] }) });
+  for (const m of made) core.track({ commitment: m.note.commitment, asset: m.note.asset, amount: m.note.amount, secret: m.note.secret });
+  const memo = await core.post(BigInt(made[0].deposit.commitment), made.map((m) => m.ticket), onStatus).catch(() => null);
+  return memo ? [tx, memo] : [tx];
+}
+
+export interface GovProposal {
+  id: bigint;
+  state: GovState;
+  submittedAt: bigint;
+  decidingAt: bigint;
+  endsAt: bigint;
+  confirmingSince: bigint;
+  finishedAt: bigint;
+  enactAt: bigint;
+  content: Hex;
+  ayes: bigint;
+  nays: bigint;
+  support: bigint;
+  passing: boolean;
+  params: { submissionDeposit: bigint; decisionDeposit: bigint; votingPeriod: number; confirmPeriod: number; lockPeriod: number; minApprovalBps: number; minSupportBps: number };
+}
+
+/** Every proposal, newest first. Their texts come from the Proposed events' uris. */
+export async function govProposals(pub: PublicClient, governor: Address): Promise<GovProposal[]> {
+  const n = (await pub.readContract({ address: governor, abi: GOV, functionName: "proposalCount", args: [] })) as bigint;
+  const out: GovProposal[] = [];
+  for (let id = n - 1n; id >= 0n; id--) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const p = (await pub.readContract({ address: governor, abi: GOV, functionName: "proposal", args: [id] })) as any;
+    const passing = (await pub.readContract({ address: governor, abi: GOV, functionName: "passing", args: [id] })) as boolean;
+    out.push({
+      id,
+      state: GOV_STATES[p.state] ?? "None",
+      submittedAt: p.submittedAt,
+      decidingAt: p.decidingAt,
+      endsAt: p.endsAt,
+      confirmingSince: p.confirmingSince,
+      finishedAt: p.finishedAt,
+      enactAt: p.enactAt,
+      content: p.content,
+      ayes: p.ayes,
+      nays: p.nays,
+      support: p.support,
+      passing,
+      params: {
+        submissionDeposit: p.p.submissionDeposit,
+        decisionDeposit: p.p.decisionDeposit,
+        votingPeriod: Number(p.p.votingPeriod),
+        confirmPeriod: Number(p.p.confirmPeriod),
+        lockPeriod: Number(p.p.lockPeriod),
+        minApprovalBps: Number(p.p.minApprovalBps),
+        minSupportBps: Number(p.p.minSupportBps),
+      },
+    });
+  }
+  return out;
+}
+
+/** Anyone may move proposals on and forward the governor's holder rewards; these build those calls (no key needed). */
+export const govCalls = {
+  finish: (id: bigint): Hex => encodeFunctionData({ abi: GOV, functionName: "finish", args: [id] }),
+  expire: (id: bigint): Hex => encodeFunctionData({ abi: GOV, functionName: "expire", args: [id] }),
+  advance: (): Hex => encodeFunctionData({ abi: GOV, functionName: "advance", args: [] }),
+  forwardHolderRewards: (): Hex => encodeFunctionData({ abi: GOV, functionName: "forwardHolderRewards", args: [] }),
+};

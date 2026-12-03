@@ -29,6 +29,7 @@ const Sdk = lazy(() => import("./pages/Sdk").then((m) => ({ default: m.Sdk })));
 const Trade = lazy(() => import("./pages/Trade").then((m) => ({ default: m.Trade })));
 const Volume = lazy(() => import("./pages/Volume").then((m) => ({ default: m.Volume })));
 const Token = lazy(() => import("./pages/token/Token").then((m) => ({ default: m.Token })));
+const Govern = lazy(() => import("./pages/Govern").then((m) => ({ default: m.Govern })));
 
 function Routes() {
   const { path, query } = useRoute();
@@ -75,6 +76,7 @@ function Routes() {
       : path === "/app/launches" ? <Launches />
       : path === "/app/create" ? <Create />
       : path === "/app/volume" ? <Volume />
+      : path === "/app/govern" ? <Govern />
       : path === "/app/links" ? <Links />
       : path === "/app" || path === "/app/portfolio" ? <Portfolio />
       : <div className="nf"><b>404</b><h3>Nothing is hidden here</h3><p className="mute">This page doesn't exist. The link may be old or mistyped.</p><div className="row"><a className="btn btn-ink" href="/app">Go to your portfolio</a></div></div>;

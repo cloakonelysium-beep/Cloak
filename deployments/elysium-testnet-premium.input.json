@@ -1,0 +1,14 @@
+{
+  "name": "elysium-testnet-premium",
+  "chainId": 99801,
+  "rpcUrl": "https://testnet-rpc.elysium.kinetiq.xyz",
+  "_why": "Premium bids on testnet (docs/token/PREMIUM-BIDS.md): the settings and the premium drop factory. Premium launches wait for the launch vault decision.",
+  "deployer": "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
+  "owner": "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
+  "cloak": "0xf1d464a1588f2ecf0be4e83516f15bbc207b2c3d",
+  "fundsGate": "0xe2e5c9531348197e7913a0464961c7fdd2a23deb",
+  "dropsConfig": "0x31337213cab071c28eed8b2256c5658c9de8a9ba",
+  "defaultBaseURI": "https://testnet.oncloak.xyz/api/nft/",
+  "boostBps": 1500,
+  "threshold": "1000000000000000000000000"
+}

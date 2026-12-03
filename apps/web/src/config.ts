@@ -64,6 +64,10 @@ export const SPOT_BOOK = (D?.spotBook || undefined) as Address | undefined;
 /** Tokens that aren't launches (USDC). On Gloam an asset's pool id is its token. */
 export const ASSETS: { symbol: string; token: Address; pool: Address; decimals: number; hop?: { fee: number; tickSpacing: number } }[] = (D?.assets ?? []).map((a) => ({ ...a, pool: a.token, hop: a.pool }));
 
+/** $CLOAK's governor on this network, once deployed (testnet only for now). The token page's settings are CLOAK_TOKEN below. */
+export const GOVERNOR = (D?.token?.governor || undefined) as Address | undefined;
+export const GOVERNOR_BLOCK = D?.token?.governorBlock ?? 0n;
+
 /** Gloam's vault and Cloak's launch vault and escrows on this chain (the SDK's deployment record). */
 export const GLOAM = D?.gloam;
 

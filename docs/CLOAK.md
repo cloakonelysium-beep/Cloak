@@ -1,5 +1,7 @@
 # $CLOAK
 
+> **Superseded on Nov 27 by `docs/token/CLOAK-TOKEN.md`** (launch on Montra, 1B supply, the buyback split, holder utility and the roadmap). This file is kept for the history of the decisions.
+
 Nov 10. What's decided, what's open, and how $CLOAK fits into Cloak's vaults. Fees and revenue are in `docs/WHITEPAPER.md` (section 8).
 
 ## In one paragraph

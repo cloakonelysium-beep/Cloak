@@ -1,0 +1,102 @@
+# $CLOAK build: what's done and what's left
+
+Internal, on `cloak-token`. Nothing here is deployed. **Everything below waits for $CLOAK to be in Gloam's vault**
+(their public 3-day listing timelock), so it all switches on together, "soon", with no public date.
+
+Every decision is logged, numbered and dated, in `docs/token/DECISIONS.md`; the specs and deployments are indexed in
+`docs/token/README.md`.
+
+Decisions (Bob, Dec 2): the ecosystem reserve is the treasury; all revenue goes to `CloakBuyback` first; testnet first
+for everything (buyback and governance included); every contract, deployment and decision documented for reference.
+
+Decisions (Bob, Nov 30):
+- Utilities in this order: 1) private governance, 2) premium sealed bids, 3) GTD and whitelist holder lists for NFT
+  drops (later, once its rules are proven).
+- Premium bids: **15% boost for holders of at least 1,000,000 $CLOAK**, on token launches and NFT drops. A boosted bid
+  ranks as price × 1.15 and pays clearing ÷ 1.15. The contracts cap the boost at 30%.
+- Holders prove it **privately**: a zero-knowledge proof of holding at least the threshold in Gloam's vault
+  (the `CloakFundsGate` approach), bound to the bid. No public snapshots.
+- Every delicate number (boost, threshold, governance deposits and periods) is changeable only after a **public
+  3-day timelock**, and can follow a governance vote.
+- Burns: the token's own `burn()` first (lowers total supply), the dead address as the fallback.
+- Contract changes are fine at today's low volume: launches and drops can move to new contract versions.
+
+## Done (tested, not deployed)
+
+- [x] **`CloakGovernor`** (`contracts-gloam/src/CloakGovernor.sol`): private conviction voting from private balances
+  only. Spec: `docs/GOVERNANCE.md`. 28 unit and fuzz tests, 4 invariants over 25,600 random calls each.
+- [x] **`CloakRouterV4Montra`** (`contracts-gloam/src/CloakRouterV4Montra.sol`): private swaps through $CLOAK's own
+  Montra pool. Fork-tested on mainnet with Montra's real hook: buy, sell, USDC → HYPE → token in one swap.
+- [x] **`CloakBurner`** (`contracts-gloam/src/CloakBurner.sol`): no owner; nothing leaves except by burning. `burn()`
+  for anyone burns the whole balance with the token's `burn()`, and whatever that doesn't remove goes to the dead
+  address. It counts as burned from supply only what the supply and its balance both show went away, and keeps the
+  totals (`burnedFromSupply`, `sentToDead`, `rounds`) for the token page. Any source just sends $CLOAK to it.
+  11 tests (a token with and without `burn`, a `burn` that does nothing, half, or moves instead of burning, no return
+  value, a failed transfer, re-entry, fuzzed rounds).
+- [x] `CloakGovernor`'s burned deposits go to `CloakBurner` (constructor takes the burner), and `circulating()` leaves
+  out what waits in the burner. The invariant run now burns at random too: what reached the burner equals what's
+  waiting there plus what it burned, and the supply fell by exactly what it burned.
+- [x] `TestCloak` (`contracts-gloam/src/TestToken.sol`): the test $CLOAK. Capped at 1,000,000,000 like mainnet, half to
+  the deployer, the rest from a faucet (100,000 a day per address); anyone burns their own.
+- [x] **`CloakBuyback`** (`contracts-gloam/src/CloakBuyback.sol`, spec `docs/token/BUYBACK.md`): all revenue lands
+  here first. 40% of HYPE to the treasury, 60% buys $CLOAK in its pool in small pieces (per-buy, per-day and depth
+  limits, a gap between buys, within 1% of the median of 30 minutes of samples); 75% of each buy to `CloakBurner`,
+  25% to the treasury. Other tokens: 40% to the treasury, 60% sold for HYPE by the keeper (HYPE can only come back).
+  No owner. Tested on the real v4 PoolManager (`contracts-v4/test/CloakBuyback.t.sol`).
+- [x] All existing suites still pass: `contracts` 128, `contracts-v4` 267 (+5 Montra fork tests). Dec 2: `contracts-gloam` 175
+  (171 plus the governor's 4 invariants over 25,600 calls each), `CloakBuybackTest` 20 on the real v4 PoolManager.
+
+## To build
+
+**Contracts**
+- [x] **Holder proof**: `CloakFundsGate` itself (already on mainnet). Each premium sale opens its own gate for $CLOAK
+  at the threshold, closing a second before bidding closes; the proof is made for the bid account and that sale only,
+  and the same notes can't back two accounts in one sale. Spec: `docs/token/PREMIUM-BIDS.md`.
+- [x] **Timelocked settings**: `CloakPremiumConfig` (`contracts/src/CloakPremiumConfig.sol`). Less for holders at once,
+  more after 3 days in public; sales copy the numbers at birth. 6 tests.
+- [x] **Premium bids for NFT drops**: `CloakDropPremium` and its factory (`contracts/src/CloakDropPremium.sol`),
+  CloakDrop plus a holder class. 11 tests.
+- [x] **Premium sealed bids for token launches**: `CloakAuctionPremium` and `CloakPremiumFactory`, CloakAuction plus
+  a holder class; identical to CloakAuction with no holder bids (fuzzed side by side), books balance with them
+  (fuzzed). 7 tests; the `contracts` suite is 152. Needs a new `CloakV4Hook` deployment pointed at the new factory.
+- [ ] App, SDK and keeper for premium sales: "Bid as a $CLOAK holder" (the funds proof for the bid account, then
+  `commitHolder`), the new factories read next to the old ones.
+
+**App and SDK**
+- [ ] One $CLOAK entry per network in the SDK; a test $CLOAK on testnet listed in Cloak's test vault.
+- [ ] $CLOAK in payment links and private sends.
+- [ ] $CLOAK on the swaps page through `CloakRouterV4Montra`.
+- [x] SDK calls for governance (`packages/sdk/src/core/gloamGovern.ts`): propose, decision deposit, vote, revote,
+  remove, release, position, proposals, and the anyone-calls (finish, expire, advance, forwardHolderRewards). A test
+  checks every call against the compiled contract's ABI. End to end with real proofs and the relay: on testnet.
+- [x] $CLOAK's mainnet entry in the SDK (`deployments[99901].cloak`: token, Montra pool, supply), kept out of the
+  tradeable assets until `CloakRouterV4Montra` and Gloam's listing exist.
+- [ ] SDK calls for the holder proof.
+- [x] The governance page (`apps/web/src/pages/Govern.tsx`, `/app/govern`, under "$CLOAK" in the menu): "Coming
+  soon" until the governor is in the SDK's record for the network; then proposals, private votes with a lock picker,
+  decision deposits, proposing, and "Your locks" (take back, bring back). Live use is checked on testnet.
+- [ ] **`/token` page** (with Bob), in the spirit of gloam.trade/token: $CLOAK's contract and supply, total burned, the
+  burn button (`CloakBurner`), every buyback and burn round with its transaction, revenue sources and the split
+  (40 / 60, 75% of the 60 burned), the ecosystem reserve, and how governance and premium bids use $CLOAK.
+- [ ] **`/security` page**: every Cloak contract on mainnet named, with its address and explorer link (source-verified),
+  who controls what (owner wallet, guards, timelocks), audit status and scope, the review log and known issues (from
+  `SECURITY.md`), and how to report a vulnerability. Kept in step with `deployments/` and `SECURITY.md`.
+
+**Testnet first (ASAP, Bob's request, Nov 30): for testers and the X article's "[Testnet contract addresses]"**
+- [ ] `TestCloak` on Elysium testnet (faucet: 100,000 a day per address), listed in Cloak's test vault (a 3-day queue). Listing needs
+  the testnet main wallet (the test vault's guard controller): Bob signs, or hands a deploy session the key.
+- [ ] Deploy to testnet: `CloakGovernor`, `CloakBurner`, the premium-bid auction and factory, the drop holder gate,
+  the holder proof, and `CloakRouterV4Montra` where it applies (Montra is mainnet only, so private $CLOAK swaps on
+  testnet go through a plain test pool).
+- [ ] The governance page and the token page (supply, burns, the burn button) on testnet.oncloak.xyz.
+- [ ] Publish the testnet addresses (deployment records, the SDK's testnet entry, and a list for the article).
+
+**Before `main` (D-08)**: every line of the battle-test checklist in `docs/token/TESTNET.md`, on the deployed
+testnet contracts, and `docs/token/ACCESS-REVIEW.md` redone with nothing open. Then Bob signs off.
+
+**Before mainnet**
+- [ ] End to end on anvil and a mainnet fork with real proofs, a stress run, and a written security review of every new
+  contract.
+- [ ] Caps on what the governor holds until an outside audit.
+- [ ] The keeper's relay allowlist gains the governor and the new router.
+- [ ] Validate the X article against this build before it goes out (the Poster session sends the final).

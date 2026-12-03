@@ -55,6 +55,9 @@ const GROUPS: [string, Item[]][] = [
     { to: "/app/drops", label: "NFT drops", I: Icon.rocket, on: (p) => p.startsWith("/app/drop") },
     { to: "/app/volume", label: "Volume", I: Icon.layers, on: (p) => p.startsWith("/app/volume") },
   ]],
+  ["$CLOAK", [
+    { to: "/app/govern", label: "Governance", I: Icon.users, on: (p) => p === "/app/govern" },
+  ]],
 ];
 const LEARN: Item[] = [
   { to: "/docs", label: "Docs", I: Icon.book, on: (p) => p === "/docs" },

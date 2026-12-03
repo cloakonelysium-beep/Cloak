@@ -26,6 +26,7 @@ import { secureRandom, splitAmount, type ScheduledPiece, type Status } from "../
 import { GloamCore, gloamKeysFromSignature, type GloamAccountKeys, type GloamCoreConfig, type OwnedGloamNote } from "./gloam.js";
 import { announce, finishPending, hypeCoreOf, launchRoute, launchRouteV4, launchSwap, type LaunchRecord } from "./launchVault.js";
 import { notesFor, type HolderProver } from "./gloamProofs.js";
+import type { GovChoice, GovRecord } from "./gloamGovern.js";
 import { gloamFundsContext, type FundsProof } from "../private/funds.js";
 
 export interface GloamPrivateConfig {
@@ -78,6 +79,8 @@ export interface GloamPrivateConfig {
   pendingStore?: (vault: Address) => { load(): string | null; save(s: string): void };
   /** Where the app keeps per-action records for finishPending (a swap's leftover, a bid, a batch order). */
   records?: { load(): LaunchRecord[]; save(r: LaunchRecord[]): void };
+  /** Where the app keeps this account's governance actions (votes, proposals, deposits), to change or bring them back. */
+  govRecords?: { load(): GovRecord[]; save(r: GovRecord[]): void };
   logChunk?: bigint;
 }
 
@@ -1011,6 +1014,72 @@ export class GloamPrivate {
     this.remember({ kind: "bid", ...rec });
     const secret = { auction, bidder: rec.account, tick: rec.tick, quantity: rec.quantity, salt: rec.salt, id: 0n, deposit, commitment: "0x" as Hex, txHash: rec.txHash };
     return { secret, bidWallet: rec.account, n: 0, fundTx: rec.txHash };
+  }
+
+  // ── private governance (CloakGovernor, $CLOAK from Gloam's vault) ─────
+
+  /** Gloam's vault: where private $CLOAK lives. */
+  private get mainCore(): GloamCore {
+    const c = this.cfg.gloamVault ? this.cores.find((x) => lc(x.config.pool) === lc(this.cfg.gloamVault!.pool)) : undefined;
+    if (!c) throw new Error(NOT_YET);
+    return c;
+  }
+
+  /** If the app is lost, a governance action's $CLOAK can go to this account's receive address after 400 days. */
+  private async govFallback(): Promise<{ fallbackTo: Address; exitAfter: bigint }> {
+    const fallbackTo = this.cfg.receive ? await this.receiveAddress(0) : this.receiveKey(0).address;
+    return { fallbackTo, exitAfter: BigInt(Math.floor(Date.now() / 1000)) + 400n * 86_400n };
+  }
+
+  private rememberGov(r: GovRecord) {
+    if (this.cfg.govRecords) this.cfg.govRecords.save([...this.cfg.govRecords.load(), r]);
+  }
+
+  /** This account's governance actions on `governor` (kept on this device). */
+  govMine(governor: Address): GovRecord[] {
+    return (this.cfg.govRecords?.load() ?? []).filter((r) => lc(r.governor) === lc(governor));
+  }
+
+  /** Vote on a proposal with `amount` of private $CLOAK (the governor counts it less the vault's cash-out fee). */
+  async govVote(governor: Address, id: bigint, choice: GovChoice, conviction: number, amount: bigint, onStatus: Status = () => {}): Promise<GovRecord> {
+    const { govVote } = await import("./gloamGovern.js");
+    const rec = await govVote(this.mainCore, { governor, amount, id, choice, conviction, ...(await this.govFallback()) }, onStatus);
+    this.rememberGov(rec);
+    return rec;
+  }
+
+  /** Open a proposal with a submission deposit of `amount` private $CLOAK. */
+  async govPropose(governor: Address, text: string, uri: string, amount: bigint, onStatus: Status = () => {}): Promise<GovRecord> {
+    const { govPropose } = await import("./gloamGovern.js");
+    const rec = await govPropose(this.mainCore, { governor, amount, text, uri, ...(await this.govFallback()) }, onStatus);
+    this.rememberGov(rec);
+    return rec;
+  }
+
+  /** Place a proposal's decision deposit of `amount` private $CLOAK. */
+  async govDecide(governor: Address, id: bigint, amount: bigint, onStatus: Status = () => {}): Promise<GovRecord> {
+    const { govDecide } = await import("./gloamGovern.js");
+    const rec = await govDecide(this.mainCore, { governor, amount, id, ...(await this.govFallback()) }, onStatus);
+    this.rememberGov(rec);
+    return rec;
+  }
+
+  async govRevote(rec: GovRecord, choice: GovChoice, conviction: number): Promise<Hex> {
+    const { govRevote } = await import("./gloamGovern.js");
+    return govRevote(this.mainCore, rec, choice, conviction);
+  }
+
+  async govRemoveVote(rec: GovRecord): Promise<Hex> {
+    const { govRemoveVote } = await import("./gloamGovern.js");
+    return govRemoveVote(this.mainCore, rec);
+  }
+
+  /** Bring a free action's $CLOAK back into the private balance, and forget the action. */
+  async govRelease(rec: GovRecord, onStatus: Status = () => {}): Promise<Hex[]> {
+    const { govRelease } = await import("./gloamGovern.js");
+    const out = await govRelease(this.mainCore, rec, onStatus);
+    if (this.cfg.govRecords) this.cfg.govRecords.save(this.cfg.govRecords.load().filter((r) => lc(r.account) !== lc(rec.account)));
+    return out;
   }
 
   private async feeBpsOf(c: GloamCore): Promise<bigint> {
