@@ -43,7 +43,13 @@ export function startCoin(canvas: HTMLCanvasElement, root: HTMLElement): { burst
   scene.add(heat);
   let model: THREE.Object3D | null = null;
   let stopped = false;
-  new GLTFLoader().load("/media/cloak-coin.glb", (g) => {
+  // Chrome's default path fetches each texture from a blob: URL, which the site's CSP (connect-src) blocks, and
+  // the coin came out grey. Load them as images instead (img-src allows blob:), as Safari and Firefox already do.
+  const loader = new GLTFLoader().register((parser) => {
+    (parser as unknown as { textureLoader: THREE.Loader }).textureLoader = new THREE.TextureLoader(parser.options.manager);
+    return { name: "cloak-image-textures" };
+  });
+  loader.load("/media/cloak-coin.glb", (g) => {
     if (stopped) return;
     model = g.scene; pivot.add(model);
     canvas.classList.add("on");
