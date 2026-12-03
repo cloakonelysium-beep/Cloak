@@ -690,17 +690,29 @@ export class GloamPrivate {
    * The app shows the count before a trade ("3 trades"); trade() follows the same plan.
    */
   async tradePlan(tokenIn: Address, tokenOut: Address, amountIn: bigint, onStatus?: Status): Promise<bigint[]> {
+    return (await this.tradePlanWhy(tokenIn, tokenOut, amountIn, onStatus)).parts;
+  }
+
+  /**
+   * tradePlan, and why it splits: `notes` when no single note of the input holds the whole amount (Gloam spends one
+   * note per trade and never merges notes, so a balance built from many trades, change and refunds is many notes),
+   * `cap` when the output would be over the destination vault's per-deposit cap, `both`, or `one` when it doesn't.
+   */
+  async tradePlanWhy(tokenIn: Address, tokenOut: Address, amountIn: bigint, onStatus?: Status): Promise<{ parts: bigint[]; why: "one" | "notes" | "cap" | "both"; notes: number; largestNote: bigint; perDeposit: bigint }> {
     const [assetIn, assetOut] = [this.assetOf(tokenIn), this.assetOf(tokenOut)];
     const src = this.tradeCore(assetIn);
     const dest = this.tradeCore(assetOut);
-    if (!src || !dest || amountIn <= 0n) return [amountIn];
+    const none = { parts: [amountIn], why: "one" as const, notes: 0, largestNote: 0n, perDeposit: 0n };
+    if (!src || !dest || amountIn <= 0n) return none;
     await src.sync(onStatus ?? (() => {}));
     const notes = src.ownNotes(assetIn).map((n) => n.amount).sort((a, b) => (a > b ? -1 : a < b ? 1 : 0));
     const per = await this.perDeposit(dest.config.pool, assetOut);
     const out = per > 0n ? await this.quoteTrade(assetIn, assetOut, amountIn).catch(() => 0n) : 0n;
     // the most one piece may spend so its output stays under about 95% of the cap
     const capIn = per > 0n && out > 0n ? (amountIn * per * 95n) / (out * 100n) : amountIn;
-    if (!notes.length || (amountIn <= notes[0] && amountIn <= capIn)) return [amountIn];
+    const info = { notes: notes.length, largestNote: notes[0] ?? 0n, perDeposit: per };
+    if (!notes.length || (amountIn <= notes[0] && amountIn <= capIn)) return { ...info, parts: [amountIn], why: "one" };
+    const why = amountIn > notes[0] && amountIn > capIn ? "both" : amountIn > notes[0] ? "notes" : "cap";
     if (notes.reduce((a, b) => a + b, 0n) < amountIn) throw new Error("insufficient private balance in the trading vault (deposits made for trading land there)");
     const parts: bigint[] = [];
     let left = amountIn;
@@ -714,8 +726,8 @@ export class GloamPrivate {
       }
       if (left === 0n) break;
     }
-    if (parts.length > 50) throw new Error(`This trade would take ${parts.length} pieces under the vault's caps. Trade a smaller amount.`);
-    return parts;
+    if (parts.length > 50) throw new Error(`This trade would take ${parts.length} pieces (your balance is in ${notes.length} notes). Trade a smaller amount.`);
+    return { ...info, parts, why };
   }
 
   /** How many sealed bids a private bid paying `deposit` becomes: one per note it needs (notes are never merged). */
