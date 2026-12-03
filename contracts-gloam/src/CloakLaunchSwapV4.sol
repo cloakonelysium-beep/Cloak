@@ -110,6 +110,7 @@ contract CloakLaunchSwapV4 is CloakLaunchSwapBase {
 
     function _swapExactOut(address assetIn, address assetOut, uint256 amountOut, uint256 maxIn, bytes calldata route)
         internal
+        virtual
         override
         returns (uint256 amountIn)
     {
