@@ -276,7 +276,7 @@ export function Token() {
             <div>
               <span className="tk-label">Token</span>
               <Words as="p" text={fmt(Number(cfg.launchSupply))} className="tk-supply" />
-              <p className="tk-why tk-fade">{CHAIN_ID === 99901 ? <>The supply. The letters of cloak add up to 522, which is <b>1000001010</b> in binary.</> : <>Test $CLOAK, from a faucet. On mainnet the supply is 1,000,001,010.</>}</p>
+              <p className="tk-why tk-fade">{CHAIN_ID === 99901 ? <>The supply. Add the ASCII codes of the letters in cloak, 99 + 108 + 111 + 97 + 107, and you get 522. In binary, 522 is <b>1000001010</b>.</> : <>Test $CLOAK, from a faucet. On mainnet the supply is 1,000,001,010.</>}</p>
             </div>
             <div className="tk-anchor" data-coin='{"spin":200,"tilt":-8,"roll":-6}' />
           </div>
@@ -443,7 +443,7 @@ function BurnSection({ cfg, data, reload, flameCanvas, fx }: { cfg: CloakTokenCo
       setFresh(hash); setStep(3);
       await reload();
       toast("Burned for good");
-      setTimeout(() => fx.current.flare(0), 3200);
+      setTimeout(() => fx.current.flare(0), 4200);
       setTimeout(() => setStep(-1), 5000);
     } catch (e) {
       const m = (e as { shortMessage?: string; message?: string }).shortMessage ?? (e as Error).message ?? "";
@@ -455,25 +455,23 @@ function BurnSection({ cfg, data, reload, flameCanvas, fx }: { cfg: CloakTokenCo
 
   return (
     <section className="tk-burn tk-top" id="burn">
-      <canvas className="tk-flames" ref={flameCanvas} aria-hidden />
       <div className="tk-wrap">
         <div className="tk-burn-grid">
           <div>
-            <div className="tk-anchor tk-small" data-coin='{"spin":0,"tilt":-16}' />
             <span className="tk-label">Burn</span>
-            <p className="tk-counter">{shown === null ? "0" : fmt(shown, shown > 0 && shown < 1000 ? 2 : 0)}<small>$CLOAK burned through the burner</small></p>
+            <p className="tk-counter">{data ? fmt(pending, pending > 0 && pending < 1000 ? 2 : 0) : "0"}<small>$CLOAK in the burn contract, waiting to be burned</small></p>
             <div className="tk-ticks">
+              <div><div className="k">Burned so far</div><div className="v">{shown === null ? "…" : fmt(shown, shown > 0 && shown < 1000 ? 2 : 0)}</div></div>
               <div><div className="k">Burns</div><div className="v">{data ? fmt(Number(data.rounds)) : "…"}</div></div>
-              <div><div className="k">Supply</div><div className="v">{data ? fmt(whole(data.supply)) : "…"}</div></div>
             </div>
           </div>
-          <div className="tk-fluted">
-            <div className="tk-pan">
-              <div className="k">Waiting to burn</div>
-              <div className="tk-pending">{data ? fmt(pending, pending > 0 && pending < 1000 ? 2 : 0) : "0"}<span>$CLOAK</span></div>
+          <div className="tk-stage">
+            <canvas className="tk-flames" ref={flameCanvas} aria-hidden />
+            <div className="tk-fluted"><div className="tk-pan">
+              <p className="tk-pan-lead">Burn everything in the contract</p>
               <button className={`tk-burnbtn ${busy ? "busy" : ""}`} type="button" disabled={busy || !data || data.pending === 0n} onClick={burn}>
                 {busy ? <span className="tk-spin" /> : <Flame />}
-                <span>{step === 0 ? "Connecting wallet" : step === 1 ? "Confirm in your wallet" : step === 2 ? "Burning" : step === 3 ? "Burned" : data && data.pending === 0n ? "Nothing to burn yet" : "Burn it"}</span>
+                <span>{step === 0 ? "Connecting wallet" : step === 1 ? "Confirm in your wallet" : step === 2 ? "Burning" : step === 3 ? "Burned" : data && data.pending === 0n ? "Nothing to burn yet" : "Burn"}</span>
               </button>
               {step >= 0 && (
                 <div className="tk-steps">
@@ -483,14 +481,13 @@ function BurnSection({ cfg, data, reload, flameCanvas, fx }: { cfg: CloakTokenCo
                 </div>
               )}
               {error && <p className="tk-err">{error}</p>}
-              <p className="tk-hint">Anyone can press it. It burns everything the burner holds, for good.</p>
-            </div>
-            <div className="tk-pan tk-add">
-              <div className="k">Add to the burn</div>
-              <div className="tk-addr-row"><span className="tk-addr">{cfg.burner}</span><CopyBtn value={cfg.burner} label="Copy the burner's address" /></div>
-              <p className="tk-hint">Send $CLOAK to this address from any wallet. It waits there until the next burn.</p>
-            </div>
+              <p className="tk-hint">Anyone can press it. It burns everything in the contract, for good.</p>
+            </div></div>
           </div>
+        </div>
+        <div className="tk-send">
+          <div><h3>Want to burn yours?</h3><p>Send it here. It waits in the contract until the next burn.</p></div>
+          <div className="tk-addr-row"><span className="tk-addr">{cfg.burner}</span><CopyBtn value={cfg.burner} label="Copy the burn address" /></div>
         </div>
         <div className="tk-history">
           <span className="tk-label">History</span>

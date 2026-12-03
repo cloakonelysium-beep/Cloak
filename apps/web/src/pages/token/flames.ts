@@ -1,6 +1,6 @@
 /**
- * Real-looking flames (a fire shader) behind the burn section. They only show during a burn: flare(1) raises them,
- * flare(0) lets them die down, and nothing is drawn while they're out.
+ * Real-looking flames (a fire shader) behind the burn panel. A low fire burns while the section is on screen; flare(1)
+ * raises it after a burn, flare(0) lets it settle back. Nothing is drawn while the section is off screen.
  */
 const FS = `precision highp float;uniform vec2 r;uniform float t,k;
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -42,20 +42,24 @@ export function startFlames(canvas: HTMLCanvasElement): { flare: (v: number) => 
   const loc = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const uR = gl.getUniformLocation(pr, "r"), uT = gl.getUniformLocation(pr, "t"), uK = gl.getUniformLocation(pr, "k");
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let level = 0, to = 0, raf = 0, drawing = false;
+  const IDLE = 0.2;
+  let level = 0, to = IDLE, raf = 0, drawing = false, seen = false;
   const t0 = performance.now();
   const draw = (now: number) => {
-    level += (to - level) * 0.035;
-    if (to === 0 && level < 0.01) { level = 0; drawing = false; gl.clear(gl.COLOR_BUFFER_BIT); canvas.style.opacity = "0"; return; }
+    if (!seen) { drawing = false; return; }
     raf = requestAnimationFrame(draw);
+    level += (to - level) * (to > level ? 0.06 : 0.02);
     const dpr = Math.min(1.5, devicePixelRatio), w = (canvas.clientWidth * dpr * 0.6) | 0, h = (canvas.clientHeight * dpr * 0.6) | 0;
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); }
     gl.uniform2f(uR, w, h); gl.uniform1f(uT, reduce ? 0 : (now - t0) / 1000); gl.uniform1f(uK, level);
-    canvas.style.opacity = String(Math.min(1, level * 2.2));
+    canvas.style.opacity = String(Math.min(1, 0.25 + level * 1.4));
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
+  const run = () => { if (!drawing) { drawing = true; raf = requestAnimationFrame(draw); } };
+  const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) run(); }, { rootMargin: "100px" });
+  io.observe(canvas);
   return {
-    flare: (v: number) => { to = v; if (!drawing && v > 0) { drawing = true; raf = requestAnimationFrame(draw); } },
-    stop: () => cancelAnimationFrame(raf),
+    flare: (v: number) => { to = Math.max(IDLE, v); if (seen) run(); },
+    stop: () => { io.disconnect(); cancelAnimationFrame(raf); },
   };
 }
