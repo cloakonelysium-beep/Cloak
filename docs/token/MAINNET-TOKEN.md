@@ -65,3 +65,20 @@ something. Options:
    Gloam's guard can sweep it.
 2. **Ask Gloam to send that HYPE to `CloakBuyback`.** Private holders still don't get it, but it buys and burns $CLOAK.
 3. **Ask Montra to exclude Gloam's vault** in a later token version. Not possible for this token: the list is fixed.
+
+## Open questions: the buyback (D-17)
+
+Weekly buys on Saturday are agreed. Notes for later, none blocking:
+
+1. **A known day invites trading around it.** If everyone knows the buy happens on Saturday, traders can buy on Friday
+   and sell into the buy. The 30-minute median and the 1% band stop a price pushed in the minutes before, not a day of
+   positioning. Proposed: a random hour on Saturday, chosen by the keeper and not published in advance. The pieces stay
+   small, so the effect is small either way.
+2. **The limits must fit a week's revenue.** Today's contract caps one buy and one day. A week of revenue may not fit
+   one Saturday; what doesn't waits for the next. Under D-16 the mainnet buyback gets these limits as timelocked
+   settings, so they can be raised without a redeploy.
+3. **Who pays the keeper's gas.** The keeper pays its own gas (no refund in v1). About 10 transactions a week.
+4. **If the keeper misses a Saturday,** anyone can call `buy()` after 2 days without a buy, so nothing stalls.
+5. **Private holders and fees.** Same question as above: whether private $CLOAK holders should share in revenue (or
+   the holder rewards) is open with Gloam (D-14).
+

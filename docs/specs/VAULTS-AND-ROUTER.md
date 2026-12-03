@@ -133,3 +133,6 @@ fee (0.25% today, `CloakTradeFee`), now sent to `CloakBuyback` (D-06). Buys pay 
 3. **Tokens Gloam refused:** Bob decides each one. If Gloam's reason doesn't hold up, the token can be listed here; if
    it does, it isn't.
 4. **Order:** testnet first, like everything else (D-05). This spec is the design; the build goes on the testnet list.
+5. **Numbers are settings (D-16).** Every figure in the new vault and router (caps, the trade fee, the price buffer,
+   the hop limit) changes through a public 3-day timelock, tighter at once, within hard bounds in the code. No
+   redeploy to raise a cap or move a fee, so governance can take these over later.
