@@ -1,5 +1,5 @@
 /**
- * Real-looking flames (a fire shader) behind the burn panel. A low fire burns while the section is on screen; flare(1)
+ * Real-looking flames (a fire shader) inside the fluted burn panel. A low fire burns while the section is on screen; flare(1)
  * raises it after a burn, flare(0) lets it settle back. Nothing is drawn while the section is off screen.
  */
 const FS = `precision highp float;uniform vec2 r;uniform float t,k;
@@ -19,7 +19,7 @@ float flame(vec2 uv,float cols,float off,float H,float seed){
 }
 void main(){
   vec2 uv=gl_FragCoord.xy/r; float ar=r.x/r.y;
-  float H=.22+.6*k;
+  float H=.3+.75*k;
   float cols=max(4.,floor(ar*3.4));
   float c1=max(max(flame(uv,cols,0.,H,1.), flame(uv,cols,.5,H*.8,7.)*.9), flame(uv,cols*.7,.27,H*.62,13.)*.8);
   float bed=smoothstep(.12,0.,uv.y)*smoothstep(.3,.75,fbm(vec2(uv.x*18.,t*.7)))*.95;
@@ -27,7 +27,7 @@ void main(){
   float glow=smoothstep(.7*H,0.,uv.y)*(.08+.16*k);
   c1=max(c1,glow*(.7+.3*fbm(vec2(uv.x*3.,t*.4))));
   vec3 col=vec3(1.5*c1,1.5*c1*c1*c1,c1*c1*c1*c1*c1*c1);
-  float edge=smoothstep(0.,.1,uv.x)*smoothstep(1.,.9,uv.x)*smoothstep(1.,.72,uv.y)*smoothstep(.04,.16,uv.y);
+  float edge=smoothstep(0.,.03,uv.x)*smoothstep(1.,.97,uv.x)*smoothstep(1.,.85,uv.y);
   gl_FragColor=vec4(col*edge*(.42+1.05*k),clamp(c1*(.75+.8*k),0.,1.)*edge);
 }`;
 const VS = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
