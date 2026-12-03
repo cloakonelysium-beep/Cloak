@@ -1,6 +1,7 @@
 # CloakBurner: specification
 
-Status: **built and tested, not deployed.** Testnet first (D-05), then mainnet.
+Status: **on testnet** (`0x17d958f94d5cfaf4536d4646c26d12b3b2f3237f`, battle round 1 passed). **Mainnet: going out now
+as an exception to D-08 (D-11)**; its address goes in `deployments/elysium-mainnet-burner.json` and here once deployed.
 Code: `contracts-gloam/src/CloakBurner.sol`. Tests: `contracts-gloam/test/CloakBurner.t.sol`. Decision: D-03.
 
 ## What it does
@@ -35,3 +36,22 @@ else.
 whose `transfer` returns nothing, one whose `transfer` returns false (the burn reverts and keeps the tokens), nothing to
 burn, re-entry, a constructor with no token, and fuzzed rounds. The governor's invariant run also burns at random and
 checks the books.
+
+## Burning $CLOAK through it (mainnet)
+
+Anyone can burn their own $CLOAK through the burner, and it's counted on chain for the token page:
+
+1. **Send the $CLOAK to the burner's address**, an ordinary token transfer from any wallet. It can't come back out:
+   nothing in the burner can send it anywhere.
+2. **Call `burn()` on the burner.** Anyone can, and it burns everything the burner holds. The token page has a
+   button for it, or use the explorer's "write contract" tab.
+
+The $CLOAK total supply falls by exactly that amount, `burnedFromSupply` and `totalBurned()` go up, and a
+`Burned(caller, fromSupply, toDead)` event records it. Rehearsed on a mainnet fork on Dec 3, 2026: 0.5% of the supply
+(5,000,005.05 $CLOAK) sent and burned, supply 1,000,001,010 → 995,001,004.95, nothing to the dead address.
+
+$CLOAK's own `burn(amount)` also works from any wallet, but that burn isn't counted by the burner.
+
+Deploy: `node e2e-gloam/deploy-burner-mainnet.mjs --rehearse`, then
+`NODE_USE_ENV_PROXY=1 node e2e-gloam/deploy-burner-mainnet.mjs` with `MAINNET_DEPLOYER_PK` set (never the testnet key).
+Cost: about 0.00074 HYPE.

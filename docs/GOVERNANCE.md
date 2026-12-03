@@ -25,9 +25,9 @@ Polkadot's values, from its wiki (Nov 2026), are in brackets.
 | Rule | Cloak v1 | Polkadot |
 |---|---|---|
 | Tracks | One, "General" | 15+ tracks by power and amount |
-| Submission deposit | 10,000 $CLOAK (0.001% of 1B). Back if it passes or is cancelled; burned if it's rejected, expires or is killed | 10 DOT, every track, same refund rules |
-| Decision deposit | 500,000 $CLOAK (0.05%). Anyone may place it. Back when voting ends, whatever the result; burned only if killed | 1 DOT (Small Tipper) to 100,000 DOT (Root) |
-| No decision deposit | The proposal expires after 3 days (submission deposit burned) | 3 days |
+| Submission deposit | 10,000 $CLOAK (0.001% of 1B). Burned the moment the proposal opens, whatever happens to it (D-12) | 10 DOT, every track, same refund rules |
+| Decision deposit | 500,000 $CLOAK (0.05%). Anyone may place it. Back if the proposal passes or is cancelled; burned if it's rejected or killed (D-12) | 1 DOT (Small Tipper) to 100,000 DOT (Root) |
+| No decision deposit | The proposal expires after 3 days (the submission deposit is already burned) | 3 days |
 | In voting at once | 3; the rest queue in order | Root 1, spenders 2 to 5, tippers 100 to 200 |
 | Voting period | 7 days | 28 days |
 | Confirmation | The result has to hold for the last 24 hours | 1 to 7 days |

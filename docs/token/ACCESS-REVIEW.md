@@ -45,17 +45,17 @@ splits; change the splits, the pool, the burner, the treasury or a limit.
 
 | Function | Who | What it can do | Worst case |
 |---|---|---|---|
-| `propose` | anyone, with a spend proof | opens a proposal with the action the owner key chose | none beyond the rules: the key fixes the action, so a copier can't change it |
-| `placeDecisionDeposit` | anyone, with a spend proof | starts a proposal deciding, or queues it | spam proposals tie up deposits that come back; spam that loses has its submission deposit burned |
+| `propose` | anyone, with a spend proof | opens a proposal with the action the owner key chose, and burns its submission deposit at once (D-12) | none beyond the rules: the key fixes the action, so a copier can't change it |
+| `placeDecisionDeposit` | anyone, with a spend proof | starts a proposal deciding, or queues it | every proposal has already burned its submission deposit; spam that loses burns the decision deposit too |
 | `vote` | anyone, with a spend proof | votes as the key says | none: the key fixes the proposal, choice and conviction |
 | `revote`, `removeVote` | anyone sending the owner key's signature | changes or removes that vote while voting is open | none without the owner's signature (nonce, chain and contract are in it) |
-| `finish`, `expire`, `advance` | anyone | moves proposals on when their time comes | none: they only do what the rules say at that time |
+| `finish`, `expire`, `advance` | anyone | moves proposals on when their time comes (`finish` burns the decision deposit of a rejected proposal) | none: they only do what the rules say at that time |
 | `release` | anyone sending the owner key's signature | puts free $CLOAK back into the vault as the signed notes | none without the signature |
 | `exit` | anyone sending the owner key's signature | sends free $CLOAK to the address the owner signed | none without the signature |
 | `exitAfterTimeout` | anyone, after the key's own timeout | sends free $CLOAK to the fallback the key named | none: the owner chose both the timeout and the fallback (0 turns it off) |
 | `applyParams` | anyone, 3 days after `queueParams` | applies the queued rules to proposals made after that | none: the guardian queued them in public |
-| `cancel(id, reason)` | guardian | stops a live proposal; every deposit and vote comes back | the guardian stops a proposal (public, with a reason) |
-| `kill(id, reason)` | guardian | stops a live proposal and **burns its submission and decision deposits** | **the guardian burns up to 510,000 $CLOAK of other people's deposits.** See open questions |
+| `cancel(id, reason)` | guardian | stops a live proposal; the decision deposit and every vote come back | the guardian stops a proposal (public, with a reason) |
+| `kill(id, reason)` | guardian | stops a live proposal and **burns its decision deposit** | **the guardian burns up to 500,000 $CLOAK of someone's decision deposit.** See open questions |
 | `queueParams(p, cap)` | guardian | queues new rules and cap, live after 3 days, within hard limits in the code | public 3-day notice; existing proposals keep their rules |
 | `lowerMaxLocked(to)` | guardian | lowers the cap at once; new actions above it are refused | the guardian pauses new governance actions. Nothing held moves |
 | `offerGuardian`, `acceptGuardian` | guardian, then the new guardian | two-step handover | none: the new guardian has to accept |
@@ -122,10 +122,10 @@ Everything `CloakAuction` and `CloakFactory` have, unchanged (reviewed with the 
 1. **The guardian's `kill` burns deposits.** That's Polkadot's model, for spam. It also means a stolen or careless
    guardian key could burn real people's deposits. Options: keep it (the guardian is the Safe, so several people must
    sign); let `kill` burn only the submission deposit; or remove `kill` and keep `cancel`.
-2. **The guardian can lower the cap at once** (`lowerMaxLocked`), which pauses new governance actions. That's a safety
-   brake. Keep it?
+2. ~~**The guardian can lower the cap at once** (`lowerMaxLocked`), which pauses new governance actions. Keep it?~~
+   Closed: kept (D-13).
 3. **Private $CLOAK's holder rewards land in Gloam's vault**, where its owners can't get them. See
-   `docs/token/MAINNET-TOKEN.md`.
+   `docs/token/MAINNET-TOKEN.md`. On hold while Bob and Gloam's founder discuss it (D-14).
 
 ## Still to test on testnet (D-08)
 

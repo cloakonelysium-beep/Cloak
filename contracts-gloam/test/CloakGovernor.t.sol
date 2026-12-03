@@ -134,8 +134,10 @@ contract CloakGovernorTest is Test {
     function test_propose_locks_what_arrived_and_needs_the_deposit() public {
         (uint256 id, CloakGovernor.Key memory k) = _propose(11, keccak256("x"));
         assertEq(id, 0);
-        assertEq(_held(k), _arrived(SUB * 2));
-        assertEq(gov.totalLocked(), _arrived(SUB * 2));
+        // the submission deposit is burned at once (D-12); what the note brought above it stays the proposer's
+        assertEq(_burned(), SUB);
+        assertEq(_held(k), _arrived(SUB * 2) - SUB);
+        assertEq(gov.totalLocked(), _arrived(SUB * 2) - SUB);
         assertEq(cloak.balanceOf(address(gov)), gov.totalLocked());
         assertEq(uint8(gov.proposal(0).state), uint8(CloakGovernor.State.Submitted));
 
@@ -174,7 +176,7 @@ contract CloakGovernorTest is Test {
         pool.unshield(s.proof, s.root, s.nullifier, address(cloak), account, s.amount);
         assertEq(cloak.balanceOf(account), _arrived(SUB * 2));
         gov.propose(s, k, content, "");
-        assertEq(_held(k), _arrived(SUB * 2));
+        assertEq(_held(k), _arrived(SUB * 2) - SUB);
         assertEq(cloak.balanceOf(account), 0);
     }
 
@@ -196,7 +198,7 @@ contract CloakGovernorTest is Test {
         c;
     }
 
-    function test_no_decision_deposit_in_time_expires_and_burns_the_submission_deposit() public {
+    function test_no_decision_deposit_in_time_expires() public {
         (uint256 id, CloakGovernor.Key memory k) = _propose(11, keccak256("x"));
         vm.expectRevert(CloakGovernor.TooEarly.selector);
         gov.expire(id);
@@ -264,9 +266,9 @@ contract CloakGovernorTest is Test {
         CloakGovernor.Proposal memory p = gov.proposal(id);
         assertEq(uint8(p.state), uint8(CloakGovernor.State.Approved));
         assertEq(p.enactAt, block.timestamp + 1 days);
-        assertEq(_burned(), 0);
-        // deposits and the losing side come back at once
-        _releaseAll(pk, 1, _arrived(SUB * 2));
+        assertEq(_burned(), SUB); // only the submission deposit, burned when it opened
+        // the decision deposit, the proposer's excess and the losing side come back at once
+        _releaseAll(pk, 1, _arrived(SUB * 2) - SUB);
         _releaseAll(dk, 2, _arrived(DEC * 2));
         _releaseAll(nay, 8, _arrived(1_000_000e18));
         // the winning Aye with conviction 3 (4 periods) waits 28 days
@@ -282,16 +284,16 @@ contract CloakGovernorTest is Test {
         assertEq(cloak.balanceOf(address(gov)), 0);
     }
 
-    function test_rejected_burns_the_submission_deposit_and_locks_winning_nays() public {
+    function test_rejected_burns_both_deposits_and_locks_winning_nays() public {
         (uint256 id, CloakGovernor.Key memory pk) = _propose(1, keccak256("no"));
         CloakGovernor.Key memory dk = _decide(id, 2);
         CloakGovernor.Key memory nay = _vote(id, 2_000_000e18, CloakGovernor.Choice.Nay, 1, 8);
         vm.warp(block.timestamp + 7 days);
         gov.finish(id);
         assertEq(uint8(gov.proposal(id).state), uint8(CloakGovernor.State.Rejected));
-        assertEq(_burned(), SUB);
+        assertEq(_burned(), SUB + DEC);
         assertEq(_held(pk), _arrived(SUB * 2) - SUB);
-        assertEq(_held(dk), _arrived(DEC * 2));
+        assertEq(_held(dk), _arrived(DEC * 2) - DEC);
         assertEq(gov.freeAt(gov.accountFor(nay)), uint256(gov.proposal(id).finishedAt) + 7 days);
     }
 
@@ -350,7 +352,7 @@ contract CloakGovernorTest is Test {
 
     // ───────── guardian ─────────
 
-    function test_cancel_returns_everything_kill_burns_the_deposits() public {
+    function test_cancel_returns_the_decision_deposit_kill_burns_it() public {
         (uint256 a, CloakGovernor.Key memory pa) = _propose(1, keccak256("a"));
         CloakGovernor.Key memory da = _decide(a, 2);
         CloakGovernor.Key memory va = _vote(a, 1_000e18, CloakGovernor.Choice.Aye, 6, 3);
@@ -365,8 +367,8 @@ contract CloakGovernorTest is Test {
         gov.kill(b, "spam");
         vm.stopPrank();
         assertEq(gov.deciding(), 0);
-        assertEq(_burned(), SUB + DEC);
-        _releaseAll(pa, 1, _arrived(SUB * 2));
+        assertEq(_burned(), SUB + SUB + DEC); // both submission deposits, and b's decision deposit
+        _releaseAll(pa, 1, _arrived(SUB * 2) - SUB);
         _releaseAll(da, 2, _arrived(DEC * 2));
         _releaseAll(va, 3, _arrived(1_000e18));
         _releaseAll(pb, 4, _arrived(SUB * 2) - SUB);
@@ -417,7 +419,7 @@ contract CloakGovernorTest is Test {
 
     function test_cap_on_what_the_governor_holds() public {
         vm.prank(guardian);
-        gov.lowerMaxLocked(SUB * 3);
+        gov.lowerMaxLocked(SUB * 2);
         _propose(1, keccak256("a"));
         CloakGovernor.Key memory k = _key(SUB * 2, 2, gov.actionPropose(keccak256("b")));
         CloakGovernor.Spend memory s = _spend(k);
@@ -444,18 +446,18 @@ contract CloakGovernorTest is Test {
         gov.cancel(0, "test");
         address acct = gov.accountFor(k);
         CloakGovernor.Deposit[] memory ds = new CloakGovernor.Deposit[](1);
-        ds[0] = CloakGovernor.Deposit(hex"00", keccak256("c"), _arrived(SUB * 2) + 1);
+        ds[0] = CloakGovernor.Deposit(hex"00", keccak256("c"), _arrived(SUB * 2) - SUB + 1);
         bytes memory sig = _sign(1, gov.finishDigest(acct, ds));
-        vm.expectRevert(abi.encodeWithSelector(CloakGovernor.Short.selector, _arrived(SUB * 2), _arrived(SUB * 2) + 1));
+        vm.expectRevert(abi.encodeWithSelector(CloakGovernor.Short.selector, _arrived(SUB * 2) - SUB, _arrived(SUB * 2) - SUB + 1));
         gov.release(k, ds, sig);
-        ds[0].amount = _arrived(SUB * 2);
+        ds[0].amount = _arrived(SUB * 2) - SUB;
         bytes memory wrong = _sign(2, gov.finishDigest(acct, ds));
         vm.expectRevert(CloakGovernor.BadSignature.selector);
         gov.release(k, ds, wrong);
         // split into two notes
         CloakGovernor.Deposit[] memory two = new CloakGovernor.Deposit[](2);
-        two[0] = CloakGovernor.Deposit(hex"00", keccak256("c1"), SUB);
-        two[1] = CloakGovernor.Deposit(hex"00", keccak256("c2"), _arrived(SUB * 2) - SUB);
+        two[0] = CloakGovernor.Deposit(hex"00", keccak256("c1"), SUB / 2);
+        two[1] = CloakGovernor.Deposit(hex"00", keccak256("c2"), _arrived(SUB * 2) - SUB - SUB / 2);
         gov.release(k, two, _sign(1, gov.finishDigest(acct, two)));
         assertTrue(pool.commitmentSeen(keccak256("c1")) && pool.commitmentSeen(keccak256("c2")));
         assertEq(cloak.balanceOf(address(gov)), 0);
@@ -468,11 +470,11 @@ contract CloakGovernorTest is Test {
         pool.lowerDepositLimit(address(cloak), 1e18, 1_000_000_000e18); // per deposit far below the amount
         address acct = gov.accountFor(k);
         CloakGovernor.Deposit[] memory ds = new CloakGovernor.Deposit[](1);
-        ds[0] = CloakGovernor.Deposit(hex"00", keccak256("c"), _arrived(SUB * 2));
+        ds[0] = CloakGovernor.Deposit(hex"00", keccak256("c"), _arrived(SUB * 2) - SUB);
         bytes memory sig = _sign(1, gov.finishDigest(acct, ds));
         vm.expectRevert();
         gov.release(k, ds, sig);
-        assertEq(_held(k), _arrived(SUB * 2)); // nothing moved, nothing sent anywhere public
+        assertEq(_held(k), _arrived(SUB * 2) - SUB); // nothing moved, nothing sent anywhere public
     }
 
     function test_exit_by_owner_and_after_timeout_only_when_free() public {

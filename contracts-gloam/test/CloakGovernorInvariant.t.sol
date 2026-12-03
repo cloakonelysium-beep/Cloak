@@ -56,7 +56,8 @@ contract GovHandler is Test {
         uint256 pk = 1 + (seed % 1e9);
         bytes32 content = keccak256(abi.encode("c", seed, nextNote));
         CloakGovernor.Key memory k = _key(20_000e18 + (seed % 1_000_000e18), pk, gov.actionPropose(content));
-        gov.propose(_spend(k), k, content, "");
+        uint256 id = gov.propose(_spend(k), k, content, "");
+        burnedExpected += gov.proposal(id).p.submissionDeposit; // D-12: burned the moment it opens
         keys.push(k);
         pks.push(pk);
     }
@@ -130,13 +131,13 @@ contract GovHandler is Test {
         if (n == 0) return;
         uint256 id = seed % n;
         CloakGovernor.Proposal memory p = gov.proposal(id);
-        uint256 before = _reached();
         if (p.state == CloakGovernor.State.Deciding && block.timestamp >= p.endsAt) {
             try gov.finish(id) {} catch {}
+            // D-12: a rejection burns the decision deposit; a pass burns nothing more
+            if (gov.proposal(id).state == CloakGovernor.State.Rejected) burnedExpected += p.p.decisionDeposit;
         } else if (p.state == CloakGovernor.State.Submitted && block.timestamp > p.submittedAt + 3 days) {
-            gov.expire(id);
+            gov.expire(id); // nothing more: the submission deposit went when it opened
         }
-        burnedExpected += _reached() - before;
     }
 
     function guard(uint256 seed) external {
@@ -145,18 +146,16 @@ contract GovHandler is Test {
         uint256 id = seed % n;
         CloakGovernor.State st = gov.proposal(id).state;
         if (st != CloakGovernor.State.Submitted && st != CloakGovernor.State.Queued && st != CloakGovernor.State.Deciding) return;
-        uint256 before = _reached();
         vm.prank(guardian);
-        if (seed % 2 == 0) gov.cancel(id, "x");
-        else gov.kill(id, "y");
-        burnedExpected += _reached() - before;
+        if (seed % 2 == 0) {
+            gov.cancel(id, "x"); // nothing more burned: the decision deposit and votes come back
+        } else {
+            gov.kill(id, "y");
+            if (gov.proposal(id).decider != address(0)) burnedExpected += gov.proposal(id).p.decisionDeposit;
+        }
     }
 
     /// Everything that ever reached the burner: still there, or burned.
-    function _reached() internal view returns (uint256) {
-        CloakBurner b = CloakBurner(gov.burner());
-        return cloak.balanceOf(address(b)) + b.totalBurned();
-    }
 
     /// Anyone may burn what the burner holds, at any time.
     function burnNow() external {

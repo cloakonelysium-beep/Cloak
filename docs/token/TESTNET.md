@@ -80,8 +80,9 @@ fresh wallet that holds nothing special.
 - [ ] Decision deposit from a private balance; the proposal starts deciding. A fourth one queues.
 - [ ] Votes at every conviction, Aye, Nay and Abstain; a revote and a removal signed by the owner key.
 - [ ] Revote, remove, release and exit with a wrong signature, an old nonce, or another chain's signature: refused.
-- [ ] A proposal passes (confirm period held), one is rejected (submission deposit burned through `CloakBurner`), one
-      expires, one is cancelled (everything back), one is killed (deposits burned).
+- [ ] Every proposal burns its submission deposit through `CloakBurner` when it opens (D-12). A proposal passes
+      (confirm period held, decision deposit back), one is rejected (decision deposit burned), one expires, one is
+      cancelled (decision deposit and votes back), one is killed (decision deposit burned).
 - [ ] Winning votes stay locked for their conviction's periods; losing and no-conviction votes are free at the end;
       `release` before then is refused.
 - [ ] `release` back into the vault as new notes, and the owner spends them.
@@ -116,7 +117,7 @@ Record: `deployments/elysium-testnet-token.json`. Explorer: elysium.kinetiq.xyz/
 | TestPoolSeeder | `0xbf789c0ad77c0aa4d537f48a15c87885d64753c8` |
 | CloakBurner | `0x17d958f94d5cfaf4536d4646c26d12b3b2f3237f` |
 | CloakBuyback | `0x3af8fd3dd678671990e80bbfc57d9eacdbfa522f` |
-| CloakGovernor | `0x9eebb8381addacd4c4b6e44c48e812761d30905b` (from block 33657756) |
+| CloakGovernor | `0x31ffd5cce54aaa6d4c2d2c17cd2214d9e3851478` (from block 33663195; D-12 deposit rules. The first one, `0x9eebb8381addacd4c4b6e44c48e812761d30905b`, had the old rules and is unused) |
 | Treasury, keeper, guardian | `0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6` (the testnet main wallet, for now) |
 | tCLOAK listing | queued on guard `0x8660964d071B9FD6f8aB3E63b368bd8aab911cCD`; `executeChange` from the main wallet after Dec 6, 12:05 UTC |
 

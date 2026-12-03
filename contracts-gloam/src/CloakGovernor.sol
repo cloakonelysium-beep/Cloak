@@ -57,10 +57,10 @@ contract GovAccount {
  * wallet ever acts: the relay sends everything, so the public sees the action and the amount, never who.
  *
  * Rules (per proposal, snapshot at submission):
- *  - a submission deposit opens a proposal; back if it passes or is cancelled, burned if it's rejected, expires or
- *    is killed;
- *  - a decision deposit (anyone, from a private balance) starts it deciding; back at the end, burned if killed;
- *    without one within `decideTimeout` it expires;
+ *  - a submission deposit opens a proposal and is burned at once, whatever happens to the proposal (D-12: opening
+ *    one costs skin in the game); what the note brought above the deposit stays the proposer's;
+ *  - a decision deposit (anyone, from a private balance) starts it deciding; back if it passes or is cancelled,
+ *    burned if it's rejected or killed; without one within `decideTimeout` the proposal expires;
  *  - at most `maxDeciding` decide at once, the rest queue in order;
  *  - votes: Aye, Nay or Abstain, weighted by conviction (0.1x with no lock, then 1x..6x for 1..32 lock periods);
  *  - it passes when, after the voting period, Ayes beat `minApprovalBps` of Aye+Nay (conviction-weighted) and
@@ -300,7 +300,8 @@ contract CloakGovernor {
 
     // ───────────────────────────── actions (anyone sends them; the relay does) ─────────────────────────────
 
-    /// @notice Open a proposal with a submission deposit. `content` is the hash of the text at `uri`.
+    /// @notice Open a proposal with a submission deposit, which is burned here and now (D-12). `content` is the hash
+    ///         of the text at `uri`.
     function propose(Spend calldata s, Key calldata k, bytes32 content, string calldata uri) external nonReentrant returns (uint256 id) {
         if (k.action != actionPropose(content) || content == bytes32(0)) revert BadAction();
         (address account, uint256 amount) = _take(s, k);
@@ -315,6 +316,7 @@ contract CloakGovernor {
         pr.p = p;
         positions[account] = Position(Kind.Propose, Choice.None, 0, false, id, amount, 0);
         emit Proposed(id, account, content, uri, amount);
+        _burnDeposit(id, account, p.submissionDeposit);
     }
 
     /// @notice Place a proposal's decision deposit; it starts deciding, or queues when `maxDeciding` are deciding.
@@ -407,21 +409,21 @@ contract CloakGovernor {
             pr.enactAt = uint64(block.timestamp + pr.p.enactDelay);
         } else {
             pr.state = State.Rejected;
-            _burnDeposit(id, pr.proposer, pr.p.submissionDeposit);
+            _burnDeposit(id, pr.decider, pr.p.decisionDeposit);
         }
         pr.finishedAt = uint64(block.timestamp);
         emit Finished(id, pr.state, pr.ayes, pr.nays, pr.support, pr.enactAt);
         _freeSlot();
     }
 
-    /// @notice A proposal nobody placed a decision deposit on in time expires; its submission deposit is burned.
+    /// @notice A proposal nobody placed a decision deposit on in time expires (its submission deposit was burned when
+    ///         it opened).
     function expire(uint256 id) external nonReentrant {
         Proposal storage pr = _proposals[id];
         if (pr.state != State.Submitted) revert BadState();
         if (block.timestamp <= pr.submittedAt + pr.p.decideTimeout) revert TooEarly();
         pr.state = State.Expired;
         pr.finishedAt = uint64(block.timestamp);
-        _burnDeposit(id, pr.proposer, pr.p.submissionDeposit);
         emit Expired(id);
     }
 
@@ -432,7 +434,8 @@ contract CloakGovernor {
 
     // ───────────────────────────── guardian ─────────────────────────────
 
-    /// @notice Stop a proposal; every deposit and vote comes back.
+    /// @notice Stop a proposal; the decision deposit and every vote come back (the submission deposit was burned when
+    ///         it opened).
     function cancel(uint256 id, string calldata reason) external nonReentrant onlyGuardian {
         Proposal storage pr = _proposals[id];
         State st = pr.state;
@@ -443,14 +446,13 @@ contract CloakGovernor {
         if (st == State.Deciding) _freeSlot();
     }
 
-    /// @notice Stop a proposal as spam or malicious: its submission and decision deposits are burned, votes come back.
+    /// @notice Stop a proposal as spam or malicious: its decision deposit is burned too, votes come back.
     function kill(uint256 id, string calldata reason) external nonReentrant onlyGuardian {
         Proposal storage pr = _proposals[id];
         State st = pr.state;
         if (st != State.Submitted && st != State.Queued && st != State.Deciding) revert BadState();
         pr.state = State.Killed;
         pr.finishedAt = uint64(block.timestamp);
-        _burnDeposit(id, pr.proposer, pr.p.submissionDeposit);
         if (pr.decider != address(0)) _burnDeposit(id, pr.decider, pr.p.decisionDeposit);
         emit Killed(id, reason);
         if (st == State.Deciding) _freeSlot();

@@ -180,8 +180,8 @@ export const deployments: Record<number, CloakDeployment> = {
       holderRewards: false,
     },
     token: {
-      governor: "0x9eebb8381addacd4c4b6e44c48e812761d30905b",
-      governorBlock: 33657756n,
+      governor: "0x31ffd5cce54aaa6d4c2d2c17cd2214d9e3851478",
+      governorBlock: 33663195n,
       buyback: "0x3af8fd3dd678671990e80bbfc57d9eacdbfa522f",
       burner: "0x17d958f94d5cfaf4536d4646c26d12b3b2f3237f",
     },
