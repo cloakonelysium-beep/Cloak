@@ -1,0 +1,134 @@
+# Open listings and one router for every pool (spec, for Bob to review)
+
+Status: **design only, nothing built.** Written Dec 3, 2026. Builds on `CloakEcosystemVault`, `CloakRouterV4` and the
+one-off `CloakRouterV4Montra` (on `cloak-token`).
+
+## The problem
+
+$CLOAK needed its own router subclass, because today's router only trades two kinds of pool: Uniswap v4 with no hook,
+and v4 with Cloak's own hook. Every launchpad with its own hook (Montra, Ascend) or another exchange (V2 pairs, Ramses
+V3) would need another subclass and another redeploy. And the ecosystem vault only lists tokens whose pool has no hook
+and passes fixed liquidity and market-cap floors, so Montra tokens can't be listed at all.
+
+**Goal:** once a token is approved in any of the three vaults, it can be swapped privately, as long as it has a pool of
+a kind the router knows. Approving a token or a hook is a settings change, never a new contract.
+
+## 1. How Gloam's vault admits a token (read from Gloam's code)
+
+- Gloam's vault (`ShieldPoolCore`) only takes an asset that has a **deposit limit**: a cap per deposit and a cap in
+  total. Listing a token *is* setting those caps.
+- The vault is owned by `VaultOwnerGuard`. Its controller can only queue `setDepositLimit` (and `setWithdrawFee`)
+  through the vault's **public 3-day timelock**, then execute it. **Lowering** a cap is instant. Nothing else (verifiers,
+  ownership) can ever go through.
+- Which tokens get queued is Gloam's own review. On chain, every asset starts small (HYPE 12 / 600, USDC 500 / 25,000,
+  KNTQ 1,400 / 70,000, read Nov 30) and caps rise later through the same 3-day wait.
+
+So Gloam has **no liquidity or market-cap rules in code**, but it **does cap every asset**. Caps aren't a restriction
+for users (the app splits big amounts into parts); they limit the damage if a listed token turns out to be bad.
+
+## 2. The ecosystem vault, version 2: list like Gloam
+
+A new `CloakEcosystemVault2`, deployed next to the current one (which keeps working, with KNTQ in it).
+
+**How a token gets in:**
+1. Cloak vets the token's code (checklist below).
+2. The approver (Cloak's owner wallet, later the Safe, later governance) **queues** the listing with its caps. It waits
+   **3 days in public**, exactly like Gloam's.
+3. Anyone executes it after 3 days. The token is in, and private balances, sends, links and swaps work for it.
+
+**What changes from version 1:**
+- No fixed liquidity, market-cap or "pool with no hook" rules. Whether a token *trades* is the router's job (section 3),
+  not the vault's. The approver can still list only tokens with a real market; that's part of the vetting.
+- Caps stay, set per token at listing (no fixed % of supply). Raising them waits 3 days; lowering or zeroing them is
+  instant.
+- Kept from version 1: the token must be real code, 6 to 18 decimals, supply under 2^128, never a Cloak launch token;
+  the pauser can stop all listings; withdrawals never close; a listing is never removed (only capped to zero), so the
+  router always knows a token's home.
+
+**The vetting checklist (before queueing):**
+- A standard ERC-20: no fee on transfer, no rebasing, no blocklist or pause that could trap the vault, `transfer`
+  returning what it should.
+- Who controls it: owner powers, mint, proxy or upgrade. Anything that can freeze or seize balances is a no.
+- A real market (a pool of a kind the router supports, with depth), and a holder base that isn't one wallet.
+- **Gloam first.** A token goes to Gloam's vault if Gloam will list it, since its crowd is the biggest. The ecosystem
+  vault is for tokens Gloam won't list. If Gloam refused a token for a risk reason, that reason counts here too.
+
+**One home per token.** A token lives in exactly one vault. If Gloam later lists a token that's already in the ecosystem
+vault, the router keeps using the ecosystem vault (its listing comes first), and holders who want Gloam's crowd move
+across themselves (withdraw and shield, or a migrator later). The approver checks Gloam's vault before queueing, so this
+is rare.
+
+## 3. One router for every pool and all three vaults
+
+A new `CloakRouterV5`, deployed next to `CloakRouterV4` (which keeps working). The escrows, notes, refunds, exits and
+Cloak's trade fee stay exactly as they are; only two things change.
+
+### 3.1 Which vault an asset lives in
+
+Checked in this order, read from the vaults themselves, no list of ours:
+1. Cloak's launch vault, if it admitted the token (`isLaunchToken`).
+2. Any of Cloak's ecosystem vaults, version 1 or 2 (`isEcosystemToken`).
+3. Gloam's vault, if Gloam has listed it (a deposit limit above zero).
+4. Otherwise the swap is refused up front (`NotListed`), instead of failing at the deposit.
+
+Native HYPE is always Gloam's vault.
+
+### 3.2 Each hop names its kind of pool
+
+A route is up to 3 hops, each `{ kind, pool data }`:
+
+| Kind | Pool data | Notes |
+|---|---|---|
+| `V4` | a Uniswap v4 `PoolKey` | the hook must be none, Cloak's, or on the **approved hooks** list |
+| `V2` | a pair address | Uniswap V2-style pairs (the factory must be on the approved list) |
+| `CL` | a V3-style pool address | Ramses and similar, added with Ramses (section 6) |
+
+**Approved hooks and factories are a list, not code.** The approver adds one through a **3-day public timelock**
+(adding is loosening) and removes one at once (tightening). Before a hook is added it gets a fork test against its real
+pools: exact-output buys and sells, both directions, its fees inside the swap (as done for Montra).
+
+**What still protects a trader, whatever the pool:**
+- every hop must deliver at least what was asked, and the input can never exceed what the trader signed for;
+- the router never sends arbitrary calldata anywhere: each kind of pool is code in the router, not a call it's handed;
+- a bad hook or pool can at most make a swap revert or keep the small price buffer, never take more.
+
+**Adding a new kind of pool** (say a new exchange design) is still a new router version, but that's rare. Adding a new
+launchpad's hook or another V2 factory is a settings change.
+
+### 3.3 Fees
+
+Unchanged in spirit: a sale out of Cloak's vaults (launch or any ecosystem vault) into Gloam's vault pays Cloak's trade
+fee (0.25% today, `CloakTradeFee`), now sent to `CloakBuyback` (D-06). Buys pay none of Cloak's.
+
+## 4. SDK: finding routes on its own
+
+- **Listings from the chain:** launch tokens (the launch vault's admissions), ecosystem tokens (both vaults' lists),
+  Gloam's assets (their deposit limits). No hard-coded token list.
+- **Pools per token:** Cloak launch pools (the hook's record), Montra pools (its registry and each token's `poolId`),
+  plain v4 pools Cloak knows of, V2 pairs from approved factories (`getPair`), CL pools later.
+- **Quotes:** each candidate route is simulated (exact output), and the cheapest wins, usually through HYPE.
+- The site's trade page and the MCP server use the same route finder.
+
+## 5. What it takes
+
+1. `CloakEcosystemVault2` and `CloakRouterV5`, with unit tests, fuzz, invariants (the router never holds money after a
+   swap; one home per asset), and fork tests on mainnet against Montra's real pools.
+2. Testnet first (D-05): deploy both, list tCLOAK and a test token, battle-test (D-08).
+3. The SDK route finder; the trade page and MCP on it.
+4. The keeper's relay allowlist gains the new router and vault.
+5. Check with Gloam, if their relay or review needs to know about the new router.
+6. Both into the audit scope before mainnet.
+
+## 6. Later
+
+- `CL` pools (Ramses V3) with the Ramses launch path.
+- Moving a token's home between vaults privately (a migrator escrow), if it's ever needed.
+- Listings by governance vote instead of the owner wallet, once governance binds by code.
+
+## Questions for Bob
+
+1. **Caps:** start every new ecosystem token small, like Gloam (say the equivalent of 500 USDC per deposit), and raise
+   with use? Or caps set per token by its market?
+2. **Who lists:** the owner wallet for now (then the Safe, then governance)?
+3. **Tokens Gloam refused:** list them anyway when Cloak's own vetting passes, or treat Gloam's refusal as a no?
+4. **Order:** build this before or after the buyback's keeper job and the remaining testnet checks?
