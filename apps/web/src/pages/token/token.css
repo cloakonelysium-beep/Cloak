@@ -85,7 +85,7 @@
 /* thesis */
 .tk-thesis { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px; align-items: center; min-height: 58vh; }
 .tk-thesis .tk-anchor { width: 100%; max-width: 460px; aspect-ratio: 1; justify-self: center; }
-.tk-scrub { margin: 26px 0 0; font: 500 clamp(28px, 4.2vw, 60px)/1.12 var(--font-display); letter-spacing: -0.04em; }
+.tk-scrub { margin: 26px 0 0; font: 500 clamp(24px, 3vw, 44px)/1.16 var(--font-display); letter-spacing: -0.04em; }
 .tk-scrub span { opacity: .16; }
 .tk-flow { margin-top: 40px; overflow-x: auto; scrollbar-width: none; }
 .tk-flow::-webkit-scrollbar { display: none; }
