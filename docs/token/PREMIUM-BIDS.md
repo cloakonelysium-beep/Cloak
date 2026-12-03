@@ -111,7 +111,7 @@ launch factory it was built with** (`factory`, immutable). A launch from `CloakP
 pool and pay out as designed, but its token wouldn't get private balances or private trading on its own: that would
 take a 3-day vault listing per token (and the router recognizes launch tokens by that admission).
 
-Options (decided Dec 3: option 1, as a small release with router V5, `docs/specs/VAULTS-AND-ROUTER.md` section 3.4):
+Options (decided Dec 3: option 1, as a small release with router V5, `docs/specs/VAULTS-AND-ROUTER.md` section 3.3):
 
 1. **Premium launches ship with router V5:** a new launch vault that
    admits launches from a list of factories, with the router and escrows that point at it. Recommended.

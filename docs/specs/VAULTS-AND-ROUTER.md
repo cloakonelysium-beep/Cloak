@@ -95,7 +95,7 @@ pools: exact-output buys and sells, both directions, its fees inside the swap (a
 **Adding a new kind of pool** (say a new exchange design) is still a new router version, but that's rare. Adding a new
 launchpad's hook or another V2 factory is a settings change.
 
-### 3.4 Launch vault V2 and premium launches (added Dec 3)
+### 3.3 Launch vault V2 and premium launches (added Dec 3)
 
 Every launch now offers premium (D-18), and premium launches come from `CloakPremiumFactory`. Today's
 `CloakLaunchVault` admits tokens from one factory, fixed forever, so a premium launch's token would not go private.
@@ -109,7 +109,7 @@ Shipped in the same testnet release as this router:
 
 The open findings W-01, W-03, E-1 and E-2 (`SECURITY.md`, Known issues) are **not** part of this release.
 
-### 3.3 Fees
+### 3.4 Fees
 
 Unchanged in spirit: a sale out of Cloak's vaults (launch or any ecosystem vault) into Gloam's vault pays Cloak's trade
 fee (0.25% today, `CloakTradeFee`), now sent to `CloakBuyback` (D-06). Buys pay none of Cloak's.
