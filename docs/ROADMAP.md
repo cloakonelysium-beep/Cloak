@@ -127,8 +127,9 @@ Kept open on purpose (Dec 3, 2026); nothing is built for them until Bob decides.
 - [ ] **Trades in several parts (the multi-note router).** One trade spends one note and Gloam's circuits never merge
   notes, so a much-used balance trades in many parts. The fix on the table is a new router that spends several notes
   in one swap (new contract, testnet first). The app already says why a trade splits (`tradePlanWhy`). **Bob.**
-- [ ] **Gloam's 0.5% fee on trades.** Every private buy pays Gloam's vault withdrawal fee on the HYPE it spends, on top of
-  the pool fee. Gloam's to change; a partnership question for Bob and Gloam's founder. **Bob, Gloam.**
+- [ ] **$CLOAK's holder fees in Gloam's vault.** The token pays its holders HYPE, and Gloam's vault (everyone's private
+  $CLOAK) isn't excluded, so the HYPE lands in the vault where its owners and Cloak can't get it. With Bob and Gloam's
+  founder (D-14 on `cloak-token`). **Bob, Gloam.**
 
 ## Waiting on Gloam
 

@@ -1,4 +1,4 @@
-# Open: trades in parts, and Gloam's fee on trades
+# Open: trades in parts, and $CLOAK's holder fees in Gloam's vault
 
 Status: **open, parked by Bob on Dec 3, 2026.** Nothing is being built for either until Bob decides. Both are listed
 under "Open problems" in `docs/ROADMAP.md`.
@@ -45,23 +45,31 @@ output note. That's one trade on the pool and one output, with several spend pro
 **Cheaper alternatives** (not fixes): cap batch mode at 3 orders, which leaves more of each trade in the balance for the
 next round; or prefer, when choosing which note to spend, the one that leaves the fewest small notes behind.
 
-## 2. Gloam's fee on trades
+## 2. $CLOAK's holder fees that land in Gloam's vault
 
 ### What it is
 
-Gloam's vault charges **0.5%** (`withdrawFeeBps` = 50, read on mainnet Dec 3, 2026) on everything that leaves it,
-including what leaves it to trade. A private buy spends HYPE out of Gloam's vault, so the trader pays Gloam 0.5% on top
-of the pool's fee and slippage. A sale into HYPE pays Cloak's trade fee (0.25%) instead. Cloak's own launch and
-ecosystem vaults charge 0% on mainnet.
+$CLOAK's token contract (Montra) pays every holder a share of its fees in HYPE ("holder rewards", read on chain:
+`docs/token/MAINNET-TOKEN.md` on `cloak-token`). Shares are counted over every holder except the few the token's code
+excludes forever (Uniswap's PoolManager, Montra's hook, the dead address). **Gloam's vault is not excluded**, so all
+the $CLOAK held privately earns HYPE, and that HYPE lands at Gloam's vault address. The vault can't pass it on to the
+notes inside it, so:
 
-So a round trip (buy, then sell) costs about 0.5% (Gloam) + 0.25% (Cloak) + the pool fee both ways. The fee is a
-percentage, so splitting a trade into parts doesn't add to it.
+- private $CLOAK holders give up the HYPE that public holders get, which makes holding privately cost something;
+- the HYPE piles up in Gloam's vault, where only Gloam's guard can move it;
+- Cloak, as the token's maker, gets none of the fees earned by the $CLOAK that Cloak's own users hold privately.
 
 ### Why it's open
 
-Gloam's vault and its fee are Gloam's. Cloak can't change or route around them without moving users' HYPE out of
-Gloam's vault, which isn't on the table. Whether trades should pay Gloam's full withdrawal fee is a partnership
-question for Bob and Gloam's founder, together with holder rewards (D-14).
+The vault and its guard are Gloam's, and the token's excluded list can't change. Options written so far: accept it and
+say so on the site; ask Gloam to send that HYPE to `CloakBuyback` (it then buys and burns $CLOAK); or a later token
+version that excludes the vault. It's with Bob and Gloam's founder (decision D-14 on `cloak-token`: holder rewards on
+hold). The governor's own share already goes to the buyback on testnet (D-10).
+
+### Related, for reference
+
+Gloam's vault also takes **0.5%** (`withdrawFeeBps` = 50, read on mainnet Dec 3, 2026) on everything that leaves it,
+trades included: a private buy pays it on the HYPE it spends. That's Gloam's standing fee, not part of this question.
 
 ## What changes when either is decided
 
