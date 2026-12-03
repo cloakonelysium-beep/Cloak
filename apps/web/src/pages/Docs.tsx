@@ -11,7 +11,7 @@ const G = GLOAM;
 const NAV: [string, [string, string][]][] = [
   ["Start here", [["overview", "Overview"], ["walkthrough", "Walkthrough"], ["quickstart", "Quickstart"], ["what-works", "What works today"]]],
   ["Launches", [["sealed-launches", "Sealed launches"], ["clearing-price", "The clearing price"], ["liquidity", "Locked liquidity"], ["uniswap", "Trading on Uniswap"], ["nft-drops", "NFT drops"], ["existing-nfts", "Auctions of existing NFTs"], ["wl-spots", "WL spot sales"]]],
-  ["Privacy", [["private-trading", "Private trading"], ["batch-auctions", "Batch auctions"], ["private-send", "Private send"], ["payment-links", "Payment links"], ["private-usdc", "Private USDC"], ["what-stays-private", "What stays private"]]],
+  ["Privacy", [["private-trading", "Private trading"], ["batch-auctions", "Batch auctions"], ["private-send", "Private send"], ["payment-links", "Payment links"], ["private-usdc", "Private USDC"], ["what-stays-private", "What stays private"], ["cloak-token", "$CLOAK"]]],
   ["Build", [["sdk", "SDK"], ["agents", "AI agents (MCP)"], ["contracts", "Contracts"], ["fees", "Fees & caps"], ["rules", "All the rules"], ["governance", "Who can change what"], ["keeper", "Keeper & relayer"], ["limits", "Limits & threat model"]]],
 ];
 
@@ -99,6 +99,7 @@ export function Docs() {
             <li>Receive addresses anyone can pay, and bridging in from 20 chains or an exchange (Bridge, on mainnet).</li>
             <li>A hosted keeper that reveals bids, settles launches and batch rounds, and relays private transactions.</li>
             <li>Payment links: send money to anyone with a link, or ask for a payment, privately.</li>
+            <li><a href="/token">$CLOAK</a>, Cloak's token, with live numbers and a burn anyone can trigger on its page.</li>
             <li>The <Link to="/sdk">SDK</Link> for launchpads, with all of the above.</li>
           </ul>
 
@@ -220,6 +221,21 @@ export function Docs() {
             </tbody>
           </table>
           <div className="callout"><b>Tip:</b> don't shield 1 HYPE and immediately buy with exactly 1 HYPE. Wait, vary amounts, and use batch mode. Privacy grows with the number of people using the vault.</div>
+
+          <h2 id="cloak-token">$CLOAK</h2>
+          <p>$CLOAK is Cloak's token on Elysium. It launched on Montra and trades against native HYPE in a Uniswap v4 pool. It is built for private governance of Cloak and for higher ranked bids in sealed launches, and Cloak's revenue is set to buy it back and burn most of what it buys. Live numbers, holders and every burn are on the <a href="/token">token page</a>.</p>
+          <table>
+            <tbody>
+              <tr><td>Contract</td><td><code>0x5ded55d1b995088658fd9cd7c4df7d7005a8d877</code></td></tr>
+              <tr><td>Supply</td><td>1,000,001,010. The ASCII codes of the letters in cloak add up to 522, and 522 in binary is 1000001010</td></tr>
+              <tr><td>The token</td><td>18 decimals. No mint, no owner, no pause, no transfer tax, no team share and no presale. Holder rewards are paid in HYPE</td></tr>
+              <tr><td>Burner</td><td><code>0x93a79e56efe7e185653c22b6e5966bd2778d48f9</code>, live on mainnet with no owner. Anyone can send $CLOAK to it, and anyone can call <code>burn()</code> to burn everything it holds</td></tr>
+              <tr><td>Buyback</td><td>On testnet. All revenue lands in it first. 40% of the HYPE goes to the treasury and 60% buys $CLOAK in its pool in small pieces, and 75% of each buy is burned</td></tr>
+              <tr><td>Governance</td><td>On testnet. Private conviction voting from private balances, where proposing burns a deposit</td></tr>
+              <tr><td>Premium bids</td><td>On testnet. Holders of 1,000,000 $CLOAK or more rank 15% higher in sealed launches and NFT drops, proven privately</td></tr>
+              <tr><td>Private trading</td><td>Opens once $CLOAK is listed in Gloam's vault</td></tr>
+            </tbody>
+          </table>
 
           <div className="crumb" style={{ marginTop: 60 }}>Build</div>
           <h2 id="sdk">SDK</h2>

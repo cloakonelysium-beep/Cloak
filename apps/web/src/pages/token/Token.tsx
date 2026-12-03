@@ -229,7 +229,7 @@ export function Token() {
             <div className="tk-anchor" data-coin='{"spin":150,"tilt":-10,"roll":6}' />
             <div>
               <span className="tk-label">Thesis</span>
-              <p className="tk-scrub">{"$CLOAK is the token of Cloak, the private way to launch, trade and hold on Elysium. It is built for private governance of Cloak and for higher ranked bids in its sealed launches. 60% of what Cloak earns buys $CLOAK in its own pool, and 75% of that is burned. The more Cloak is used, the less $CLOAK there is.".split(" ").map((w, i) => <span key={i}>{w} </span>)}</p>
+              <p className="tk-scrub">{"$CLOAK is the token of Cloak, the private way to launch, trade and hold on Elysium. It is built for private governance of Cloak and for higher ranked bids in its sealed launches. 60% of what Cloak earns will buy $CLOAK in its own pool, and 75% of that will be burned. The more Cloak is used, the less $CLOAK there will be.".split(" ").map((w, i) => <span key={i}>{w} </span>)}</p>
             </div>
           </div>
           <Flow />
@@ -304,7 +304,7 @@ export function Token() {
           <div className="tk-list tk-fade">
             {([
               ["Private governance", "Vote on Cloak's rules without showing who you are.", "Testnet", ""],
-              ["Buyback and burn", "Cloak's revenue buys it and burns it.", "Burner live", "#burn"],
+              ["Buyback and burn", "Cloak's revenue will buy it and burn it. The burner is live now.", "Burner live", "#burn"],
               ["Premium sealed bids", "Holders of 1M or more rank 15% higher in launches, proven privately.", "Testnet", "/app/launches"],
               ["Drop lists", "Guaranteed and whitelist spots in NFT drops.", "Next", "/app/drops"],
               ["Private trading", "Buy, hold and sell it without showing your wallet.", "Live", `/app/trade?token=${cfg.token}`],
