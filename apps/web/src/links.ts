@@ -1,12 +1,19 @@
-import { GloamPrivate, gloamLinkAddress, gloamLinkCheck, gloamLinkKeys, gloamRelaySubmitter, openGloamLinkKeys, type ClaimLink, type LinkToken } from "@cloakely/sdk";
+import { GloamPrivate, LINK_TOKEN_DECIMALS, LINK_TOKENS, gloamLinkAddress, gloamLinkCheck, gloamLinkKeys, gloamRelaySubmitter, openGloamLinkKeys, type ClaimLink, type LinkToken } from "@cloakely/sdk";
 import { keccak256, concat, toBytes, formatUnits, type Address, type Hex } from "viem";
 import { ASSETS, GLOAM, RELAYER_URL, chain } from "./config";
+import { cloakAsset, cloakAssetReady } from "./cloakAsset";
 import { gloamProvers } from "./gloam";
 import type { Priv } from "./state";
 import { publicClient } from "./wallet";
 import { Hint } from "./errors";
 
-export const TOKEN_DECIMALS: Record<LinkToken, number> = { HYPE: 18, USDC: 6 };
+export const TOKEN_DECIMALS = LINK_TOKEN_DECIMALS;
+
+/** The link tokens this deployment can carry right now: HYPE, USDC where listed, $CLOAK once a vault lists it. */
+export async function linkTokens(): Promise<LinkToken[]> {
+  await cloakAssetReady();
+  return LINK_TOKENS.filter((t) => t === "HYPE" || (t === "USDC" ? ASSETS.some((x) => x.symbol.toUpperCase() === "USDC") : !!cloakAsset()));
+}
 
 /**
  * The private client of the account a claim link opens. No wallet: the relayer submits, so claiming needs no gas.
@@ -36,6 +43,7 @@ async function gloamLinkAccount(keys: Awaited<ReturnType<typeof gloamLinkKeys>>)
     keys,
   );
   await p.loadMarkets();
+  await cloakAssetReady();
   ASSETS.forEach((a) => p.addAsset({ ...a, pool: a.hop }));
   return p;
 }
@@ -46,11 +54,11 @@ export async function newLinkTarget(secret: Uint8Array, passcode?: string): Prom
   return { address: gloamLinkAddress(k), check: passcode !== undefined ? gloamLinkCheck(k) : undefined };
 }
 
-/** The token address a private client uses for HYPE or USDC. */
+/** The token address a private client uses for a link token. */
 export function tokenOf(p: Priv, t: LinkToken): Address {
   if (t === "HYPE") return p.hypeMarket.token;
-  const a = ASSETS.find((x) => x.symbol.toUpperCase() === "USDC");
-  if (!a) throw new Hint("USDC isn't available on this deployment.");
+  const a = t === "CLOAK" ? cloakAsset() : ASSETS.find((x) => x.symbol.toUpperCase() === "USDC");
+  if (!a) throw new Hint(t === "CLOAK" ? "$CLOAK isn't held privately on this deployment yet." : "USDC isn't available on this deployment.");
   return a.token;
 }
 
@@ -72,8 +80,8 @@ export type LinkState = Record<LinkToken, LinkHolding>;
  */
 export async function linkState(p: Priv, only?: LinkToken): Promise<LinkState> {
   const empty = (): LinkHolding => ({ waiting: 0n, open: 0, spent: 0, notes: [] });
-  const out: LinkState = { HYPE: empty(), USDC: empty() };
-  const tokens = only ? [only] : (["HYPE", "USDC"] as LinkToken[]);
+  const out = Object.fromEntries(LINK_TOKENS.map((t) => [t, empty()])) as LinkState;
+  const tokens = only ? [only] : [...LINK_TOKENS];
   await Promise.all(
     tokens.map(async (t) => {
       let pool: Address;
@@ -93,7 +101,7 @@ export async function linkState(p: Priv, only?: LinkToken): Promise<LinkState> {
 /** Balances a link account holds, per token. Throws on network trouble rather than reading as zero. */
 export async function linkBalances(p: Priv, only?: LinkToken): Promise<Record<LinkToken, bigint>> {
   const s = await linkState(p, only);
-  return { HYPE: s.HYPE.waiting, USDC: s.USDC.waiting };
+  return Object.fromEntries(LINK_TOKENS.map((t) => [t, s[t].waiting])) as Record<LinkToken, bigint>;
 }
 
 /** Phones drop requests; one retry after a short pause covers most of it. */

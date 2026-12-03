@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { parseClaimLink, WrongPasscodeError, type ClaimLink, type LinkToken } from "@cloakely/sdk";
+import { LINK_TOKENS, parseClaimLink, WrongPasscodeError, type ClaimLink, type LinkToken } from "@cloakely/sdk";
 import type { Priv } from "../state";
 import { formatUnits, isAddress, parseUnits, type Address, type Hex } from "viem";
 import { friendly, Hint, linkProblem } from "../errors";
@@ -103,11 +103,11 @@ export function Claim() {
     if (!quiet) setBusy("Finding the money in the vault…");
     try {
       const st = await linkState(a, l.token);
-      const b = { HYPE: st.HYPE.waiting, USDC: st.USDC.waiting };
+      const b = Object.fromEntries(LINK_TOKENS.map((t) => [t, st[t].waiting])) as Record<LinkToken, bigint>;
       if (l.shares && l.token) setLeft(st[l.token].open);
-      const any = b.HYPE > 0n || b.USDC > 0n;
+      const any = LINK_TOKENS.some((t) => b[t] > 0n);
       if (!any) {
-        const spent = st.HYPE.spent + st.USDC.spent;
+        const spent = LINK_TOKENS.reduce((n, t) => n + st[t].spent, 0);
         if (spent > 0) {
           setEmpty({ kind: "claimed" });
           linkClaims(a, st).then((c) => setEmpty({ kind: "claimed", last: c[0] })).catch(() => {});
@@ -120,7 +120,7 @@ export function Claim() {
           const f: Record<string, bigint> = {};
           if (tr !== undefined) f.HYPEprivate = tr;
           if (un !== undefined) f.HYPEwallet = un;
-          if (us !== undefined) f.USDCprivate = f.USDCwallet = us;
+          if (us !== undefined) for (const t of LINK_TOKENS) if (t !== "HYPE") f[`${t}private`] = f[`${t}wallet`] = us;
           setFees(f);
         });
       }
@@ -151,7 +151,7 @@ export function Claim() {
         })).address;
       }
       const out: { t: LinkToken; amount: bigint; tx: Hex }[] = [];
-      for (const t of ["HYPE", "USDC"] as LinkToken[]) {
+      for (const t of LINK_TOKENS) {
         if (bals[t] === 0n) continue;
         // a split link: take one share, and if someone grabbed the same one a moment earlier, try another
         let r: Awaited<ReturnType<typeof acct.sweep>> | undefined;
@@ -170,7 +170,7 @@ export function Claim() {
         if (link?.shares) break;
       }
       setDone(out);
-      setBals({ HYPE: 0n, USDC: 0n });
+      setBals(Object.fromEntries(LINK_TOKENS.map((t) => [t, 0n])) as Record<LinkToken, bigint>);
     } catch (e) {
       setErr(/already|spent|nullifier/i.test(String(e)) ? (link?.shares ? "Every share was taken a moment before you." : "Someone claimed this link a moment before you.") : friendly(e));
     } finally {
@@ -198,7 +198,7 @@ export function Claim() {
     );
   }
   if (!link) return null;
-  const held = bals ? (["HYPE", "USDC"] as LinkToken[]).filter((t) => bals[t] > 0n) : [];
+  const held = bals ? LINK_TOKENS.filter((t) => bals[t] > 0n) : [];
   // the sender's stated amount, when the link holds at least that (the rest is the claim fee they covered)
   let meant: bigint | null = null;
   try {

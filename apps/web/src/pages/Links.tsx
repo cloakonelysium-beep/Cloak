@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { buildClaimLink, buildRequestLink, checkPayee, LINK_SHARES_MAX, LINK_TOKENS, newLinkSecret, normalizeLinkAmount, parseClaimLink, type LinkToken } from "@cloakely/sdk";
 import { formatUnits, parseUnits, type Hex } from "viem";
 import { friendly, Hint, checked } from "../errors";
-import { addLink, linkBalances, linkClaims, linkState, loadLinks, newId, newLinkTarget, removeLink, exportLinks, importLinks, openLinkAccount, shareTargets, tokenOf, TOKEN_DECIMALS, updateLink, type LinkRecord, type SentLink } from "../links";
+import { addLink, linkBalances, linkClaims, linkState, loadLinks, newId, newLinkTarget, removeLink, exportLinks, importLinks, openLinkAccount, shareTargets, tokenOf, TOKEN_DECIMALS, linkTokens, updateLink, type LinkRecord, type SentLink } from "../links";
 import { QR } from "../qr";
 import { TokenPicker, type PickerOption } from "../tokenPicker";
 import { publicClient } from "../wallet";
 import { txLink } from "../config";
+import { CLOAK_SYMBOL } from "../cloakAsset";
 import { ago } from "./Claim";
 import { useApp } from "../state";
 import { Icon } from "../ui";
@@ -317,8 +318,10 @@ export function Links() {
 
 /** The tokens a link can carry, as a dropdown with logos. Shows the private balance of each once unlocked. */
 function LinkTokenPicker({ value, onChange, bals }: { value: LinkToken; onChange: (t: LinkToken) => void; bals: Partial<Record<LinkToken, bigint>> }) {
-  const options: PickerOption<LinkToken>[] = LINK_TOKENS.map((t) => ({
-    a: { key: t, symbol: t, name: TOKEN_NAMES[t] },
+  const [here, setHere] = useState<LinkToken[]>(["HYPE", "USDC"]);
+  useEffect(() => void linkTokens().then(setHere).catch(() => {}), []);
+  const options: PickerOption<LinkToken>[] = LINK_TOKENS.filter((t) => here.includes(t) || t === value).map((t) => ({
+    a: { key: t, symbol: t === "CLOAK" ? CLOAK_SYMBOL : t, name: TOKEN_NAMES[t] },
     sub: bals[t] === undefined ? "" : `${trim(formatUnits(bals[t]!, TOKEN_DECIMALS[t]))} private`,
   }));
   return (
@@ -329,7 +332,7 @@ function LinkTokenPicker({ value, onChange, bals }: { value: LinkToken; onChange
   );
 }
 
-const TOKEN_NAMES: Record<LinkToken, string> = { HYPE: "Hyperliquid", USDC: "USD Coin" };
+const TOKEN_NAMES: Record<LinkToken, string> = { HYPE: "Hyperliquid", USDC: "USD Coin", CLOAK: "Cloak" };
 const trim = (s: string) => (s.includes(".") ? s.replace(/(\.\d{0,6})\d*$/, "$1").replace(/\.?0+$/, "") : s);
 
 
@@ -366,8 +369,8 @@ function YourLinks({ list, onChange }: { list: LinkRecord[]; onChange: () => voi
       const parsed = parseClaimLink(l.url);
       const acct = await openLinkAccount(parsed, l.passcode);
       const st = await linkState(acct);
-      const notes = st.HYPE.notes.length + st.USDC.notes.length;
-      const waiting = st.HYPE.waiting > 0n || st.USDC.waiting > 0n;
+      const notes = LINK_TOKENS.reduce((a, t) => a + st[t].notes.length, 0);
+      const waiting = LINK_TOKENS.some((t) => st[t].waiting > 0n);
       const all = await linkClaims(acct, st);
       const back = new Set((l.backTx ?? []).map((h) => h.toLowerCase()));
       const claims = all.filter((c) => !back.has(c.tx.toLowerCase()));
@@ -391,10 +394,10 @@ function YourLinks({ list, onChange }: { list: LinkRecord[]; onChange: () => voi
     try {
       const acct = await openLinkAccount(parseClaimLink(l.url), l.passcode);
       const bals = await linkBalances(acct);
-      if (bals.HYPE === 0n && bals.USDC === 0n) throw new Hint("This link is already empty.");
+      if (LINK_TOKENS.every((t) => bals[t] === 0n)) throw new Hint("This link is already empty.");
       const me = await priv.address();
       const txs: Hex[] = [...(l.backTx ?? [])];
-      for (const t of ["HYPE", "USDC"] as LinkToken[]) {
+      for (const t of LINK_TOKENS) {
         if (bals[t] === 0n) continue;
         for (let round = 0; round < 12; round++) {
           const r = await acct.sweep(tokenOf(acct, t), me, (s) => setBusy((b) => ({ ...b, [l.id]: s })));
