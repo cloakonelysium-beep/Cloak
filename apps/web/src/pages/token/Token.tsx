@@ -466,8 +466,7 @@ function BurnSection({ cfg, data, reload, flameCanvas, fx }: { cfg: CloakTokenCo
             </div>
           </div>
           <div className="tk-stage">
-            <canvas className="tk-flames" ref={flameCanvas} aria-hidden />
-            <div className="tk-fluted"><div className="tk-pan">
+            <div className="tk-fluted"><canvas className="tk-flames" ref={flameCanvas} aria-hidden /><div className="tk-pan">
               <p className="tk-pan-lead">Burn everything in the contract</p>
               <button className={`tk-burnbtn ${busy ? "busy" : ""}`} type="button" disabled={busy || !data || data.pending === 0n} onClick={burn}>
                 {busy ? <span className="tk-spin" /> : <Flame />}
