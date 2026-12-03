@@ -229,7 +229,7 @@ export function Token() {
             <div className="tk-anchor" data-coin='{"spin":150,"tilt":-10,"roll":6}' />
             <div>
               <span className="tk-label">Thesis</span>
-              <p className="tk-scrub">{"Every fee Cloak earns buys $CLOAK in its own pool, and most of what it buys is burned. The more Cloak is used, the less $CLOAK there is.".split(" ").map((w, i) => <span key={i}>{w} </span>)}</p>
+              <p className="tk-scrub">{"$CLOAK is the token of Cloak, the private way to launch, trade and hold on Elysium. It is built for private governance of Cloak and for higher ranked bids in its sealed launches. 60% of what Cloak earns buys $CLOAK in its own pool, and 75% of that is burned. The more Cloak is used, the less $CLOAK there is.".split(" ").map((w, i) => <span key={i}>{w} </span>)}</p>
             </div>
           </div>
           <Flow />
