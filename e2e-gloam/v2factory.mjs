@@ -13,12 +13,14 @@ const art = (dir, file, name) => {
   const j = JSON.parse(readFileSync(join(REPO, dir, "out", file, `${name}.json`), "utf8"));
   return { abi: j.abi, bytecode: j.bytecode.object };
 };
-function mineHookSalt(initCode) {
+// A second hook with the same arguments (another factory, same admin and fees) would mine the first one's salt, so an
+// address that already has code is skipped.
+async function mineHookSalt(pub, initCode) {
   const bytecodeHash = keccak256(initCode);
   for (let i = 0n; i < 5_000_000n; i++) {
     const salt = pad(toHex(i), { size: 32 });
     const a = getContractAddress({ from: CREATE2_DEPLOYER, salt, bytecodeHash, opcode: "CREATE2" });
-    if ((BigInt(a) & 0x3fffn) === HOOK_FLAGS) return { salt, address: a };
+    if ((BigInt(a) & 0x3fffn) === HOOK_FLAGS && ((await pub.getCode({ address: a })) ?? "0x") === "0x") return { salt, address: a };
   }
   throw new Error("no salt found");
 }
@@ -37,7 +39,8 @@ export const DEFAULT_HOOK_FEES = { baseFee: 3000, startFee: 100000, decaySecs: 3
  *   - `vaultVerifier`: CloakConfig wants a vault verifier (v1's private layer reads it); v2 has no Cloak vaults, so pass
  *     Gloam's (unused).
  */
-export async function deployV2Factory({ pub, wallet, treasury, copyFrom, rules, hookFees = DEFAULT_HOOK_FEES, owner, poolManager, vaultVerifier }) {
+export async function deployV2Factory({ pub, wallet, treasury, copyFrom, rules, hookFees = DEFAULT_HOOK_FEES, owner, poolManager, vaultVerifier, premium }) {
+  // `premium`: a CloakPremiumConfig, for CloakPremiumFactory ($CLOAK holders' 15% boost) instead of CloakFactory
   const addr = wallet.account.address;
   const deploy = async (label, a, args = []) => (await sendAndLog(pub, `deploy ${label}`, wallet.deployContract({ ...a, args }))).contractAddress;
   const write = (address, abi, functionName, args = []) => sendAndLog(pub, functionName, wallet.writeContract({ address, abi, functionName, args }));
@@ -72,14 +75,16 @@ export async function deployV2Factory({ pub, wallet, treasury, copyFrom, rules, 
   // 2. the hook at a flagged address, on Uniswap's PoolManager, with its fees fixed for good
   const hookArt = art("contracts-v4", "CloakV4Hook.sol", "CloakV4Hook");
   const initCode = concat([hookArt.bytecode, encodeAbiParameters([{ type: "address" }, { type: "address" }, { type: "uint24" }, { type: "uint24" }, { type: "uint32" }], [POOL_MANAGER, addr, baseFee, startFee, decaySecs])]);
-  const { salt, address: hook } = mineHookSalt(initCode);
+  const { salt, address: hook } = await mineHookSalt(pub, initCode);
   await sendAndLog(pub, "deploy CloakV4Hook (CREATE2)", wallet.sendTransaction({ to: CREATE2_DEPLOYER, data: concat([salt, initCode]) }));
   if (((await pub.getCode({ address: hook })) ?? "0x") === "0x") throw new Error("hook not deployed");
 
   // 3. the factory, with its own vesting deployer and no fee locker (the hook pays creators itself)
   // its one-time door (the GLOAK experiment, docs/GLOAK-EXPERIMENT.md) belongs to the owner wallet
   const vd = await deploy("CloakVestingDeployer", art("contracts", "CloakVesting.sol", "CloakVestingDeployer"), [owner ?? addr]);
-  const factory = await deploy("CloakFactory (v2)", art("contracts", "CloakFactory.sol", "CloakFactory"), [config, vd, hook, zeroAddress]);
+  const factory = premium
+    ? await deploy("CloakPremiumFactory", art("contracts", "CloakPremiumFactory.sol", "CloakPremiumFactory"), [config, vd, hook, zeroAddress, premium])
+    : await deploy("CloakFactory (v2)", art("contracts", "CloakFactory.sol", "CloakFactory"), [config, vd, hook, zeroAddress]);
   const factoryBlock = await pub.getBlockNumber();
   await write(hook, cloakV4HookAbi, "setFactory", [factory]);
   await write(config, cloakConfigAbi, "addLaunchFactory", [factory]);
