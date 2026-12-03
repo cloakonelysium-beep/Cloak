@@ -1,7 +1,6 @@
 # CloakBurner: specification
 
-Status: **on testnet** (`0x17d958f94d5cfaf4536d4646c26d12b3b2f3237f`, battle round 1 passed). **Mainnet: going out now
-as an exception to D-08 (D-11)**; its address goes in `deployments/elysium-mainnet-burner.json` and here once deployed.
+Status: **on testnet** (`0x17d958f94d5cfaf4536d4646c26d12b3b2f3237f`, battle round 1 passed). **Mainnet: `0x93a79e56efe7e185653c22b6e5966bd2778d48f9`** (deployed Dec 3, 2026 at block 16241463, D-11).
 Code: `contracts-gloam/src/CloakBurner.sol`. Tests: `contracts-gloam/test/CloakBurner.t.sol`. Decision: D-03.
 
 ## What it does
