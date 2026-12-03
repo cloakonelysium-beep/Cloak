@@ -120,9 +120,33 @@ Options (decided Dec 3: option 1, as a small release with router V5, `docs/specs
 
 Premium **drops** don't depend on the launch vault (NFTs), so they can go to testnet as they are.
 
+### Premium drops end to end (Dec 3)
+
+- **SDK.** `CloakDrops` takes the premium drop factory as a sixth argument and lists its drops with the others;
+  `create({ premium: true })` makes one; `get()` returns `holder` (gate, gate id, boost, threshold, and the holder price
+  once settled); `bidAsHolder()` places a holder bid from a wallet already in the gate. A premium drop's bids carry the
+  holder flag, so `bids()` and `revealAll()` read them with the premium ABI (`isPremium()`). For private bids,
+  `gloamHolderDropBid()` (core) and `GloamPrivate.bidDropPrivately({ holder: true })` (the app's account): the one-time
+  bid account enters the drop's holder gate with a funds proof from the private $CLOAK, sent by the relay, then places
+  `commitHolder`. A `dropBid` record finishes it after settlement: the bid account claims, sends each NFT to the wallet
+  named at bid time (a vault holds no NFTs), and the HYPE refund comes back as a note.
+- **Keeper and MCP.** Both read `premiumDropFactory` (SDK deployments, or `PREMIUM_DROP_FACTORY` for the keeper) and
+  open, settle and claim premium drops like any other.
+- **App.** A premium drop shows the holder boost, a "Privately as a $CLOAK holder" choice in the bid box (the NFT wallet
+  kept in this browser), the holder price once settled, and a button to finish this browser's private bids.
+- **End to end** (`e2e-gloam/part24-premium-drop.mjs`, a fork of testnet, 20 checks, about 4 minutes): the premium
+  config and drop factory over the live drops config and the real tCLOAK; a Gloam stack with tCLOAK listed and a
+  `CloakFundsGate` on Gloam's final funds key. Alice holds 1.5M tCLOAK privately and bids 2 at 0.02 HYPE as a holder
+  through `bidDropPrivately` with a real funds proof (sent by the relay); Bob bids 2 at 0.022 publicly; 3 for sale. A
+  wallet outside the gate is refused. Alice's bid ranks as 0.023 and wins both, Bob fills the last; Alice pays
+  0.01913 HYPE each (0.022 ÷ 1.15). `finishPending` claims, sends both NFTs to her named wallet and returns the refund
+  as a note; her tCLOAK never moves.
+
 ## 6. Before mainnet
 
-- End-to-end on testnet with real funds proofs through the relay (`docs/token/TESTNET.md`).
-- The keeper opens holder bids like any other (reveal is unchanged).
-- The app: a "Bid as a $CLOAK holder" option that makes the proof and uses `commitHolder`.
+- End-to-end on testnet with real funds proofs through the relay (`docs/token/TESTNET.md`). Drops: done on a fork of
+  testnet (part 24). On testnet itself it waits for tCLOAK's listing in the test vault, which the live funds gate reads.
+- [x] The keeper opens holder bids like any other (reveal is unchanged).
+- [x] The app: a "Bid as a $CLOAK holder" option that makes the proof and uses `commitHolder` (drops; launches follow
+  the premium launch deploy).
 - `docs/token/ACCESS-REVIEW.md` covers these contracts.

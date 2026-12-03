@@ -1016,6 +1016,69 @@ export class GloamPrivate {
     return { secret, bidWallet: rec.account, n: 0, fundTx: rec.txHash };
   }
 
+  /**
+   * A sealed bid on an NFT drop, paid from the private HYPE balance through a one-time bid account (as bidPrivately).
+   * `holder` makes it a $CLOAK holder's bid on a premium drop: the bid account first enters the drop's holder gate with a
+   * funds proof from this account's private $CLOAK (the holding stays private, and is linked to this bid only). Keep
+   * that $CLOAK unspent until the bid is opened, or it counts as a public bid. Won NFTs go to `nftTo` (a vault holds no
+   * NFTs), and the refund comes back as a note, both on a later open (finishPending).
+   */
+  async bidDropPrivately(drop: Address, o: { price: bigint; quantity: number; nftTo: Address; holder?: boolean; prover?: HolderProver }, onStatus: Status = () => {}): Promise<{ bidAccount: Address; txHash: Hex; gateTx?: Hex }> {
+    const launch = this.launchCore;
+    if (!launch || !this.cfg.bids) throw new Error(NOT_YET);
+    const core = await hypeCoreOf(this.cfg.bids, launch, this.cores);
+    const { CloakDrops } = await import("../drops.js");
+    const reader = new CloakDrops(this.cfg.publicClient as never, undefined as never, zeroAddress);
+    const s = await reader.get(drop);
+    if (s.phase !== "bidding") throw new Error(s.phase === "gtd" ? "Bidding opens when the GTD window closes." : "Bidding has closed.");
+    if (!Number.isInteger(o.quantity) || o.quantity < 1 || o.quantity > s.maxPerBid) throw new Error(`Bid for 1 to ${s.maxPerBid} NFTs.`);
+    const tick = CloakDrops.tickFor(s, o.price);
+    const cost = CloakDrops.priceAt(s, tick) * BigInt(o.quantity);
+    const bps = await this.feeBpsOf(core);
+    const amount = (cost * 10_000n + (10_000n - bps) - 1n) / (10_000n - bps);
+    const fallbackTo = this.cfg.receive ? await this.receiveAddress(0) : this.receiveKey(0).address;
+    const p = { bids: this.cfg.bids, auction: drop, tick, quantity: BigInt(o.quantity), tlockRound: s.tlockRound, amount, fallbackTo, exitAfter: BigInt(s.revealEnd) + 30n * 86_400n };
+    const { dropBidCall, gloamBid, gloamHolderDropBid } = await import("./gloamBids.js");
+    let rec;
+    let gateTx: Hex | undefined;
+    if (o.holder) {
+      if (!s.holder) throw new Error("This drop has no $CLOAK holder bids.");
+      if (!o.prover) throw new Error("A holder bid needs the funds prover.");
+      // the $CLOAK proven is held in one of the vaults the gate reads
+      const G = parseAbi(["function vaultA() view returns (address)", "function vaultB() view returns (address)", "function gates(uint256) view returns (address creator, address asset, uint128 threshold, uint64 closesAt, uint32 joined, uint32 confirmed)"]);
+      const [va, vb, g] = await Promise.all([
+        this.cfg.publicClient.readContract({ address: s.holder.gate, abi: G, functionName: "vaultA" }),
+        this.cfg.publicClient.readContract({ address: s.holder.gate, abi: G, functionName: "vaultB" }),
+        this.cfg.publicClient.readContract({ address: s.holder.gate, abi: G, functionName: "gates", args: [s.holder.gateId] }),
+      ]);
+      let holderCore: GloamCore | undefined;
+      let why = "You don't hold enough $CLOAK privately for a holder bid.";
+      for (const c of this.cores.filter((c) => lc(c.config.pool) === lc(va) || lc(c.config.pool) === lc(vb))) {
+        await c.sync(onStatus);
+        let enough = false;
+        try {
+          enough = notesFor(c, g[1], g[2]).length > 0;
+        } catch (e) {
+          if (/four largest/.test((e as Error).message)) why = (e as Error).message; // enough, but in too many notes
+        }
+        if (enough) {
+          holderCore = c;
+          break;
+        }
+      }
+      if (!holderCore) throw new Error(why);
+      rec = await gloamHolderDropBid(core, { ...p, prover: o.prover, holderCore }, onStatus);
+      gateTx = rec.gateTx;
+    } else rec = await gloamBid(core, { ...p, bidCall: dropBidCall }, onStatus);
+    this.remember({ kind: "dropBid", nftTo: o.nftTo, ...(o.holder ? { holder: true } : {}), ...rec });
+    return { bidAccount: rec.account, txHash: rec.txHash, ...(gateTx ? { gateTx } : {}) };
+  }
+
+  /** This device's private bids on a drop. */
+  dropBids(drop: Address): Extract<LaunchRecord, { kind: "dropBid" }>[] {
+    return (this.cfg.records?.load() ?? []).filter((r): r is Extract<LaunchRecord, { kind: "dropBid" }> => r.kind === "dropBid" && lc(r.key.auction) === lc(drop));
+  }
+
   // ── private governance (CloakGovernor, $CLOAK from Gloam's vault) ─────
 
   /** Gloam's vault: where private $CLOAK lives. */

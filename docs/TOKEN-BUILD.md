@@ -59,8 +59,11 @@ Decisions (Bob, Nov 30):
 - [x] **Premium sealed bids for token launches**: `CloakAuctionPremium` and `CloakPremiumFactory`, CloakAuction plus
   a holder class; identical to CloakAuction with no holder bids (fuzzed side by side), books balance with them
   (fuzzed). 7 tests; the `contracts` suite is 152. Needs a new `CloakV4Hook` deployment pointed at the new factory.
-- [ ] App, SDK and keeper for premium sales: "Bid as a $CLOAK holder" (the funds proof for the bid account, then
-  `commitHolder`), the new factories read next to the old ones.
+- [x] **App, SDK and keeper for premium drops** (Dec 3): "Privately as a $CLOAK holder" on the drop page (the funds
+  proof for the bid account, then `commitHolder`), the premium drop factory read next to the others, private drop bids
+  finished after settlement (NFTs to a named wallet, refund back as a note). End to end on a fork of testnet with real
+  funds proofs: `e2e-gloam/part24-premium-drop.mjs`. Details: `docs/token/PREMIUM-BIDS.md` section 5.
+- [ ] The same for premium launches, once router V5's stack (launch vault V2 and the premium hook) is deployed.
 
 **App and SDK**
 - [ ] One $CLOAK entry per network in the SDK; a test $CLOAK on testnet listed in Cloak's test vault.
