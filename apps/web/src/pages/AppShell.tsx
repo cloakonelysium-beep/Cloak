@@ -59,7 +59,7 @@ const GROUPS: [string, Item[]][] = [
 const LEARN: Item[] = [
   { to: "/docs", label: "Docs", I: Icon.book, on: (p) => p === "/docs" },
   { to: "/sdk", label: "SDK", I: Icon.code, on: (p) => p === "/sdk" },
-  { to: "/token", label: "$CLOAK ↗", I: Icon.layers, on: (p) => p === "/token" },
+  { to: "/token", label: "$CLOAK", I: Icon.layers, on: (p) => p === "/token" },
 ];
 
 const GUIDE: Record<Step, { title: string; text: string; go: string }> = {
@@ -244,7 +244,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <nav className="side-nav" aria-label="Product"><NavItems path={path} /></nav>
           <div className="side-group side-learn">
             <GuideLink onOpen={() => setGuideOpen(true)} />
-            {LEARN.map((x) => <Link key={x.to} to={x.to} className={`side-link ${x.on(path) ? "on" : ""}`}><x.I />{x.label}</Link>)}
+            {LEARN.map((x) => <Link key={x.to} to={x.to} className={`side-link ${x.on(path) ? "on" : ""} ${x.to === "/token" ? "side-cloak" : ""}`}><x.I />{x.label}</Link>)}
           </div>
         </div>
         <div className="side-foot">
@@ -267,7 +267,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="side-group">
               <div className="eyebrow">Learn</div>
               <GuideLink onOpen={() => { setOpen(false); setGuideOpen(true); }} />
-              {LEARN.map((x) => <Link key={x.to} to={x.to} className={`side-link ${x.on(path) ? "on" : ""}`}><x.I />{x.label}</Link>)}
+              {LEARN.map((x) => <Link key={x.to} to={x.to} className={`side-link ${x.on(path) ? "on" : ""} ${x.to === "/token" ? "side-cloak" : ""}`}><x.I />{x.label}</Link>)}
             </div>
             <div className="sheet-row"><span className="small mute">Appearance</span><ThemeSeg /></div>
             <Status keeper={keeper} />

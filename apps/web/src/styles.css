@@ -140,6 +140,13 @@ a { color: inherit; text-decoration: none; }
 .nav-links a { padding: 8px 14px; border-radius: 999px; font-size: 14px; color: var(--soft); transition: color 0.2s, background 0.2s; }
 .nav-links a:hover { color: var(--text); }
 .nav-links a.on { color: var(--text); background: var(--card-2); }
+/* $CLOAK stands apart in the nav: a dark pill, white words, a teal spark, in both themes */
+.nav-cloak { display: inline-flex; align-items: center; gap: 7px; background: #0b1114; color: #fff !important; font-weight: 600; letter-spacing: .01em; border: 1px solid rgba(169, 219, 231, .28); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
+.nav-cloak::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #6cb6cb; box-shadow: 0 0 8px #6cb6cb; }
+.nav-links a.nav-cloak:hover, .nav-links a.nav-cloak.on { background: #000; color: #fff; border-color: rgba(169, 219, 231, .6); }
+.sheet-cloak .nav-cloak { padding: 6px 16px; border-radius: 999px; font: 500 20px var(--font-display); }
+.side-link.side-cloak { background: #0b1114; color: #fff; border: 1px solid rgba(169, 219, 231, .28); }
+.side-link.side-cloak:hover, .side-link.side-cloak.on { background: #000; color: #fff; }
 .nav-right { display: flex; align-items: center; gap: 8px; }
 .icon-btn { width: 38px; height: 38px; border-radius: 999px; display: inline-grid; place-items: center; border: 0; background: transparent; color: var(--text); cursor: pointer; }
 .icon-btn:hover { background: var(--card-2); }
