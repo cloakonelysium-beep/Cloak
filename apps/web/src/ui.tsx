@@ -182,7 +182,6 @@ const LINKS = [
   { to: "/app/volume", label: "Volume", match: (p: string) => p.startsWith("/app/volume") },
   { to: "/sdk", label: "Developers", match: (p: string) => p.startsWith("/sdk") },
   { to: "/docs", label: "Docs", match: (p: string) => p.startsWith("/docs") },
-  { to: "/gloak", label: "GLOAK", match: (p: string) => p.startsWith("/gloak") },
   { to: "/token", label: "$CLOAK ↗", match: (p: string) => p === "/token" },
 ];
 

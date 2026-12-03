@@ -11,7 +11,7 @@ const G = GLOAM;
 const NAV: [string, [string, string][]][] = [
   ["Start here", [["overview", "Overview"], ["walkthrough", "Walkthrough"], ["quickstart", "Quickstart"], ["what-works", "What works today"]]],
   ["Launches", [["sealed-launches", "Sealed launches"], ["clearing-price", "The clearing price"], ["liquidity", "Locked liquidity"], ["uniswap", "Trading on Uniswap"], ["nft-drops", "NFT drops"], ["existing-nfts", "Auctions of existing NFTs"], ["wl-spots", "WL spot sales"]]],
-  ["Privacy", [["private-trading", "Private trading"], ["batch-auctions", "Batch auctions"], ["private-send", "Private send"], ["payment-links", "Payment links"], ["private-usdc", "Private USDC"], ["what-stays-private", "What stays private"], ["gloak", "GLOAK"]]],
+  ["Privacy", [["private-trading", "Private trading"], ["batch-auctions", "Batch auctions"], ["private-send", "Private send"], ["payment-links", "Payment links"], ["private-usdc", "Private USDC"], ["what-stays-private", "What stays private"]]],
   ["Build", [["sdk", "SDK"], ["agents", "AI agents (MCP)"], ["contracts", "Contracts"], ["fees", "Fees & caps"], ["rules", "All the rules"], ["governance", "Who can change what"], ["keeper", "Keeper & relayer"], ["limits", "Limits & threat model"]]],
 ];
 
@@ -99,7 +99,6 @@ export function Docs() {
             <li>Receive addresses anyone can pay, and bridging in from 20 chains or an exchange (Bridge, on mainnet).</li>
             <li>A hosted keeper that reveals bids, settles launches and batch rounds, and relays private transactions.</li>
             <li>Payment links: send money to anyone with a link, or ask for a payment, privately.</li>
-            <li><Link to="/gloak">GLOAK</Link>, an experiment: a token that only lives in private vaults (live stats on its page once it launches).</li>
             <li>The <Link to="/sdk">SDK</Link> for launchpads, with all of the above.</li>
           </ul>
 
@@ -221,19 +220,6 @@ export function Docs() {
             </tbody>
           </table>
           <div className="callout"><b>Tip:</b> don't shield 1 HYPE and immediately buy with exactly 1 HYPE. Wait, vary amounts, and use batch mode. Privacy grows with the number of people using the vault.</div>
-
-          <h2 id="gloak">GLOAK</h2>
-          <p>GLOAK is an experiment: a token that only lives in private vaults. On a public chain privacy is usually opt-in, so the few private holders stand out. GLOAK's rules make private the cheap place to be and public the expensive one, so holding it privately is the normal case. Moving it into a private vault and trading it privately is free. Taking it out to a public address, or sending it between public addresses, burns <b>10%</b> of what's sent, and that rate can be lowered but never raised. Its only Uniswap pool trades through approved private routers, so it can't be bought or sold in public.</p>
-          <table>
-            <tbody>
-              <tr><td>Supply</td><td>500,000 GLOAK, minted once, all to its launch. Nothing is ever minted after, so supply only falls. No team share, no proxy</td></tr>
-              <tr><td>Private sells</td><td>A private sell passes through a one-time escrow the token can't recognise in advance, so the vault's payment to it is charged 10%. The token holds that 10% as owed to the escrow, and passes it on to the router when the escrow hands everything over, so the sell is free, even if someone sends the withdrawal ahead of it. A real withdrawal's 10% burns at its owner's first move, or after 14 days via <code>releaseOwed</code></td></tr>
-              <tr><td>Launch</td><td>One sealed-bid launch: 294,000 for sale, 206,000 paired with HYPE in the pool, 70% of the raise into the pool (locked forever), from 0.0002 to 0.01 HYPE per GLOAK</td></tr>
-              <tr><td>How it's born</td><td>Through a one-time door in the launch factory that only Cloak's owner wallet can use, once. Nobody else can make a GLOAK</td></tr>
-              <tr><td>Admin</td><td>Can approve vaults and routers (3 days in public), remove approvals at once, lower the surcharge or renounce. Can't move anyone's GLOAK or exempt a wallet</td></tr>
-            </tbody>
-          </table>
-          <p>Live numbers (supply, burned, private and public supply, the pool and the price) are on the <Link to="/gloak">GLOAK page</Link>. The full write-up is <a href={`${GITHUB}/blob/main/docs/GLOAK.md`} target="_blank" rel="noreferrer">docs/GLOAK.md</a>.</p>
 
           <div className="crumb" style={{ marginTop: 60 }}>Build</div>
           <h2 id="sdk">SDK</h2>

@@ -3,7 +3,7 @@ import { addrLink, FACTORY, GLOAM } from "../config";
 import { Link } from "../router";
 import { GITHUB, Icon, LINKEDIN, Logo, Nav, TELEGRAM } from "../ui";
 
-const SLIDES = ["Cloak", "Problem", "Insight", "Product", "Launch", "Different", "Live", "Distribution", "GLOAK", "Model", "Roadmap", "Team", "Close"];
+const SLIDES = ["Cloak", "Problem", "Insight", "Product", "Launch", "Different", "Live", "Distribution", "Model", "Roadmap", "Team", "Close"];
 
 function Slide({ i, dark, children, className = "" }: { i: number; dark?: boolean; children: ReactNode; className?: string }) {
   return (
@@ -153,16 +153,6 @@ export function Pitch() {
         </Slide>
 
         <Slide i={8}>
-          <h2 className="p-h" style={{ maxWidth: 860 }}>GLOAK: a token that only lives in private</h2>
-          <div className="p-three">
-            <div className="p-card"><Icon.lock /><h3>Free inside, 10% outside</h3><p>Shielding and trading privately cost nothing. Every move to a public address burns 10%, a rate that can be lowered, never raised.</p></div>
-            <div className="p-card"><Icon.layers /><h3>One private pool</h3><p>Its only Uniswap pool trades through approved private routers, so it can't be bought or sold in public.</p></div>
-            <div className="p-card"><Icon.rocket /><h3>Born in one sealed launch</h3><p>500,000 supply, no team share, no minting after launch. 70% of the raise goes into the pool, locked forever.</p></div>
-          </div>
-          <p className="p-tag" style={{ marginTop: 22 }}><Link to="/gloak" className="arrow">Live supply, privacy and pool stats</Link></p>
-        </Slide>
-
-        <Slide i={9}>
           <h2 className="p-h">Business model</h2>
           <p className="p-tag">Built into the contracts · hard caps written into the code · relaying is free for users: Cloak pays the gas from fee income</p>
           <div className="p-three">
@@ -172,7 +162,7 @@ export function Pitch() {
           </div>
         </Slide>
 
-        <Slide i={10}>
+        <Slide i={9}>
           <h2 className="p-h">Roadmap</h2>
           <div className="p-road">
             <div className="on"><span className="eyebrow">Now · mainnet</span><h3>Launches, vault, SDK</h3><p>Sealed bids, one price, Uniswap pools with liquidity locked forever and creator fees. Private balances, swaps, sends, payment links, batch auctions and bids from a private balance. SDK and MCP server on npm. On Gloam's live vault and final keys, with one memo board shared by Cloak and Gloam. One site for testnet and mainnet.</p></div>
@@ -181,7 +171,7 @@ export function Pitch() {
           </div>
         </Slide>
 
-        <Slide i={11}>
+        <Slide i={10}>
           <h2 className="p-h">Team</h2>
           <div className="p-team">
             <div className="p-card">
@@ -198,7 +188,7 @@ export function Pitch() {
           </div>
         </Slide>
 
-        <Slide i={12} dark className="slide-close">
+        <Slide i={11} dark className="slide-close">
           <img className="close-art" src="/hero/cloaked.webp" alt="" />
           <div className="close-copy">
             <h2 className="p-title">Launch sealed.<br />Trade unseen.</h2>
