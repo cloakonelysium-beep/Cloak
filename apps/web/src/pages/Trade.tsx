@@ -181,18 +181,20 @@ export function Trade() {
     };
   }, [market, base, side, amountIn]);
 
-  // a big instant trade goes in parts that fit the private vault's per-deposit cap: show how many, in few words
-  const [plan, setPlan] = useState<{ parts: number; cap: string } | null>(null);
+  // an instant trade goes in parts when no single note holds it all (Gloam spends one note per trade and never merges
+  // notes) or when its output is over the vault's per-deposit cap: show how many, and the real reason, in few words
+  const [plan, setPlan] = useState<{ parts: number; why: string } | null>(null);
   useEffect(() => {
     setPlan(null);
     if (!priv || !market || amountIn <= 0n) return;
     let alive = true;
     const tok = (m: Market | null) => (m ? m.token : priv.hypeMarket.token) as Address;
     const t = setTimeout(async () => {
-      const parts = await priv.tradePlan(tok(from), tok(to), amountIn).catch(() => [amountIn]);
-      if (!alive || parts.length < 2) return;
-      const caps = await priv.depositCaps(tok(to)).catch(() => null);
-      if (alive) setPlan({ parts: parts.length, cap: caps?.perDeposit ? `${fmtOf(to, caps.perDeposit)} ${to ? to.symbol : "HYPE"}` : "" });
+      const p = await priv.tradePlanWhy(tok(from), tok(to), amountIn).catch(() => null);
+      if (!alive || !p || p.parts.length < 2) return;
+      const capTxt = `vault takes ${fmtOf(to, p.perDeposit)} ${to ? to.symbol : "HYPE"} at a time`;
+      const notesTxt = `largest note ${fmtOf(from, p.largestNote)} ${from ? from.symbol : "HYPE"}`;
+      setPlan({ parts: p.parts.length, why: p.why === "cap" ? capTxt : p.why === "notes" ? notesTxt : `${notesTxt}, ${capTxt}` });
     }, 400);
     return () => {
       alive = false;
@@ -246,7 +248,7 @@ export function Trade() {
         const tokenOf = (m: Market | null) => (m ? m.token : p.hypeMarket.token) as Address;
         const r = await p.trade(tokenOf(from), tokenOf(to), amountIn, { onStatus: setBusy });
         markDone("swap");
-        setRes({ ok: `Swapped privately for ~${fmtOut(r.expectedOut)} ${toSym}${r.pieces && r.pieces > 1 ? ` in ${r.pieces} trades, since the private vault takes this much at a time for now` : ""}.`, tx: r.txHash });
+        setRes({ ok: `Swapped privately for ~${fmtOut(r.expectedOut)} ${toSym}${r.pieces && r.pieces > 1 ? ` in ${r.pieces} trades${plan ? ` (${plan.why})` : ""}` : ""}.`, tx: r.txHash });
       }
       refreshBal();
     } catch (e) {
@@ -348,6 +350,7 @@ export function Trade() {
                 <div className="summary" style={{ margin: "0 0 12px" }}>
                   <div className="row"><span className="mute">Standard orders</span><span className="mono">{split.sizes.map(fmtIn).join(" + ")}</span></div>
                   {split.rest > 0n && <div className="row"><span className="mute">Stays in your balance</span><span className="mono">{fmtIn(split.rest)}</span></div>}
+                  {split.sizes.length > 1 && <div className="row"><span className="mute">Why {split.sizes.length} orders</span><span style={{ textAlign: "right" }}>Standard sizes hide your amount. Pick Instant for one trade</span></div>}
                 </div>
               )}
               {cta.href ? (
@@ -396,7 +399,7 @@ export function Trade() {
                 )}
               </div>
               <div className="sees" style={{ borderTop: "1px solid var(--line)" }}>
-                {mode === "instant" && plan && <div className="row"><span className="mute">Parts</span><span>{plan.parts} trades{plan.cap ? ` · vault cap ${plan.cap}` : ""}</span></div>}
+                {mode === "instant" && plan && <div className="row"><span className="mute">Parts</span><span style={{ textAlign: "right" }}>{plan.parts} trades · {plan.why}</span></div>}
                 <div className="row"><span className="mute">Time</span><span>{mode === "instant" ? (plan ? `About ${plan.parts * 5} seconds` : "A few seconds") : "About 1 to 3 minutes"}</span></div>
                 <div className="row"><span className="mute">Risk</span><span className="warn-t" style={{ textAlign: "right" }}>{mode === "instant" ? "Price can slip up to 1%" : "Refunded if the price moves over 2%"}</span></div>
                 {mode === "batch" && crowd === 0 && <div className="row"><span className="mute">Cover</span><span className="warn-t" style={{ textAlign: "right" }}>Alone so far, so the round total is your trade</span></div>}
