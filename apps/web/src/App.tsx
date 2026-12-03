@@ -29,6 +29,7 @@ const Sdk = lazy(() => import("./pages/Sdk").then((m) => ({ default: m.Sdk })));
 const Gloak = lazy(() => import("./pages/Gloak").then((m) => ({ default: m.Gloak })));
 const Trade = lazy(() => import("./pages/Trade").then((m) => ({ default: m.Trade })));
 const Volume = lazy(() => import("./pages/Volume").then((m) => ({ default: m.Volume })));
+const Token = lazy(() => import("./pages/token/Token").then((m) => ({ default: m.Token })));
 
 function Routes() {
   const { path, query } = useRoute();
@@ -45,6 +46,7 @@ function Routes() {
   if (path === "/proof") return <AppShell><ProofPage /></AppShell>;
   if (path === "/agents") return <AppShell><Agents /></AppShell>;
   if (path === "/pitch") return <Pitch />;
+  if (path === "/token") return <Token />;
   // the old demo page: the walkthrough now opens the Docs (vercel.json redirects it too)
   if (path === "/demo") {
     location.replace("/docs#walkthrough");

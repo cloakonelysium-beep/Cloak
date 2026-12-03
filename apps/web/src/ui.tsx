@@ -183,6 +183,7 @@ const LINKS = [
   { to: "/sdk", label: "Developers", match: (p: string) => p.startsWith("/sdk") },
   { to: "/docs", label: "Docs", match: (p: string) => p.startsWith("/docs") },
   { to: "/gloak", label: "GLOAK", match: (p: string) => p.startsWith("/gloak") },
+  { to: "/token", label: "$CLOAK ↗", match: (p: string) => p === "/token" },
 ];
 
 /** Open/close state for a full-screen mobile sheet: Escape closes it and the page behind stops scrolling. */
