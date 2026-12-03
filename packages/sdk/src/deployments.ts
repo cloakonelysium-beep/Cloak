@@ -169,6 +169,22 @@ export const deployments: Record<number, CloakDeployment> = {
     v4Hook: "0x04295229378E13f8bddE3014089b2C6625806A80",
     whype: "0xe44b27113D4b947c0B1bDf4a93878D0e115f4bdD",
     relayerUrl: "https://cloak-testnet-keeper.onrender.com",
+    // $CLOAK on testnet (Dec 3, deployments/elysium-testnet-token.json): TestCloak (faucet 100,000 a day), its HYPE / tCLOAK
+    // pool (no hook), and Cloak's token contracts. tCLOAK's listing in the test vault executes after Dec 6, 12:05 UTC.
+    cloak: {
+      token: "0xf1d464a1588f2ecf0be4e83516f15bbc207b2c3d",
+      decimals: 18,
+      launchSupply: 1_000_000_000n,
+      pool: { fee: 3000, tickSpacing: 60, hooks: "0x0000000000000000000000000000000000000000", id: "0x49a0c51aedc7f16627cd5974afeee4b4f99c85cb5a28b1df3ee8aa5ca9bdb837" },
+      launchpad: "test",
+      holderRewards: false,
+    },
+    token: {
+      governor: "0x9eebb8381addacd4c4b6e44c48e812761d30905b",
+      governorBlock: 33657756n,
+      buyback: "0x3af8fd3dd678671990e80bbfc57d9eacdbfa522f",
+      burner: "0x17d958f94d5cfaf4536d4646c26d12b3b2f3237f",
+    },
     // v2's own NFT drop contracts (Nov 12, deployments/elysium-testnet-drops.json): sealed drops, WL spot sales and
     // escrow drops on v2's config. Nothing is shared with Cloak v1.
     dropFactory: "0x7981e75475ede391153adcbee7ff876923afefe5",

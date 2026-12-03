@@ -65,9 +65,9 @@ services:
         value: "28359290"
       - key: GLOAM_MEMO
         value: "0x7612118bDE6e371a79A909dF6abCD981e5320cbC"
-      # Cloak's escrows the relay sends for: launch swap v4, router v4, batcher v4, bids, receive, funds gate (graduation removed for the beta)
+      # Cloak's escrows the relay sends for: launch swap v4, router v4, batcher v4, bids, receive, funds gate, $CLOAK governor (graduation removed for the beta)
       - key: GLOAM_ESCROWS
-        value: "0x3a100249a9cd1757fedf7740ffa583cb0300c218,0x79da9a53d719e420b13d260e13061d85b6edc867,0x5f96d587364b90da6ef03704c19f688f43759baf,0xf356b11b723a2a497b4ffaf83ba2548dbc92bcfb,0x11ef5ff51002f7dc1adb7d60b8c569d61486c9f6,0xe2e5c9531348197e7913a0464961c7fdd2a23deb"
+        value: "0x3a100249a9cd1757fedf7740ffa583cb0300c218,0x79da9a53d719e420b13d260e13061d85b6edc867,0x5f96d587364b90da6ef03704c19f688f43759baf,0xf356b11b723a2a497b4ffaf83ba2548dbc92bcfb,0x11ef5ff51002f7dc1adb7d60b8c569d61486c9f6,0xe2e5c9531348197e7913a0464961c7fdd2a23deb,0x9eebb8381addacd4c4b6e44c48e812761d30905b"
       - key: GLOAM_BATCHER_V4
         value: "0x5f96d587364b90da6ef03704c19f688f43759baf"
       - key: GLOAM_BATCHER_V4_BLOCK

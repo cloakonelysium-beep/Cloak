@@ -1,6 +1,7 @@
 # $CLOAK on Elysium testnet: runbook and battle-test checklist
 
-Status: **not deployed yet.** Waits for `DEPLOYER_PK` (the testnet main wallet) in the session's environment.
+Status: **deployed Dec 3, 2026** (block 33657728, 0.101 test HYPE), every read-back check passed. tCLOAK's listing in the
+test vault executes after **Dec 6, 12:05 UTC**. Battle-testing (section 4) is next.
 Decisions: D-05 (testnet first), D-08 (battle-tested before `main`).
 
 ## 1. What gets deployed
@@ -104,7 +105,18 @@ fresh wallet that holds nothing special.
 
 ## 5. Addresses
 
-Filled in by the deploy.
+Record: `deployments/elysium-testnet-token.json`. Explorer: elysium.kinetiq.xyz/testnet-explorer.
+
+| Contract | Address |
+|---|---|
+| TestCloak (tCLOAK) | `0xf1d464a1588f2ecf0be4e83516f15bbc207b2c3d` |
+| HYPE / tCLOAK pool | PoolManager `0x51027076df8416e42ea8438b27a0c433d9662e68`, fee 0.3%, tick spacing 60, no hook |
+| TestPoolSeeder | `0xbf789c0ad77c0aa4d537f48a15c87885d64753c8` |
+| CloakBurner | `0x17d958f94d5cfaf4536d4646c26d12b3b2f3237f` |
+| CloakBuyback | `0x3af8fd3dd678671990e80bbfc57d9eacdbfa522f` |
+| CloakGovernor | `0x9eebb8381addacd4c4b6e44c48e812761d30905b` (from block 33657756) |
+| Treasury, keeper, guardian | `0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6` (the testnet main wallet, for now) |
+| tCLOAK listing | queued on guard `0x8660964d071B9FD6f8aB3E63b368bd8aab911cCD`; `executeChange` from the main wallet after Dec 6, 12:05 UTC |
 
 ## 6. Battle-test log
 

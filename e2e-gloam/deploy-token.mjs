@@ -41,7 +41,8 @@ if (REHEARSE) {
   const base = clients(rpcUrl, "0x" + "11".repeat(32), cfg.chainId); // for its steady public client only
   me = { pub: base.pub, wallet: createWalletClient({ chain, account: cfg.deployer, transport: http(rpcUrl) }), address: cfg.deployer };
 } else {
-  const pk = process.env.DEPLOYER_PK;
+  const raw = process.env.DEPLOYER_PK?.trim();
+  const pk = raw && !raw.startsWith("0x") ? `0x${raw}` : raw;
   if (!pk) throw new Error("set DEPLOYER_PK (the testnet main wallet's key)");
   const c = clients(rpcUrl, pk, cfg.chainId);
   me = { pub: c.pub, wallet: c.wallet, address: c.account.address };
