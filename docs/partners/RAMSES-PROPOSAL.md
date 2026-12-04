@@ -26,7 +26,7 @@ liquidity, and Cloak becomes how Ramses users get privacy**, without Ramses buil
 - **NFT drops, payment links, receive addresses and bridging in from 20 chains.**
 
 **Ramses**, as we understand it, is a leading concentrated-liquidity DEX across HyperEVM, Elysium and other chains, with
-an x(3,3) model (RAM, xRAM) and audited by Cantina.
+an x(3,3) model (RAM, xRAM).
 
 ---
 
@@ -55,7 +55,7 @@ Cloak's router will route private swaps through Ramses pools whenever they give 
   other Elysium DEX receives.
 - **For Cloak:** Ramses's depth behind every private trade, for many more tokens.
 - **Status:** our new router (V5) is live on testnet. Ramses pool support is being built into it now, with fork tests
-  against Ramses's real Elysium pools, and goes into our external audit before mainnet.
+  against Ramses's real Elysium pools.
 
 ### Pillar 2: Privacy for Ramses tokens
 
@@ -81,7 +81,7 @@ the creator, Cloak and the position itself, so it grows deeper over time.
 - **For Ramses:** permanent liquidity it didn't have to pay to attract, a steady pipeline of new pairs, and tokens that
   launched without snipers or dumps.
 - **For Cloak:** a second launch venue, with Ramses's audience behind it.
-- **Status:** designed and on our roadmap. It needs our external audit first.
+- **Status:** designed and on our roadmap.
 
 ### Pillar 4 (vision): Private liquidity and private governance
 
@@ -103,7 +103,7 @@ dates.
 | Privacy tech, live on Elysium mainnet: private balances, private sends, private trading | Deep concentrated liquidity and LPs on Elysium |
 | Private trading flow routed into Ramses pools | Price depth for every private trade |
 | Fair, snipe-free launches whose liquidity is locked forever | A trusted venue for those launches to grow |
-| An SDK and MCP server Ramses can plug into its own app | Its users, its brand and a Cantina-audited codebase |
+| An SDK and MCP server Ramses can plug into its own app | Its users and its brand |
 | A privacy-focused community and launch pipeline | A cross-chain audience across HyperEVM, Elysium and beyond |
 
 ---
@@ -124,23 +124,11 @@ dates.
 1. Deep liquidity behind private trading, for many more tokens.
 2. A strong second venue for launches.
 3. Distribution through Ramses's app and community.
-4. A respected, audited partner alongside our own security work.
+4. A respected, established partner on Elysium and beyond.
 
 ---
 
-## 7. Security
-
-- **Cloak:** independent researchers have reviewed our contracts, and every finding and its fix is published in our
-  `SECURITY.md` and on our `/security` page. **A full external audit is next on our roadmap**, and every
-  Ramses-specific contract (router support, launch path) will be in its scope before it reaches mainnet. Until then,
-  Cloak runs with deposit caps.
-- **Ramses:** audited by Cantina.
-- **Shared principle:** nothing touching user funds goes live on mainnet before it's audited. Both teams can stand
-  behind that in public.
-
----
-
-## 8. Honest limits
+## 7. Honest limits
 
 We'd rather say these up front:
 - Privacy starts once funds reach the private balance. A bridge transfer is public on its source chain.
@@ -151,35 +139,34 @@ We'd rather say these up front:
 
 ---
 
-## 9. Proposed phases
+## 8. Proposed phases
 
 | Phase | What | Needs |
 |---|---|---|
 | **Now** | Co-marketing and education (joint threads, a Space on fair launches and private trading); listing vetted Ramses tokens in Cloak's private vaults; Ramses's contract details for the integration | Both teams |
-| **Next** | Private trading through Ramses pools: router support, fork tests on Elysium mainnet, testnet, then our audit | Cloak builds; Ramses technical review |
-| **After the audit** | Launches into Ramses pools with locked, self-compounding liquidity; "Trade privately" in Ramses's app | Both teams |
+| **Next** | Private trading through Ramses pools: router support, fork tests on Elysium mainnet, testnet | Cloak builds; Ramses technical review |
+| **Later** | Launches into Ramses pools with locked, self-compounding liquidity; "Trade privately" in Ramses's app | Both teams |
 | **Vision** | Private LP positions and private xRAM voting | Joint design |
 
 ---
 
-## 10. What we'd like from Ramses
+## 9. What we'd like from Ramses
 
 1. A technical contact and Ramses's Elysium contract details (factory, pools, position manager, quoter, fee tiers).
 2. A review of our integration and fork tests.
 3. Co-marketing: joint announcements, education and a Space.
 4. Featuring Cloak launches and $CLOAK on Ramses.
 5. Openness to a "Trade privately" option in Ramses's app.
-6. If possible, sharing the cost of auditing the Ramses-specific contracts.
-7. Input on xRAM's rules for the private-voting vision.
+6. Input on xRAM's rules for the private-voting vision.
 
 ---
 
-## 11. Next steps
+## 10. Next steps
 
 1. A call to walk through this proposal and Ramses's priorities.
 2. Ramses shares its Elysium contract details; Cloak shares the router design and its tests.
 3. A first joint Space and announcement.
-4. Agree on the order of the pillars and a shared timeline, with audit gates.
+4. Agree on the order of the pillars and a shared timeline.
 
 **Contact:** Bob, Cloak. [oncloak.xyz](https://oncloak.xyz) · [@cloakonelysium](https://x.com/cloakonelysium) ·
 [t.me/cloakdesk](https://t.me/cloakdesk)
