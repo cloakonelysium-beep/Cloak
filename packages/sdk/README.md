@@ -27,7 +27,8 @@ import { Cloak, deploymentFor, elysiumTestnet } from "@cloakely/sdk";
 const d = deploymentFor(elysiumTestnet.id);
 const publicClient = createPublicClient({ chain: elysiumTestnet, transport: http() });
 const walletClient = createWalletClient({ chain: elysiumTestnet, transport: custom(window.ethereum) });
-const cloak = new Cloak(publicClient, walletClient, d.factory);
+// wired from the deployment record: new launches are premium where the network has the premium factory (D-18)
+const cloak = Cloak.forNetwork(publicClient, walletClient, d);
 
 // a sealed-bid launch: at settlement it opens a Uniswap v4 pool at the clearing price
 const now = Math.floor(Date.now() / 1000);

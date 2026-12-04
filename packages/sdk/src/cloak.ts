@@ -332,10 +332,23 @@ export class Cloak {
   // ───────────── launchpad side ─────────────
 
 
+  /**
+   * A client for a network's launches, wired from the SDK's deployment record: the launch factory, and the premium
+   * launch factory where the network has one (D-18), so new launches are premium by default.
+   */
+  static forNetwork(publicClient: PublicClient, walletClient: Wallet | undefined, d: { factory?: Address; gloam?: { v5?: { premiumLaunchFactory?: Address } } }): Cloak {
+    return new Cloak(publicClient, walletClient, d.factory, undefined, d.gloam?.v5?.premiumLaunchFactory);
+  }
+
+  /**
+   * Every new launch is premium where this client has the premium factory (D-18: $CLOAK holders' bids rank higher and
+   * pay less). `premium: false` makes a launch on the earlier factory, which is legacy there.
+   */
   async createLaunch(p: LaunchParams & { premium?: boolean }): Promise<{ auction: Address; token: Address; txHash: Hex; block: bigint }> {
     if (!this.factory) throw new Error("Cloak: factory address required");
-    if (p.premium && !this.premiumFactory) throw new Error("Premium launches aren't available on this network yet.");
-    const factory = p.premium ? this.premiumFactory! : this.factory;
+    const premium = p.premium ?? !!this.premiumFactory;
+    if (premium && !this.premiumFactory) throw new Error("Premium launches aren't available on this network yet.");
+    const factory = premium ? this.premiumFactory! : this.factory;
     const w = this.wallet();
     const lock = p.lpLockUntil === undefined || p.lpLockUntil === "burn" ? 0n : p.lpLockUntil === "fees" ? LOCK_FOREVER_FEES : BigInt(p.lpLockUntil);
     if (lock !== 0n && lock !== LOCK_FOREVER_FEES && !(await this.timedLocks())) throw new Error("Launches from this factory open a Uniswap v4 pool, whose liquidity stays locked: choose \"burn\" or \"fees\" (locked forever, trading fees to the creator), not a lock date.");

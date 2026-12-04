@@ -127,7 +127,7 @@ e2e-gloam/          End-to-end runs: anvil, forks of testnet and live
 ```ts
 import { Cloak, GloamPrivate, deploymentFor, gloamProvers, gloamRelaySubmitter } from "@cloakely/sdk";
 const d = deploymentFor(99801);
-const cloak = new Cloak(publicClient, walletClient, d.factory);
+const cloak = Cloak.forNetwork(publicClient, walletClient, d); // premium launches where the network has them
 
 await cloak.createLaunch({ name: "Shade", symbol: "SHADE", /* sale, ticks, windows */ });
 await cloak.bid(auction, { maxPrice, quantity }); // a hash and a drand ciphertext on chain, nothing else
