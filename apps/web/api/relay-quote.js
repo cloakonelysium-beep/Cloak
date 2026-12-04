@@ -1,0 +1,50 @@
+// The bridge's quotes (src/bridge.tsx through the SDK's relayQuote), sent on to Relay's POST /quote/v3 with Cloak's
+// API key. Relay's v3 quote needs a key on every request (docs.relay.link/references/api/get-quote-v3, and its
+// v1 quote retires on Feb 23, 2027), and a key can't sit in a browser, so it is added here.
+//
+// It forwards a quote and nothing else: only a quote's own fields, only to Elysium mainnet, tagged with Cloak's
+// referrer once there is a key. Nothing is logged or kept: the request holds a receive address and a refund address, and this
+// endpoint must not become a record that links them. The SDK still checks Relay's answer itself.
+//
+//   POST /api/relay-quote  (body: Relay's quote request)
+//
+// Needs RELAY_API_KEY (the same key /api/bridges reads) for v3. Without it, it uses the old keyless v1 quote.
+import { MAINNET } from "./_net.js";
+
+export const config = { maxDuration: 15 };
+
+const FIELDS = ["user", "recipient", "originChainId", "destinationChainId", "originCurrency", "destinationCurrency", "amount", "tradeType", "useDepositAddress", "refundTo"];
+const REFERRER = "oncloak.xyz";
+const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+
+export async function POST(req) {
+  const key = (typeof process !== "undefined" ? process.env.RELAY_API_KEY : "")?.trim();
+  const text = await req.text();
+  if (text.length > 4096) return json({ message: "Request too large." }, 413);
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return json({ message: "Not a quote request." }, 400);
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return json({ message: "Not a quote request." }, 400);
+  const out = {};
+  for (const k of FIELDS) if (body[k] !== undefined) out[k] = body[k];
+  // Cloak's bridge only ever brings money onto Elysium mainnet
+  if (Number(out.destinationChainId) !== MAINNET) return json({ message: "This bridge only delivers to Elysium." }, 400);
+  if (typeof out.amount !== "string" || !/^[0-9]{1,78}$/.test(out.amount)) return json({ message: "Enter an amount." }, 400);
+  if (out.tradeType !== "EXACT_INPUT") return json({ message: "Not a quote request." }, 400);
+  // the referrer needs a key (Relay answers 401 to a keyless quote that carries one), so it rides only with v3
+  if (key) out.referrer = REFERRER;
+  let res;
+  try {
+    // until RELAY_API_KEY is set, the old keyless quote (it works until Relay retires it on Feb 23, 2027; the SDK reads
+    // both answers), so turning this on never breaks the bridge
+    const url = key ? "https://api.relay.link/quote/v3" : "https://api.relay.link/quote";
+    res = await fetch(url, { method: "POST", headers: { "content-type": "application/json", ...(key ? { "x-api-key": key } : {}) }, body: JSON.stringify(out), signal: AbortSignal.timeout(12_000) });
+  } catch {
+    return json({ message: "Couldn't reach the bridge. Try again." }, 502);
+  }
+  const answer = await res.text();
+  return new Response(answer, { status: res.status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+}

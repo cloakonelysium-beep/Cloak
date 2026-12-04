@@ -190,7 +190,7 @@ export function BridgeIn({ recipient, onArrived }: { recipient: (avoid: string[]
     try {
       const to = await recipient(pending.filter((p) => p.stage !== "failed" && p.stage !== "refunded").map((p) => p.to.toLowerCase()));
       if (!to) throw new Error("Couldn't make a receive address. Try again.");
-      const x = await relayQuote({ from: { chainId, symbol: token.symbol }, to: { chainId: DEST, symbol: dest }, amount, recipient: to, refundTo, wallet: fromWallet ? wallet?.account?.address : undefined }, { referrer: RELAY_REFERRER });
+      const x = await relayQuote({ from: { chainId, symbol: token.symbol }, to: { chainId: DEST, symbol: dest }, amount, recipient: to, refundTo, wallet: fromWallet ? wallet?.account?.address : undefined }, { referrer: RELAY_REFERRER, quoteUrl: "/api/relay-quote" });
       setQ(x);
       if (!fromWallet && LIVE) track(x);
       if (fromWallet) await pay(x);
@@ -427,7 +427,7 @@ export function RelayDepositAddress({ recipient, onArrived }: { recipient: (avoi
     try {
       const to = await recipient(pending.filter((p) => p.stage !== "failed" && p.stage !== "refunded").map((p) => p.to.toLowerCase()));
       if (!to) throw new Error("Couldn't make a receive address. Try again.");
-      const x = await relayQuote({ from: { chainId: src.id, symbol: token.symbol }, to: { chainId: DEST, symbol: dest }, amount, recipient: to, refundTo }, { referrer: RELAY_REFERRER });
+      const x = await relayQuote({ from: { chainId: src.id, symbol: token.symbol }, to: { chainId: DEST, symbol: dest }, amount, recipient: to, refundTo }, { referrer: RELAY_REFERRER, quoteUrl: "/api/relay-quote" });
       setQ(x);
       if (LIVE) {
         const p: Pending = { requestId: x.requestId, to: x.recipient, line: `${x.send.token.symbol} on ${x.send.chain}, lands as ${x.receive.token.symbol}`, at: Date.now(), stage: "waiting", deposit: x.depositAddress ?? undefined };

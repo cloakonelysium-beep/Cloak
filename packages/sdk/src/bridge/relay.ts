@@ -135,9 +135,15 @@ export interface RelayOptions {
   apiKey?: string;
   /**
    * Tags the bridge with the app it came from (Relay's `referrer`), so the app can count its own bridges later with
-   * Relay's GET /requests/v3?referrer=. Says nothing about who bridged; Relay sees the transfer either way.
+   * Relay's GET /requests/v3?referrer=. Says nothing about who bridged; Relay sees the transfer either way. Relay
+   * accepts a referrer only with an API key (a keyless quote carrying one gets a 401).
    */
   referrer?: string;
+  /**
+   * Where quotes are asked for (default `${api}/quote/v3`). Relay's v3 quote needs an API key on every request, which
+   * can't sit in a browser, so the site sends its quotes through its own endpoint that adds the key (api/relay-quote.js).
+   */
+  quoteUrl?: string;
   fetch?: typeof fetch;
   api?: string;
 }
@@ -151,6 +157,7 @@ const APPROVE = "0x095ea7b3";
 
 /** Relay's message, as a person reads it. */
 function plain(msg: string): string {
+  if (/switched on/i.test(msg)) return msg;
   if (/api key/i.test(msg)) return "Deposits from this chain aren't switched on yet.";
   if (/amount|too (low|small)|insufficient/i.test(msg)) return "That amount is too small to bridge. Try a little more.";
   if (/not supported/i.test(msg)) return "Relay doesn't serve that chain right now.";
@@ -178,7 +185,8 @@ export async function relayQuote(r: RelayQuoteRequest, o: RelayOptions = {}): Pr
   let d: Json | null = null;
   let ok = false;
   try {
-    const res = await f(`${o.api ?? RELAY_API}/quote`, {
+    // POST /quote/v3: Relay retires POST /quote on Feb 23, 2027 (docs.relay.link/references/api/get-quote)
+    const res = await f(o.quoteUrl ?? `${o.api ?? RELAY_API}/quote/v3`, {
       method: "POST",
       headers: { "content-type": "application/json", ...(o.apiKey ? { "x-api-key": o.apiKey } : {}) },
       body: JSON.stringify({
@@ -225,12 +233,15 @@ export async function relayQuote(r: RelayQuoteRequest, o: RelayOptions = {}): Pr
   let depositAddress: string | null = null;
   let txs: RelayTx[] | null = null;
   if (!walletMode) {
-    depositAddress = typeof steps[0]?.depositAddress === "string" ? steps[0].depositAddress : null;
+    // v3: an object ({ address, type, ... }); v1 gave the address itself
+    const da = steps[0]?.depositAddress;
+    depositAddress = typeof da === "string" ? da : typeof da?.address === "string" ? da.address : null;
     if (steps.length !== 1 || !depositAddress || !validRefundAddress(src.kind, depositAddress)) throw new Error("The bridge couldn't make a deposit address right now. Try again.");
   } else {
     txs = [];
     for (const s of steps) {
-      const x = s?.kind === "transaction" && s?.items?.length === 1 ? s.items[0]?.data : null;
+      // v3 puts the transaction on the step itself (`data`); v1 had it in a one-item `items` list
+      const x = s?.kind !== "transaction" ? null : s?.items ? (s.items.length === 1 ? s.items[0]?.data : null) : s?.data ?? null;
       if (!x || Number(x.chainId) !== src.id || !isAddress(String(x.to)) || !isHex(x.data)) throw new Error("The bridge's route couldn't be checked, so it wasn't used. Try again.");
       if (x.from !== undefined && lc(x.from) !== lc(r.wallet)) throw new Error("The bridge's route couldn't be checked, so it wasn't used. Try again.");
       txs.push({ to: x.to as Address, data: x.data as Hex, value: BigInt(x.value ?? 0), chainId: src.id });
@@ -258,7 +269,8 @@ export async function relayQuote(r: RelayQuoteRequest, o: RelayOptions = {}): Pr
     receive: { chainId: r.to.chainId, token: dest, amount: out, minimum: BigInt(cout.minimumAmount ?? cout.amount), formatted: String(cout.amountFormatted ?? ""), usd: num(cout.amountUsd) },
     recipient: r.recipient,
     refundTo: r.refundTo,
-    feeUsd: Math.round(["relayer", "app"].reduce((s, k) => s + Number(d!.fees?.[k]?.amountUsd ?? 0), 0) * 100) / 100,
+    // v3's fee parts carry `usd`; v1's carried `amountUsd` (relayer, app)
+    feeUsd: Math.round(["execution", "swap", "platform", "app", "relayer"].reduce((s, k) => s + Number(d!.fees?.[k]?.usd ?? d!.fees?.[k]?.amountUsd ?? 0), 0) * 100) / 100,
     timeSec: Number(det.timeEstimate ?? 0),
   };
 }
@@ -273,6 +285,6 @@ export async function relayStatus(requestId: string, o: RelayOptions = {}): Prom
   if (!res.ok || typeof d?.status !== "string") throw new Error("Couldn't check the transfer.");
   const s = d.status as string;
   const stage: RelayStage = s === "success" ? "done" : s === "refund" || s === "refunded" ? "refunded" : s === "failure" || s === "failed" ? "failed" : s === "waiting" || s === "unknown" ? "waiting" : "moving";
-  const tx = d.txHashes?.[0] ?? d.outTxHashes?.[0] ?? null;
+  const tx = d.txHashes?.[0] ?? d.outTxHashes?.[0] ?? d.outTxs?.[0]?.txHash ?? d.data?.outTxs?.[0]?.txHash ?? null;
   return { stage, outTx: typeof tx === "string" ? tx : null };
 }
