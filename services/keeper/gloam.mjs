@@ -336,7 +336,16 @@ export function createGloamRelay({
         }
       }
       // no nonce of our own: the keeper's wallet sends one transaction at a time, in turn, and picks it (review O-06)
-      const hash = await sendInTurn(() => walletClient.sendTransaction({ account: walletClient.account, chain: walletClient.chain, to: body.to, data: body.data, gas: (gas * 12n) / 10n }));
+      // checked again once it's this call's turn: calls queued ahead of it (other people's trades in the same pool) can
+      // move a price past what it allows, and a call that would now revert is refused here instead of paid for on chain
+      const hash = await sendInTurn(async () => {
+        try {
+          await publicClient.estimateGas({ account: walletClient.account, to: body.to, data: body.data });
+        } catch (e) {
+          throw fail(409, `this call would fail now (a price may have moved while it waited): ${e.shortMessage ?? e.message}`);
+        }
+        return walletClient.sendTransaction({ account: walletClient.account, chain: walletClient.chain, to: body.to, data: body.data, gas: (gas * 12n) / 10n });
+      });
       sent = true;
       // what was sent for this spend, kept a day: a later request for it waits until this send can no longer land
       const nonce = (await publicClient.getTransaction({ hash }).catch(() => null))?.nonce;

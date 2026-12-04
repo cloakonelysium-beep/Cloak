@@ -163,6 +163,7 @@ try {
   bids.forEach((x, i) => x.status === "rejected" && console.log(`    person ${i}: ${x.reason?.shortMessage ?? x.reason?.message ?? x.reason}`));
   const pubBids = await Promise.allSettled(users.map((u, i) => new Cloak(pub, u.wallet).bid(l.auction, { maxPrice: unit * BigInt(7 + (i % 6)), quantity: 300_000n * ONE })));
   record("8 public bids", pubBids.every((x) => x.status === "fulfilled"), `${pubBids.filter((x) => x.status === "fulfilled").length}/${N} placed`);
+  pubBids.forEach((x, i) => x.status === "rejected" && console.log(`    person ${i}: ${x.reason?.shortMessage ?? x.reason?.message ?? x.reason}`));
   const s = await creator.getAuction(l.auction);
   await waitChainTime(s.commitEnd);
   while (Date.now() / 1000 < drandRoundTime(s.tlockRound) + 1) await sleep(500);
@@ -170,7 +171,9 @@ try {
   const opened = await creator.revealAll(l.auction, { fromBlock: l.block });
   timings.revealAllMs = ms(t);
   const placed = bids.filter((x) => x.status === "fulfilled").length + pubBids.filter((x) => x.status === "fulfilled").length;
-  record("the keeper opens every bid from drand", opened.revealed === placed, `${opened.revealed}/${placed} placed bids opened in ${timings.revealAllMs} ms`);
+  const onChain = Number(await pub.readContract({ address: l.auction, abi: parseAbi(["function bidsCount() view returns (uint256)"]), functionName: "bidsCount" }).catch(() => BigInt(opened.revealed)));
+  record("the keeper opens every bid from drand", opened.revealed === onChain, `${opened.revealed}/${onChain} bids on chain opened in ${timings.revealAllMs} ms`);
+  record("every app knows whether its bid landed", onChain === placed, `${placed} bids reported placed, ${onChain} on chain`);
   const nBids = opened.revealed;
   const holderBids = (await Promise.all(Array.from({ length: nBids }, (_, i) => creator.readBid(l.auction, BigInt(i))))).filter((b) => b.holder).length;
   const holdersPlaced = bids.slice(0, HOLDERS).filter((x) => x.status === "fulfilled").length;
@@ -196,7 +199,7 @@ try {
   const bidIds = bids.map((x) => (x.status === "fulfilled" ? Number(x.value.r.secret.id) : -1));
   const match = wonEach.every((w, i) => bidIds[i] < 0 || w === allocs[bidIds[i]][0]);
   record("8 apps finish their bids at once", finOk === N && match, `${finOk}/${N} finished, ${wonEach.filter((w, i) => bidIds[i] >= 0 && w === allocs[bidIds[i]][0]).length}/${N} got exactly their allocation as a note in launch vault 2, wave ${timings.finishWaveMs} ms`);
-  fin.forEach((x, i) => (x.status === "rejected" || x.value?.errors?.length) && console.log(`    person ${i}: ${x.reason?.message ?? JSON.stringify(x.value?.errors)}`));
+  fin.forEach((x, i) => (x.status === "rejected" || x.value?.errors?.length) && console.log(`    person ${i}: ${x.reason?.message ?? JSON.stringify(x.value?.errors, (k, v) => (typeof v === "bigint" ? String(v) : v))}`));
 
   // 4. 8 sales out of launch vault 2 at once, each paying the trade fee
   const fee0 = await pub.getBalance({ address: S.buyback });
