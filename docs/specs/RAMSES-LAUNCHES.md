@@ -1,0 +1,127 @@
+# Launches into Ramses pools: spec
+
+Status: **spec, nothing built yet** (branch `ramses`, Dec 4, 2026). Decision (Bob, Dec 4): the first Ramses
+integration is launches. A Cloak launch can settle into a Ramses concentrated-liquidity pool instead of Cloak's own
+Uniswap v4 pool, and Cloak and Ramses can market it together to new projects. Other privacy tooling for Ramses comes
+later, if the Ramses community asks for it. Router V5 routing through Ramses pools is already on this branch, parked
+(`CloakRoutePools.sol`, untested): it becomes part 3 below.
+
+Testnet first, then mainnet only with Bob's approval (D-05, D-08).
+
+## 1. What Ramses is on Elysium (read from the chain, Dec 4)
+
+From Ramses' docs (https://www.ramses.xyz/docs/contract-addresses), each address checked on Elysium mainnet:
+
+| Contract | Address | Checked |
+|---|---|---|
+| RamsesV3Factory | `0x29cd8852FF040CfE74fb20277A121eD1293AFb41` | `createPool(tokenA, tokenB, tickSpacing, sqrtPriceX96)`, `getPool(a, b, tickSpacing)`, `tickSpacingInitialFee`, `feeProtocol`, `voter`, `accessHub` |
+| RamsesV3PositionManager | `0x6F17dB548544a19162E82b20c67aBee99960a89a` | `createAndInitializePoolIfNecessary`, `mint`, `collect`, `getReward`, `positions` (positions are NFTs) |
+| SwapRouter | `0x0B4478e810D48B5882D4019D435A2f864Bab4F39` | has code |
+| QuoterV2 | `0xAdAe75447D112cfC401C952744de3E6d32456465` | has code |
+| AccessHub (Ramses admin) | `0x002233Da1C54E3ABbF98b58B18C2b0DC29885b89` | the factory's `accessHub()` |
+
+What the chain says:
+- **Anyone can create a pool.** A `createPool` call from a random address succeeds (eth_call, Dec 4).
+- **Fee tiers on Elysium, by tick spacing:** 1 = 0.01%, 5 = 0.025%, 10 = 0.05%, 50 = 0.3%, 100 = 1%, 200 = 2%,
+  300 = 3%, 500 = 5%. Fees belong to the pool and Ramses' admin can change them. Pools are keyed by tick spacing, not by
+  fee.
+- **No gauges on Elysium today:** the factory's `voter()` is the zero address. So a launch pool is "fee-only". By
+  Ramses' docs, LPs keep 95% of swap fees, and the protocol takes 5% (`feeProtocol` = 50,000, 5%).
+- **No hooks.** Ramses pools are Uniswap v3-style pools. Nothing runs on a swap but the pool itself.
+- **Pairs use real WHYPE** (`0xbA876237B0F021A6c6D852d6c26E107997cC5E81`), not native HYPE as Cloak's v4 pools do.
+
+License: Ramses' code is kBUSL 1.1 (no production use of their code or a derivative without their licence). Cloak only
+calls Ramses' deployed contracts, and deploys none of their code. Confirm with Ramses in writing that this integration
+is fine. Audits: Consensys Diligence (Ramses V3, Aug 2024) and Code4rena (Oct 2024).
+
+## 2. The launch: a Ramses seeder
+
+A Cloak auction opens its market through its factory's **seeder** (`IMarketSeeder.seed(token, tokenAmount, price,
+lpTo)`), called once at settlement with the LP budget (HYPE and tokens) and the clearing price. Today's seeder is
+`CloakV4Hook`. Launches into Ramses get a second seeder and a second premium factory, the same code as
+`CloakPremiumFactory`, built with the new seeder.
+
+**`CloakRamsesSeeder`** (new contract, no owner):
+
+1. **Wraps the HYPE** into WHYPE.
+2. **Opens the pool:** `factory.getPool(WHYPE, token, SPACING)`. If no pool exists, it calls `createPool` at the
+   clearing price.
+3. **Moves a pre-made pool to the clearing price.** Pool creation is open to anyone, so someone can create the pool
+   first, at a bad price, before the launch settles. **The seeder must never revert:** `settle()` calls it with no
+   fallback, so a seeder that refuses leaves the auction stuck with everyone's deposits. Instead, before adding
+   liquidity, it swaps the pool to the clearing price (`sqrtPriceLimitX96` = the clearing price), with tokens from the
+   LP budget. That can't cost the launch anything:
+   - **Too cheap** (the token priced under the clearing price): moving up means buying tokens from liquidity above the
+     price. Nobody holds the token before settlement, so there is none, and the move is free.
+   - **Too expensive:** the only liquidity there can be is someone's WHYPE below the price. Moving down sells the
+     launch's tokens into it at prices above the clearing price. The launch gains WHYPE, which goes into the position,
+     and the one who made the pool pays.
+   - **Already at the price, or no pool:** nothing to move.
+   Tests must cover all three on a fork, including a pre-made pool with WHYPE liquidity spread across many ticks.
+4. **Adds the liquidity** as one full-range position (the lowest to the highest usable tick), minted to the seeder,
+   which keeps the position NFT for good. Liquidity is never withdrawn, the same promise as today's "locked forever".
+5. **Records the launch** (`Listed(token, pool, tokenId, ...)`), which the SDK, keeper, volume page and DeFi Llama
+   adapters read.
+
+**Fees.** Anyone can call `collect(token)` at any time. It collects the position's fees (both sides) and splits them
+like today's hook does: 20% to Cloak's treasury (`PROTOCOL_SHARE_BPS`), 80% to the launch's creator. A creator whose
+address refuses a transfer claims later, as with the hook. If Ramses ever turns on gauges for Elysium, a gauged pool's
+swap fees go to voters (0% to LPs), and the position earns RAM emissions instead. So `collect` also claims
+`getReward(tokenId, ...)` and splits what it gets in the same 20 / 80.
+
+**Tier.** One tick spacing for every Ramses launch, fixed in the seeder: **200 (2%)**, the closest to today's launch
+pools and to Montra's. Ramses' admin can change a pool's fee later; the seeder doesn't depend on the number.
+
+**What is lost compared with Cloak's v4 pools:**
+- **No anti-snipe fee.** Today's hook starts high and decays, so racing the listing costs the racer. Ramses pools have
+  no hooks. The sealed auction already sets the price, so the snipe window is smaller than on a bonding-curve launch.
+  But it exists, and the launch page should say so.
+- **No private-only (GLOAK-style) pools.** That needs a hook.
+- **Ramses' admin can change the pool's fee, and its fee split if gauges come.** Cloak can't. This goes on /security.
+
+## 3. Private trading of Ramses-launched tokens
+
+- **Launch vault 2 admits the new factory** through its 3-day public timelock (`queueSetting(addFactory)`). This is
+  exactly what the timelocked factory list was built for, so no new vault is needed.
+- **Router V5 routes through Ramses pools.** The parked work on this branch (`CloakRoutePools`, a CL kind in the
+  router, `CloakRouterSettings` approving a CL factory with its lookup) is finished and tested. That makes the router a
+  new deployment, because routing kinds are code. Approving Ramses' factory in the settings waits 3 days in public, as
+  every loosening does.
+- **SDK:** the market for a Ramses launch is its Ramses pool. Quotes come from Ramses' QuoterV2, and trades use the
+  router's CL route. The private bid helpers return winnings to launch vault 2, unchanged.
+- **Keeper:** unchanged for settling. The keeper loop admits the new factory's launches to launch vault 2, as it does
+  for premium launches today (`launchVault2Factories`).
+
+## 4. The app
+
+- **Create page:** a choice of where the token trades after the launch, "Cloak pool (Uniswap v4)" or "Ramses". Ramses
+  is described plainly: no anti-snipe fee, a 2% pool on Ramses, listed on Ramses' site.
+- **Launch page:** a "Trade on Ramses" link once settled, and the pool's fee read from the pool.
+- **Volume page, DeFi Llama adapters and /security:** the new seeder, factory and pools added next to the v4 ones.
+
+## 5. Tests before testnet
+
+- Unit tests on a fork of Elysium mainnet against Ramses' real factory and position manager:
+  - a seed at the clearing price;
+  - a seed into a pool someone made first, too cheap and too expensive, with and without WHYPE liquidity in it (moved
+    to the clearing price, never reverting, the launch never worse off than with a fresh pool);
+  - fees collected and split 20 / 80 on both sides;
+  - the creator's claim when its address refuses a transfer.
+- Router V5 with the CL kind: the existing V5 tests, plus exact-output CL routes and a CL route between a Ramses-launched
+  token and $CLOAK on Montra (two kinds, so two swaps, as the app does).
+- **End to end on the mainnet fork** (like `part30-mainnet-v5.mjs`): a premium launch into Ramses with a private holder
+  bid, settled by the keeper, admitted to launch vault 2, traded privately through the router.
+- **Testnet:** Ramses' docs list no Elysium testnet deployment. Ask Ramses whether they have one. If not, testnet
+  runs the same seeder against a Uniswap v3 factory (the parked router work already handles both).
+
+## 6. Questions
+
+For Ramses:
+- Is there an Elysium testnet deployment?
+- Written OK on the licence for an integration that only calls their contracts.
+- Do they plan gauges on Elysium? If so, when, and can a launch pool opt out?
+- Will they list Cloak-launched pools on their site from launch, and how? Their docs say pre-launch teams can apply.
+
+For Bob:
+- Is the 2% tier right for every Ramses launch?
+- Is the creator's choice of pool per launch, or does a partner launch always go to Ramses?
