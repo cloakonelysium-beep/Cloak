@@ -1,0 +1,106 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:'Inter Tight';src:url('../../apps/web/public/brand/fonts/inter-tight-latin-wght-normal.woff2') format('woff2');font-weight:100 900}
+@font-face{font-family:'JetBrains Mono';src:url('../../apps/web/public/brand/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2');font-weight:100 900}
+:root{--bg:#0b1013;--ink:#eef1f0;--mute:rgba(238,241,240,.62);--teal:#6cb6cb;--amber:#e3a95a;--slate:#3a474e;--line:rgba(238,241,240,.12)}
+html,body{margin:0;background:#000}
+.card{position:relative;overflow:hidden;background:var(--bg) url('../../apps/web/public/brand/kit/texture/cloak-fractal-glass.jpg') right center/cover no-repeat;font-family:'Inter Tight',sans-serif;color:var(--ink);margin-bottom:20px}
+.card:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(11,16,19,.95) 0%,rgba(11,16,19,.82) 55%,rgba(11,16,19,.55) 100%)}
+.card>*{position:absolute}
+.logo{top:56px;right:64px;height:34px}
+.url{left:80px;bottom:52px;font-family:'JetBrains Mono',monospace;font-size:20px;letter-spacing:.04em;color:var(--mute)}
+.eyebrow{font-family:'JetBrains Mono',monospace;font-size:18px;letter-spacing:.14em;text-transform:uppercase;color:var(--teal)}
+.s{width:1200px;height:675px}
+.t{left:80px;top:56px}
+.t h2{margin:14px 0 0;font-size:46px;font-weight:500;letter-spacing:-.03em}
+.bar{display:flex;gap:2px;height:56px}
+.bar>div{border-radius:4px}
+.lbl{font-size:20px;color:var(--mute);line-height:1.35}
+.lbl b{display:block;color:var(--ink);font-size:30px;font-weight:500;letter-spacing:-.02em}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:1px}
+.mono{font-family:'JetBrains Mono',monospace}
+</style></head><body>
+
+<!-- 1 cover 5:2 -->
+<div class="card" id="cover" style="width:1500px;height:600px">
+ <img class="logo" src="../../apps/web/public/brand/kit/cloak-wordmark-white.svg" style="top:52px;right:64px">
+ <div class="eyebrow" style="left:90px;top:150px">Introducing $CLOAK</div>
+ <h1 style="left:90px;top:190px;margin:0;font-size:96px;line-height:1.02;letter-spacing:-.035em;font-weight:500">Private governance,<br><span style="color:var(--teal)">powered by Cloak.</span></h1>
+ <div class="url" style="left:90px">oncloak.xyz</div>
+</div>
+
+<!-- 2 tokenomics -->
+<div class="card s" id="tokenomics">
+ <img class="logo" src="../../apps/web/public/brand/kit/cloak-wordmark-white.svg">
+ <div class="t"><div class="eyebrow">Tokenomics</div><h2>1,000,000,000 $CLOAK. Fixed forever.</h2></div>
+ <div style="left:80px;top:220px;width:1040px">
+  <div class="bar"><div style="flex:98;background:var(--teal)"></div><div style="flex:2;background:var(--amber);min-width:14px"></div></div>
+  <div style="display:flex;justify-content:space-between;margin-top:18px">
+   <div class="lbl"><b><span class="sw" style="background:var(--teal)"></span>98% trades freely</b>All 1B starts in one Uniswap v4 position on Montra,<br>paired with HYPE. The liquidity can never be removed.</div>
+   <div class="lbl" style="text-align:right"><b>2% bought by Cloak<span class="sw" style="background:var(--amber);margin:0 0 0 10px"></span></b>In the launch transaction, in public.<br>Locked 12 months. Ecosystem only, never the team.</div>
+  </div>
+ </div>
+ <div style="left:80px;top:430px;display:flex;gap:2px;width:1040px">
+  <div style="flex:1;border-top:1px solid var(--line);padding-top:14px"><div class="mono" style="font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)">Team</div><div style="font-size:34px;font-weight:500;margin-top:6px">0%</div></div>
+<div style="flex:1;border-top:1px solid var(--line);padding-top:14px"><div class="mono" style="font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)">Presale</div><div style="font-size:34px;font-weight:500;margin-top:6px">0%</div></div>
+<div style="flex:1;border-top:1px solid var(--line);padding-top:14px"><div class="mono" style="font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)">Private round</div><div style="font-size:34px;font-weight:500;margin-top:6px">0%</div></div>
+<div style="flex:1;border-top:1px solid var(--line);padding-top:14px"><div class="mono" style="font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)">Airdrop farm</div><div style="font-size:34px;font-weight:500;margin-top:6px">0%</div></div>
+<div style="flex:1;border-top:1px solid var(--line);padding-top:14px"><div class="mono" style="font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)">New mints</div><div style="font-size:34px;font-weight:500;margin-top:6px">Never</div></div>
+<div style="flex:1;border-top:1px solid var(--line);padding-top:14px"><div class="mono" style="font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)">Transfer tax</div><div style="font-size:34px;font-weight:500;margin-top:6px">None</div></div>
+ </div>
+ <div class="url">oncloak.xyz/token</div>
+</div>
+
+<!-- 3 engine -->
+<div class="card s" id="engine">
+ <img class="logo" src="../../apps/web/public/brand/kit/cloak-wordmark-white.svg">
+ <div class="t"><div class="eyebrow">The burn engine</div><h2>Every $100 Cloak earns.</h2></div>
+ <div style="left:80px;top:220px;width:1040px">
+  <div class="bar"><div style="flex:40;background:var(--slate)"></div><div style="flex:45;background:var(--teal)"></div><div style="flex:15;background:var(--amber)"></div></div>
+  <div style="display:flex;gap:2px;margin-top:18px">
+   <div class="lbl" style="flex:40"><b><span class="sw" style="background:var(--slate);outline:1px solid var(--line)"></span>$40 runs Cloak</b>Audits, relay gas, the team</div>
+   <div class="lbl" style="flex:45"><b><span class="sw" style="background:var(--teal)"></span>$45 buys $CLOAK, burned</b>Gone from supply for good</div>
+   <div class="lbl" style="flex:15"><b><span class="sw" style="background:var(--amber)"></span>$15</b>Buys $CLOAK for the ecosystem</div>
+  </div>
+ </div>
+ <div style="left:80px;top:440px;width:1040px;display:flex;gap:40px;border-top:1px solid var(--line);padding-top:22px">
+  <div class="lbl" style="flex:1"><b>100%</b>of the $CLOAK side of its own pool fees, burned on claim</div>
+  <div class="lbl" style="flex:1"><b>No owner</b>Nobody can redirect $CLOAK's fees. Not even Cloak.</div>
+  <div class="lbl" style="flex:1"><b>Random time</b>Small daily buys near the average price, all on chain</div>
+ </div>
+ <div class="url">oncloak.xyz/token</div>
+</div>
+
+<!-- 4 conviction -->
+<div class="card s" id="vote">
+ <img class="logo" src="../../apps/web/public/brand/kit/cloak-wordmark-white.svg">
+ <div class="t"><div class="eyebrow">Private conviction voting</div><h2>Lock longer, count for more.</h2></div>
+ <div style="left:80px;top:205px;width:640px;height:300px;display:flex;align-items:flex-end;gap:14px;border-bottom:1px solid var(--line)">
+  <div style="flex:1;text-align:center"><div style="font-size:22px;font-weight:500;margin-bottom:8px">0.1x</div><div style="height:6px;background:rgba(108,182,203,.38);border-radius:4px 4px 0 0"></div></div>
+<div style="flex:1;text-align:center"><div style="font-size:22px;font-weight:500;margin-bottom:8px">1x</div><div style="height:43px;background:rgba(108,182,203,.38);border-radius:4px 4px 0 0"></div></div>
+<div style="flex:1;text-align:center"><div style="font-size:22px;font-weight:500;margin-bottom:8px">2x</div><div style="height:85px;background:rgba(108,182,203,.38);border-radius:4px 4px 0 0"></div></div>
+<div style="flex:1;text-align:center"><div style="font-size:22px;font-weight:500;margin-bottom:8px">3x</div><div style="height:127px;background:rgba(108,182,203,.38);border-radius:4px 4px 0 0"></div></div>
+<div style="flex:1;text-align:center"><div style="font-size:22px;font-weight:500;margin-bottom:8px">4x</div><div style="height:168px;background:var(--teal);border-radius:4px 4px 0 0"></div></div>
+<div style="flex:1;text-align:center"><div style="font-size:22px;font-weight:500;margin-bottom:8px">5x</div><div style="height:210px;background:rgba(108,182,203,.38);border-radius:4px 4px 0 0"></div></div>
+<div style="flex:1;text-align:center"><div style="font-size:22px;font-weight:500;margin-bottom:8px">6x</div><div style="height:252px;background:rgba(108,182,203,.38);border-radius:4px 4px 0 0"></div></div>
+ </div>
+ <div style="left:80px;top:515px;width:640px;display:flex;gap:14px">
+  <div class="mono" style="flex:1;text-align:center;font-size:15px;color:var(--mute)">none</div>
+<div class="mono" style="flex:1;text-align:center;font-size:15px;color:var(--mute)">1 wk</div>
+<div class="mono" style="flex:1;text-align:center;font-size:15px;color:var(--mute)">2 wk</div>
+<div class="mono" style="flex:1;text-align:center;font-size:15px;color:var(--mute)">4 wk</div>
+<div class="mono" style="flex:1;text-align:center;font-size:15px;color:var(--mute)">8 wk</div>
+<div class="mono" style="flex:1;text-align:center;font-size:15px;color:var(--mute)">16 wk</div>
+<div class="mono" style="flex:1;text-align:center;font-size:15px;color:var(--mute)">32 wk</div>
+ </div>
+ <div class="mono" style="left:80px;top:548px;font-size:14px;letter-spacing:.08em;color:var(--mute);text-transform:uppercase">How long your $CLOAK stays locked</div>
+ <div style="left:790px;top:215px;width:340px">
+  <div class="lbl"><b>200,000 $CLOAK at 4x</b>votes with the weight of 800,000</div>
+  <div style="border-top:1px solid var(--line);margin:24px 0;"></div>
+  <div class="eyebrow" style="font-size:15px">Everyone sees</div>
+  <div class="lbl" style="margin:6px 0 20px">The amount, the lock, the choice</div>
+  <div class="eyebrow" style="font-size:15px;color:var(--amber)">Nobody sees</div>
+  <div class="lbl" style="margin-top:6px">Who voted, or whether two votes are the same person</div>
+ </div>
+ <div class="url">oncloak.xyz</div>
+</div>
+</body></html>
