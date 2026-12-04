@@ -21,6 +21,7 @@ import { startSchedule } from "./schedule.mjs";
 import { createGloamRelay } from "./gloam.mjs";
 import { createGloamLoop } from "./gloamLoop.mjs";
 import { createBuybackJob } from "./buyback.mjs";
+import { inTurn } from "./sendQueue.mjs";
 import { createPublicClient, createWalletClient, encodeFunctionData, fallback, formatEther, http, keccak256, parseEther } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { Cloak, CloakDrops, anvilLocal, deploymentFor, elysium, elysiumTestnet, drandRoundTime, cloakAuctionAbi, cloakDropFactoryAbi, cloakFactoryAbi } from "@cloakely/sdk";
@@ -86,7 +87,8 @@ const leafVaults = [
 const leaves = leafVaults.length ? startLeaves(publicClient, { vaults: leafVaults }) : null;
 
 const account = privateKeyToAccount(PK);
-const walletClient = createWalletClient({ chain, transport, account });
+// every send from the keeper's wallet waits its turn (sendQueue.mjs): its jobs and the relay share one nonce
+const walletClient = inTurn(createWalletClient({ chain, transport, account }));
 
 // POST /gloam/relay, on when GLOAM_MEMO and a vault (GLOAM_VAULT, Gloam's, and or GLOAM_LAUNCH_VAULT,
 // Cloak's) are set. GLOAM_ESCROWS: Cloak's escrows, GLOAM_ROUTERS: Gloam's own routers, GLOAM_EXTRA_VAULTS: more of

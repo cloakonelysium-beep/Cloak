@@ -26,7 +26,7 @@ import { secureRandom, splitAmount, type ScheduledPiece, type Status } from "../
 import { GloamCore, gloamKeysFromSignature, type GloamAccountKeys, type GloamCoreConfig, type OwnedGloamNote } from "./gloam.js";
 import { announce, finishPending, hypeCoreOf, launchRoute, launchRouteV4, launchSwap, type LaunchRecord } from "./launchVault.js";
 import { notesFor, type HolderProver } from "./gloamProofs.js";
-import { routeV5V4, vaultForV5 } from "./routerV5.js";
+import { quoteV4ExactOut, routeV5V4, vaultForV5 } from "./routerV5.js";
 import type { GovChoice, GovRecord } from "./gloamGovern.js";
 import { gloamFundsContext, type FundsProof } from "../private/funds.js";
 
@@ -157,6 +157,8 @@ const BATCH = parseAbi([
 const UNSHIELD = parseAbi(["function unshield(bytes proof, bytes32 root, bytes32 nullifier, address asset, address to, uint256 amount)"]);
 
 const lc = (a: string) => a.toLowerCase();
+/** A v4 pool key's fee with this bit set is dynamic: the hook sets it (v4-core LPFeeLibrary.DYNAMIC_FEE_FLAG). */
+const DYNAMIC_FEE_FLAG = 0x800000;
 const NOT_YET = "This part of Cloak isn't on the new private layer yet. It's coming soon.";
 
 /** 1, 2 or 5 times a power of ten, largest first, at most `max` of them, adding up to at most `amount`. */
@@ -331,11 +333,14 @@ export class GloamPrivate {
   }
 
   /**
-   * An asset with no launch market (USDC): its pool id is its token. With `pool` (its plain native-HYPE v4 pool, no
-   * hook) and the router set, it trades privately against HYPE and, through HYPE, against every other market.
+   * An asset with no launch market (USDC): its pool id is its token. With `pool` (its native-HYPE v4 pool) and the
+   * router set, it trades privately against HYPE and, through HYPE, against every other market. A pool behind a hook
+   * (`pool.hooks`, $CLOAK's Montra pool on mainnet) trades only through router V5, once its settings approve the hook.
    */
-  addAsset(a: { symbol: string; token: Address; decimals: number; pool?: { fee: number; tickSpacing: number } }): GloamMarket {
-    const hypeKey = a.pool && this.cfg.router ? { currency0: zeroAddress, currency1: a.token, fee: a.pool.fee, tickSpacing: a.pool.tickSpacing, hooks: zeroAddress } : undefined;
+  addAsset(a: { symbol: string; token: Address; decimals: number; pool?: { fee: number; tickSpacing: number; hooks?: Address } }): GloamMarket {
+    const hooked = !!a.pool?.hooks && lc(a.pool.hooks) !== lc(zeroAddress);
+    const router = hooked ? this.cfg.routerV5 : this.cfg.router;
+    const hypeKey = a.pool && router ? { currency0: zeroAddress, currency1: a.token, fee: a.pool.fee, tickSpacing: a.pool.tickSpacing, hooks: hooked ? a.pool.hooks! : zeroAddress } : undefined;
     const m: GloamMarket = { token: a.token, pool: a.token, pair: null, symbol: a.symbol, decimals: a.decimals, v4: !!hypeKey, hypeKey };
     const i = this.markets.findIndex((x) => lc(x.token) === lc(a.token));
     if (i < 0) this.markets.push(m);
@@ -623,6 +628,11 @@ export class GloamPrivate {
     const m = this.market(token);
     const pub = this.cfg.publicClient;
     const plain = m.ecoKey ?? m.hypeKey ?? m.v4Key;
+    if (plain && lc(plain.hooks) !== lc(zeroAddress) && (plain.fee & DYNAMIC_FEE_FLAG) !== 0 && !(m.v4Key && !m.ecoKey && !m.hypeKey)) {
+      // another launchpad's pool behind its own hook with a dynamic fee ($CLOAK on Montra): its fee and any cut the hook
+      // takes are known only by running the swap, so ask the pool, through the quoter router V5 quotes with
+      return this.hookedQuote(plain, side, amountIn);
+    }
     if (plain) {
       // a plain v4 pool: its in-range reserves (L / sqrtP HYPE, L * sqrtP token) and its fee; exact for a trade that
       // stays in the current range, and the swap's slippage allowance covers the rest (a short output reverts whole)
@@ -649,6 +659,32 @@ export class GloamPrivate {
     const [rIn, rOut] = side === "buy" ? (hypeIs0 ? [r0, r1] : [r1, r0]) : hypeIs0 ? [r1, r0] : [r0, r1];
     const x = amountIn * 997n;
     return (x * BigInt(rOut)) / (BigInt(rIn) * 1000n + x);
+  }
+
+  /**
+   * Exact input on a hooked pool, from exact-output quotes of the real swap (CloakQuoterV5, run with eth_call): a first
+   * guess from the pool's reserves at a 3% fee, then scaled until the input it needs is just within `amountIn`. Rounded
+   * down, so the trade's exact output always fits what the note brings; the input it didn't need comes back as a note.
+   */
+  private async hookedQuote(key: PoolKeyV4, side: "buy" | "sell", amountIn: bigint): Promise<bigint> {
+    const pub = this.cfg.publicClient;
+    if (!this.cfg.poolManager) throw new Error("No pool reader configured (poolManager).");
+    const [sqrtP, liq] = await this.poolState(key);
+    if (sqrtP === 0n || liq === 0n) throw new Error("This token's pool has no liquidity right now.");
+    const rH = (liq << 96n) / sqrtP;
+    const rT = (liq * sqrtP) >> 96n;
+    const [rIn, rOut] = side === "buy" ? [rH, rT] : [rT, rH];
+    const x = (amountIn * 970n) / 1000n;
+    let out = (x * rOut) / (rIn + x);
+    const [assetIn, assetOut] = side === "buy" ? [zeroAddress, key.currency1] : [key.currency1, zeroAddress];
+    const need = (o: bigint) => quoteV4ExactOut(pub, { poolManager: this.cfg.poolManager!, weth: this.cfg.whype, keys: [key], assetIn, assetOut, amountOut: o });
+    for (let i = 0; i < 4 && out > 0n; i++) {
+      const n = await need(out);
+      if (n <= amountIn && n * 1000n >= amountIn * 998n) return out;
+      out = (out * amountIn * 999n) / (n * 1000n);
+    }
+    while (out > 0n && (await need(out)) > amountIn) out = (out * 99n) / 100n;
+    return out;
   }
 
   /** A plain v4 pool's price and in-range liquidity, read from the PoolManager (or the ecosystem vault). */

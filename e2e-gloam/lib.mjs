@@ -57,8 +57,10 @@ export function chainFor(rpcUrl, id = ELYSIUM_TESTNET_ID) {
 export function clients(rpcUrl, pk, id) {
   const chain = chainFor(rpcUrl, id);
   const account = privateKeyToAccount(pk);
-  const pub = createPublicClient({ chain, transport: http(rpcUrl, { retryCount: 5, retryDelay: 1000 }), pollingInterval: 50 });
-  const wallet = createWalletClient({ chain, account, transport: http(rpcUrl) });
+  // RPC_TIMEOUT_MS: a fork under load (the stress runs) can take longer than viem's 10 s to answer a cold read
+  const timeout = Number(process.env.RPC_TIMEOUT_MS ?? 10_000);
+  const pub = createPublicClient({ chain, transport: http(rpcUrl, { retryCount: 5, retryDelay: 1000, timeout }), pollingInterval: 50 });
+  const wallet = createWalletClient({ chain, account, transport: http(rpcUrl, { timeout }) });
   steady(pub);
   return { chain, account, pub, wallet };
 }
