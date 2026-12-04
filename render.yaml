@@ -49,6 +49,10 @@ services:
         value: "1"
       - key: TRUSTED_PROXY_HOPS
         value: "1"
+      # the weekly buyback round (D-17, services/keeper/buyback.mjs): Saturday at a hidden hour, only with at least this
+      # much HYPE in the budget. Runs only if KEEPER_PK is the buyback's keeper (the treasury names it with setKeeper)
+      - key: BUYBACK_MIN_BUDGET
+        value: "0.01"
       # Cloak's test vault (Cloak's own copy of Gloam's open-source vault, testnet only; deployed and run by the testnet main wallet since Nov 13) and Cloak's launch vault
       - key: GLOAM_VAULT
         value: "0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678"

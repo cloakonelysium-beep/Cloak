@@ -8,7 +8,9 @@
 //      rounds, settles rounds, confirms allocation gates and collects the launch vault's fee for the relay;
 //   4. holds split withdrawals until their time (POST/GET /schedule), serves the vaults' public leaf lists (GET /leaves)
 //      and the sealed bids the beacon couldn't open (GET /unopenable);
-//   5. sealed NFT drops too, when DROP_FACTORY is set (or the SDK's record has one).
+//   5. sealed NFT drops too, when DROP_FACTORY is set (or the SDK's record has one);
+//   6. the weekly $CLOAK buyback round (buyback.mjs), when this key is CloakBuyback's keeper: Saturday, at a hidden hour,
+//      only with at least BUYBACK_MIN_BUDGET HYPE in the budget.
 // Anyone can run one; several keepers racing is harmless (reveal, settle and claim are idempotent on chain).
 //
 //   KEEPER_PK=0x… FACTORY=0x… [START_BLOCK=…] GLOAM_VAULT=… GLOAM_LAUNCH_VAULT=… GLOAM_MEMO=… [RPC_URL=…] [RPC_BACKUP=url,url] [PORT=3001]
@@ -18,6 +20,7 @@ import { startLeaves } from "./leaves.mjs";
 import { startSchedule } from "./schedule.mjs";
 import { createGloamRelay } from "./gloam.mjs";
 import { createGloamLoop } from "./gloamLoop.mjs";
+import { createBuybackJob } from "./buyback.mjs";
 import { createPublicClient, createWalletClient, encodeFunctionData, fallback, formatEther, http, keccak256, parseEther } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { Cloak, CloakDrops, anvilLocal, deploymentFor, elysium, elysiumTestnet, drandRoundTime, cloakAuctionAbi, cloakDropFactoryAbi, cloakFactoryAbi } from "@cloakely/sdk";
@@ -336,6 +339,34 @@ async function tickDrops() {
   }
 }
 
+// ───────────── the weekly buyback round (D-17) ─────────────
+// BUYBACK (default: the SDK's record) and BUYBACK_MIN_BUDGET in HYPE (default: one full buy, the contract's maxPerBuy).
+// BUYBACK=0 turns it off. It runs only when this key is the contract's keeper.
+let buyback = null;
+const BUYBACK = process.env.BUYBACK === "0" ? undefined : process.env.BUYBACK || knownDeployment?.token?.buyback;
+if (BUYBACK) {
+  (async () => {
+    const A = (await import("./buyback.mjs")).BUYBACK_ABI;
+    const k = await publicClient.readContract({ address: BUYBACK, abi: A, functionName: "keeper" });
+    if (k.toLowerCase() !== account.address.toLowerCase()) return console.log(`buyback: ${BUYBACK}'s keeper is ${k}, not this key: not running the weekly round`);
+    const minBudget = process.env.BUYBACK_MIN_BUDGET ? parseEther(process.env.BUYBACK_MIN_BUDGET) : await publicClient.readContract({ address: BUYBACK, abi: A, functionName: "maxPerBuy" });
+    // the hour's secret: from the key unless set, so it can't be guessed and stays the same across restarts
+    const secret = process.env.BUYBACK_SECRET || keccak256(new TextEncoder().encode(`cloak-buyback:${PK}`));
+    buyback = createBuybackJob({ publicClient, account, send: (call) => walletClient.writeContract(call), buyback: BUYBACK, minBudget, secret, log: (m) => log(BUYBACK, m) });
+    status.buyback = { address: BUYBACK, day: "Saturday (UTC), at an hour kept private", ...buyback.status };
+    console.log(`buyback: weekly round on for ${BUYBACK}, minimum budget ${formatEther(minBudget)} HYPE`);
+    setInterval(async () => {
+      try {
+        const now = Number((await publicClient.getBlock()).timestamp);
+        await buyback.tick(now);
+        Object.assign(status.buyback, buyback.status);
+      } catch (e) {
+        log(BUYBACK, `buyback error: ${e.shortMessage ?? e.message}`);
+      }
+    }, Number(process.env.BUYBACK_POLL_MS ?? 60_000)).unref();
+  })().catch((e) => console.error("buyback setup failed:", e.shortMessage ?? e.message));
+}
+
 (async function loop() {
   for (;;) {
     await tick().catch((e) => console.error("tick failed:", e.shortMessage ?? e.message));
@@ -362,6 +393,7 @@ function pendingWork() {
   if (gloamLoop?.pendingRounds().length) why.push("gloam rounds");
   if (schedule?.waiting?.()) why.push("scheduled pieces");
   if (Date.now() - work.relayAt < 15 * 60_000) why.push("recent relay");
+  if (buyback?.busy(Math.floor(Date.now() / 1000))) why.push("buyback round");
   return why;
 }
 status.awake = { selfUrl: !!SELF_URL, why: [] };
