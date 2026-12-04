@@ -243,6 +243,9 @@ Everything `CloakEscrowDrop` has, unchanged, plus `commitHolder` (as `CloakDropP
    Closed: kept (D-13).
 3. **Private $CLOAK's holder rewards land in Gloam's vault**, where its owners can't get them. See
    `docs/token/MAINNET-TOKEN.md`. On hold while Bob and Gloam's founder discuss it (D-14).
+4. **The buyback's hidden hour shows on chain about 30 minutes early** (SECURITY-REVIEW.md S-2): its price samples start
+   in the `window` before the hour. The contract's bounds keep the cost small. Options: accept it; decoy samples at
+   random times every Saturday (keeper only); random gaps between buys. Kept open for later (Bob, Dec 4).
 
 ## Still to test on testnet (D-08)
 

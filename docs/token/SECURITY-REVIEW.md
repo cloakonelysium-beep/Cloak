@@ -21,14 +21,14 @@ Out of scope: Gloam's vault and circuits (Gloam's audit), `vendor/gloam` (never 
 
 ## Summary
 
-No critical, high or medium findings. Two low findings need a decision (S-1, S-2). The rest are notes for how the
+No critical, high or medium findings. Two low findings: S-1 is fixed in code (Dec 4), S-2 is an open question for Bob. The rest are notes for how the
 contracts are run, and none needs a code change. Four issues found earlier in this round are already fixed (listed at
 the end).
 
 | # | Severity | Finding | Status |
 |---|---|---|---|
-| S-1 | Low | The relay quote endpoint lets anyone spend Cloak's Relay API key | Open, Bob to decide |
-| S-2 | Low | The buyback's hidden hour shows on chain about 30 minutes early | Open, Bob to decide |
+| S-1 | Low | The relay quote endpoint lets anyone spend Cloak's Relay API key | Fixed in code; the firewall rule goes in with the key |
+| S-2 | Low | The buyback's hidden hour shows on chain about 30 minutes early | Open question (kept for later, Bob) |
 | S-3 | Note | Router V5's V2 routes may pass through any token paired by an approved factory | By design, bounded |
 | S-4 | Note | Ecosystem vault 2 could list a launch token before its launch settles | Rule for whoever lists |
 | S-5 | Note | A holder bid links the bid account to the $CLOAK notes it proved with | Documented, by design |
@@ -47,9 +47,13 @@ endpoint only returns quotes, only copies a quote's own fields, only allows Elys
 Today the key isn't set, so the endpoint uses Relay's keyless v1 quote and this doesn't apply. It applies once the key
 is set (before Jan 9, for v1's retirement).
 
-Fix, when the key is set: a rate limit per IP on this route in Vercel's firewall (for example 30 a minute), and refuse
-requests whose `Origin` isn't Cloak's site. The Origin check stops other sites using it from browsers, not scripts,
-which is why the rate limit matters more.
+Fixed Dec 4 (Bob chose to fix it). The endpoint now answers only Cloak's own pages (a browser's POST always carries
+`Origin`, and it must be the site's own host or an oncloak.xyz domain), and at most 30 quotes a minute per visitor on
+each running instance. A script can fake `Origin`, and Vercel runs many instances, so the firm limit is a firewall rule,
+set the day `RELAY_API_KEY` goes in:
+
+- Vercel, the project, Firewall, Configure, New rule: name `relay-quote`, if Request Path equals `/api/relay-quote`,
+  then Rate Limit, fixed window 60 seconds, 30 requests, keyed by IP, action Deny (429).
 
 ### S-2 (Low): the buyback's hidden hour shows on chain about 30 minutes early
 
@@ -65,6 +69,8 @@ again later). So this costs at most a little price on a buy that still runs.
 Options: (a) accept it, since the contract's bounds are the real protection; (b) have the keeper also sample at
 random times every Saturday, so samples alone don't say a buy is near; (c) add random minutes to the gap between buys.
 (b) and (c) are keeper-only changes. I recommend (b), and (c) as well if the weekly budget grows.
+
+**Kept as an open question (Bob, Dec 4)**: not changed for now. It is listed in `ACCESS-REVIEW.md`'s open questions.
 
 ### S-3 (Note): V2 routes may pass through any token paired by an approved factory
 
@@ -191,7 +197,7 @@ birth). Nothing to fix. Worth knowing when reading the config's events: only the
 
 ## Before mainnet
 
-- Decide S-1 and S-2.
+- Set the firewall rule for S-1 with the Relay key. Decide S-2.
 - Redo this review on whatever changes before mainnet.
 - An outside audit of the premium auctions, router V5 and the new vaults. Add them to `docs/AUDIT-SCOPE.md`'s next
   scope.

@@ -128,6 +128,9 @@ testnet contracts, and `docs/token/ACCESS-REVIEW.md` redone with nothing open. T
 - [ ] **Legacy tags the day new contracts replace old ones on mainnet** (Bob, Dec 4): on /security (the `legacy` status and
   `replacedBy` in `apps/web/src/pages/security/data.ts`) and in README's mainnet table, each with what replaced it.
   Testnet's are tagged (README, `docs/token/TESTNET-ADDRESSES.md`).
+- [ ] **Relay key, before Jan 9** (Relay's keyless quote retires; Relay itself says Feb 23, 2027, so Jan 9 leaves room):
+  set `RELAY_API_KEY` in Vercel (both environments), and the same day the firewall rate-limit rule on
+  `/api/relay-quote` (`docs/token/SECURITY-REVIEW.md` S-1).
 - [ ] **DeFi Llama, the same day**: add the new mainnet addresses (launch vault 2, ecosystem vault 2, router V5 and its
   trade fee, the premium factories and hooks) next to the old ones in `defillama/` and open the update pull requests.
   Keep the old addresses while they hold funds, so the TVL history doesn't drop.
