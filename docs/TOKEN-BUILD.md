@@ -131,4 +131,4 @@ testnet contracts, and `docs/token/ACCESS-REVIEW.md` redone with nothing open. T
 - [x] The keeper's relay allowlist gains the governor and the new router (testnet, render.yaml: `GLOAM_ESCROWS`,
   `GLOAM_EXTRA_VAULTS`). Mainnet's keeper follows with mainnet.
 - [x] Validate the X article against this build (Dec 4): it is out of date on supply, buyback timing, the holder
-  boost and what is live. Listed at the top of `docs/token/X-ARTICLE.md`; it needs a rewrite before any use.
+  boost and what is live. Already posted; the differences are listed at the top of `docs/token/X-ARTICLE.md` for later posts and replies.

@@ -1,7 +1,7 @@
 # X article draft
 
-> **Checked against the build on Dec 4, 2026: out of date, rewrite before any use.** Written Nov 27, before $CLOAK
-> launched. What no longer matches:
+> **Posted (about Dec 1). Kept as a record.** Checked against the build on Dec 4, 2026: where the build or a later
+> decision differs from what the post says (for later posts and replies, no rewrite needed):
 > - Supply: the article says 1,000,000,000 fixed; the SDK records mainnet $CLOAK's launch supply as 1,000,001,010.
 > - Buybacks: "a random time each day" is now once a week, on Saturday at a hidden hour, above a minimum budget (D-17).
 > - Holder boost: "hold 100,000 ... up to 23% less" is now 15% for 1,000,000 $CLOAK (D-18).
