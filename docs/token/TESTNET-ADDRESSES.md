@@ -4,6 +4,10 @@ Elysium testnet, chain id 99801. Explorer: https://elysium.kinetiq.xyz/testnet-e
 only, and none of it holds real money. The source of truth is `deployments/` and the SDK's testnet entry
 (`packages/sdk/src/deployments.ts`, chain 99801). This list is copied from them on Dec 4, 2026.
 
+**Legacy** marks a contract that was replaced: it stays on chain (nothing can switch a contract off) and keeps serving
+what was made with it, such as earlier launches' tokens and pools, but nothing new is made through it. Since Dec 4
+every new launch is a premium launch, and private trades go through router V5.
+
 ## Wallets
 
 | Role | Address |
@@ -27,9 +31,9 @@ only, and none of it holds real money. The source of truth is `deployments/` and
 | Contract | Address |
 |---|---|
 | Cloak's test vault (Gloam's open-source vault, run by Cloak: HYPE, USDC, KNTQ, tCLOAK from Dec 6) | `0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678` |
-| CloakLaunchVault | `0x0b7b1b12fb05fa433ec157d0d097f20fe1270f56` |
+| CloakLaunchVault (**Legacy**: earlier launches' tokens) | `0x0b7b1b12fb05fa433ec157d0d097f20fe1270f56` |
 | CloakLaunchVault2 (premium launches) | `0xde0ee791f0c9c89111bceedb54f1e767508709c2` |
-| CloakEcosystemVault | `0x5235f1e5a1c3f284f67ba6361846b71e9f3ea336` |
+| CloakEcosystemVault (**Legacy**: keeps KNTQ; new listings go to vault 2) | `0x5235f1e5a1c3f284f67ba6361846b71e9f3ea336` |
 | CloakEcosystemVault2 | `0x65c8c9b2b4a1fc47ffc41910a97dea646efa1cc0` |
 | Memo board | `0x7612118bDE6e371a79A909dF6abCD981e5320cbC` |
 
@@ -40,17 +44,17 @@ only, and none of it holds real money. The source of truth is `deployments/` and
 | CloakRouterV5 (the app's private trades) | `0xfd04912b8f244ff6b87fa98adab56e979e76c254` |
 | CloakRouterSettings | `0x54f79d57a7dd2d4bde20ddd528a0b9cac074ea6e` |
 | CloakTradeFee (0.25%, paid to the buyback) | `0xb9c2b863c4fbf2fb3badffce78b7cf73b33f04af` |
-| CloakRouterV4 (earlier router) | `0x79da9a53d719e420b13d260e13061d85b6edc867` |
-| CloakLaunchSwapV4 | `0x3a100249a9cd1757fedf7740ffa583cb0300c218` |
+| CloakRouterV4 (**Legacy**: replaced by router V5) | `0x79da9a53d719e420b13d260e13061d85b6edc867` |
+| CloakLaunchSwapV4 (**Legacy**: replaced by router V5) | `0x3a100249a9cd1757fedf7740ffa583cb0300c218` |
 | CloakGloamBatcherV4 | `0x5f96d587364b90da6ef03704c19f688f43759baf` |
 
 ## Launches and drops
 
 | Contract | Address |
 |---|---|
-| Launch factory (v2) | `0x395db13360cf54d3dbc583a68ca956a407aef4d4` |
-| Launch config | `0x716eb18ec96b21a134b8affe0daa6fa968bbb1a3` |
-| CloakV4Hook (launch pools) | `0x04295229378E13f8bddE3014089b2C6625806A80` |
+| Launch factory (v2) (**Legacy**: replaced by CloakPremiumFactory) | `0x395db13360cf54d3dbc583a68ca956a407aef4d4` |
+| Launch config (**Legacy**) | `0x716eb18ec96b21a134b8affe0daa6fa968bbb1a3` |
+| CloakV4Hook (**Legacy**: earlier launches' pools) | `0x04295229378E13f8bddE3014089b2C6625806A80` |
 | CloakPremiumFactory (premium launches) | `0x4a862d6498d915231ab5b9e53731ca447df86f98` |
 | CloakV4Hook (premium launch pools) | `0x93EF85014e65C5F06E890d707F403C644251aA80` |
 | Drop factory | `0x7981e75475ede391153adcbee7ff876923afefe5` |
@@ -62,7 +66,7 @@ only, and none of it holds real money. The source of truth is `deployments/` and
 
 | Contract | Address |
 |---|---|
-| CloakGloamBids (private bids) | `0xf356b11b723a2a497b4ffaf83ba2548dbc92bcfb` |
+| CloakGloamBids (private bids on NFT drops and earlier launches) | `0xf356b11b723a2a497b4ffaf83ba2548dbc92bcfb` |
 | CloakGloamBids on launch vault 2 (premium launches) | `0x629ef526b0844c541940161d333ea1d85aa41156` |
 | CloakFundsGate (holder and allocation gates) | `0xe2e5c9531348197e7913a0464961c7fdd2a23deb` |
 | CloakReceiptCheck | `0xa25ad83921e85d4a6490fb1fc82eeffcaa1162d4` |

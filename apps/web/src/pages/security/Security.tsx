@@ -28,7 +28,7 @@ const GROUPS: [Contract["group"], string, string][] = [
   ["testnet", "On testnet, in testing", "Not on mainnet. Each one goes to mainnet only after its testnet checks pass."],
 ];
 
-const LABEL: Record<Status, string> = { audited: "Audited", pending: "Pending audit", outside: "Third party", testing: "Testnet only" };
+const LABEL: Record<Status, string> = { audited: "Audited", pending: "Pending audit", outside: "Third party", testing: "Testnet only", legacy: "Legacy" };
 
 const NAV: [string, string][] = [
   ["overview", "Overview"],
@@ -67,6 +67,7 @@ function Row({ c }: { c: Contract }) {
       </div>
       <p className="sec-what">{c.what}</p>
       <p className="sec-control"><span className="sec-k">Control</span>{c.control}</p>
+      {c.status === "legacy" && c.replacedBy && <p className="sec-note">Replaced by {c.replacedBy}. It stays on chain and keeps serving what was made with it, but nothing new goes through it.</p>}
       {c.note && <p className="sec-note">{c.note}</p>}
       {c.fns.length > 0 && (
         <details className="sec-fns">

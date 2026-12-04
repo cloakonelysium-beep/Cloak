@@ -2,7 +2,7 @@
  * Every contract Cloak uses, for /security. Generated from deployments/*.json, vendor/gloam's Elysium record and the
  * compiled ABIs (state-changing functions only). Keep in step with deployments/ and SECURITY.md.
  */
-export type Status = "audited" | "pending" | "outside" | "testing";
+export type Status = "audited" | "pending" | "outside" | "testing" | "legacy";
 export interface Contract {
   group: "gloam" | "circuits" | "private" | "launches" | "drops" | "token" | "outside" | "testnet";
   name: string;
@@ -16,6 +16,8 @@ export interface Contract {
   by?: string | null;
   note?: string | null;
   per?: string | null;
+  /** For a legacy contract: what replaced it (shown under the badge). */
+  replacedBy?: string | null;
 }
 export const CONTRACTS: Contract[] = [
  {
