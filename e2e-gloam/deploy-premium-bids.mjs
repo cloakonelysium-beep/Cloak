@@ -5,9 +5,11 @@
 //   node e2e-gloam/deploy-premium-bids.mjs --rehearse                          # a fork of testnet, writes nothing
 //   NODE_USE_ENV_PROXY=1 DEPLOYER_PK=... node e2e-gloam/deploy-premium-bids.mjs  # testnet, writes deployments/elysium-testnet-premium-bids.json
 //
-// Built from contracts-gloam/out (forge build there first). Any key may deploy it (nothing is owned); the testnet main
+// The contract's compiled code is committed in deployments/artifacts/CloakGloamBids.json (built from
+// contracts-gloam/src, solc 0.8.24, the same build the tests use), so the real deploy needs only Node; the rehearsal
+// needs anvil (Foundry). Any key may deploy it (nothing is owned); the testnet main
 // wallet does, as with the rest.
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createWalletClient, formatEther, http, parseAbi, parseEther } from "viem";
 import { ELYSIUM_TESTNET_RPC, REPO, chainFor, clients, ourArtifact, rpc, sendAndLog, startAnvil } from "./lib.mjs";
@@ -43,7 +45,9 @@ try {
   const hype = V5.vaults.gloamVault;
   for (const [k, a] of [["launch vault 2", lv2], ["test vault", hype]]) if (((await pub.getCode({ address: a })) ?? "0x") === "0x") throw new Error(`${k} has no code`);
   const start = await pub.getBalance({ address: me.address });
-  const art = ourArtifact("CloakGloamBids.sol", "CloakGloamBids");
+  // the compiled contract committed in deployments/artifacts (so a deploy session needs no Foundry), else built here
+  const committed = join(REPO, "deployments/artifacts/CloakGloamBids.json");
+  const art = existsSync(committed) ? (({ abi, bytecode }) => ({ abi, bytecode }))(JSON.parse(readFileSync(committed, "utf8"))) : ourArtifact("CloakGloamBids.sol", "CloakGloamBids");
   const r = await sendAndLog(pub, "deploy CloakGloamBids (launch vault 2)", wallet.deployContract({ ...art, args: [lv2, hype], account: wallet.account }));
   const bids = r.contractAddress;
   const checks = {
