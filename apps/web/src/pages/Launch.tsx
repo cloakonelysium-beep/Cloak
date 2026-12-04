@@ -4,7 +4,7 @@ import { formatEther, parseAbi, parseEther, type Address } from "viem";
 import { Cloak, cloakAuctionAbi, cloakPairAbi, cloakTokenAbi, drandRoundTime, type AuctionState } from "@cloakely/sdk";
 import { BidCard, DemandChart, FairLaunchCard, MyBids, TradeCard } from "../components";
 import { CreatorFeesCard, CreatorProceedsCard, DemandMeter, PrivateBids } from "../launchParts";
-import { addrLink, GLOAM, KEEPER_URL } from "../config";
+import { addrLink, GLOAM, KEEPER_URL, isLegacyLaunch } from "../config";
 import { duration, hype, pctChange, short } from "../format";
 import { PriceChart, usePrice } from "../chart";
 import { Link, useRoute } from "../router";
@@ -21,6 +21,7 @@ import { LaunchTerms } from "../launchTerms";
 type MyBidsT = Awaited<ReturnType<typeof readCloak.bidsOf>>;
 const ZERO = "0x0000000000000000000000000000000000000000";
 const LAUNCH_VAULT = parseAbi(["function isLaunchToken(address) view returns (bool)", "function admitLaunch(uint256 launchIndex) returns (address)"]);
+const LAUNCH_VAULT2 = parseAbi(["function isLaunchToken(address) view returns (bool)", "function admitLaunch(address factory, uint256 launchIndex) returns (address)"]);
 const DEAD = "0x000000000000000000000000000000000000dEaD";
 
 /** Copy the launch's link, or post it on X. Shared links show the token's name, image and status as a preview. */
@@ -57,6 +58,13 @@ export function Launch({ auction }: { auction: Address }) {
   const [keeper, setKeeper] = useState<{ keeper: string } | null>(null);
   const [busy, setBusy] = useState("");
   const [privMarket, setPrivMarket] = useState<boolean | "soon" | null>(null);
+  // made before premium launches, on a network that has them: tagged Legacy
+  const [legacyLaunch, setLegacyLaunch] = useState(false);
+  useEffect(() => {
+    let live = true;
+    readCloak.listLaunches().then((ls) => live && setLegacyLaunch(isLegacyLaunch(ls.find((x) => x.auction.toLowerCase() === auction.toLowerCase())?.factory))).catch(() => {});
+    return () => void (live = false);
+  }, [auction]);
   const [notFound, setNotFound] = useState(false);
   const meta = useTokenMeta(auction);
 
@@ -91,9 +99,10 @@ export function Launch({ auction }: { auction: Address }) {
     if (!s?.settled) return;
     if (!GLOAM) return;
     // the keeper admits every settled launch to the launch vault by itself (review W-09); anyone can do it too
-    publicClient
-      .readContract({ address: GLOAM.launchVault, abi: LAUNCH_VAULT, functionName: "isLaunchToken", args: [s.token] })
-      .then((ok) => setPrivMarket(ok ? true : "soon"))
+    // launch vault 1 (earlier launches) or launch vault 2 (premium launches)
+    const vaults = [GLOAM.launchVault, GLOAM.v5?.launchVault2].filter((v): v is Address => !!v);
+    Promise.all(vaults.map((v) => publicClient.readContract({ address: v, abi: LAUNCH_VAULT, functionName: "isLaunchToken", args: [s.token] }).catch(() => false)))
+      .then((oks) => setPrivMarket(oks.some(Boolean) ? true : "soon"))
       .catch(() => {});
   }, [s?.settled, s?.token]);
 
@@ -116,7 +125,12 @@ export function Launch({ auction }: { auction: Address }) {
     const l = (await readCloak.listLaunches()).find((x) => x.auction.toLowerCase() === s.address.toLowerCase());
     if (!l) return setError("This launch wasn't made with Cloak's factory, so it can't get private trading.");
     await run("enable", async () => {
-      const h = await wallet.writeContract({ address: GLOAM!.launchVault, abi: LAUNCH_VAULT, functionName: "admitLaunch", args: [l.index] });
+      // a premium launch is admitted to launch vault 2, by its factory and index; an earlier one to launch vault 1
+      const v5 = GLOAM!.v5;
+      const premium = !!v5 && l.factory.toLowerCase() === v5.premiumLaunchFactory.toLowerCase();
+      const h = premium
+        ? await wallet.writeContract({ address: v5!.launchVault2, abi: LAUNCH_VAULT2, functionName: "admitLaunch", args: [l.factory, l.index] })
+        : await wallet.writeContract({ address: GLOAM!.launchVault, abi: LAUNCH_VAULT, functionName: "admitLaunch", args: [l.index] });
       await publicClient.waitForTransactionReceipt({ hash: h });
       setPrivMarket(true);
     });
@@ -160,6 +174,7 @@ export function Launch({ auction }: { auction: Address }) {
             <span className="tc-ticker">${s.tokenSymbol}</span>
             <span className={`pill ${status[1]}`}>{status[0]}</span>
             {gloak.is(s.token) && <span className="pill" title="Free to trade privately; 10% burned when it leaves for a wallet">Private-only</span>}
+            {legacyLaunch && <span className="pill" title="Launched before premium bids. It trades and claims as before.">Legacy</span>}
           </div>
           <div className="token-card-ca">
             <span className="mute">Contract</span>

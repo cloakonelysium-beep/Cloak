@@ -65,6 +65,12 @@ export const PREMIUM_DROP_FACTORY = (D?.premiumDropFactory || undefined) as Addr
 export const PREMIUM_ESCROW_DROP_FACTORY = (D?.premiumEscrowDropFactory || undefined) as Address | undefined;
 /** CloakPremiumFactory (router V5's stack): every new launch is made here where it exists (D-18). */
 export const PREMIUM_LAUNCH_FACTORY = (D?.gloam?.v5?.premiumLaunchFactory || undefined) as Address | undefined;
+/**
+ * A launch made before premium launches, on a network that has them (testnet since Dec 4): shown as Legacy. It still
+ * trades and claims as before; nothing new is made that way. Never on a network without premium launches (mainnet
+ * until they ship there).
+ */
+export const isLegacyLaunch = (factory: string | undefined) => !!PREMIUM_LAUNCH_FACTORY && !!factory && factory.toLowerCase() !== PREMIUM_LAUNCH_FACTORY.toLowerCase();
 export const SPOT_BOOK = (D?.spotBook || undefined) as Address | undefined;
 /** Tokens that aren't launches (USDC). On Gloam an asset's pool id is its token. */
 export const ASSETS: { symbol: string; token: Address; pool: Address; decimals: number; hop?: { fee: number; tickSpacing: number } }[] = (D?.assets ?? []).map((a) => ({ ...a, pool: a.token, hop: a.pool }));
