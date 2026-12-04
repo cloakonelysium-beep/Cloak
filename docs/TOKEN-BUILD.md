@@ -128,6 +128,9 @@ testnet contracts, and `docs/token/ACCESS-REVIEW.md` redone with nothing open. T
 - [ ] **Legacy tags the day new contracts replace old ones on mainnet** (Bob, Dec 4): on /security (the `legacy` status and
   `replacedBy` in `apps/web/src/pages/security/data.ts`) and in README's mainnet table, each with what replaced it.
   Testnet's are tagged (README, `docs/token/TESTNET-ADDRESSES.md`).
+- [ ] **DeFi Llama, the same day**: add the new mainnet addresses (launch vault 2, ecosystem vault 2, router V5 and its
+  trade fee, the premium factories and hooks) next to the old ones in `defillama/` and open the update pull requests.
+  Keep the old addresses while they hold funds, so the TVL history doesn't drop.
 - [ ] End to end on anvil and a mainnet fork with real proofs, a stress run, and a written security review of every new
   contract.
 - [ ] Caps on what the governor holds until an outside audit.
