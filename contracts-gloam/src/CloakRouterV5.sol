@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import {CloakLaunchSwapV4, ITradeFee} from "./CloakLaunchSwapV4.sol";
 import {PoolKey} from "gloam/GloamVaultSwapV4.sol";
 import {IGloamVault} from "gloam/GloamVaultSwap.sol";
+import {CloakRoutePools} from "./CloakRoutePools.sol";
 
 interface ILaunchTokens5 {
     function isLaunchToken(address token) external view returns (bool);
@@ -17,27 +18,10 @@ interface IDepositLimits5 {
     function depositLimit(address asset) external view returns (uint128 perDeposit, uint128 total);
 }
 
-interface IV2Pair5 {
-    function factory() external view returns (address);
-    function token0() external view returns (address);
-    function token1() external view returns (address);
-    function getReserves() external view returns (uint112, uint112, uint32);
-    function swap(uint256 amount0Out, uint256 amount1Out, address to, bytes calldata data) external;
-}
-
-interface IV2Factory5 {
-    function getPair(address a, address b) external view returns (address);
-}
-
 interface IRouterSettings5 {
     function hookApproved(address hook) external view returns (bool);
     function v2FeeBps(address factory) external view returns (uint16);
     function maxHops() external view returns (uint8);
-}
-
-interface IWETH5 {
-    function deposit() external payable;
-    function withdraw(uint256) external;
 }
 
 /**
@@ -55,7 +39,10 @@ interface IWETH5 {
  * Kinds of pool. route = one byte for the kind, then its data:
  *  - V4 (0): abi.encode(PoolKey[]). A pool's hook is none, Cloak's launch hook, or on the approved hooks list.
  *  - V2 (1): abi.encode(address[] pairs). Each pair must be the one an approved V2 factory reports for its tokens.
- * One route uses one kind. A trade between a V2 token and a V4 token goes through HYPE as two swaps (the app does it).
+ *  - CL (2): abi.encode(address[] pools), Uniswap v3-style concentrated liquidity (Ramses on Elysium). Each pool must be
+ *    the one an approved CL factory's own lookup returns for its tokens; fees are read from the pool, never stored.
+ * One route uses one kind. A trade between tokens on different kinds goes through HYPE as two swaps (the app does it).
+ * The V2 and CL swaps live in CloakRoutePools, a linked library that runs in this contract's context (size limit).
  *
  * Settings (D-16) live in CloakRouterSettings: adding a hook or a V2 factory, or raising the hop limit, waits 3 days in
  * public and is fork-tested against the real pools before it is queued; removing one or lowering the limit is
@@ -66,6 +53,7 @@ interface IWETH5 {
 contract CloakRouterV5 is CloakLaunchSwapV4 {
     uint8 public constant KIND_V4 = 0;
     uint8 public constant KIND_V2 = 1;
+    uint8 public constant KIND_CL = 2;
 
     struct Vaults {
         address launchVault;
@@ -142,14 +130,19 @@ contract CloakRouterV5 is CloakLaunchSwapV4 {
     }
 
     /// @notice A V2 pair a route may use: the pair its approved factory reports for its two tokens. Returns its fee.
-    function pairFee(address pair) public view returns (uint16 feeBps, address token0, address token1) {
-        if (pair.code.length == 0) revert PairNotApproved(pair);
-        address f = IV2Pair5(pair).factory();
-        feeBps = settings.v2FeeBps(f);
-        if (feeBps == 0) revert PairNotApproved(pair);
-        token0 = IV2Pair5(pair).token0();
-        token1 = IV2Pair5(pair).token1();
-        if (IV2Factory5(f).getPair(token0, token1) != pair) revert PairNotApproved(pair);
+    function pairFee(address pair) external view returns (uint16 feeBps, address token0, address token1) {
+        return CloakRoutePools.pairFee(address(settings), pair);
+    }
+
+    /// @notice A CL pool a route may use: an approved CL factory's own lookup returns it. Returns its tokens.
+    function clPool(address pool) external view returns (address token0, address token1) {
+        return CloakRoutePools.clPool(address(settings), pool);
+    }
+
+    /// @notice A CL pool's swap callback. Only the one pool this router is waiting on, during its own swap, gets paid
+    ///         (CloakRoutePools.clCallback); any other caller is refused.
+    function uniswapV3SwapCallback(int256 amount0Delta, int256 amount1Delta, bytes calldata data) external {
+        CloakRoutePools.clCallback(amount0Delta, amount1Delta, data);
     }
 
     function _swapExactOut(address assetIn, address assetOut, uint256 amountOut, uint256 maxIn, bytes calldata route)
@@ -164,53 +157,13 @@ contract CloakRouterV5 is CloakLaunchSwapV4 {
             if (abi.decode(data, (PoolKey[])).length > _maxHops()) revert BadRoute();
             return super._swapExactOut(assetIn, assetOut, amountOut, maxIn, data);
         }
-        if (kind == KIND_V2) return _swapV2(assetIn, assetOut, amountOut, maxIn, abi.decode(data, (address[])));
+        if (kind == KIND_V2) {
+            return CloakRoutePools.swapV2(CloakRoutePools.Ctx(address(settings), weth, _maxHops()), assetIn, assetOut, amountOut, maxIn, abi.decode(data, (address[])));
+        }
+        if (kind == KIND_CL) {
+            return CloakRoutePools.swapCL(CloakRoutePools.Ctx(address(settings), weth, _maxHops()), assetIn, assetOut, amountOut, maxIn, abi.decode(data, (address[])));
+        }
         revert BadRoute();
-    }
-
-    /// @dev Exact output through approved V2 pairs, as CloakLaunchSwap does through one factory: amounts worked out
-    ///      backwards from the reserves and each factory's fee, the pairs paid by transfer, WHYPE standing for HYPE.
-    function _swapV2(address assetIn, address assetOut, uint256 amountOut, uint256 maxIn, address[] memory pairs)
-        private
-        returns (uint256 amountIn)
-    {
-        uint256 n = pairs.length;
-        if (n == 0 || n > _maxHops()) revert BadRoute();
-        address[] memory path = new address[](n + 1);
-        uint16[] memory fees = new uint16[](n);
-        path[0] = assetIn == NATIVE ? weth : assetIn;
-        for (uint256 i = 0; i < n; i++) {
-            (uint16 fee, address t0, address t1) = pairFee(pairs[i]);
-            fees[i] = fee;
-            if (path[i] == t0) path[i + 1] = t1;
-            else if (path[i] == t1) path[i + 1] = t0;
-            else revert BadRoute();
-        }
-        if (path[n] != (assetOut == NATIVE ? weth : assetOut)) revert BadRoute();
-        for (uint256 i = 0; i <= n; i++) {
-            for (uint256 j = i + 1; j <= n; j++) {
-                if (path[i] == path[j]) revert BadRoute();
-            }
-        }
-
-        uint256[] memory amounts = new uint256[](n + 1);
-        amounts[n] = amountOut;
-        for (uint256 i = n; i > 0; i--) {
-            (uint256 rIn, uint256 rOut) = _reserves(pairs[i - 1], path[i - 1]);
-            if (amounts[i] >= rOut) revert ShortOutput(0, amounts[i]);
-            amounts[i - 1] = (rIn * amounts[i] * 10_000) / ((rOut - amounts[i]) * (10_000 - fees[i - 1])) + 1;
-        }
-        amountIn = amounts[0];
-        if (amountIn > maxIn) revert OverInput(amountIn, maxIn);
-
-        if (assetIn == NATIVE) IWETH5(weth).deposit{value: amountIn}();
-        _call(path[0], abi.encodeWithSelector(0xa9059cbb, pairs[0], amountIn));
-        for (uint256 i = 0; i < n; i++) {
-            address to = i + 1 < n ? pairs[i + 1] : address(this);
-            bool zeroIn = IV2Pair5(pairs[i]).token0() == path[i];
-            IV2Pair5(pairs[i]).swap(zeroIn ? 0 : amounts[i + 1], zeroIn ? amounts[i + 1] : 0, to, "");
-        }
-        if (assetOut == NATIVE) IWETH5(weth).withdraw(amountOut);
     }
 
     /// @dev The settings' hop limit, never above MAX_HOPS whatever the settings say.
@@ -218,10 +171,4 @@ contract CloakRouterV5 is CloakLaunchSwapV4 {
         h = settings.maxHops();
         if (h > MAX_HOPS) h = MAX_HOPS;
     }
-
-    function _reserves(address pair, address tokenIn) private view returns (uint256 rIn, uint256 rOut) {
-        (uint112 r0, uint112 r1,) = IV2Pair5(pair).getReserves();
-        (rIn, rOut) = IV2Pair5(pair).token0() == tokenIn ? (uint256(r0), uint256(r1)) : (uint256(r1), uint256(r0));
-    }
-
 }
