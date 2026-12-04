@@ -30,6 +30,8 @@ export interface CloakDeployment {
   escrowDropFactory?: Address;
   /** CloakPremiumDropFactory: drops where $CLOAK holders' bids get the premium boost (listed with the drops). */
   premiumDropFactory?: Address;
+  /** CloakPremiumEscrowDropFactory: auctions of existing NFTs with the premium boost (D-19). */
+  premiumEscrowDropFactory?: Address;
   /**
    * Tokens that aren't launches (USDC): private balances in Gloam's vault. `pool` is the asset's plain native-HYPE
    * Uniswap v4 pool (no hook): with gloam.router set, the asset trades privately against HYPE, and through HYPE against

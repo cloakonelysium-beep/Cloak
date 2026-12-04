@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { getAddress, isAddress, parseEther, type Address } from "viem";
 import { DROP_LIST_MAX, ESCROW_MAX_TOKENS } from "@cloakely/sdk";
 import { collectionInfo, dropsClient, imageSrc, pct, tokenMetas, type ItemMeta } from "../drops";
+import { PREMIUM_ESCROW_DROP_FACTORY } from "../config";
 import { friendly, Hint } from "../errors";
 import { hype, short } from "../format";
 import { navigate } from "../router";
@@ -138,6 +139,8 @@ export function EscrowCreate() {
       if (!w) return;
       setBusy("Confirm in your wallet: approve the auction factory for this collection, then create…");
       const { drop } = await dropsClient(w).createEscrow({
+        // D-19: every auction gives $CLOAK holders the boost, so new ones are made on the premium factory where it exists
+        premium: !!PREMIUM_ESCROW_DROP_FACTORY,
         collection: addr!,
         tokenIds,
         name: f.name.trim(),

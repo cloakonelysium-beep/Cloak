@@ -301,7 +301,8 @@ const DROPS_ON = process.env.DROPS !== "0";
 const DROP_FACTORY = DROPS_ON ? process.env.DROP_FACTORY || knownDeployment?.dropFactory : undefined;
 const ESCROW_DROP_FACTORY = DROPS_ON ? process.env.ESCROW_DROP_FACTORY || knownDeployment?.escrowDropFactory : undefined;
 const PREMIUM_DROP_FACTORY = DROPS_ON ? process.env.PREMIUM_DROP_FACTORY || knownDeployment?.premiumDropFactory : undefined;
-const drops = DROP_FACTORY ? new CloakDrops(publicClient, walletClient, DROP_FACTORY, BigInt(process.env.DROP_FACTORY_BLOCK ?? knownDeployment?.dropFactoryBlock ?? 0), ESCROW_DROP_FACTORY, PREMIUM_DROP_FACTORY) : null;
+const PREMIUM_ESCROW_DROP_FACTORY = DROPS_ON ? process.env.PREMIUM_ESCROW_DROP_FACTORY || knownDeployment?.premiumEscrowDropFactory : undefined;
+const drops = DROP_FACTORY ? new CloakDrops(publicClient, walletClient, DROP_FACTORY, BigInt(process.env.DROP_FACTORY_BLOCK ?? knownDeployment?.dropFactoryBlock ?? 0), ESCROW_DROP_FACTORY, PREMIUM_DROP_FACTORY, PREMIUM_ESCROW_DROP_FACTORY) : null;
 const dropsDone = new Set();
 const dropWait = new Map();
 const dropSettledAt = new Map();
@@ -309,7 +310,7 @@ const dropSettledAt = new Map();
 const dropList = { key: "", at: 0, list: [] };
 async function tickDrops() {
   if (!drops) return;
-  const counts = await Promise.all([DROP_FACTORY, ESCROW_DROP_FACTORY, PREMIUM_DROP_FACTORY].filter(Boolean).map((f) => publicClient.readContract({ address: f, abi: cloakDropFactoryAbi, functionName: "dropsCount" }).catch(() => `?${Date.now()}`)));
+  const counts = await Promise.all([DROP_FACTORY, ESCROW_DROP_FACTORY, PREMIUM_DROP_FACTORY, PREMIUM_ESCROW_DROP_FACTORY].filter(Boolean).map((f) => publicClient.readContract({ address: f, abi: cloakDropFactoryAbi, functionName: "dropsCount" }).catch(() => `?${Date.now()}`)));
   const key = counts.join(",");
   if (key !== dropList.key || Date.now() - dropList.at > 300_000) Object.assign(dropList, { list: await drops.list(), key, at: Date.now() });
   const list = dropList.list;

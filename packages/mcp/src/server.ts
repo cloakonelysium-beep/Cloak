@@ -496,7 +496,7 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
 
   const dropsFor = (w?: Wallet) => {
     if (!d.dropFactory) throw new Error("NFT drops aren't deployed on this network yet.");
-    return new CloakDrops(pub, w, d.dropFactory, d.dropFactoryBlock ?? 0n, d.escrowDropFactory, d.premiumDropFactory);
+    return new CloakDrops(pub, w, d.dropFactory, d.dropFactoryBlock ?? 0n, d.escrowDropFactory, d.premiumDropFactory, d.premiumEscrowDropFactory);
   };
   const spotsFor = (w?: Wallet) => (d.spotBook ? new CloakSpots(dropsFor(w), d.spotBook) : null);
   const dropPhase = (s: DropState) => (s.failed ? "ended with no sale (every bid refunded)" : s.phase === "gtd" ? "gtd (guaranteed list minting; bidding opens after)" : s.phase === "settle" || s.phase === "numbering" ? "settling" : s.phase);
