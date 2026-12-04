@@ -1,4 +1,4 @@
-Adds Cloak's TVL adapter (`projects/cloak/index.js`). The fees and volume adapters are in a separate pull request in dimension-adapters: LINK-TO-THAT-PR
+Adds Cloak's TVL adapter (`projects/cloak/index.js`). The fees and volume adapters are in a separate pull request in dimension-adapters: the pull request from `cloakonelysium-beep:cloak` in DefiLlama/dimension-adapters (https://github.com/cloakonelysium-beep/dimension-adapters/tree/cloak)
 
 ##### Name (to be shown on DefiLlama):
 Cloak

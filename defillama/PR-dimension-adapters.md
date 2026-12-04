@@ -1,4 +1,4 @@
-Adds Cloak's fees (`fees/cloak`), launch-pool volume (`dexs/cloak`) and private swap volume (`aggregators/cloak`) adapters. The TVL adapter and the listing details are in DefiLlama-Adapters: LINK-TO-THAT-PR
+Adds Cloak's fees (`fees/cloak`), launch-pool volume (`dexs/cloak`) and private swap volume (`aggregators/cloak`) adapters. The TVL adapter and the listing details are in DefiLlama-Adapters: the pull request from `cloakonelysium-beep:cloak` in DefiLlama/DefiLlama-Adapters (https://github.com/cloakonelysium-beep/DefiLlama-Adapters/tree/cloak)
 
 Website: https://oncloak.xyz
 Twitter: https://x.com/cloakonelysium
