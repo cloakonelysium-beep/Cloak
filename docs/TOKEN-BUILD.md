@@ -78,7 +78,8 @@ Decisions (Bob, Nov 30):
 - [x] **Router V5** (Dec 3, `docs/specs/VAULTS-AND-ROUTER.md` section 7), in place of `CloakRouterV4Montra`, which won't be
   deployed: `CloakRouterV5`, `CloakRouterSettings` (Montra's hook is a setting, not code), `CloakLaunchVault2` (premium
   launches go private), `CloakEcosystemVault2`, `CloakQuoterV5`, and the SDK route finder (`core/routerV5.ts`). Tested on
-  a mainnet fork through $CLOAK's own Montra pool. Testnet deploy script rehearsed; the deploy needs the testnet key.
+  a mainnet fork through $CLOAK's own Montra pool. **Deployed on testnet Dec 4** (`deployments/elysium-testnet-router-v5.json`,
+  0.0039 HYPE, every setting read back; the SDK's testnet entry `gloam.v5`, rows on /security).
 - [ ] $CLOAK on the swaps page through router V5 (after its testnet deploy). On testnet tCLOAK already trades privately
   through the current router once listed (plain pool); router V5 is needed for mainnet's Montra pool.
 - [x] SDK calls for governance (`packages/sdk/src/core/gloamGovern.ts`): propose, decision deposit, vote, revote,
@@ -100,9 +101,10 @@ Decisions (Bob, Nov 30):
 **Testnet first (ASAP, Bob's request, Nov 30): for testers and the X article's "[Testnet contract addresses]"**
 - [ ] `TestCloak` on Elysium testnet (faucet: 100,000 a day per address), listed in Cloak's test vault (a 3-day queue). Listing needs
   the testnet main wallet (the test vault's guard controller): Bob signs, or hands a deploy session the key.
-- [ ] Deploy to testnet: `CloakGovernor`, `CloakBurner`, the premium-bid auction and factory, the drop holder gate,
-  the holder proof, and `CloakRouterV4Montra` where it applies (Montra is mainnet only, so private $CLOAK swaps on
-  testnet go through a plain test pool).
+- [x] Deploy to testnet: `CloakGovernor`, `CloakBurner`, the premium drop factory and its holder gate (Dec 3), and
+  router V5's stack with premium launches' factory and hook (Dec 4). `CloakRouterV4Montra` is replaced by router V5.
+  The buyback's keeper is the Render keeper (`setKeeper`, Dec 4, `0xc6d57d12…`). Left: tCLOAK's listing in the test
+  vault, executable from Dec 6, 12:05 UTC.
 - [ ] The governance page and the token page (supply, burns, the burn button) on testnet.oncloak.xyz.
 - [ ] Publish the testnet addresses (deployment records, the SDK's testnet entry, and a list for the article).
 

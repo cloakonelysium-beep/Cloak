@@ -1,6 +1,7 @@
 # Open listings and one router for every pool (spec, for Bob to review)
 
-Status: **built and tested, waiting to deploy on testnet** (Dec 3, 2026). Section 7 lists what was built and where it
+Status: **deployed on testnet** (Dec 4, 2026, block 33869474; `deployments/elysium-testnet-router-v5.json`, router
+`0xfd04912b8f244ff6b87fa98adab56e979e76c254`). Not on mainnet. Section 7 lists what was built and where it
 differs from this design. Written Dec 3, 2026; decisions below. Builds on `CloakEcosystemVault`, `CloakRouterV4` and the
 one-off `CloakRouterV4Montra` (on `cloak-token`).
 

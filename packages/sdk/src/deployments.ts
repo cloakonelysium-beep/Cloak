@@ -97,6 +97,24 @@ export interface GloamDeployment {
   receive?: Address;
   /** CloakGloamBids on the launch vault: sealed bids from the private balance. */
   bids?: Address;
+  /**
+   * Router V5's stack (testnet, Dec 4; deployments/elysium-testnet-router-v5.json, docs/specs/VAULTS-AND-ROUTER.md):
+   * CloakRouterV5 over every vault, its settings and trade fee, launch vault 2 (v2's factory and premium launches),
+   * ecosystem vault 2, and premium launches' factory and hook. Read with routerV5.ts (findRouteV5, quoteV4ExactOut).
+   */
+  v5?: {
+    router: Address;
+    routerBlock: bigint;
+    settings: Address;
+    tradeFee: Address;
+    launchVault2: Address;
+    launchVault2Block: bigint;
+    ecosystemVault2: Address;
+    ecosystemVault2Block: bigint;
+    premiumLaunchFactory: Address;
+    premiumLaunchFactoryBlock: bigint;
+    premiumHook: Address;
+  };
   fundsGate?: Address;
   receiptCheck?: Address;
   /** The WHYPE the launch swap trades through. */
@@ -217,6 +235,19 @@ export const deployments: Record<number, CloakDeployment> = {
       receive: "0x11ef5ff51002f7dc1adb7d60b8c569d61486c9f6",
       bids: "0xf356b11b723a2a497b4ffaf83ba2548dbc92bcfb",
       fundsGate: "0xe2e5c9531348197e7913a0464961c7fdd2a23deb",
+      v5: {
+        router: "0xfd04912b8f244ff6b87fa98adab56e979e76c254",
+        routerBlock: 33869626n,
+        settings: "0x54f79d57a7dd2d4bde20ddd528a0b9cac074ea6e",
+        tradeFee: "0xb9c2b863c4fbf2fb3badffce78b7cf73b33f04af",
+        launchVault2: "0xde0ee791f0c9c89111bceedb54f1e767508709c2",
+        launchVault2Block: 33869579n,
+        ecosystemVault2: "0x65c8c9b2b4a1fc47ffc41910a97dea646efa1cc0",
+        ecosystemVault2Block: 33869609n,
+        premiumLaunchFactory: "0x4a862d6498d915231ab5b9e53731ca447df86f98",
+        premiumLaunchFactoryBlock: 33869530n,
+        premiumHook: "0x93EF85014e65C5F06E890d707F403C644251aA80",
+      },
       receiptCheck: "0xa25ad83921e85d4a6490fb1fc82eeffcaa1162d4",
       whype: "0xe44b27113D4b947c0B1bDf4a93878D0e115f4bdD",
     },
