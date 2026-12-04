@@ -1197,5 +1197,23 @@ export const CONTRACTS: Contract[] = [
   "by": null,
   "note": null,
   "per": null
+ },
+ {
+  "group": "testnet",
+  "name": "CloakGloamBids (launch vault 2)",
+  "address": "0x629ef526b0844c541940161d333ea1d85aa41156",
+  "what": "Private bids on premium launches. A one-time account bids for you, and what it wins comes back to your private balance in launch vault 2.",
+  "status": "testing",
+  "control": "Nobody. Only the bid's own one-time key can move what it holds.",
+  "fns": [
+   "exit",
+   "exitAfterTimeout",
+   "finish",
+   "ownerCall",
+   "place"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
  }
 ];

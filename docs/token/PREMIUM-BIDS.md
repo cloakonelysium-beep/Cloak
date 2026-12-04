@@ -156,7 +156,7 @@ Router V5's stack (Dec 4) put the premium factory and its hook on testnet, with 
   split the way a plain private bid is.
 - **Found Dec 4: the first `CloakGloamBids` can't bring premium tokens back.** Its `finish` deposits into the one vault
   it was built with (launch vault 1), and premium launches are admitted to launch vault 2. The fix is the same
-  contract deployed a second time, on launch vault 2 (`e2e-gloam/deploy-premium-bids.mjs`), which the SDK uses for
+  contract deployed a second time, on launch vault 2 (`0x629ef526b0844c541940161d333ea1d85aa41156`, Dec 4), which the SDK uses for
   premium launches (`premiumBids`). No contract change. Moving the tokens out and back in publicly would have linked
   the bidder to the bid, so that was not an option.
 - **Keeper:** lists premium launches (opens and settles them like any other) and admits each settled one to launch

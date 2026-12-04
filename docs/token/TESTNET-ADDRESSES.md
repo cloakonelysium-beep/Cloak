@@ -63,7 +63,7 @@ only, and none of it holds real money. The source of truth is `deployments/` and
 | Contract | Address |
 |---|---|
 | CloakGloamBids (private bids) | `0xf356b11b723a2a497b4ffaf83ba2548dbc92bcfb` |
-| CloakGloamBids on launch vault 2 (premium launches) | not deployed yet (`e2e-gloam/deploy-premium-bids.mjs`, rehearsed) |
+| CloakGloamBids on launch vault 2 (premium launches) | `0x629ef526b0844c541940161d333ea1d85aa41156` |
 | CloakFundsGate (holder and allocation gates) | `0xe2e5c9531348197e7913a0464961c7fdd2a23deb` |
 | CloakReceiptCheck | `0xa25ad83921e85d4a6490fb1fc82eeffcaa1162d4` |
 | CloakGloamReceive (receive addresses) | `0x11ef5ff51002f7dc1adb7d60b8c569d61486c9f6` |

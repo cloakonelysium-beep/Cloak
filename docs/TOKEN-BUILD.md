@@ -67,7 +67,7 @@ Decisions (Bob, Nov 30):
   `Cloak.createLaunch({ premium })`); the SDK lists and reads them (`isPremium`, `readBid`, `holderTerms`,
   `bidAsHolder`); a private holder bid from the launch page (`GloamPrivate.bidPrivately({ holder })`, one bid account,
   one note); the keeper opens, settles and admits them to launch vault 2; won tokens come back there through a second
-  `CloakGloamBids` bound to launch vault 2 (`e2e-gloam/deploy-premium-bids.mjs`, rehearsed, deploy pending); the trade
+  `CloakGloamBids` bound to launch vault 2 (`0x629ef526b0844c541940161d333ea1d85aa41156`, deployed Dec 4); the trade
   page lists launch vault 2's tokens. End to end on a fork of testnet: `e2e-gloam/part28-premium-launch.mjs`.
 
 **App and SDK**

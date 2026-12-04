@@ -249,6 +249,8 @@ export const deployments: Record<number, CloakDeployment> = {
         premiumLaunchFactory: "0x4a862d6498d915231ab5b9e53731ca447df86f98",
         premiumLaunchFactoryBlock: 33869530n,
         premiumHook: "0x93EF85014e65C5F06E890d707F403C644251aA80",
+        // deployments/elysium-testnet-premium-bids.json (Dec 4)
+        premiumBids: "0x629ef526b0844c541940161d333ea1d85aa41156",
       },
       receiptCheck: "0xa25ad83921e85d4a6490fb1fc82eeffcaa1162d4",
       whype: "0xe44b27113D4b947c0B1bDf4a93878D0e115f4bdD",
