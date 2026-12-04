@@ -132,7 +132,8 @@ testnet contracts, and `docs/token/ACCESS-REVIEW.md` redone with nothing open. T
   trade fee, the premium factories and hooks) next to the old ones in `defillama/` and open the update pull requests.
   Keep the old addresses while they hold funds, so the TVL history doesn't drop.
 - [ ] End to end on anvil and a mainnet fork with real proofs, a stress run, and a written security review of every new
-  contract.
+  contract. The review is written (`docs/token/SECURITY-REVIEW.md`, Dec 4: no critical, high or medium findings; S-1
+  and S-2 wait for Bob), and the anvil runs and testnet-fork runs pass. A mainnet fork and a stress run remain.
 - [ ] Caps on what the governor holds until an outside audit.
 - [x] The keeper's relay allowlist gains the governor and the new router (testnet, render.yaml: `GLOAM_ESCROWS`,
   `GLOAM_EXTRA_VAULTS`). Mainnet's keeper follows with mainnet.

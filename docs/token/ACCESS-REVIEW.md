@@ -157,7 +157,7 @@ pays the vault's fee to its fixed recipient; the setup-only setters are closed (
 |---|---|---|---|
 | `admitLaunch(factory, i)` (launch vault 2) | anyone | lists a settled launch of an approved factory, at the vault's launch caps | none: only an approved factory's own settled launch |
 | `queueSetting(addFactory / setLaunchCaps)` (launch vault 2) | admin | approves a factory or raises launch caps, public for 3 days, within hard bounds | none before 3 days, in public |
-| `removeFactory` | admin or pauser | stops a factory's admissions at once | admissions from that factory stop. Bob decided Dec 4 to remove v2's factory: premium launches only (transaction pending) |
+| `removeFactory` | admin or pauser | stops a factory's admissions at once | admissions from that factory stop. v2's factory was removed Dec 4 (Bob): premium launches only |
 | `lowerLaunchCaps` | admin | lowers caps for launches admitted from now on | none for existing tokens |
 | `pauseAdmissions`, `blockLaunch` (launch vault 2), `pauseListings` (ecosystem vault 2) | pauser | pauses new admissions or listings, or blocks one token's admission | new tokens can't join; nothing held moves |
 | `transferAdmin`, `acceptAdmin` | admin, then the new admin | two-step handover | none |
@@ -229,9 +229,9 @@ Everything `CloakEscrowDrop` has, unchanged, plus `commitHolder` (as `CloakDropP
    harmless, but it showed up as a "token trading privately" (mainnet: 4 counted, 2 real). Fixed in the keeper (failed
    launches are skipped) and the volume page. A vault can't unlist, so the two on mainnet stay, unused.
 7. **Launch vault 2 admitted v2's factory too.** Anyone could have admitted an earlier launch's token there as well as
-   in launch vault 1, leaving deposits in vault 2 that no route trades. Decided Dec 4 (Bob): remove v2's factory from
-   launch vault 2, so it admits premium launches only. The script is ready and rehearsed
-   (`e2e-gloam/testnet-lv2-remove-v2-factory.mjs`); the transaction waits for the main wallet.
+   in launch vault 1, leaving deposits in vault 2 that no route trades. Fixed Dec 4 (Bob): v2's factory removed from
+   launch vault 2, which now admits premium launches only (`e2e-gloam/testnet-lv2-remove-v2-factory.mjs`, transaction
+   `0xaedd86e764de58742e9e1379b819eae9fe434652905e801976c5779ffc647168`).
 8. **All handovers are two-step, no handover is pending, and every new vault has ended setup.** Nothing to fix.
 
 ## Open questions for Bob
