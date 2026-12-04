@@ -131,6 +131,24 @@ try {
     return c.ownNotes(asset).reduce((a, n) => a + n.amount, 0n);
   };
 
+  // A trade the price moved under (others traded the same pool first) is refused before anything moves: the router's
+  // OverInput, or the relay's re-check. The app shows that and the person tries again at the new price, so here too:
+  // up to 3 tries, and each refusal must leave the person's balance as it was
+  const refused = { count: 0 };
+  const MOVED = /0xb707f920|OverInput|price may have moved/;
+  const tradeRetrying = async (A, v, inT, outT, amt) => {
+    for (let k = 1; ; k++) {
+      const before = await held(A, v, inT);
+      try {
+        return { r: await A.trade(inT, outT, amt), tries: k };
+      } catch (e) {
+        if (!MOVED.test(String(e?.shortMessage ?? e?.message ?? e)) || k === 3) throw e;
+        if ((await held(A, v, inT)) !== before) throw new Error(`a refused trade changed the balance: ${e?.message}`);
+        refused.count++;
+      }
+    }
+  };
+
   phase("shields");
   // the vault's history read once per person, one after another, before anything is timed: on the site each browser
   // does this once through its own RPC; through one fork for 8 people at once it would measure the fork, not Cloak
@@ -174,7 +192,7 @@ try {
       const [inT, outT, amt] = await pick(A, i);
       const o0 = await held(A, G.gloamVault, outT);
       const t2 = performance.now();
-      const r = await A.trade(inT, outT, amt);
+      const { r } = await tradeRetrying(A, G.gloamVault, inT, outT, amt);
       const took = ms(t2);
       const o1 = await held(A, G.gloamVault, outT);
       if (o1 - o0 !== r.amountOut || r.amountOut === 0n) throw new Error(`books: ${o1 - o0} arrived, ${r.amountOut} reported`);
@@ -182,7 +200,7 @@ try {
     })())));
     const okN = rs.filter((x) => x.status === "fulfilled").length;
     timings[label] = { waveMs: ms(t1), each: stats(rs.filter((x) => x.status === "fulfilled").map((x) => x.value)) };
-    record(label, okN === N, `${okN}/${N} trades landed with exact notes, wave ${timings[label].waveMs} ms, median ${timings[label].each.median} ms`);
+    record(label, okN === N, `${okN}/${N} trades landed with exact notes, wave ${timings[label].waveMs} ms, median ${timings[label].each.median} ms, ${refused.count} refusals so far for a moved price (tried again)`);
     rs.forEach((x, i) => x.status === "rejected" && console.log(`    person ${i}: ${x.reason?.shortMessage ?? x.reason?.message ?? x.reason}`));
   };
   await wave("8 trades at once, HYPE out", async (A, i) => [zeroAddress, outs[i % 3], parseEther("0.5")]);
@@ -243,9 +261,12 @@ try {
   timings.finishWaveMs = ms(t);
   const finOk = fin.filter((x) => x.status === "fulfilled" && x.value.errors.length === 0).length;
   const wonEach = await Promise.all(apps.map((A) => held(A, S.lv2, l.token)));
-  const bidIds = bids.map((x) => (x.status === "fulfilled" ? Number(x.value.r.secret.id) : -1));
-  const match = wonEach.every((w, i) => bidIds[i] < 0 || w === allocs[bidIds[i]][0]);
-  record("8 apps finish their bids at once", finOk === N && match, `${finOk}/${N} finished, ${wonEach.filter((w, i) => bidIds[i] >= 0 && w === allocs[bidIds[i]][0]).length}/${N} got exactly their allocation as a note in launch vault 2, wave ${timings.finishWaveMs} ms`);
+  // a private bid's number on chain isn't known to the app (it returns 0): find each person's bid by its one-time bid account
+  const bidders = await Promise.all(Array.from({ length: nBids }, (_, i) => creator.readBid(l.auction, BigInt(i)).then((b) => b.bidder)));
+  const owed = bids.map((x) => (x.status === "fulfilled" ? bidders.reduce((a, b, i) => (same(b, x.value.r.bidWallet) ? a + allocs[i][0] : a), 0n) : undefined));
+  const exact = wonEach.filter((w, i) => owed[i] !== undefined && w === owed[i]).length;
+  const placedPrivately = owed.filter((o) => o !== undefined).length;
+  record("8 apps finish their bids at once", finOk === N && exact === placedPrivately, `${finOk}/${N} finished, ${exact}/${placedPrivately} got exactly their allocation as a note in launch vault 2, wave ${timings.finishWaveMs} ms`);
   fin.forEach((x, i) => (x.status === "rejected" || x.value?.errors?.length) && console.log(`    person ${i}: ${x.reason?.message ?? JSON.stringify(x.value?.errors, (k, v) => (typeof v === "bigint" ? String(v) : v))}`));
 
   phase("sales");
@@ -257,18 +278,18 @@ try {
     if (w === 0n) return 0;
     const h0 = await held(A, G.gloamVault, zeroAddress);
     const t1 = performance.now();
-    const r = await A.trade(l.token, zeroAddress, w / 2n);
+    const { r } = await tradeRetrying(A, S.lv2, l.token, zeroAddress, w / 2n);
     const took = ms(t1);
     if ((await held(A, G.gloamVault, zeroAddress)) - h0 !== r.amountOut) throw new Error("books");
     return took;
   }));
   timings.sellWave = { waveMs: ms(t), each: stats(sells.filter((x) => x.status === "fulfilled" && x.value).map((x) => x.value)) };
   const feeIn = (await pub.getBalance({ address: S.buyback })) - fee0;
-  record("8 sales out of launch vault 2 at once", sells.every((x) => x.status === "fulfilled"), `${sells.filter((x) => x.status === "fulfilled").length}/${N} landed, ${formatEther(feeIn)} HYPE of trade fee to the buyback, wave ${timings.sellWave.waveMs} ms`);
+  record("8 sales out of launch vault 2 at once", sells.every((x) => x.status === "fulfilled"), `${sells.filter((x) => x.status === "fulfilled").length}/${N} landed, ${formatEther(feeIn)} HYPE of trade fee to the buyback, wave ${timings.sellWave.waveMs} ms, ${refused.count} refusals in all for a moved price (tried again, balances intact)`);
   sells.forEach((x, i) => x.status === "rejected" && console.log(`    person ${i}: ${x.reason?.shortMessage ?? x.reason?.message ?? x.reason}`));
 
   const bugs = results.filter((r) => !r.ok);
-  writeMeasurements("part31-mainnet-stress", { n: N, results, ...timings, seconds: Math.round((performance.now() - t0) / 1000) });
+  writeMeasurements("part31-mainnet-stress", { n: N, results, ...timings, refusedForPrice: refused.count, seconds: Math.round((performance.now() - t0) / 1000) });
   console.log(`\nPart 31: ${results.length - bugs.length}/${results.length} held in ${Math.round((performance.now() - t0) / 1000)} s`);
   if (bugs.length) process.exitCode = 1;
 } finally {
