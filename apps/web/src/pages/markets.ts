@@ -225,7 +225,8 @@ const TRADE_FEE = parseAbi(["function tradeFee(address assetIn, address assetOut
 /** Cloak's trade fee on a sale out of Cloak's vaults (a launch or outside token into HYPE or USDC), in the output. */
 export async function cloakFeeOn(from: Market | null, to: Market | null, gross: bigint): Promise<bigint> {
   if (!GLOAM?.router || !from || gross <= 0n) return 0n;
-  const [fee] = await publicClient.readContract({ address: GLOAM.router, abi: TRADE_FEE, functionName: "tradeFee", args: [from.token, to?.token ?? ZERO, gross] }).catch(() => [0n, ZERO] as const);
+  // the router trades go through (V5 where deployed), so the fee shown is the one charged
+  const [fee] = await publicClient.readContract({ address: GLOAM.v5?.router ?? GLOAM.router, abi: TRADE_FEE, functionName: "tradeFee", args: [from.token, to?.token ?? ZERO, gross] }).catch(() => [0n, ZERO] as const);
   return fee;
 }
 

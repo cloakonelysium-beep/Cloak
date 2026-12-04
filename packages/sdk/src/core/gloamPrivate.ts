@@ -26,6 +26,7 @@ import { secureRandom, splitAmount, type ScheduledPiece, type Status } from "../
 import { GloamCore, gloamKeysFromSignature, type GloamAccountKeys, type GloamCoreConfig, type OwnedGloamNote } from "./gloam.js";
 import { announce, finishPending, hypeCoreOf, launchRoute, launchRouteV4, launchSwap, type LaunchRecord } from "./launchVault.js";
 import { notesFor, type HolderProver } from "./gloamProofs.js";
+import { routeV5V4, vaultForV5 } from "./routerV5.js";
 import type { GovChoice, GovRecord } from "./gloamGovern.js";
 import { gloamFundsContext, type FundsProof } from "../private/funds.js";
 
@@ -68,6 +69,14 @@ export interface GloamPrivateConfig {
   receive?: Address;
   /** CloakGloamBids on the launch vault: sealed bids paid from the private balance. */
   bids?: Address;
+  /**
+   * CloakRouterV5: when set, every private trade goes through it, and the vault an asset trades from is the one the
+   * router names (vaultFor). Its two new vaults are opened as accounts too, so what lands there shows in the balance.
+   */
+  routerV5?: Address;
+  /** CloakLaunchVault2 (premium launches) and CloakEcosystemVault2, read with routerV5. */
+  launchVault2?: { pool: Address; poolBlock: bigint };
+  ecosystemVault2?: { pool: Address; poolBlock: bigint };
   /** Sweep received payments on every sync (default true). Tools that read without sending turn it off and sweep with syncAll({ sweep: true }). */
   autoSweep?: boolean;
   /** A claim link's account: spend received payments directly, never sweep them (see GloamCoreConfig). */
@@ -206,7 +215,7 @@ export class GloamPrivate {
     const encPriv = toBytes(keccak256(encodeAbiParameters([{ type: "string" }, { type: "uint256" }], ["cloak-gloam-device-v1", keys.noteSeed])));
     this.keys = { encPriv, encPub: toBytes(keccak256(encPriv)) };
     const base = { publicClient: cfg.publicClient, chainId: cfg.chainId, payMemo: cfg.payMemo, provers: cfg.provers, submit: cfg.submit, logChunk: cfg.logChunk, spendReceived: cfg.spendReceived, autoSweep: cfg.autoSweep };
-    this.cores = [cfg.gloamVault, cfg.launchVault, cfg.ecosystemVault].filter((v): v is { pool: Address; poolBlock: bigint } => !!v).map((v) => new GloamCore({ ...base, pool: v.pool, poolBlock: v.poolBlock, pendingStore: cfg.pendingStore?.(v.pool) }, keys));
+    this.cores = [cfg.gloamVault, cfg.launchVault, cfg.ecosystemVault, cfg.launchVault2, cfg.ecosystemVault2].filter((v): v is { pool: Address; poolBlock: bigint } => !!v).map((v) => new GloamCore({ ...base, pool: v.pool, poolBlock: v.poolBlock, pendingStore: cfg.pendingStore?.(v.pool) }, keys));
     if (!this.cores.length) throw new Error("No vault configured.");
   }
 
@@ -422,7 +431,7 @@ export class GloamPrivate {
     const LIMIT = parseAbi(["function depositLimit(address) view returns (uint128 perDeposit, uint128 total)", "function deposited(address) view returns (uint256)"]);
     let first: GloamCore | undefined;
     try {
-      first = this.tradeCore(asset);
+      first = await this.tradeCore(asset);
     } catch {
       first = undefined; // not a market token: no preference
     }
@@ -650,11 +659,12 @@ export class GloamPrivate {
 
   /** Cloak's trade fee on a sale whose output is `gross` in all: the router's own reading, 0 when none applies. */
   async tradeFeeOn(assetIn: Address, assetOut: Address, gross: bigint): Promise<bigint> {
-    if (!this.cfg.router || !this.cfg.gloamVault || gross === 0n) return 0n;
+    const router = this.cfg.routerV5 ?? this.cfg.router;
+    if (!router || !this.cfg.gloamVault || gross === 0n) return 0n;
     const pub = this.cfg.publicClient;
     // the fee the router adds to a note of `gross`: a note of gross - fee then needs gross - fee + (a fee no larger),
     // which fits in `gross`
-    const [fee] = await pub.readContract({ address: this.cfg.router, abi: TRADE_FEE, functionName: "tradeFee", args: [assetIn, assetOut, gross] }).catch(() => [0n, zeroAddress] as const);
+    const [fee] = await pub.readContract({ address: router, abi: TRADE_FEE, functionName: "tradeFee", args: [assetIn, assetOut, gross] }).catch(() => [0n, zeroAddress] as const);
     return fee;
   }
 
@@ -667,8 +677,15 @@ export class GloamPrivate {
   }
 
   /** The vault that holds `asset` for trading: with the router, HYPE and USDC in Gloam's, outside tokens in the ecosystem vault, launch tokens in the launch vault. */
-  private tradeCore(asset: Address): GloamCore | undefined {
+  private v5Vaults = new Map<string, Address | null>();
+  private async tradeCore(asset: Address): Promise<GloamCore | undefined> {
     const find = (v?: { pool: Address }) => (v ? this.cores.find((c) => lc(c.config.pool) === lc(v.pool)) : undefined);
+    if (this.cfg.routerV5) {
+      // the router's own answer: the first vault that lists the asset (Cloak's launch and ecosystem vaults, then Gloam's)
+      if (!this.v5Vaults.has(lc(asset))) this.v5Vaults.set(lc(asset), await vaultForV5(this.cfg.publicClient, this.cfg.routerV5, asset));
+      const v = this.v5Vaults.get(lc(asset));
+      return v ? find({ pool: v }) : undefined;
+    }
     if (!this.cfg.router) return this.launchCore;
     if (asset === zeroAddress || this.market(asset).hypeKey) return find(this.cfg.gloamVault);
     if (this.market(asset).ecoKey) return find(this.cfg.ecosystemVault);
@@ -703,8 +720,8 @@ export class GloamPrivate {
    */
   async tradePlanWhy(tokenIn: Address, tokenOut: Address, amountIn: bigint, onStatus?: Status): Promise<{ parts: bigint[]; why: "one" | "notes" | "cap" | "both"; notes: number; largestNote: bigint; perDeposit: bigint }> {
     const [assetIn, assetOut] = [this.assetOf(tokenIn), this.assetOf(tokenOut)];
-    const src = this.tradeCore(assetIn);
-    const dest = this.tradeCore(assetOut);
+    const src = await this.tradeCore(assetIn);
+    const dest = await this.tradeCore(assetOut);
     const none = { parts: [amountIn], why: "one" as const, notes: 0, largestNote: 0n, perDeposit: 0n };
     if (!src || !dest || amountIn <= 0n) return none;
     await src.sync(onStatus ?? (() => {}));
@@ -767,10 +784,17 @@ export class GloamPrivate {
         return { ...last!, amountOut: total, expectedOut: total, minOut: total, pieces: parts.length };
       }
     }
-    const viaRouter = !!(this.cfg.router && this.cfg.gloamVault);
+    const viaRouter = !!((this.cfg.routerV5 || this.cfg.router) && this.cfg.gloamVault);
     let router: Address | undefined;
     let route: Hex;
-    if (viaRouter) {
+    if (this.cfg.routerV5 && this.cfg.gloamVault) {
+      // router V5: the same pools through HYPE, with the route's kind byte (v4 pools)
+      router = this.cfg.routerV5;
+      const hops: PoolKeyV4[] = [];
+      if (assetIn !== zeroAddress) hops.push(await this.hopOf(assetIn));
+      if (assetOut !== zeroAddress) hops.push(await this.hopOf(assetOut));
+      route = routeV5V4(hops);
+    } else if (viaRouter) {
       router = this.cfg.router;
       const hops: PoolKeyV4[] = [];
       if (assetIn !== zeroAddress) hops.push(await this.hopOf(assetIn));
@@ -786,8 +810,8 @@ export class GloamPrivate {
       // V2: the path through WHYPE. v4: the launch's own pool key (native HYPE, behind Cloak's hook)
       route = m.v4 ? launchRouteV4([await this.hopOf(token)]) : launchRoute(assetIn === zeroAddress ? [this.cfg.whype, token] : [token, this.cfg.whype]);
     }
-    const from = this.tradeCore(assetIn);
-    const to = this.tradeCore(assetOut);
+    const from = await this.tradeCore(assetIn);
+    const to = await this.tradeCore(assetOut);
     if (!from || !to || !router) throw new Error("Private trading isn't set up on this deployment yet.");
     const onStatus = opts.onStatus ?? (() => {});
     await from.sync(onStatus);

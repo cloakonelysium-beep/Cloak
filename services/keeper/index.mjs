@@ -86,7 +86,8 @@ const account = privateKeyToAccount(PK);
 const walletClient = createWalletClient({ chain, transport, account });
 
 // POST /gloam/relay, on when GLOAM_MEMO and a vault (GLOAM_VAULT, Gloam's, and or GLOAM_LAUNCH_VAULT,
-// Cloak's) are set. GLOAM_ESCROWS: Cloak's escrows, GLOAM_ROUTERS: Gloam's own routers (comma separated).
+// Cloak's) are set. GLOAM_ESCROWS: Cloak's escrows, GLOAM_ROUTERS: Gloam's own routers, GLOAM_EXTRA_VAULTS: more of
+// Cloak's vaults (router V5's launch vault 2 and ecosystem vault 2), all comma separated.
 const list = (v) => (v ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 const gloamRelay = process.env.GLOAM_MEMO && (process.env.GLOAM_VAULT || process.env.GLOAM_LAUNCH_VAULT)
   ? createGloamRelay({
@@ -95,6 +96,7 @@ const gloamRelay = process.env.GLOAM_MEMO && (process.env.GLOAM_VAULT || process
       vault: process.env.GLOAM_VAULT,
       launchVault: process.env.GLOAM_LAUNCH_VAULT,
       ecosystemVault: process.env.GLOAM_ECOSYSTEM_VAULT,
+      extraVaults: list(process.env.GLOAM_EXTRA_VAULTS),
       memoBoard: process.env.GLOAM_MEMO,
       escrows: list(process.env.GLOAM_ESCROWS),
       gloamEscrows: list(process.env.GLOAM_ROUTERS),

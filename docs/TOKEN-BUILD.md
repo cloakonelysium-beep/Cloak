@@ -80,8 +80,13 @@ Decisions (Bob, Nov 30):
   launches go private), `CloakEcosystemVault2`, `CloakQuoterV5`, and the SDK route finder (`core/routerV5.ts`). Tested on
   a mainnet fork through $CLOAK's own Montra pool. **Deployed on testnet Dec 4** (`deployments/elysium-testnet-router-v5.json`,
   0.0039 HYPE, every setting read back; the SDK's testnet entry `gloam.v5`, rows on /security).
-- [ ] $CLOAK on the swaps page through router V5 (after its testnet deploy). On testnet tCLOAK already trades privately
-  through the current router once listed (plain pool); router V5 is needed for mainnet's Montra pool.
+- [x] **Private trades through router V5 on testnet** (Dec 4). `GloamPrivate` takes `routerV5` (and opens launch vault 2
+  and ecosystem vault 2 as accounts); every trade then goes through it, from the vault the router names for each asset.
+  The testnet app uses it, and the keeper's relay takes it (`GLOAM_ESCROWS` and `GLOAM_EXTRA_VAULTS` in render.yaml).
+  End to end on a fork of testnet against the live router, through the relay (`e2e-gloam/part27-router-v5-live.mjs`,
+  11 checks): HYPE to a v2 launch token and back, HYPE to tCLOAK and back, a launch token to tCLOAK in one swap.
+- [ ] $CLOAK through Montra's pool on mainnet: needs router V5 on mainnet (D-08: after testnet battle-testing and Bob's
+  sign-off).
 - [x] SDK calls for governance (`packages/sdk/src/core/gloamGovern.ts`): propose, decision deposit, vote, revote,
   remove, release, position, proposals, and the anyone-calls (finish, expire, advance, forwardHolderRewards). A test
   checks every call against the compiled contract's ABI. End to end with real proofs and the relay: on testnet.

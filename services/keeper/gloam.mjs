@@ -90,6 +90,8 @@ export function createGloamRelay({
   launchVault,
   /** Cloak's ecosystem vault (CloakEcosystemVault): outside tokens, Cloak's like the launch vault */
   ecosystemVault,
+  /** More of Cloak's vaults on the same terms (router V5's CloakLaunchVault2 and CloakEcosystemVault2) */
+  extraVaults = [],
   memoBoard,
   escrows = [],
   gloamEscrows = [],
@@ -106,6 +108,7 @@ export function createGloamRelay({
   if (vault) targets.set(lc(vault), { role: "vault", cloak: false, address: vault });
   if (launchVault) targets.set(lc(launchVault), { role: "vault", cloak: true, address: launchVault });
   if (ecosystemVault) targets.set(lc(ecosystemVault), { role: "vault", cloak: true, address: ecosystemVault });
+  for (const v of extraVaults) targets.set(lc(v), { role: "vault", cloak: true, address: v });
   if (memoBoard) targets.set(lc(memoBoard), { role: "memo", cloak: false, address: memoBoard });
   for (const e of escrows) targets.set(lc(e), { role: "escrow", cloak: true, address: e });
   for (const e of gloamEscrows) targets.set(lc(e), { role: "escrow", cloak: false, address: e });
