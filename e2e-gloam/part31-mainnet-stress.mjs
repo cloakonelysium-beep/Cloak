@@ -133,7 +133,8 @@ try {
 
   // A trade the price moved under (others traded the same pool first) is refused before anything moves: the router's
   // OverInput, or the relay's re-check. The app shows that and the person tries again at the new price, so here too:
-  // up to 3 tries, and each refusal must leave the person's balance as it was
+  // each refusal must leave the person's balance as it was. Every round of tries lands at least the first in line (the
+  // relay sends one at a time), so N tries always get all N people through, however big their trades are
   const refused = { count: 0 };
   const MOVED = /0xb707f920|OverInput|price may have moved/;
   const tradeRetrying = async (A, v, inT, outT, amt) => {
@@ -142,7 +143,7 @@ try {
       try {
         return { r: await A.trade(inT, outT, amt), tries: k };
       } catch (e) {
-        if (!MOVED.test(String(e?.shortMessage ?? e?.message ?? e)) || k === 3) throw e;
+        if (!MOVED.test(String(e?.shortMessage ?? e?.message ?? e)) || k === N) throw e;
         if ((await held(A, v, inT)) !== before) throw new Error(`a refused trade changed the balance: ${e?.message}`);
         refused.count++;
       }
