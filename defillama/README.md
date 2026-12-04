@@ -51,24 +51,40 @@ v4 `Swap` amounts are read from the swapper's side: a negative amount is what th
 
 Elysium's PoolManager logs more than the RPC's 10,000-log limit per request, so the scripts read swaps one pool at a time, filtered by pool id.
 
+## Tested (Dec 4)
+
+All four were run in clones of DefiLlama's own repositories, with their own test commands, against Elysium mainnet:
+- **TVL** (`node test.js projects/cloak/index.js`): runs cleanly, and reports $0. The only thing in Cloak's vaults is
+  10 ECASH, a launch token that DefiLlama has no price for yet.
+- **fees, dexs, aggregators** (`pnpm test <type> cloak <day>`): they run cleanly. They are version 2 with `pullHourly`,
+  as the repository's rules (its AGENTS.md) now require. On days with activity they show real numbers. Nov 25: $0.0009
+  in fees, $0.36 of launch-pool volume and $2.29 of private swaps. Dec 1: $2.20 in fees ($0.69 to Cloak, $1.51 to
+  creators), $1.23k of launch-pool volume and $3.43 of private swaps.
+
+The proxy in Claude's cloud sessions blocks the old axios version DefiLlama uses, so the tests there ran with a newer
+axios and a small local RPC relay. Neither is part of what gets submitted.
+
 ## Submitting
 
-1. Fork both repositories, copy the folders in, and test:
-   - `node test.js projects/cloak/index.js` in DefiLlama-Adapters;
-   - `npm test fees cloak`, `npm test dexs cloak` and `npm test aggregators cloak` in dimension-adapters.
-2. Open a pull request in DefiLlama-Adapters with the listing details in its description:
-   - name: Cloak;
-   - site: https://oncloak.xyz;
-   - X: @cloakonelysium;
-   - category: Launchpad;
-   - chain: Elysium;
-   - logo: `apps/web/public/brand/cloak-mark.svg`;
-   - $CLOAK: `0x5Ded55d1B995088658fd9Cd7C4df7d7005a8d877`, with its CoinGecko id if it has one, which is how DefiLlama shows the token's price and volume;
-   - audit links;
-   - a one-line description.
-   
-   Ask to set Gloam as a related protocol ("built on Gloam").
-3. Open the dimension-adapters pull request and link it to the first.
+DefiLlama takes pull requests from forks only. These steps need a GitHub account and can't be done from this repository:
+
+1. **Fork both repositories** to Cloak's GitHub account (Fork button, top right):
+   https://github.com/DefiLlama/DefiLlama-Adapters and https://github.com/DefiLlama/dimension-adapters
+2. **Copy the folders in.** Copy `DefiLlama-Adapters/projects/cloak/` into the first fork. Copy
+   `dimension-adapters/fees/cloak/`, `dexs/cloak/` and `aggregators/cloak/` into the second. Commit each on a branch
+   named `cloak`. Don't touch `package.json` or the lock files: the rules forbid it.
+   (Or attach the two forks to a Claude session and Claude pushes the branches.)
+3. **Open the TVL pull request** from the fork's `cloak` branch into DefiLlama's `main`. Tick "Allow edits by
+   maintainers", and paste `PR-DefiLlama-Adapters.md` as the description.
+4. **Open the fees and volume pull request** the same way, with `PR-dimension-adapters.md`. Then replace
+   LINK-TO-THAT-PR in each description with the other pull request's link.
+5. **Wait.** DefiLlama reviews pull requests in order, and it is often a few days. Don't post about it on their
+   Discord: they ask not to. Once merged, the page takes up to 24 hours to appear. To change listing details later,
+   email metadata@defillama.com.
+
+**Before submitting, know this.** The TVL will show about $0 until DefiLlama prices launch tokens, or until $CLOAK
+sits in Cloak's own vaults. The fees and volume pages are what show Cloak's activity. If CoinGecko lists $CLOAK,
+add its id to the TVL pull request: that's how DefiLlama shows the token.
 
 ## When the CI-branch contracts reach mainnet
 

@@ -14,8 +14,8 @@ const POOL_MANAGER = "0xe2e105d3f7209a9da11f83ccf3e7398a753823f1";
 const ROUTERS = ["0x13de29b8801fcaba9d476c68869a4286cf3203b3", "0xa0aed21d694809ade5b001d413c826ca63247818"]; // CloakRouterV4, CloakLaunchSwapV4
 const BATCHER = "0xabc13cb154e5c708600d54622bc37fb4ec14b16a"; // CloakGloamBatcherV4
 const NATIVE = "0x0000000000000000000000000000000000000000";
-const LAUNCH_FEE_BPS = 150n;
-const PROTOCOL_SHARE_BPS = 2000n; // Cloak's 20% of launch-pool fees
+const LAUNCH_FEE_BPS = 150n; // 1.5% of a settled raise (CloakConfig launchFeeBps, docs/RULES.md)
+const PROTOCOL_SHARE_BPS = 2000n; // Cloak's 20% of launch-pool fees (CloakV4Hook, docs/RULES.md)
 
 const LISTED = "event Listed(address indexed token, bytes32 indexed id, address market, address feeTo, uint160 sqrtPriceX96, uint128 liquidity, uint256 hype, uint256 tokens)";
 const SWAP = "event Swap(bytes32 indexed id, address indexed sender, int128 amount0, int128 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick, uint24 fee)";
@@ -74,10 +74,8 @@ const fetch = async (options: FetchOptions) => {
   }
 
   // trade fee on private sales out of Cloak's vaults
-  const [routerFees, batchFees] = await Promise.all([
-    options.getLogs({ targets: ROUTERS, eventAbi: ROUTER_FEE }),
-    options.getLogs({ target: BATCHER, eventAbi: BATCH_FEE }),
-  ]);
+  const routerFees = await options.getLogs({ targets: ROUTERS, eventAbi: ROUTER_FEE });
+  const batchFees = await options.getLogs({ target: BATCHER, eventAbi: BATCH_FEE });
   for (const f of routerFees) {
     dailyFees.add(f.asset, f.amount, "Private trade fees");
     dailyRevenue.add(f.asset, f.amount, "Private trade fees");
@@ -92,9 +90,11 @@ const fetch = async (options: FetchOptions) => {
 
 const adapter: SimpleAdapter = {
   version: 2,
-  adapter: {
-    [CHAIN.ELYSIUM]: { fetch, start: "2026-11-13" },
-  },
+  // logs only, so hourly windows work
+  pullHourly: true,
+  fetch,
+  chains: [CHAIN.ELYSIUM],
+  start: "2026-11-13", // Cloak v2's mainnet deploy (the factory's first block, 6033579)
   methodology: {
     Fees: "Trading fees in Cloak launch pools (Uniswap v4 pools on CloakV4Hook), the 1.5% launch fee on every settled raise, and the 0.25% fee on private sales out of Cloak's vaults.",
     Revenue: "Cloak's 20% of launch pool trading fees, all launch fees and all private trade fees, sent to Cloak's treasury.",

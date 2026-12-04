@@ -23,7 +23,7 @@ const fetch = async (options: FetchOptions) => {
     const swaps = await options.getLogs({ target: POOL_MANAGER, eventAbi: SWAP, topics: [SWAP_TOPIC, id] });
     for (const s of swaps) {
       const hype = BigInt(s.amount0);
-      dailyVolume.add(NATIVE, hype < 0n ? -hype : hype);
+      dailyVolume.add(NATIVE, hype < 0n ? -hype : hype, "Launch pool swaps");
     }
   }
   return { dailyVolume };
@@ -31,11 +31,18 @@ const fetch = async (options: FetchOptions) => {
 
 const adapter: SimpleAdapter = {
   version: 2,
-  adapter: {
-    [CHAIN.ELYSIUM]: { fetch, start: "2026-11-13" },
-  },
+  // logs only, so hourly windows work
+  pullHourly: true,
+  fetch,
+  chains: [CHAIN.ELYSIUM],
+  start: "2026-11-13", // Cloak v2's mainnet deploy (the factory's first block, 6033579)
   methodology: {
     Volume: "The HYPE side of every swap in a Cloak launch pool (Uniswap v4 pools on CloakV4Hook), public and private trades alike.",
+  },
+  breakdownMethodology: {
+    Volume: {
+      "Launch pool swaps": "The HYPE side of each swap in a Cloak launch pool, read from the PoolManager's Swap events pool by pool.",
+    },
   },
 };
 
