@@ -134,9 +134,22 @@ try {
   phase("trades");
   // 2. two waves of private trades at once through the one relay
   const outs = [USDC, CLOAK, KNTQ];
+  // warm-up, not timed: one small trade per route and back, one after another. The fork fetches every mainnet slot a
+  // route touches the first time it's read, and 8 people doing that at once stalled it for over an hour once (every
+  // request timed out, the public RPC itself answering in half a second). On chain the slots are simply there
+  t = performance.now();
+  for (const [k, outT] of outs.entries()) {
+    const A = apps[k];
+    const r = await A.trade(zeroAddress, outT, parseEther("0.01"));
+    await A.trade(outT, zeroAddress, r.amountOut);
+  }
+  timings.warmupMs = ms(t);
+  phase(`routes warmed in ${Math.round(timings.warmupMs / 1000)} s`);
+  const DEADLINE_MS = 10 * 60_000;
+  const inTime = (p) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`no answer in ${DEADLINE_MS / 60_000} min (the fork stalled)`)), DEADLINE_MS).unref())]);
   const wave = async (label, pick) => {
     const t1 = performance.now();
-    const rs = await Promise.allSettled(apps.map((A, i) => (async () => {
+    const rs = await Promise.allSettled(apps.map((A, i) => inTime((async () => {
       const [inT, outT, amt] = await pick(A, i);
       const o0 = await held(A, G.gloamVault, outT);
       const t2 = performance.now();
@@ -145,7 +158,7 @@ try {
       const o1 = await held(A, G.gloamVault, outT);
       if (o1 - o0 !== r.amountOut || r.amountOut === 0n) throw new Error(`books: ${o1 - o0} arrived, ${r.amountOut} reported`);
       return took;
-    })()));
+    })())));
     const okN = rs.filter((x) => x.status === "fulfilled").length;
     timings[label] = { waveMs: ms(t1), each: stats(rs.filter((x) => x.status === "fulfilled").map((x) => x.value)) };
     record(label, okN === N, `${okN}/${N} trades landed with exact notes, wave ${timings[label].waveMs} ms, median ${timings[label].each.median} ms`);
