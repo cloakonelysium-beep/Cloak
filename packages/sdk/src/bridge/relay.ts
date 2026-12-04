@@ -133,6 +133,11 @@ export interface RelayQuoteRequest {
 
 export interface RelayOptions {
   apiKey?: string;
+  /**
+   * Tags the bridge with the app it came from (Relay's `referrer`), so the app can count its own bridges later with
+   * Relay's GET /requests/v3?referrer=. Says nothing about who bridged; Relay sees the transfer either way.
+   */
+  referrer?: string;
   fetch?: typeof fetch;
   api?: string;
 }
@@ -188,6 +193,7 @@ export async function relayQuote(r: RelayQuoteRequest, o: RelayOptions = {}): Pr
         tradeType: "EXACT_INPUT",
         useDepositAddress: !walletMode,
         refundTo: r.refundTo,
+        ...(o.referrer ? { referrer: o.referrer } : {}),
       }),
     });
     ok = res.ok;
