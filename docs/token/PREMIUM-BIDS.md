@@ -142,6 +142,15 @@ Premium **drops** don't depend on the launch vault (NFTs), so they can go to tes
   0.01913 HYPE each (0.022 ÷ 1.15). `finishPending` claims, sends both NFTs to her named wallet and returns the refund
   as a note; her tCLOAK never moves.
 
+### Every auction of existing NFTs is premium (Dec 4, testnet, D-19)
+
+`CloakEscrowDropPremium` (`contracts/src/CloakEscrowDropPremium.sol`) is `CloakEscrowDrop` plus `CloakDropPremium`'s
+holder class, line for line; its factory `CloakPremiumEscrowDropFactory` is on testnet at `0x0d0fb64120ac78ec281b2a42b96e14ede628bc10`. The NFT page's
+"Auction NFTs you own" makes every new one there. 15 tests, among them a side-by-side fuzz against `CloakEscrowDrop`
+with no holders (same clearing score, sales and allocations). End to end on a fork of testnet with real proofs:
+`e2e-gloam/part29-premium-escrow.mjs`. It also found and fixed a bug older than premium: a private bid that won an
+auction of existing NFTs never sent them on (the app looked for the tokens on the auction instead of the collection).
+
 ### Every new NFT drop is premium (Dec 4, testnet)
 
 The drop create page makes new NFT drops on the premium drop factory (`create({ premium })`), like launches. WL spot

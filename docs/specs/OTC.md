@@ -142,8 +142,8 @@ What exists today and what this needs (testnet first, D-05):
 |---|---|---|
 | Token launches | Yes (`CloakPremiumFactory`, every new launch) | Nothing |
 | New NFT drops | Yes (`CloakPremiumDropFactory`, every new drop) | Nothing |
-| Auctions of existing NFTs | **No** (`CloakEscrowDrop` has no holder class) | `CloakEscrowDropPremium` and its factory: `CloakEscrowDrop` plus the holder class, as `CloakDropPremium` is `CloakDrop` plus it |
-| WL/GTD spot sales | **No** (`CloakSpotBook` only accepts drops from the first drop factory, fixed in its code) | A second spot book that accepts drops from an approved list of factories (adding one waits 3 days in public), with the premium drop factory on it |
+| Auctions of existing NFTs | Yes on testnet (Dec 4): `CloakEscrowDropPremium`, factory `0x0d0fb64120ac78ec281b2a42b96e14ede628bc10`, every new one | Nothing |
+| WL/GTD spot sales | **No** (`CloakSpotBook` only accepts drops from the first drop factory, fixed in its code) | Reviewed with OTC (Bob, Dec 4; selling spots is off the NFT page meanwhile): a spot book that accepts drops from an approved list of factories (adding one waits 3 days in public), with the premium drop factory on it |
 | OTC sales | Not built | The holder class in `CloakOtcSale` from the start |
 
 ## 4. Privacy: what is hidden and what isn't

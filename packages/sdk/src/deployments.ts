@@ -217,6 +217,8 @@ export const deployments: Record<number, CloakDeployment> = {
     escrowDropFactory: "0xac4cc1fe9dd62a9a8101fa763a11f3a4530a3ec3",
     // premium drops (deployments/elysium-testnet-premium.json): holders of 1M tCLOAK bid 15% higher, proven privately
     premiumDropFactory: "0x9a66137517c1951da295c97c85cc61eb72262539",
+    // premium auctions of existing NFTs (D-19, deployments/elysium-testnet-premium-escrow.json, Dec 4)
+    premiumEscrowDropFactory: "0x0d0fb64120ac78ec281b2a42b96e14ede628bc10",
     // in Gloam's vault: Elysium testnet USDC (bridged from Circle's USDC on HyperEVM) and a test KNTQ (KNTQ has no
     // contract on testnet; anyone can mint this one). Neither has a HYPE pool on testnet, so both are held, sent and
     // withdrawn privately but not traded.

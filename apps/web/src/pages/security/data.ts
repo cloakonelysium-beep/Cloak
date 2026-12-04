@@ -1217,5 +1217,19 @@ export const CONTRACTS: Contract[] = [
   "by": null,
   "note": null,
   "per": null
+ },
+ {
+  "group": "testnet",
+  "name": "CloakPremiumEscrowDropFactory",
+  "address": "0x0d0fb64120ac78ec281b2a42b96e14ede628bc10",
+  "what": "Auctions of NFTs that already exist, with the holder boost. The seller's tokens wait in escrow until the auction ends.",
+  "status": "testing",
+  "control": "Nobody.",
+  "fns": [
+   "createDrop"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
  }
 ];

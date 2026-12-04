@@ -28,7 +28,7 @@ const FACTORY_ABI = parseAbi([
   "function launchesCount() view returns (uint256)",
   "function launches(uint256) view returns (address auction, address token, address creator, address launchpad, uint256 creatorAlloc, address vesting)",
 ]);
-const AUCTION_ABI = parseAbi(["function settled() view returns (bool)", "function pair() view returns (address)"]);
+const AUCTION_ABI = parseAbi(["function settled() view returns (bool)", "function failed() view returns (bool)", "function pair() view returns (address)"]);
 const BATCHER_V4_ABI = parseAbi(["function register(uint256 launchIndex) returns (address)", "function marketOf(address) view returns (address)", "function launchFactory() view returns (address)"]);
 const ZERO = "0x0000000000000000000000000000000000000000";
 const BATCHER_ABI = parseAbi([
@@ -89,6 +89,8 @@ export function createGloamLoop({ publicClient, account, send, launchVault, laun
         if (firstOpen === null) firstOpen = i; // come back to it
         continue;
       }
+      // a failed launch settled too, but it opened no pool: its token has nothing to trade against, so it isn't admitted
+      if (await publicClient.readContract({ address: auction, abi: AUCTION_ABI, functionName: "failed" }).catch(() => false)) continue;
       const call = { address: launchVault, abi: LV_ABI, functionName: "admitLaunch", args: [i] };
       if (!(await ok(call))) continue; // the owner already gave it limits (AlreadyLimited): nothing to do
       const hash = await send(call);
@@ -117,6 +119,7 @@ export function createGloamLoop({ publicClient, account, send, launchVault, laun
           if (firstOpen === null) firstOpen = i;
           continue;
         }
+        if (await publicClient.readContract({ address: auction, abi: AUCTION_ABI, functionName: "failed" }).catch(() => false)) continue; // no pool
         const call = { address: launchVault2, abi: LV2_ABI, functionName: "admitLaunch", args: [factory, i] };
         if (!(await ok(call))) continue; // a failed launch, admissions paused, or blocked: nothing to do
         const hash = await send(call);

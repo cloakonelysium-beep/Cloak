@@ -114,7 +114,9 @@ async function loadStats(): Promise<Stats> {
     privateTxs: shields.length + unshields.length + transfers.length,
     sends: transfers.length,
     recent,
-    tokensLive,
+    // tokens actually trading: admitted to a launch vault and from a launch that succeeded. A failed launch can be
+    // admitted too (it settled), but its token has no pool, so it isn't counted (the launch page counts the same way)
+    tokensLive: tokensLive === undefined ? undefined : auctions.filter((a) => a.settled && !a.failed).length,
     drops,
   };
   cache = { at: Date.now(), data };
