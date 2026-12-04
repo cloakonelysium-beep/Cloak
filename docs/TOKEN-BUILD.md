@@ -63,7 +63,12 @@ Decisions (Bob, Nov 30):
   proof for the bid account, then `commitHolder`), the premium drop factory read next to the others, private drop bids
   finished after settlement (NFTs to a named wallet, refund back as a note). End to end on a fork of testnet with real
   funds proofs: `e2e-gloam/part24-premium-drop.mjs`. Details: `docs/token/PREMIUM-BIDS.md` section 5.
-- [ ] The same for premium launches, once router V5's stack (launch vault V2 and the premium hook) is deployed.
+- [x] **Premium launches end to end** (Dec 4, D-18): new launches are made on `CloakPremiumFactory` (the create page,
+  `Cloak.createLaunch({ premium })`); the SDK lists and reads them (`isPremium`, `readBid`, `holderTerms`,
+  `bidAsHolder`); a private holder bid from the launch page (`GloamPrivate.bidPrivately({ holder })`, one bid account,
+  one note); the keeper opens, settles and admits them to launch vault 2; won tokens come back there through a second
+  `CloakGloamBids` bound to launch vault 2 (`e2e-gloam/deploy-premium-bids.mjs`, rehearsed, deploy pending); the trade
+  page lists launch vault 2's tokens. End to end on a fork of testnet: `e2e-gloam/part28-premium-launch.mjs`.
 
 **App and SDK**
 - [x] One $CLOAK entry per network in the SDK (`deployments[chain].cloak`). The test $CLOAK's listing in Cloak's test
@@ -92,11 +97,11 @@ Decisions (Bob, Nov 30):
   checks every call against the compiled contract's ABI. End to end with real proofs and the relay: on testnet.
 - [x] $CLOAK's mainnet entry in the SDK (`deployments[99901].cloak`: token, Montra pool, supply), kept out of the
   tradeable assets until `CloakRouterV4Montra` and Gloam's listing exist.
-- [ ] SDK calls for the holder proof.
+- [x] SDK calls for the holder proof: `joinFundsGate`, `gloamHolderBid` (launches and drops), `proveReceipt`.
 - [x] The governance page (`apps/web/src/pages/Govern.tsx`, `/app/govern`, under "$CLOAK" in the menu): "Coming
   soon" until the governor is in the SDK's record for the network; then proposals, private votes with a lock picker,
   decision deposits, proposing, and "Your locks" (take back, bring back). Live use is checked on testnet.
-- [ ] **`/token` page** (with Bob), in the spirit of gloam.trade/token: $CLOAK's contract and supply, total burned, the
+- [x] **`/token` page** (`apps/web/src/pages/token`; Bob reviews before mainnet), in the spirit of gloam.trade/token: $CLOAK's contract and supply, total burned, the
   burn button (`CloakBurner`), every buyback and burn round with its transaction, revenue sources and the split
   (40 / 60, 75% of the 60 burned), the ecosystem reserve, and how governance and premium bids use $CLOAK.
 - [x] **`/security` page** (`apps/web/src/pages/security`, Dec 3): every Cloak contract on mainnet named, with its address and explorer link (source-verified),
@@ -104,14 +109,17 @@ Decisions (Bob, Nov 30):
   `SECURITY.md`), and how to report a vulnerability. Kept in step with `deployments/` and `SECURITY.md`.
 
 **Testnet first (ASAP, Bob's request, Nov 30): for testers and the X article's "[Testnet contract addresses]"**
-- [ ] `TestCloak` on Elysium testnet (faucet: 100,000 a day per address), listed in Cloak's test vault (a 3-day queue). Listing needs
-  the testnet main wallet (the test vault's guard controller): Bob signs, or hands a deploy session the key.
+- [ ] `TestCloak` on Elysium testnet (faucet: 100,000 a day per address), listed in Cloak's test vault (a 3-day queue).
+  Deployed Dec 3; the listing is queued and executes from Dec 6, 12:05 UTC (a session with the main wallet's key is
+  scheduled for it).
 - [x] Deploy to testnet: `CloakGovernor`, `CloakBurner`, the premium drop factory and its holder gate (Dec 3), and
   router V5's stack with premium launches' factory and hook (Dec 4). `CloakRouterV4Montra` is replaced by router V5.
   The buyback's keeper is the Render keeper (`setKeeper`, Dec 4, `0xc6d57d12…`). Left: tCLOAK's listing in the test
   vault, executable from Dec 6, 12:05 UTC.
-- [ ] The governance page and the token page (supply, burns, the burn button) on testnet.oncloak.xyz.
-- [ ] Publish the testnet addresses (deployment records, the SDK's testnet entry, and a list for the article).
+- [ ] The governance page and the token page (supply, burns, the burn button) on testnet.oncloak.xyz: built, live
+  there once `continuous-innovation` is merged to main.
+- [x] Publish the testnet addresses: deployment records, the SDK's testnet entry, /security's testnet section, and one
+  list (`docs/token/TESTNET-ADDRESSES.md`).
 
 **Before `main` (D-08)**: every line of the battle-test checklist in `docs/token/TESTNET.md`, on the deployed
 testnet contracts, and `docs/token/ACCESS-REVIEW.md` redone with nothing open. Then Bob signs off.
@@ -120,5 +128,7 @@ testnet contracts, and `docs/token/ACCESS-REVIEW.md` redone with nothing open. T
 - [ ] End to end on anvil and a mainnet fork with real proofs, a stress run, and a written security review of every new
   contract.
 - [ ] Caps on what the governor holds until an outside audit.
-- [ ] The keeper's relay allowlist gains the governor and the new router.
-- [ ] Validate the X article against this build before it goes out (the Poster session sends the final).
+- [x] The keeper's relay allowlist gains the governor and the new router (testnet, render.yaml: `GLOAM_ESCROWS`,
+  `GLOAM_EXTRA_VAULTS`). Mainnet's keeper follows with mainnet.
+- [x] Validate the X article against this build (Dec 4): it is out of date on supply, buyback timing, the holder
+  boost and what is live. Listed at the top of `docs/token/X-ARTICLE.md`; it needs a rewrite before any use.

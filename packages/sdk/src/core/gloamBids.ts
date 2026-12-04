@@ -123,6 +123,12 @@ export const PREMIUM_DROP_ABI = parseAbi([
  * bid is placed with commitHolder from a HYPE note in `core`, as gloamBid does. The proof's notes must stay unspent
  * until bidding closes, or the bid counts as a public one (no boost, nothing lost).
  */
+/**
+ * A $CLOAK holder's private bid on a premium launch or drop: the one-time bid account enters the sale's holder gate with
+ * a funds proof from the private $CLOAK (sent by the relay), then places commitHolder. Launches and drops share the call.
+ */
+export const gloamHolderBid = (...a: Parameters<typeof gloamHolderDropBid>) => gloamHolderDropBid(...a);
+
 export async function gloamHolderDropBid(
   core: GloamCore,
   p: Omit<Parameters<typeof gloamBid>[1], "bidCall" | "beforePlace"> & { prover: HolderProver; holderCore?: GloamCore },

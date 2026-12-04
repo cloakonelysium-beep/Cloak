@@ -205,7 +205,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         receive: GLOAM.receive,
         bids: GLOAM.bids,
         // router V5 (testnet since Dec 4): every private trade goes through it, and its two new vaults are read too
-        ...(GLOAM.v5 ? { routerV5: GLOAM.v5.router, launchVault2: { pool: GLOAM.v5.launchVault2, poolBlock: GLOAM.v5.launchVault2Block }, ecosystemVault2: { pool: GLOAM.v5.ecosystemVault2, poolBlock: GLOAM.v5.ecosystemVault2Block } } : {}),
+        ...(GLOAM.v5 ? { routerV5: GLOAM.v5.router, launchVault2: { pool: GLOAM.v5.launchVault2, poolBlock: GLOAM.v5.launchVault2Block }, ecosystemVault2: { pool: GLOAM.v5.ecosystemVault2, poolBlock: GLOAM.v5.ecosystemVault2Block }, launchHooks: [GLOAM.v5.premiumHook], premiumBids: GLOAM.v5.premiumBids } : {}),
         records: launchRecords(w.account.address),
         govRecords: govRecords(w.account.address),
         pendingStore: gloamPending(w.account.address),

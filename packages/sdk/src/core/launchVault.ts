@@ -298,12 +298,16 @@ async function finishBid(core: GloamCore, r: Extract<LaunchRecord, { kind: "bid"
   if (!(await pub.readContract({ address: r.key.auction, abi: A, functionName: "settled" }))) return null;
   const [tokens, refund] = await pub.readContract({ address: r.key.auction, abi: A, functionName: "allocationOf", args: [idPlus1 - 1n] });
   const token = await pub.readContract({ address: r.key.auction, abi: A, functionName: "token" });
+  // the tokens go back into the launch vault that admitted the launch: the first one, or launch vault 2 (premium
+  // launches). Until one has admitted it (the keeper does, right after settlement) there is nowhere to put them: wait.
+  const tokenCore = tokens > 0n ? await listingCore(token, core, cores) : core;
+  if (!tokenCore) return null;
   onStatus("Bringing the bid back into your private balance");
   // a refund too small to be worth a note (rounding dust) stays in the bid account, where an exit can still take it:
   // a note for it would only add a piece to the balance
   const DUST = 10n ** 12n;
   const back = [{ asset: token, amount: tokens }, { asset: "0x0000000000000000000000000000000000000000" as Address, amount: refund >= DUST ? refund : 0n }];
-  const txHashes = await gloamFinishBid(core, r, back, onStatus, await hypeCoreOf(r.bids, core, cores));
+  const txHashes = await gloamFinishBid(tokenCore, r, back, onStatus, await hypeCoreOf(r.bids, core, cores));
   return { outcome: `${tokens} tokens and ${back[1].amount} wei of HYPE back as notes${refund > back[1].amount ? ` (${refund} wei of dust left in the bid account)` : ""}`, txHashes };
 }
 
@@ -360,4 +364,14 @@ async function finishDropBid(core: GloamCore, r: Extract<LaunchRecord, { kind: "
   const back = [{ asset: "0x0000000000000000000000000000000000000000" as Address, amount: refund >= DUST ? refund : 0n }];
   txHashes.push(...(await gloamFinishBid(core, r, back, onStatus, await hypeCoreOf(r.bids, core, cores))));
   return { outcome: `${minted.length} NFTs to ${r.nftTo}, ${back[0].amount} wei of HYPE back as a note`, txHashes };
+}
+
+/** The core of the launch vault that lists `token` (isLaunchToken), among `core` and `cores`; undefined until one does. */
+async function listingCore(token: Address, core: GloamCore, cores: GloamCore[] = []): Promise<GloamCore | undefined> {
+  const LT = parseAbi(["function isLaunchToken(address) view returns (bool)"]);
+  for (const c of [core, ...cores.filter((x) => x !== core)]) {
+    const yes = await c.config.publicClient.readContract({ address: c.config.pool, abi: LT, functionName: "isLaunchToken", args: [token] }).catch(() => false);
+    if (yes) return c;
+  }
+  return undefined;
 }

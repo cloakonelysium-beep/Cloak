@@ -22,6 +22,8 @@ const LV_ABI = parseAbi([
   "function isLaunchToken(address) view returns (bool)",
   "function factory() view returns (address)",
 ]);
+// CloakLaunchVault2 (router V5): admits launches of the factories it was given, named in the call
+const LV2_ABI = parseAbi(["function admitLaunch(address factory, uint256 launchIndex) returns (address)", "function isLaunchToken(address) view returns (bool)"]);
 const FACTORY_ABI = parseAbi([
   "function launchesCount() view returns (uint256)",
   "function launches(uint256) view returns (address auction, address token, address creator, address launchpad, uint256 creatorAlloc, address vesting)",
@@ -56,8 +58,9 @@ const ORDER_PLACED = parseAbiItem("event OrderPlaced(bytes32 indexed id, address
  * @param batcherV4 CloakGloamBatcherV4, or omit it; batcherV4Block: where to read its orders from
  * @param relay the Gloam relay, for collectLaunchFees(); or omit it
  */
-export function createGloamLoop({ publicClient, account, send, launchVault, launchFactory, batcher, batcherBlock = 0n, batcherV4, batcherV4Block = 0n, fundsGate, relay, log = () => {} }) {
+export function createGloamLoop({ publicClient, account, send, launchVault, launchFactory, launchVault2, launchVault2Factories = [], batcher, batcherBlock = 0n, batcherV4, batcherV4Block = 0n, fundsGate, relay, log = () => {} }) {
   let nextLaunch = 0n;
+  const nextLaunch2 = new Map(); // factory -> first launch not yet admitted to launch vault 2
   const gatesDone = new Set(); // gates whose entries are all confirmed or dropped
   let nextRegister = 0n;
   // per batcher: where to read new orders from
@@ -93,6 +96,35 @@ export function createGloamLoop({ publicClient, account, send, launchVault, laun
       log(`[gloam loop] admitted launch ${i} (${token}) to the launch vault`);
     }
     nextLaunch = firstOpen ?? count;
+    return admitted;
+  }
+
+  /**
+   * Launch vault 2 (router V5): every settled launch of the factories it serves here (the premium launch factory), so
+   * its token can be held and traded privately and its private bids can bring their tokens back. Anyone may call it.
+   */
+  async function admitLaunches2() {
+    if (!launchVault2) return [];
+    const admitted = [];
+    for (const factory of launchVault2Factories) {
+      const k = factory.toLowerCase();
+      const count = await publicClient.readContract({ address: factory, abi: FACTORY_ABI, functionName: "launchesCount" });
+      let firstOpen = null;
+      for (let i = nextLaunch2.get(k) ?? 0n; i < count; i++) {
+        const [auction, token] = await publicClient.readContract({ address: factory, abi: FACTORY_ABI, functionName: "launches", args: [i] });
+        if (await publicClient.readContract({ address: launchVault2, abi: LV2_ABI, functionName: "isLaunchToken", args: [token] })) continue;
+        if (!(await publicClient.readContract({ address: auction, abi: AUCTION_ABI, functionName: "settled" }))) {
+          if (firstOpen === null) firstOpen = i;
+          continue;
+        }
+        const call = { address: launchVault2, abi: LV2_ABI, functionName: "admitLaunch", args: [factory, i] };
+        if (!(await ok(call))) continue; // a failed launch, admissions paused, or blocked: nothing to do
+        const hash = await send(call);
+        admitted.push({ index: i, token, hash, vault: launchVault2 });
+        log(`[gloam loop] admitted launch ${i} of ${factory} (${token}) to launch vault 2`);
+      }
+      nextLaunch2.set(k, firstOpen ?? count);
+    }
     return admitted;
   }
 
@@ -221,7 +253,7 @@ export function createGloamLoop({ publicClient, account, send, launchVault, laun
         log(`[gloam loop] ${name} failed: ${e.shortMessage ?? e.message}`);
       }
     };
-    out.admitted = (await step("admit launches", admitLaunches)) ?? [];
+    out.admitted = [...((await step("admit launches", admitLaunches)) ?? []), ...((await step("admit launches to launch vault 2", admitLaunches2)) ?? [])];
     out.registered = (await step("register v4 markets", registerMarkets)) ?? [];
     out.rounds = (await step("settle rounds", settleRounds)) ?? [];
     out.confirmed = (await step("confirm gates", confirmGates)) ?? [];
@@ -229,5 +261,5 @@ export function createGloamLoop({ publicClient, account, send, launchVault, laun
     return out;
   }
 
-  return { tick, admitLaunches, registerMarkets, settleRounds, confirmGates, pendingRounds: () => [...open.values()] };
+  return { tick, admitLaunches, admitLaunches2, registerMarkets, settleRounds, confirmGates, pendingRounds: () => [...open.values()] };
 }

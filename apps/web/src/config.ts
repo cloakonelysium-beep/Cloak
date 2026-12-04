@@ -61,6 +61,8 @@ export const DROP_FACTORY_BLOCK = D?.dropFactoryBlock ?? 0n;
 /** WL spot sales (CloakSpotBook): drops that sell a partner collection's whitelist spots. */
 export const ESCROW_DROP_FACTORY = (D?.escrowDropFactory || undefined) as Address | undefined;
 export const PREMIUM_DROP_FACTORY = (D?.premiumDropFactory || undefined) as Address | undefined;
+/** CloakPremiumFactory (router V5's stack): every new launch is made here where it exists (D-18). */
+export const PREMIUM_LAUNCH_FACTORY = (D?.gloam?.v5?.premiumLaunchFactory || undefined) as Address | undefined;
 export const SPOT_BOOK = (D?.spotBook || undefined) as Address | undefined;
 /** Tokens that aren't launches (USDC). On Gloam an asset's pool id is its token. */
 export const ASSETS: { symbol: string; token: Address; pool: Address; decimals: number; hop?: { fee: number; tickSpacing: number } }[] = (D?.assets ?? []).map((a) => ({ ...a, pool: a.token, hop: a.pool }));

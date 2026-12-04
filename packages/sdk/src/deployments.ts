@@ -114,6 +114,8 @@ export interface GloamDeployment {
     premiumLaunchFactory: Address;
     premiumLaunchFactoryBlock: bigint;
     premiumHook: Address;
+    /** CloakGloamBids on launch vault 2: private bids on premium launches (their tokens come back there). */
+    premiumBids?: Address;
   };
   fundsGate?: Address;
   receiptCheck?: Address;
