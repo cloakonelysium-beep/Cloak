@@ -6,7 +6,8 @@ import { publicClient } from "./wallet";
  * $CLOAK as a private asset, once a vault on this network lists it (testnet: tCLOAK in Cloak's test vault, after its
  * 3-day queue). Read from the chain, so it turns on by itself the moment the listing executes: no release needed.
  * With a plain HYPE pool (testnet), it also trades privately like USDC. Mainnet's pool is behind Montra's hook, which
- * only router V5 trades: until that's deployed there, $CLOAK is held, sent and paid but not swapped privately.
+ * only router V5 trades (once its settings approve Montra's hook): until router V5 is on mainnet, $CLOAK is held, sent
+ * and paid there but not swapped privately.
  */
 const C = DEPLOYMENT?.cloak;
 export const CLOAK_SYMBOL = IS_MAINNET ? "CLOAK" : "tCLOAK";
@@ -26,7 +27,8 @@ export function cloakAssetReady(): Promise<boolean> {
     }
     if (!ASSETS.some((a) => a.token.toLowerCase() === C.token.toLowerCase())) {
       const plain = /^0x0{40}$/i.test(C.pool.hooks);
-      ASSETS.push({ symbol: CLOAK_SYMBOL, token: C.token, pool: C.token, decimals: C.decimals, hop: plain ? { fee: C.pool.fee, tickSpacing: C.pool.tickSpacing } : undefined });
+      const hop = plain ? { fee: C.pool.fee, tickSpacing: C.pool.tickSpacing } : GLOAM.v5 ? { fee: C.pool.fee, tickSpacing: C.pool.tickSpacing, hooks: C.pool.hooks as Address } : undefined;
+      ASSETS.push({ symbol: CLOAK_SYMBOL, token: C.token, pool: C.token, decimals: C.decimals, hop });
     }
     return true;
   })());

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { parseEther, type Address } from "viem";
 import { Cloak, type LaunchFloors, type Wallet } from "@cloakely/sdk";
-import { FACTORY, V4_HOOK } from "../config";
+import { FACTORY, PREMIUM_LAUNCH_FACTORY, V4_HOOK } from "../config";
 import { Info } from "../info";
 import { hype, tokens } from "../format";
 import { friendly } from "../errors";
@@ -164,7 +164,9 @@ export function CreateForm({ wallet, onCreated }: { wallet: Wallet | null; onCre
       const now = Number((await publicClient.getBlock()).timestamp);
       const commitEnd = now + Math.round(Number(f.commitMin) * 60);
       const revealEnd = commitEnd + Math.round(Number(f.revealMin) * 60);
-      const r = await new Cloak(publicClient, wallet, FACTORY).createLaunch({
+      // D-18: every launch offers the $CLOAK holder class, so new launches are made on the premium factory where it exists
+      const r = await new Cloak(publicClient, wallet, FACTORY, undefined, PREMIUM_LAUNCH_FACTORY).createLaunch({
+        premium: !!PREMIUM_LAUNCH_FACTORY,
         name: name.trim(),
         symbol: symbol.trim().toUpperCase(),
         saleSupply: plan.sale,

@@ -358,6 +358,8 @@ export class CloakDrops {
     readonly escrowFactory?: Address,
     /** CloakPremiumDropFactory: drops with the $CLOAK holder class, listed next to the others. */
     readonly premiumFactory?: Address,
+    /** CloakPremiumEscrowDropFactory: auctions of existing NFTs with the $CLOAK holder class (D-19), listed with the others. */
+    readonly premiumEscrowFactory?: Address,
   ) {}
 
   private premiumDrops = new Map<string, boolean>();
@@ -377,7 +379,7 @@ export class CloakDrops {
   }
 
   private get factories(): Address[] {
-    return [this.factory, this.escrowFactory, this.premiumFactory].filter((f): f is Address => !!f);
+    return [this.factory, this.escrowFactory, this.premiumFactory, this.premiumEscrowFactory].filter((f): f is Address => !!f);
   }
 
   /** Many reads in one multicall where the chain has multicall3, else one by one (a local chain). */
@@ -595,9 +597,12 @@ export class CloakDrops {
    * factory for the collection if it isn't yet (one transaction), then creates the auction, which moves every token
    * into it. Returns the drop's address.
    */
-  async createEscrow(o: CreateEscrowDropOptions): Promise<{ drop: Address; txHash: Hex; approvalTx?: Hex }> {
+  async createEscrow(o: CreateEscrowDropOptions & { premium?: boolean }): Promise<{ drop: Address; txHash: Hex; approvalTx?: Hex }> {
     const w = this.wallet();
-    if (!this.escrowFactory) throw new Error("Auctions of existing NFTs aren't available on this network yet.");
+    if (o.premium && !this.premiumEscrowFactory) throw new Error("Premium auctions of existing NFTs aren't available on this network yet.");
+    // the factory the auction is made on (and the collection approves): the premium one for a premium auction
+    const factory = o.premium ? this.premiumEscrowFactory! : this.escrowFactory;
+    if (!factory) throw new Error("Auctions of existing NFTs aren't available on this network yet.");
     if (!o.name.trim() || o.name.length > 64 || !o.symbol.trim() || o.symbol.length > 16) throw new Error("Give the auction a name (up to 64 characters) and a symbol (up to 16).");
     if (!isAddress(o.collection)) throw new Error("Enter the collection's contract address.");
     const ids = [...new Set(o.tokenIds.map((x) => BigInt(x)))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
@@ -614,8 +619,8 @@ export class CloakDrops {
     const notMine = ids.filter((_, i) => String(owners[i]).toLowerCase() !== me);
     if (notMine.length) throw new Error(`This wallet doesn't own token${notMine.length > 1 ? "s" : ""} ${notMine.slice(0, 5).map(String).join(", ")}${notMine.length > 5 ? "…" : ""}.`);
     let approvalTx: Hex | undefined;
-    if (!(await this.publicClient.readContract({ ...nft, functionName: "isApprovedForAll", args: [w.account.address, this.escrowFactory] }))) {
-      approvalTx = await w.writeContract({ ...nft, functionName: "setApprovalForAll", args: [this.escrowFactory, true], account: w.account, chain: w.chain });
+    if (!(await this.publicClient.readContract({ ...nft, functionName: "isApprovedForAll", args: [w.account.address, factory] }))) {
+      approvalTx = await w.writeContract({ ...nft, functionName: "setApprovalForAll", args: [factory, true], account: w.account, chain: w.chain });
       await this.send(approvalTx);
     }
     const wlList = (o.wl?.list ?? []).map((a) => getAddress(a));
@@ -648,7 +653,7 @@ export class CloakDrops {
     const detailsJson = JSON.stringify(details);
     if (new TextEncoder().encode(detailsJson).length > DROP_MAX_DETAILS) throw new Error("The images and lists are too big to publish together. Link the banner (https:// or ipfs://) instead of uploading it, or use a smaller image.");
     const { result, request } = await this.publicClient.simulateContract({
-      address: this.escrowFactory,
+      address: factory,
       abi: cloakEscrowDropFactoryAbi,
       functionName: "createDrop",
       args: [params, nft.address, ids, o.name.trim(), o.symbol.trim(), detailsJson],

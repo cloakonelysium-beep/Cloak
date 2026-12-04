@@ -175,7 +175,7 @@ Montra's pool has its own hook, so Cloak's router can't trade it, and Cloak's va
 
 1. **Launch day: seats** (6.1).
 2. ☐ **Weeks 1 to 4: a plain pool owned by Cloak.** A native-HYPE v4 pool with no hook, seeded from the ecosystem reserve and treasury HYPE. Arbitrage keeps it at Montra's price, and its fees go to the engine.
-3. **Then Gloam's main vault.** Gloam said they'd look at listing $CLOAK once it has a market, with starting caps and their 3-day timelock. That brings shielded notes, private swaps through `CloakRouterV4`, private sends, payment links, R3 and R4. **Public copy calls Gloam's vault the goal, not a promise.**
+3. **Then Gloam's main vault.** A listing there is Gloam's decision, with starting caps and their 3-day timelock. That brings shielded notes, private swaps through `CloakRouterV4`, private sends, payment links, R3 and R4. **Public copy calls Gloam's vault the goal, not a promise.**
 
 ## 8. What $CLOAK will never do
 

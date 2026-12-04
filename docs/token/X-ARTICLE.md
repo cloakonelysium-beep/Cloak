@@ -1,5 +1,17 @@
 # X article draft
 
+> **Posted (about Dec 1). Kept as a record.** Checked against the build on Dec 4, 2026: where the build or a later
+> decision differs from what the post says (for later posts and replies, no rewrite needed):
+> - Supply: the article says 1,000,000,000 fixed; the SDK records mainnet $CLOAK's launch supply as 1,000,001,010.
+> - Buybacks: "a random time each day" is now once a week, on Saturday at a hidden hour, above a minimum budget (D-17).
+> - Holder boost: "hold 100,000 ... up to 23% less" is now 15% for 1,000,000 $CLOAK (D-18).
+> - "Private from the first trade" through a Montra page: the Montra router was never deployed; router V5 replaces it
+>   and is on testnet only.
+> - Weekly holder lists and guaranteed NFT spots for holders: not built (a later utility).
+> - Holder votes "from day 7": governance is on testnet only.
+> - The roadmap's premium launches, zero-knowledge holder proofs and private voting are built (testnet), not roadmap.
+> - Unverified here: the 2% ecosystem buy and its lock, Montra's opening anti-snipe fee, the fee contract's details.
+
 Copy rule: no em dashes, no colons, no semicolons in the article itself. Values come from `docs/token/CLOAK-TOKEN.md` and wait on Bob's checklist there (section 9). Send it to Gloam before posting.
 
 Title (X article title field):

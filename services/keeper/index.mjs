@@ -21,6 +21,7 @@ import { startSchedule } from "./schedule.mjs";
 import { createGloamRelay } from "./gloam.mjs";
 import { createGloamLoop } from "./gloamLoop.mjs";
 import { createBuybackJob } from "./buyback.mjs";
+import { inTurn } from "./sendQueue.mjs";
 import { createPublicClient, createWalletClient, encodeFunctionData, fallback, formatEther, http, keccak256, parseEther } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { Cloak, CloakDrops, anvilLocal, deploymentFor, elysium, elysiumTestnet, drandRoundTime, cloakAuctionAbi, cloakDropFactoryAbi, cloakFactoryAbi } from "@cloakely/sdk";
@@ -79,11 +80,15 @@ const leafVaults = [
   [process.env.GLOAM_VAULT, process.env.GLOAM_VAULT_BLOCK],
   [process.env.GLOAM_LAUNCH_VAULT, process.env.GLOAM_LAUNCH_VAULT_BLOCK ?? process.env.GLOAM_VAULT_BLOCK],
   [process.env.GLOAM_ECOSYSTEM_VAULT, process.env.GLOAM_ECOSYSTEM_VAULT_BLOCK],
-].filter(([a, b]) => a && b).map(([address, block]) => ({ address, block }));
+  // router V5's two vaults, from the SDK's record unless set (GLOAM_LAUNCH_VAULT2 / GLOAM_ECOSYSTEM_VAULT2 and _BLOCK)
+  [process.env.GLOAM_LAUNCH_VAULT2 || KNOWN?.gloam?.v5?.launchVault2, process.env.GLOAM_LAUNCH_VAULT2_BLOCK ?? KNOWN?.gloam?.v5?.launchVault2Block],
+  [process.env.GLOAM_ECOSYSTEM_VAULT2 || KNOWN?.gloam?.v5?.ecosystemVault2, process.env.GLOAM_ECOSYSTEM_VAULT2_BLOCK ?? KNOWN?.gloam?.v5?.ecosystemVault2Block],
+].filter(([a, b]) => a && b !== undefined && b !== null).map(([address, block]) => ({ address, block: BigInt(block) }));
 const leaves = leafVaults.length ? startLeaves(publicClient, { vaults: leafVaults }) : null;
 
 const account = privateKeyToAccount(PK);
-const walletClient = createWalletClient({ chain, transport, account });
+// every send from the keeper's wallet waits its turn (sendQueue.mjs): its jobs and the relay share one nonce
+const walletClient = inTurn(createWalletClient({ chain, transport, account }));
 
 // POST /gloam/relay, on when GLOAM_MEMO and a vault (GLOAM_VAULT, Gloam's, and or GLOAM_LAUNCH_VAULT,
 // Cloak's) are set. GLOAM_ESCROWS: Cloak's escrows, GLOAM_ROUTERS: Gloam's own routers, GLOAM_EXTRA_VAULTS: more of
@@ -164,7 +169,10 @@ for (const m of ["writeContract", "sendTransaction"]) {
       return hash;
     });
 }
-const cloak = new Cloak(publicClient, walletClient, FACTORY);
+// premium launches (D-18: every launch offers the $CLOAK holder class), opened and settled like any other.
+// PREMIUM_LAUNCH_FACTORY=0 leaves them alone.
+const PREMIUM_LAUNCH_FACTORY = process.env.PREMIUM_LAUNCH_FACTORY === "0" ? undefined : process.env.PREMIUM_LAUNCH_FACTORY || KNOWN?.gloam?.v5?.premiumLaunchFactory;
+const cloak = new Cloak(publicClient, walletClient, FACTORY, undefined, PREMIUM_LAUNCH_FACTORY);
 
 // The Gloam loop: follow-ups that need no user secret (gloamLoop.mjs). On when GLOAM_LAUNCH_VAULT or
 // GLOAM_BATCHER or GLOAM_FUNDS_GATE is set. Every GLOAM_LOOP_SECS (default 60): admit settled launches, settle batch
@@ -176,6 +184,9 @@ const gloamLoop = process.env.GLOAM_LAUNCH_VAULT || process.env.GLOAM_BATCHER ||
       send: (call) => walletClient.writeContract(call),
       launchVault: process.env.GLOAM_LAUNCH_VAULT,
       launchFactory: process.env.GLOAM_LAUNCH_FACTORY ?? FACTORY,
+      // router V5's launch vault: premium launches are admitted there (GLOAM_LAUNCH_VAULT2, default the SDK's record)
+      launchVault2: process.env.GLOAM_LAUNCH_VAULT2 || KNOWN?.gloam?.v5?.launchVault2,
+      launchVault2Factories: PREMIUM_LAUNCH_FACTORY ? [PREMIUM_LAUNCH_FACTORY] : [],
       batcher: process.env.GLOAM_BATCHER,
       batcherBlock: BigInt(process.env.GLOAM_BATCHER_BLOCK ?? "0"),
       batcherV4: process.env.GLOAM_BATCHER_V4,
@@ -292,7 +303,8 @@ const DROPS_ON = process.env.DROPS !== "0";
 const DROP_FACTORY = DROPS_ON ? process.env.DROP_FACTORY || knownDeployment?.dropFactory : undefined;
 const ESCROW_DROP_FACTORY = DROPS_ON ? process.env.ESCROW_DROP_FACTORY || knownDeployment?.escrowDropFactory : undefined;
 const PREMIUM_DROP_FACTORY = DROPS_ON ? process.env.PREMIUM_DROP_FACTORY || knownDeployment?.premiumDropFactory : undefined;
-const drops = DROP_FACTORY ? new CloakDrops(publicClient, walletClient, DROP_FACTORY, BigInt(process.env.DROP_FACTORY_BLOCK ?? knownDeployment?.dropFactoryBlock ?? 0), ESCROW_DROP_FACTORY, PREMIUM_DROP_FACTORY) : null;
+const PREMIUM_ESCROW_DROP_FACTORY = DROPS_ON ? process.env.PREMIUM_ESCROW_DROP_FACTORY || knownDeployment?.premiumEscrowDropFactory : undefined;
+const drops = DROP_FACTORY ? new CloakDrops(publicClient, walletClient, DROP_FACTORY, BigInt(process.env.DROP_FACTORY_BLOCK ?? knownDeployment?.dropFactoryBlock ?? 0), ESCROW_DROP_FACTORY, PREMIUM_DROP_FACTORY, PREMIUM_ESCROW_DROP_FACTORY) : null;
 const dropsDone = new Set();
 const dropWait = new Map();
 const dropSettledAt = new Map();
@@ -300,7 +312,7 @@ const dropSettledAt = new Map();
 const dropList = { key: "", at: 0, list: [] };
 async function tickDrops() {
   if (!drops) return;
-  const counts = await Promise.all([DROP_FACTORY, ESCROW_DROP_FACTORY, PREMIUM_DROP_FACTORY].filter(Boolean).map((f) => publicClient.readContract({ address: f, abi: cloakDropFactoryAbi, functionName: "dropsCount" }).catch(() => `?${Date.now()}`)));
+  const counts = await Promise.all([DROP_FACTORY, ESCROW_DROP_FACTORY, PREMIUM_DROP_FACTORY, PREMIUM_ESCROW_DROP_FACTORY].filter(Boolean).map((f) => publicClient.readContract({ address: f, abi: cloakDropFactoryAbi, functionName: "dropsCount" }).catch(() => `?${Date.now()}`)));
   const key = counts.join(",");
   if (key !== dropList.key || Date.now() - dropList.at > 300_000) Object.assign(dropList, { list: await drops.list(), key, at: Date.now() });
   const list = dropList.list;

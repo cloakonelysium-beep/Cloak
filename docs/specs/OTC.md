@@ -1,6 +1,14 @@
 # Cloak OTC: spec
 
-Status: draft for the team. Nothing here is built yet. It describes what the **NFT drops** page becomes: one **OTC** page where anyone can sell a block of tokens, NFTs, WL or GTD spots and (later) pre-market allocations in a sealed auction or a private deal, paid from a public wallet or a private balance.
+Status: draft for the team. Nothing here is built yet. It describes a new **OTC** page where anyone can sell a block of tokens, WL or GTD spots and (later) pre-market allocations in a sealed auction or a private deal, paid from a public wallet or a private balance. NFTs keep their own page (decision 2 below, Bob, Dec 4).
+
+> **Bob's decisions, Dec 4:**
+> 1. **Every auction on Cloak gives $CLOAK holders the premium boost** (D-18): token launches, new NFT drops,
+>    auctions of existing NFTs, WL/GTD spot sales and every OTC sale. Holders of at least the threshold (1M $CLOAK,
+>    a timelocked setting) bid 15% higher in the ranking and pay 15% less if they win, proven privately. Section 3.1.
+> 2. **Two pages, not one.** **NFTs** stays its own page: create a new collection, or auction NFTs you already own.
+>    **OTC** is a new page: blocks of tokens, WL and GTD spots (moved from the NFT page), deal links and wanted posts.
+>    Section 8.
 
 > **Sell the block without moving the chart.** Bids stay sealed until bidding closes, hidden even from the sequencer. Every winner pays one clearing price. Buyers and sellers can both stay private.
 
@@ -73,13 +81,13 @@ The listing form, the SDK and the keeper refuse these, and the team removes list
 
 ## 3. Ways to sell
 
-**Why drops and OTC are one page.** A drop and an OTC block sale run the same sealed auction. What differs is:
-- **what is sold:** a new mint, or something that already exists;
-- **the format:** one-to-many or one-to-one.
+**Two pages, one auction core.** A drop and an OTC block sale run the same sealed auction underneath, but people come
+to them for different things, so they stay apart (decision 2):
+- **NFTs:** create a new collection (GTD and WL phases, then the sealed auction), or auction NFTs you already own.
+- **OTC:** blocks of tokens, WL and GTD spots, deal links and wanted posts.
 
-So the page asks two separate questions, and every card shows both answers:
-- **What:** Tokens · NFTs I own · New collection · WL/GTD spots. These are the browse tabs. "Drops" stays as the
-  name of the New collection tab, because a launch is an event people look for.
+On the OTC page every card says what is sold and how:
+- **What:** Tokens · WL/GTD spots (Phase 1), more in Phase 2.
 - **How:** **Sealed auction**, one-to-many: everyone sees the item, the amount and the countdown, and the bids stay
   sealed. Or **Deal link**, one-to-one at an agreed price. Or a **Wanted post**, buyer-led (below).
 
@@ -107,6 +115,36 @@ Options on a sealed auction:
 - **Allocation gates:** only wallets that prove (privately, with `CloakFundsGate`) that they hold enough of something can bid.
 
 ---
+
+### 3.1 Premium bids for $CLOAK holders, on every auction (decision 1)
+
+Every sealed auction on Cloak has a **holder class**, the same as premium launches and drops already have
+(`CloakAuctionPremium`, `CloakDropPremium`, `docs/token/PREMIUM-BIDS.md`):
+
+- **Who:** a bidder who proves a private balance of at least the threshold in $CLOAK (1,000,000 today), through the
+  sale's holder gate (`CloakFundsGate`, Gloam's funds circuit). The proof is made for that bid's one-time account
+  and that sale only, and the same $CLOAK can't back two bids in one sale.
+- **What they get:** the bid ranks `boost` higher (15% today) against public and WL bids, and a winner pays the
+  clearing price less that boost, never under the floor. A holder who spends the proven $CLOAK before the bids open
+  counts as a normal bidder.
+- **The numbers** come from `CloakPremiumConfig` at each sale's birth: more for holders waits 3 days in public, less
+  is instant (D-16).
+- **Where:** in the shared auction core (`CloakOtcSale`, section 5.1), so every format has it from the first day:
+  token blocks, WL/GTD spots, and anything added later. Deal links (one buyer at an agreed price) and wanted posts
+  (the buyer chooses) aren't auctions, so the boost doesn't apply to them.
+- **Holders with $CLOAK in a public wallet** move it into their private balance once (one click), then qualify for
+  every premium sale. A public balance check would be easy to game (borrowed or passed-around tokens) and would show
+  who bid.
+
+What exists today and what this needs (testnet first, D-05):
+
+| Auction | Premium today | To do |
+|---|---|---|
+| Token launches | Yes (`CloakPremiumFactory`, every new launch) | Nothing |
+| New NFT drops | Yes (`CloakPremiumDropFactory`, every new drop) | Nothing |
+| Auctions of existing NFTs | Yes on testnet (Dec 4): `CloakEscrowDropPremium`, factory `0x0d0fb64120ac78ec281b2a42b96e14ede628bc10`, every new one | Nothing |
+| WL/GTD spot sales | **No** (`CloakSpotBook` only accepts drops from the first drop factory, fixed in its code) | Reviewed with OTC (Bob, Dec 4; selling spots is off the NFT page meanwhile): a spot book that accepts drops from an approved list of factories (adding one waits 3 days in public), with the premium drop factory on it |
+| OTC sales | Not built | The holder class in `CloakOtcSale` from the start |
 
 ## 4. Privacy: what is hidden and what isn't
 
@@ -186,6 +224,11 @@ Fees come from `CloakConfig`, as today, so they can change later behind the same
 
 ## 6. WL and GTD spots: the partner's sign-off
 
+Spot sales move from the NFT page to the OTC page (decision 2), and become premium (section 3.1): the new spot book
+accepts drops from an approved list of factories, starting with the premium drop factory, instead of the one factory
+written into today's `CloakSpotBook`. Spot sales already live stay where they are and keep working.
+
+
 **On every spot listing, in plain words:** "Cloak can't guarantee this whitelist. The partner delivers the spots,
 not the contract." The sign-off below is a layer on top of that notice, not a guarantee.
 
@@ -213,40 +256,29 @@ This is the most complex type, and the most exposed legally. Build it last and g
 
 ---
 
-## 8. The page
+## 8. The pages
 
-`/app/drops` becomes **`/app/otc`**; the old paths redirect so links keep working.
+Two pages (decision 2). Both show the holder boost on every auction card and bid form ("$CLOAK holders bid 15% higher").
 
-**Browse** (today's Drops page):
-- Tabs: **All · Tokens · NFTs · Drops (new collections) · Spots · Deals · Wanted · Ending soon**. Each card also shows its format: Sealed auction, Private deal or Wanted. Search, the verified badge and the progress bar stay.
-- Each card shows: the item, the amount for sale, the floor (or "Hidden reserve"), the time left, the badge, and for tokens the **pool price** and the floor's discount or premium against it.
+**NFTs** (`/app/drops`, today's page, with WL/GTD spot selling moved out):
+- **Create:** a new collection (GTD and WL phases, then the sealed auction), premium.
+- **Auction NFTs you own:** today's escrow drop, premium once `CloakEscrowDropPremium` is live.
+- Browse: new collections and auctions of existing NFTs. A sale page: phase, countdown, the bid form (wallet, private
+  balance, or privately as a $CLOAK holder), the clearing price and allocations after close, claim.
 
-**Sell** (today's DropCreate and EscrowCreate, merged):
-1. **What are you selling?** Tokens · NFTs I own · WL/GTD spots · A new collection.
-2. **How?** Sealed auction · Deal link.
-3. **Terms:** amount and lots, floor or hidden reserve, payment in HYPE or USDC, bidding window, WL list and boost, gate.
-4. **From where?** Public wallet · Private balance (Phase 2).
-5. Review: every fee in plain numbers, and what will be public.
-
-**A sale** (today's Drop page): phase, countdown, bid form (with "Pay privately" on by default when the user has a private balance), after close the clearing price and everyone's allocation, claim.
-
-**Deals:** a "Create deal link" form and a page the link opens, built like the payment-link claim page (and under its stricter security policy, from the roadmap).
-
-**Wanted:** the demand board (open wanted posts by token and size) and a "Post a wanted" form. A seller's view
-shows the posts for tokens they hold.
-
-**SDK and MCP:** `CloakOtc` in `@cloakely/sdk` (`createSale`, `bid`, `bidPrivate`, `createDeal`, `takeDeal`,
-`postWanted`, `offer`, `acceptOffer`, `claim`), and matching MCP tools so agents can sell and buy blocks.
-
-**For agents, as well as the SDK:**
-- An `llms.txt` for the desk: what can be sold, each format's steps, fees and limits.
-- A **check before you send** list in the SDK and the docs. Decode every returned transaction and check the chain,
-  the contract (against the published addresses), the item, the amount, the recipient, and that any approval is for
-  the escrow and no more than the amount. The SDK runs these checks itself before it signs.
-- A **referral share:** half the fee on deals that come through a partner's `?ref=` link goes to that partner.
-  Fee split rules live in `CloakConfig`, behind the same public delay.
-
----
+**OTC** (`/app/otc`, new):
+- **Browse** tabs: **All · Tokens · Spots · Deals · Wanted · Ending soon**. Each card shows the item, the amount, the
+  floor (or "Hidden reserve"), the time left, the badge, and for tokens the **pool price** and the floor's discount or
+  premium against it. Old spot-sale links on the NFT page redirect to the sale's page here.
+- **Sell:**
+  1. **What are you selling?** Tokens · WL/GTD spots.
+  2. **How?** Sealed auction · Deal link.
+  3. **Terms:** amount and lots, floor or hidden reserve, payment in HYPE or USDC, bidding window, WL list and boost,
+     gate.
+  4. **From where?** Public wallet · Private balance (Phase 2).
+  5. Review: every fee in plain numbers, and what will be public.
+- **A sale:** phase, countdown, the bid form (with "Pay privately" on by default when the user has a private balance,
+  and the holder option), after close the clearing price and everyone's allocation, claim.
 
 ## 9. Decisions for the team
 
@@ -263,7 +295,8 @@ shows the posts for tokens they hold.
 
 | Step | What ships |
 |---|---|
-| 1 | Pull the auction core out of `CloakEscrowDrop` into `CloakSealedAuction`, with `CloakEscrowDrop`'s tests passing unchanged on top of it |
+| 0 | Premium where it's missing today (section 3.1), testnet first: `CloakEscrowDropPremium` and its factory, the second spot book on an approved factory list; the NFT page creates premium escrow auctions and spot sales move to the OTC page |
+| 1 | Pull the auction core out of `CloakEscrowDrop` into `CloakSealedAuction`, **with the holder class built in** (section 3.1), with `CloakEscrowDrop`'s tests passing unchanged on top of it |
 | 2 | `ERC20Lots` sale + factory, tests (fee-on-transfer, rebasing and pausable tokens refused, lots, partial fills, refunds), and private bids through `CloakGloamBids` on a fork |
 | 3 | `CloakDealLink` (HYPE and USDC) and wanted posts (buyer pays first, offers encrypted to the post's key, first accept wins), gasless permit deposits through the relay, the unwind-after-deadline path on every format; tests |
 | 4 | The page: rename, Tokens tab, merged Sell flow, deal pages. Keeper reveals and settles the new sales |
@@ -273,4 +306,4 @@ shows the posts for tokens they hold.
 | 8 | Phase 2: ERC-1155, vesting, LP and fee rights, private seller accounts, market makers on wanted posts |
 | 9 | Phase 3: pre-market with collateral |
 
-**What stays the same:** `CloakDrop`, `CloakEscrowDrop` and `CloakSpotBook` sales already live keep working where they are; the new page reads them alongside the new sales.
+**What stays the same:** `CloakDrop`, `CloakEscrowDrop` and `CloakSpotBook` sales already live keep working where they are (tagged Legacy once their premium versions replace them); the pages read them alongside the new sales.

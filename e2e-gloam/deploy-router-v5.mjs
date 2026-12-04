@@ -19,6 +19,9 @@ import { ELYSIUM_TESTNET_RPC, REPO, chainFor, clients, gloamArtifact, ourArtifac
 
 const REHEARSE = process.argv.includes("--rehearse");
 const CHAIN_ID = 99801;
+// The new vaults' withdrawal fee. Testnet: 0.5%. MAINNET MUST BE 0: Cloak's launch and ecosystem vaults charge
+// nothing to withdraw there (docs/RULES.md, "Withdrawal fee"); Cloak's fee is the trade fee. (Access review, Dec 4.)
+const WITHDRAW_FEE_BPS = 50;
 const OUT = join(REPO, "deployments/elysium-testnet-router-v5.json");
 const rd = (f) => JSON.parse(readFileSync(join(REPO, "deployments", f), "utf8"));
 const G = rd("elysium-testnet-gloam.json");
@@ -63,7 +66,8 @@ try {
   // 1. premium launches: their own config (copied from v2's), hook and factory
   const prem = await deployV2Factory({ pub, wallet, treasury: OWNER, copyFrom: V2.config, owner: OWNER, poolManager: G.poolManager, vaultVerifier: G.verifier, premium: P.premium });
 
-  // 2. launch vault 2: v2's factory and the premium factory, the first vault's caps, hard bounds at 10 times
+  // 2. launch vault 2: v2's factory and the premium factory, the first vault's caps, hard bounds at 10 times.
+  //    v2's factory was removed from it on Dec 4 (premium launches only, Bob): on MAINNET, list the premium factory alone.
   const LV2 = ourArtifact("CloakLaunchVault2.sol", "CloakLaunchVault2");
   const per = parseEther("1000000000");
   const total = parseEther("100000000000");
@@ -71,7 +75,7 @@ try {
   const guardArt = gloamArtifact("VaultOwnerGuard.sol", "VaultOwnerGuard");
   async function wireAndGuard(v, abi, label) {
     await write(v, abi, "setShieldVerifier", [G.shieldVerifier]);
-    await write(v, abi, "setWithdrawFee", [50, OWNER]);
+    await write(v, abi, "setWithdrawFee", [WITHDRAW_FEE_BPS, OWNER]);
     await write(v, abi, "turnOnDepositLimits");
     await write(v, abi, "endSetup");
     const g = await deploy(`VaultOwnerGuard (${label})`, guardArt, [v, OWNER]);

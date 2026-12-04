@@ -29,6 +29,8 @@ export interface Market {
   kind: "launch" | "eco" | "asset";
   /** Outside tokens and USDC: the plain native-HYPE v4 pool (no hook) the router trades it through. */
   hop?: PoolKey;
+  /** The vault the token lives in, when it isn't the one its kind implies (launch vault 2's premium launches). */
+  vault?: Address;
 }
 
 export type PoolKey = { currency0: Address; currency1: Address; fee: number; tickSpacing: number; hooks: Address };
@@ -37,6 +39,7 @@ export type PoolKey = { currency0: Address; currency1: Address; fee: number; tic
 export function vaultOf(m: Market | null): Address | undefined {
   if (!GLOAM) return undefined;
   if (!GLOAM.router) return GLOAM.launchVault;
+  if (m?.vault) return m.vault;
   if (!m || m.kind === "asset") return GLOAM.gloamVault;
   if (m.kind === "eco") return GLOAM.ecosystemVault;
   return GLOAM.launchVault;
@@ -116,8 +119,8 @@ const LAUNCHES = parseAbi([
 ]);
 
 /** Admitted launch tokens with their launch's v4 market (auction.pair(), a CloakV4Market): reserves, price, quotes. */
-async function gloamV4Markets(lv: Address): Promise<Market[]> {
-  const factory = await publicClient.readContract({ address: lv, abi: LAUNCHES, functionName: "factory" });
+async function gloamV4Markets(lv: Address, factoryOf?: Address): Promise<Market[]> {
+  const factory = factoryOf ?? (await publicClient.readContract({ address: lv, abi: LAUNCHES, functionName: "factory" }));
   const n = await publicClient.readContract({ address: factory, abi: LAUNCHES, functionName: "launchesCount" });
   const rows = await Promise.all(
     Array.from({ length: Number(n) }, async (_, i): Promise<Market | null> => {
@@ -138,7 +141,7 @@ async function gloamV4Markets(lv: Address): Promise<Market[]> {
       const batchable = GLOAM?.batcherV4
         ? (await publicClient.readContract({ address: GLOAM.batcherV4, abi: BATCHER_V4, functionName: "marketOf", args: [token] }).catch(() => ZERO)) !== ZERO
         : false;
-      return { token, pool: token, pair, symbol, name, price, reserveHype, reserveToken, batchable, decimals: 18, kind: "launch" };
+      return { token, pool: token, pair, symbol, name, price, reserveHype, reserveToken, batchable, decimals: 18, kind: "launch", ...(factoryOf ? { vault: lv } : {}) };
     }),
   );
   return rows.filter((x): x is Market => x !== null).reverse();
@@ -152,12 +155,15 @@ async function gloamV4Markets(lv: Address): Promise<Market[]> {
 export async function loadMarkets(force = false): Promise<Market[]> {
   if (!GLOAM) return [];
   if (!force && cache && Date.now() - cache.at < 15_000) return cache.data;
-  const [launch, eco, assets] = await Promise.all([
+  const v5 = GLOAM.v5;
+  const [launch, premium, eco, assets] = await Promise.all([
     gloamV4Markets(GLOAM.launchVault),
+    // premium launches (D-18), admitted to router V5's launch vault 2
+    v5 ? gloamV4Markets(v5.launchVault2, v5.premiumLaunchFactory).catch(() => []) : Promise.resolve([]),
     GLOAM.ecosystemVault && GLOAM.router ? ecoMarkets(GLOAM.ecosystemVault).catch(() => []) : Promise.resolve([]),
     assetMarkets().catch(() => []),
   ]);
-  const data = [...launch, ...eco, ...assets];
+  const data = [...premium, ...launch, ...eco, ...assets];
   cache = { at: Date.now(), data };
   save("markets", data);
   return data;

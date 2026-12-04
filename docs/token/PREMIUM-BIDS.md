@@ -142,6 +142,47 @@ Premium **drops** don't depend on the launch vault (NFTs), so they can go to tes
   0.01913 HYPE each (0.022 ÷ 1.15). `finishPending` claims, sends both NFTs to her named wallet and returns the refund
   as a note; her tCLOAK never moves.
 
+### Every auction of existing NFTs is premium (Dec 4, testnet, D-19)
+
+`CloakEscrowDropPremium` (`contracts/src/CloakEscrowDropPremium.sol`) is `CloakEscrowDrop` plus `CloakDropPremium`'s
+holder class, line for line; its factory `CloakPremiumEscrowDropFactory` is on testnet at `0x0d0fb64120ac78ec281b2a42b96e14ede628bc10`. The NFT page's
+"Auction NFTs you own" makes every new one there. 15 tests, among them a side-by-side fuzz against `CloakEscrowDrop`
+with no holders (same clearing score, sales and allocations). End to end on a fork of testnet with real proofs:
+`e2e-gloam/part29-premium-escrow.mjs`. It also found and fixed a bug older than premium: a private bid that won an
+auction of existing NFTs never sent them on (the app looked for the tokens on the auction instead of the collection).
+
+### Every new NFT drop is premium (Dec 4, testnet)
+
+The drop create page makes new NFT drops on the premium drop factory (`create({ premium })`), like launches. WL spot
+sales stay on the drop factory, because `CloakSpotBook` only accepts that factory's drops; auctions of existing NFTs
+(escrow drops) have no premium version. The MCP server's `create_launch` makes premium launches too.
+
+### Premium launches end to end (Dec 4)
+
+Router V5's stack (Dec 4) put the premium factory and its hook on testnet, with launch vault 2 admitting their tokens.
+
+- **Every new launch is premium** (D-18): the create page makes launches on `CloakPremiumFactory`. The SDK's `Cloak`
+  takes it as a fifth argument, lists its launches first, and reads them with the premium ABI where the bid differs
+  (`isPremium`, `readBid`); `holderTerms` gives the boost, threshold and gate; `bidAsHolder` bids from a wallet in the
+  gate.
+- **Private holder bids** from the launch page: `GloamPrivate.bidPrivately({ holder: true })`. The bid account enters
+  the gate with a funds proof from the private $CLOAK (sent by the relay), then places `commitHolder`. A holder bid is
+  one bid paid from one HYPE note: the gate never lets the same notes back two accounts in one sale, so it can't be
+  split the way a plain private bid is.
+- **Found Dec 4: the first `CloakGloamBids` can't bring premium tokens back.** Its `finish` deposits into the one vault
+  it was built with (launch vault 1), and premium launches are admitted to launch vault 2. The fix is the same
+  contract deployed a second time, on launch vault 2 (`0x629ef526b0844c541940161d333ea1d85aa41156`, Dec 4), which the SDK uses for
+  premium launches (`premiumBids`). No contract change. Moving the tokens out and back in publicly would have linked
+  the bidder to the bid, so that was not an option.
+- **Keeper:** lists premium launches (opens and settles them like any other) and admits each settled one to launch
+  vault 2 (`gloamLoop`, `admitLaunches2`). The trade page lists launch vault 2's tokens, traded through router V5.
+- **End to end** (`e2e-gloam/part28-premium-launch.mjs`, a fork of testnet, real proofs): tCLOAK's queued listing made
+  due on the fork (its timelock entry moved, so drand's real time still opens the bids), a premium launch through the
+  SDK, Alice's private holder bid of 600,000 at 10 units against Bob's public 600,000 at 11 (1,000,000 for sale):
+  Alice's ranks as 11.5 and fills in full, Bob fills the rest, Alice pays 0.005739 HYPE (11 units x 600,000 / 1.15).
+  The keeper's code opens, settles and admits; Alice's app brings 600,000 back as a note in launch vault 2 and the
+  refund as HYPE; she sells half and buys some back through router V5. Her tCLOAK never moves.
+
 ## 6. Before mainnet
 
 - End-to-end on testnet with real funds proofs through the relay (`docs/token/TESTNET.md`). Drops: done on a fork of

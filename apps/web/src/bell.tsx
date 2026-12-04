@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Cloak, cloakAuctionAbi, type WaitingItem } from "@cloakely/sdk";
-import { FACTORY, FACTORY_BLOCK } from "./config";
+import { FACTORY, PREMIUM_LAUNCH_FACTORY, FACTORY_BLOCK } from "./config";
 import { every } from "./every";
 import { friendly } from "./errors";
 import { hype, tokens } from "./format";
@@ -74,7 +74,7 @@ export function Bell() {
     setBusy(key);
     setErr("");
     try {
-      const c = new Cloak(publicClient, wallet, FACTORY);
+      const c = new Cloak(publicClient, wallet, FACTORY, undefined, PREMIUM_LAUNCH_FACTORY);
       if (x.kind === "bids") await c.claim(x.auction, x.ids);
       else if (x.kind === "proceeds") await c.withdrawProceeds(x.auction);
       else if (x.kind === "fees") await c.claimCreatorFees(x.auction);

@@ -245,7 +245,7 @@ export function Docs() {
             <pre>{`import { Cloak, GloamPrivate, deployments, gloamProvers, gloamRelaySubmitter } from "@cloakely/sdk";
 
 const d = deployments[${CHAIN_ID}];
-const cloak = new Cloak(publicClient, walletClient, d.factory);
+const cloak = Cloak.forNetwork(publicClient, walletClient, d); // premium launches where the network has them
 const { auction } = await cloak.createLaunch({ name, symbol, saleSupply, minPrice, tickSize, commitEnd, revealEnd });
 await cloak.bid(auction, { maxPrice, quantity });
 

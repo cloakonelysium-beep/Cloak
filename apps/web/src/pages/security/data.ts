@@ -2,7 +2,7 @@
  * Every contract Cloak uses, for /security. Generated from deployments/*.json, vendor/gloam's Elysium record and the
  * compiled ABIs (state-changing functions only). Keep in step with deployments/ and SECURITY.md.
  */
-export type Status = "audited" | "pending" | "outside" | "testing";
+export type Status = "audited" | "pending" | "outside" | "testing" | "legacy";
 export interface Contract {
   group: "gloam" | "circuits" | "private" | "launches" | "drops" | "token" | "outside" | "testnet";
   name: string;
@@ -16,6 +16,8 @@ export interface Contract {
   by?: string | null;
   note?: string | null;
   per?: string | null;
+  /** For a legacy contract: what replaced it (shown under the badge). */
+  replacedBy?: string | null;
 }
 export const CONTRACTS: Contract[] = [
  {
@@ -1193,6 +1195,38 @@ export const CONTRACTS: Contract[] = [
    "rescue",
    "swap",
    "unlockCallback"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "testnet",
+  "name": "CloakGloamBids (launch vault 2)",
+  "address": "0x629ef526b0844c541940161d333ea1d85aa41156",
+  "what": "Private bids on premium launches. A one-time account bids for you, and what it wins comes back to your private balance in launch vault 2.",
+  "status": "testing",
+  "control": "Nobody. Only the bid's own one-time key can move what it holds.",
+  "fns": [
+   "exit",
+   "exitAfterTimeout",
+   "finish",
+   "ownerCall",
+   "place"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "testnet",
+  "name": "CloakPremiumEscrowDropFactory",
+  "address": "0x0d0fb64120ac78ec281b2a42b96e14ede628bc10",
+  "what": "Auctions of NFTs that already exist, with the holder boost. The seller's tokens wait in escrow until the auction ends.",
+  "status": "testing",
+  "control": "Nobody.",
+  "fns": [
+   "createDrop"
   ],
   "by": null,
   "note": null,

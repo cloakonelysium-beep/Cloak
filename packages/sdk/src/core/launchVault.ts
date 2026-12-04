@@ -298,12 +298,16 @@ async function finishBid(core: GloamCore, r: Extract<LaunchRecord, { kind: "bid"
   if (!(await pub.readContract({ address: r.key.auction, abi: A, functionName: "settled" }))) return null;
   const [tokens, refund] = await pub.readContract({ address: r.key.auction, abi: A, functionName: "allocationOf", args: [idPlus1 - 1n] });
   const token = await pub.readContract({ address: r.key.auction, abi: A, functionName: "token" });
+  // the tokens go back into the launch vault that admitted the launch: the first one, or launch vault 2 (premium
+  // launches). Until one has admitted it (the keeper does, right after settlement) there is nowhere to put them: wait.
+  const tokenCore = tokens > 0n ? await listingCore(token, core, cores) : core;
+  if (!tokenCore) return null;
   onStatus("Bringing the bid back into your private balance");
   // a refund too small to be worth a note (rounding dust) stays in the bid account, where an exit can still take it:
   // a note for it would only add a piece to the balance
   const DUST = 10n ** 12n;
   const back = [{ asset: token, amount: tokens }, { asset: "0x0000000000000000000000000000000000000000" as Address, amount: refund >= DUST ? refund : 0n }];
-  const txHashes = await gloamFinishBid(core, r, back, onStatus, await hypeCoreOf(r.bids, core, cores));
+  const txHashes = await gloamFinishBid(tokenCore, r, back, onStatus, await hypeCoreOf(r.bids, core, cores));
   return { outcome: `${tokens} tokens and ${back[1].amount} wei of HYPE back as notes${refund > back[1].amount ? ` (${refund} wei of dust left in the bid account)` : ""}`, txHashes };
 }
 
@@ -346,18 +350,36 @@ async function finishDropBid(core: GloamCore, r: Extract<LaunchRecord, { kind: "
     txHashes.push(h);
     refund = (await pub.readContract({ address: drop, abi: D, functionName: "allocationOf", args: [id] }))[2];
   }
-  const minted = await pub.getContractEvents({ address: drop, abi: D, eventName: "Transfer", args: { to: r.account }, fromBlock: from });
-  for (const ev of minted) {
-    const tokenId = ev.args.tokenId!;
-    if ((await pub.readContract({ address: drop, abi: D, functionName: "ownerOf", args: [tokenId] })).toLowerCase() !== r.account.toLowerCase()) continue;
+  // which tokens the bid won, and on which contract they live: a new drop mints its own (its Transfer events say which);
+  // an auction of existing NFTs (an escrow drop) delivers the collection's own tokens, which it names (tokensOf)
+  const ESC = parseAbi(["function collection() view returns (address)", "function tokensOf(uint256 id) view returns (uint256[])"]);
+  const collection = (await pub.readContract({ address: drop, abi: ESC, functionName: "collection" }).catch(() => null)) as Address | null;
+  const nftAt: Address = collection ?? drop;
+  const tokenIds: bigint[] = collection
+    ? [...((await pub.readContract({ address: drop, abi: ESC, functionName: "tokensOf", args: [id] })) as readonly bigint[])]
+    : (await pub.getContractEvents({ address: drop, abi: D, eventName: "Transfer", args: { to: r.account }, fromBlock: from })).map((ev) => ev.args.tokenId!);
+  let sent = 0;
+  for (const tokenId of tokenIds) {
+    if ((await pub.readContract({ address: nftAt, abi: D, functionName: "ownerOf", args: [tokenId] })).toLowerCase() !== r.account.toLowerCase()) continue;
     onStatus(`Sending NFT #${tokenId} to your wallet`);
-    const h = await gloamBidOwnerCall(core, r, { target: drop, data: encodeFunctionData({ abi: D, functionName: "transferFrom", args: [r.account, r.nftTo, tokenId] }) });
+    const h = await gloamBidOwnerCall(core, r, { target: nftAt, data: encodeFunctionData({ abi: D, functionName: "transferFrom", args: [r.account, r.nftTo, tokenId] }) });
     await pub.waitForTransactionReceipt({ hash: h });
     txHashes.push(h);
+    sent++;
   }
   onStatus("Bringing the refund back into your private balance");
   const DUST = 10n ** 12n;
   const back = [{ asset: "0x0000000000000000000000000000000000000000" as Address, amount: refund >= DUST ? refund : 0n }];
   txHashes.push(...(await gloamFinishBid(core, r, back, onStatus, await hypeCoreOf(r.bids, core, cores))));
-  return { outcome: `${minted.length} NFTs to ${r.nftTo}, ${back[0].amount} wei of HYPE back as a note`, txHashes };
+  return { outcome: `${sent} NFTs to ${r.nftTo}, ${back[0].amount} wei of HYPE back as a note`, txHashes };
+}
+
+/** The core of the launch vault that lists `token` (isLaunchToken), among `core` and `cores`; undefined until one does. */
+async function listingCore(token: Address, core: GloamCore, cores: GloamCore[] = []): Promise<GloamCore | undefined> {
+  const LT = parseAbi(["function isLaunchToken(address) view returns (bool)"]);
+  for (const c of [core, ...cores.filter((x) => x !== core)]) {
+    const yes = await c.config.publicClient.readContract({ address: c.config.pool, abi: LT, functionName: "isLaunchToken", args: [token] }).catch(() => false);
+    if (yes) return c;
+  }
+  return undefined;
 }

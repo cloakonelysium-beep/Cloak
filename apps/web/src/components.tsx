@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { formatEther, parseAbi, parseEther, type Address, type Hex } from "viem";
-import { budgetBuckets, cloakAuctionAbi, cloakPairAbi, cloakTokenAbi, type AuctionState, type Wallet, Cloak } from "@cloakely/sdk";
+import { budgetBuckets, cloakAuctionAbi, cloakPairAbi, cloakTokenAbi, gloamHolderProver, type AuctionState, type HolderProver, type LaunchHolderTerms, type Wallet, Cloak } from "@cloakely/sdk";
 import { addrLink, FACTORY, GLOAM, txLink } from "./config";
 import { hype, short, tokens } from "./format";
 import { loadSecrets, publicClient, saveSecret } from "./wallet";
@@ -84,6 +84,10 @@ export function DemandChart({ s, curve }: { s: AuctionState; curve: bigint[] }) 
 
 // ───────────────────────────── bid ─────────────────────────────
 
+// Gloam's funds circuit (final keys, hash-checked) loads on the first holder bid
+let fundsProver: HolderProver | null = null;
+const getFundsProver = async () => (fundsProver ??= gloamHolderProver("funds"));
+
 export function BidCard({ s, wallet, onDone }: { s: AuctionState; wallet: Wallet | null; onDone: () => void }) {
   const { connect, priv, unlock, unlocking, toast } = useApp();
   const [from, setFrom] = useState<"wallet" | "private">("wallet");
@@ -99,6 +103,14 @@ export function BidCard({ s, wallet, onDone }: { s: AuctionState; wallet: Wallet
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [ok, setOk] = useState<Hex | undefined>();
+  // a premium launch: $CLOAK holders may bid privately with the holder boost
+  const [terms, setTerms] = useState<LaunchHolderTerms | undefined>();
+  const [asHolder, setAsHolder] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    new Cloak(publicClient).holderTerms(s.address).then((t) => alive && setTerms(t)).catch(() => {});
+    return () => void (alive = false);
+  }, [s.address]);
 
   const quote = useMemo(() => {
     try {
@@ -178,7 +190,9 @@ export function BidCard({ s, wallet, onDone }: { s: AuctionState; wallet: Wallet
       if (from === "private") {
         const p = priv ?? (await unlock());
         if (!p) throw new Error("Unlock your private account to bid from it.");
-        const r = await p.bidPrivately(s.address, { maxPrice: parseEther(maxPrice), quantity: parseEther(qty), deposit }, setStatus);
+        const holder = !!terms && asHolder;
+        if (holder) setStatus("Loading the proving files…");
+        const r = await p.bidPrivately(s.address, { maxPrice: parseEther(maxPrice), quantity: parseEther(qty), deposit, ...(holder ? { holder: true, prover: await getFundsProver() } : {}) }, setStatus);
         saveSecret(r.secret);
         setOk(r.secret.txHash);
         toast("Bid sealed from a one-time wallet");
@@ -219,6 +233,14 @@ export function BidCard({ s, wallet, onDone }: { s: AuctionState; wallet: Wallet
             <> <button className="btn btn-text btn-sm" style={{ padding: 0 }} disabled={unlocking} onClick={() => unlock()}>{unlocking ? "Unlocking…" : "Unlock your private account"}</button></>
           )}
         </p>
+      )}
+      {from === "private" && terms && (
+        <label className="check" style={{ display: "flex", gap: 8, alignItems: "flex-start", margin: "0 0 14px" }}>
+          <input type="checkbox" checked={asHolder} onChange={(e) => setAsHolder(e.target.checked)} />
+          <span className="small">
+            Bid as a $CLOAK holder. Your bid ranks {terms.boostBps / 100}% higher and you pay {terms.boostBps / 100}% less if you win. A private proof shows you hold at least {tokens(terms.threshold)} $CLOAK, without showing your balance or your wallet. Keep that $CLOAK where it is until the bids open, or the bid counts as a normal one. It goes in as one bid, paid from one private HYPE note.
+          </span>
+        </label>
       )}
       <div className="field">
         <label>

@@ -75,20 +75,32 @@ The rest:
 
 v2 has **its own launch factory** (redeployed Nov 13 with the GLOAK audit fixes, from the testnet main wallet), apart from Cloak v1's. Its rules are copied from v1's: launch fee 1.5%, auctions capped at 100 HYPE per bid and 10,000 HYPE in total. Testnet runs **Cloak's test vault**: Cloak's own copy of Gloam's open-source (MIT) vault, unmodified, taking HYPE, USDC and a test KNTQ with mainnet's limits. It's run by Cloak, for testnet only, and it isn't Gloam's vault. On mainnet, Cloak uses Gloam's own vault. It's deployed and run by the testnet main wallet (since Nov 13). Cloak's launch vault and escrows are deployed around it.
 
+**Since Dec 4 every new testnet launch is a premium launch** ($CLOAK holders' bids rank 15% higher and pay 15% less,
+D-18), and private trades go through router V5. The contracts marked **Legacy** below were replaced: they stay on chain
+(nothing can switch a contract off) and keep serving what was made with them, such as earlier launches' tokens and
+pools, but nothing new is made through them.
+
 | Contract | Address |
 |---|---|
-| CloakConfig (v2) | `0x716eb18ec96b21a134b8affe0daa6fa968bbb1a3` |
-| CloakFactory (v2), from block 28280297 | `0x395db13360cf54d3dbc583a68ca956a407aef4d4` |
-| CloakV4Hook (v2) | `0x04295229378E13f8bddE3014089b2C6625806A80` |
+| CloakPremiumFactory (every new launch) / its CloakConfig | `0x4a862d6498d915231ab5b9e53731ca447df86f98` / `0xe344b57d179402d6cca0ba4c911d0a4fec3f139e` |
+| CloakV4Hook (premium launch pools) | `0x93EF85014e65C5F06E890d707F403C644251aA80` |
+| CloakPremiumConfig (15% for 1M tCLOAK) | `0x6ff2fd609eb06e85ecd024f891df8f12e30371ca` |
+| CloakRouterV5 / CloakRouterSettings / CloakTradeFee (V5) | `0xfd04912b8f244ff6b87fa98adab56e979e76c254` / `0x54f79d57a7dd2d4bde20ddd528a0b9cac074ea6e` / `0xb9c2b863c4fbf2fb3badffce78b7cf73b33f04af` |
+| CloakLaunchVault2 (premium launches' tokens) / its guard | `0xde0ee791f0c9c89111bceedb54f1e767508709c2` / `0x5b4fdf0d92889c9e66698a0bbb0f128a66ea8f45` |
+| CloakEcosystemVault2 (new outside-token listings) / its guard | `0x65c8c9b2b4a1fc47ffc41910a97dea646efa1cc0` / `0xf0503ea87ed8faa300f91a2a8872eed044782d40` |
+| CloakGloamBids on launch vault 2 (private bids on premium launches) | `0x629ef526b0844c541940161d333ea1d85aa41156` |
+| CloakConfig (v2), **Legacy**: replaced by the premium launch config | `0x716eb18ec96b21a134b8affe0daa6fa968bbb1a3` |
+| CloakFactory (v2), from block 28280297, **Legacy**: replaced by CloakPremiumFactory | `0x395db13360cf54d3dbc583a68ca956a407aef4d4` |
+| CloakV4Hook (v2), **Legacy**: runs earlier launches' pools | `0x04295229378E13f8bddE3014089b2C6625806A80` |
 | Cloak's test vault, from block 28358841 | `0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678` |
 | Its guard / memo board | `0x8660964d071B9FD6f8aB3E63b368bd8aab911cCD` / `0x7612118bDE6e371a79A909dF6abCD981e5320cbC` |
 | Test KNTQ (anyone can mint) | `0x2bd92af06c47a8ad26101a7e2084aff66b5f2c1f` |
-| CloakLaunchVault, from block 28359290 / its guard | `0x0b7b1b12fb05fa433ec157d0d097f20fe1270f56` / `0x84ec184502aad6db28c18f1c3fcf00c551885680` |
-| CloakLaunchSwapV4 / CloakRouterV4 | `0x3a100249a9cd1757fedf7740ffa583cb0300c218` / `0x79da9a53d719e420b13d260e13061d85b6edc867` |
-| CloakEcosystemVault / its guard | `0x5235f1e5a1c3f284f67ba6361846b71e9f3ea336` / `0x84a5d21941b8777860ae4c148ee93971faf05827` |
-| CloakTradeFee | `0x55bf468538eeeb4e422bca8f5abf3da8a104f08c` |
+| CloakLaunchVault, from block 28359290 / its guard, **Legacy**: holds earlier launches' tokens | `0x0b7b1b12fb05fa433ec157d0d097f20fe1270f56` / `0x84ec184502aad6db28c18f1c3fcf00c551885680` |
+| CloakLaunchSwapV4 / CloakRouterV4, **Legacy**: replaced by CloakRouterV5 | `0x3a100249a9cd1757fedf7740ffa583cb0300c218` / `0x79da9a53d719e420b13d260e13061d85b6edc867` |
+| CloakEcosystemVault / its guard, **Legacy**: keeps its listings (KNTQ), new ones go to vault 2 | `0x5235f1e5a1c3f284f67ba6361846b71e9f3ea336` / `0x84a5d21941b8777860ae4c148ee93971faf05827` |
+| CloakTradeFee (router V4), **Legacy** | `0x55bf468538eeeb4e422bca8f5abf3da8a104f08c` |
 | CloakGloamBatcherV4 | `0x5f96d587364b90da6ef03704c19f688f43759baf` |
-| CloakGloamBids | `0xf356b11b723a2a497b4ffaf83ba2548dbc92bcfb` |
+| CloakGloamBids (private bids on NFT drops, and on earlier launches) | `0xf356b11b723a2a497b4ffaf83ba2548dbc92bcfb` |
 | CloakGloamReceive | `0x11ef5ff51002f7dc1adb7d60b8c569d61486c9f6` |
 | CloakFundsGate / CloakReceiptCheck | `0xe2e5c9531348197e7913a0464961c7fdd2a23deb` / `0xa25ad83921e85d4a6490fb1fc82eeffcaa1162d4` |
 | PoolManager (Uniswap v4 on testnet) | `0x51027076df8416e42ea8438b27a0c433d9662e68` |
@@ -115,7 +127,7 @@ e2e-gloam/          End-to-end runs: anvil, forks of testnet and live
 ```ts
 import { Cloak, GloamPrivate, deploymentFor, gloamProvers, gloamRelaySubmitter } from "@cloakely/sdk";
 const d = deploymentFor(99801);
-const cloak = new Cloak(publicClient, walletClient, d.factory);
+const cloak = Cloak.forNetwork(publicClient, walletClient, d); // premium launches where the network has them
 
 await cloak.createLaunch({ name: "Shade", symbol: "SHADE", /* sale, ticks, windows */ });
 await cloak.bid(auction, { maxPrice, quantity }); // a hash and a drand ciphertext on chain, nothing else

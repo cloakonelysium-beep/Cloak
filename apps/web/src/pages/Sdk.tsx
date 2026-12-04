@@ -4,9 +4,10 @@ import { GITHUB } from "../ui";
 import { CHAIN_ID } from "../config";
 
 const EX: Record<string, string> = {
-  Launchpad: `import { Cloak, elysiumTestnet } from "@cloakely/sdk";
+  Launchpad: `import { Cloak, deploymentFor } from "@cloakely/sdk";
 
-const cloak = new Cloak(publicClient, walletClient, FACTORY);
+// wired from the deployment record: new launches are premium where the network has them
+const cloak = Cloak.forNetwork(publicClient, walletClient, deploymentFor(chainId));
 
 // a sealed-bid launch with liquidity locked at the clearing price
 const { auction, token } = await cloak.createLaunch({
@@ -56,7 +57,9 @@ const l = parseClaimLink(url);
 const link = new GloamPrivate({ ...config, spendReceived: true }, await openGloamLinkKeys(l, "Elysium"));
 await link.loadMarkets();
 await link.sweep(WHYPE, "0xFreshWallet…");                 // or a cloak: address to stay private`,
-  Contracts: `// From Solidity: launch through the factory, with the project as creator
+  Contracts: `// From Solidity: launch through the network's launch factory, with the project as creator.
+// FACTORY is the premium launch factory where the network has one (deploymentFor(chainId).gloam.v5.premiumLaunchFactory),
+// so $CLOAK holders' bids get the boost; same call either way.
 CloakAuction.Params memory p = CloakAuction.Params({
   creator: project, saleSupply: 1_000_000e18, lpReserve: 1_000_000e18,
   minPrice: 1e12, tickSize: 1e12, numTicks: 100,
