@@ -59,7 +59,8 @@ All four were run in clones of DefiLlama's own repositories, with their own test
 - **fees, dexs, aggregators** (`pnpm test <type> cloak <day>`): they run cleanly. They are version 2 with `pullHourly`,
   as the repository's rules (its AGENTS.md) now require. On days with activity they show real numbers. Nov 25: $0.0009
   in fees, $0.36 of launch-pool volume and $2.29 of private swaps. Dec 1: $2.20 in fees ($0.69 to Cloak, $1.51 to
-  creators), $1.23k of launch-pool volume and $3.43 of private swaps.
+  creators), $1.23k of launch-pool volume and $107.43 of private swaps (after DeFi Llama's review bot's fixes,
+  Dec 4: a swap is valued by its HYPE or USDC side, so sales of unpriced launch tokens count).
 
 The proxy in Claude's cloud sessions blocks the old axios version DefiLlama uses, so the tests there ran with a newer
 axios and a small local RPC relay. Neither is part of what gets submitted.
