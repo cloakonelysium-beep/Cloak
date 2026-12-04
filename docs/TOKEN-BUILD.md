@@ -134,9 +134,10 @@ testnet contracts, and `docs/token/ACCESS-REVIEW.md` redone with nothing open. T
 - [ ] **DeFi Llama, the same day**: add the new mainnet addresses (launch vault 2, ecosystem vault 2, router V5 and its
   trade fee, the premium factories and hooks) next to the old ones in `defillama/` and open the update pull requests.
   Keep the old addresses while they hold funds, so the TVL history doesn't drop.
-- [ ] End to end on anvil and a mainnet fork with real proofs, a stress run, and a written security review of every new
+- [x] End to end on anvil and a mainnet fork with real proofs, a stress run, and a written security review of every new
   contract. The review is written (`docs/token/SECURITY-REVIEW.md`, Dec 4: no critical, high or medium findings; S-1
-  and S-2 wait for Bob), and the anvil runs and testnet-fork runs pass. A mainnet fork and a stress run remain.
+  fixed, S-2 an open question for Bob). The anvil and testnet-fork runs pass. The mainnet-fork rehearsal and the
+  stress run (8 people at once) pass, Dec 4 (`docs/token/MAINNET-FORK.md`).
 - [ ] Caps on what the governor holds until an outside audit.
 - [x] The keeper's relay allowlist gains the governor and the new router (testnet, render.yaml: `GLOAM_ESCROWS`,
   `GLOAM_EXTRA_VAULTS`). Mainnet's keeper follows with mainnet.
