@@ -63,6 +63,7 @@ try {
   const relay = createGloamRelay({ publicClient: pub, walletClient: keeper.wallet, vault: G.gloamVault, launchVault: G.launchVault, ecosystemVault: G.ecosystemVault, extraVaults: [S.lv2, S.ev2], memoBoard: G.memoBoard, escrows: [G.bids, S.premiumBids, S.router, G.fundsGate], hourlySpendWei: parseEther("500") });
   const loop = createGloamLoop({ publicClient: pub, account: keeper.account, send: async (call) => (await sendAndLog(pub, call.functionName, keeper.wallet.writeContract(call))).transactionHash, launchVault2: S.lv2, launchVault2Factories: [S.prem.factory] });
   const pm = await impersonate(rpcUrl, D.poolManager);
+  let t;
   // the fork reads mainnet state lazily, and a first read of a cold slot through the public RPC now and then fails
   // and reverts a transfer that succeeds on a retry (seen once here; never on chain): fund with one retry
   for (const u of users.slice(0, HOLDERS)) {
@@ -94,7 +95,7 @@ try {
         bids: G.bids,
         premiumBids: S.premiumBids,
         receive: G.receive,
-        logChunk: 100_000n,
+        logChunk: 2_000_000n, // big pieces: the fork forwards every log read to the public RPC (it splits if capped)
         records: { load: () => st.v, save: (x) => (st.v = x) },
       });
       await A.loadMarkets();
@@ -110,8 +111,14 @@ try {
   };
 
   phase("shields");
+  // the vault's history read once per person, one after another, before anything is timed: on the site each browser
+  // does this once through its own RPC; through one fork for 8 people at once it would measure the fork, not Cloak
+  t = performance.now();
+  for (const A of apps) for (const c of A.cores) await c.sync();
+  timings.historySyncMs = ms(t);
+  phase(`history read for ${N} people in ${Math.round(timings.historySyncMs / 1000)} s`);
   // 1. everyone shields at once
-  let t = performance.now();
+  t = performance.now();
   const sh = await Promise.allSettled(apps.map((A, i) => (async () => {
     const t1 = performance.now();
     await A.shieldHype(users[i].wallet, parseEther("5"));
