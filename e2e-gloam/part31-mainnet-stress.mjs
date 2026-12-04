@@ -37,7 +37,7 @@ const stats = (xs) => {
 const fundsProver = (input) => snarkjs.groth16.fullProve(input, join(CIRCUITS, "funds.wasm"), join(CIRCUITS, "final/funds_final.zkey"));
 
 const t0 = performance.now();
-const anvil = await startAnvil({ port: 8612, forkUrl: process.env.MAINNET_RPC ?? "https://rpc.elysium.kinetiq.xyz", chainId: MAINNET });
+const anvil = await startAnvil({ port: Number(process.env.STRESS_PORT ?? 8613), forkUrl: process.env.MAINNET_RPC ?? "https://rpc.elysium.kinetiq.xyz", chainId: MAINNET });
 const rpcUrl = anvil.rpcUrl;
 const who = (i) => clients(rpcUrl, ANVIL_KEYS[i], MAINNET);
 const keeper = who(9);
