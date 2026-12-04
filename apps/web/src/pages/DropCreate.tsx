@@ -59,7 +59,9 @@ function wei(v: string): bigint | null {
 /** Set up a sealed NFT drop: the collection, an optional GTD list and WL, the price and the bidding window. */
 export function DropCreate() {
   const { wallet, connect, toast } = useApp();
-  const canSpots = !!spotsClient();
+  // Selling WL/GTD spots moves to the OTC page with OTC (D-20, docs/specs/OTC.md): no new spot sales from here.
+  // Spot sales already live still show and run on the drop pages.
+  const canSpots = false;
   const [spots, setSpots] = useState(() => canSpots && typeof location !== "undefined" && /[?&]spots\b/.test(location.search));
   const [existing, setExisting] = useState(() => !!ESCROW_DROP_FACTORY && typeof location !== "undefined" && /[?&]existing\b/.test(location.search));
   const [partner, setPartner] = useState("");

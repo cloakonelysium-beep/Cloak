@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { spotKind, type DropDetails, type DropState } from "@cloakely/sdk";
-import { DROP_FACTORY, ESCROW_DROP_FACTORY, SPOT_BOOK } from "../config";
+import { DROP_FACTORY, ESCROW_DROP_FACTORY } from "../config";
 import { dropsClient, imageSrc, pct, tokenMeta } from "../drops";
 import { friendly } from "../errors";
 import { duration, hype } from "../format";
@@ -176,7 +176,6 @@ export function Drops() {
           <p>Sealed mints with no race and no gas war. Every winner pays one price.</p>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {SPOT_BOOK && <Link to="/app/drops/create?spots" className="btn btn-ghost">Sell WL / GTD spots</Link>}
           {ESCROW_DROP_FACTORY && <Link to="/app/drops/create?existing" className="btn btn-ghost">Auction your NFTs</Link>}
           <Link to="/app/drops/create" className="btn btn-ink"><Icon.plus size={16} />Create a drop</Link>
         </div>
