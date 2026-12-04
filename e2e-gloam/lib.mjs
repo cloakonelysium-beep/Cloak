@@ -1,6 +1,6 @@
 // Shared helpers for Cloak v2 on Gloam: local chain, Gloam's deploy, the final-key prover, timing and gas logs.
 import { spawn, execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, existsSync, openSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -98,10 +98,13 @@ function steady(pub) {
 
 /** Starts anvil as Elysium testnet (chain id 99801). Returns { rpcUrl, stop }. */
 export async function startAnvil({ port = 8547, blockTime, forkUrl, chainId = ELYSIUM_TESTNET_ID } = {}) {
-  const args = ["--chain-id", String(chainId), "--port", String(port), "--balance", "1000000", "--silent"];
+  // ANVIL_LOG=<file>: anvil's own log (every RPC call it serves) goes there, for a run that stalls
+  const log = process.env.ANVIL_LOG;
+  const args = ["--chain-id", String(chainId), "--port", String(port), "--balance", "1000000", ...(log ? [] : ["--silent"])];
   if (blockTime) args.push("--block-time", String(blockTime));
   if (forkUrl) args.push("--fork-url", forkUrl);
-  const proc = spawn("anvil", args, { env: toolEnv(), stdio: "ignore" });
+  const out = log ? openSync(log, "w") : "ignore";
+  const proc = spawn("anvil", args, { env: toolEnv(), stdio: ["ignore", out, out] });
   const rpcUrl = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 300; i++) {
     try {
