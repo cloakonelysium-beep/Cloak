@@ -73,8 +73,10 @@ DefiLlama takes pull requests from forks only. These steps need a GitHub account
 2. **Copy the folders in.** Copy `DefiLlama-Adapters/projects/cloak/` into the first fork. Copy
    `dimension-adapters/fees/cloak/`, `dexs/cloak/` and `aggregators/cloak/` into the second. Commit each on a branch
    named `cloak`. Don't touch `package.json` or the lock files: the rules forbid it.
-   (Or attach the two forks to a Claude session and Claude pushes the branches.)
-3. **Open the TVL pull request** from the fork's `cloak` branch into DefiLlama's `main`. Tick "Allow edits by
+   Done Dec 4: forks `cloakonelysium-beep/DefiLlama-Adapters` and `cloakonelysium-beep/dimension-adapters`, branch
+   `cloak` in each, with exactly these files.
+3. **Open the TVL pull request** from the fork's `cloak` branch into DefiLlama's `main` (dimension-adapters' is
+   `master`). Tick "Allow edits by
    maintainers", and paste `PR-DefiLlama-Adapters.md` as the description.
 4. **Open the fees and volume pull request** the same way, with `PR-dimension-adapters.md`. Then replace
    LINK-TO-THAT-PR in each description with the other pull request's link.
