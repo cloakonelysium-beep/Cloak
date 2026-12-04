@@ -10,6 +10,7 @@
 // Nothing stops at the first failure: every outcome is recorded (HELD or BUG) and summed up at the end.
 //
 //   NODE_USE_ENV_PROXY=1 node e2e-gloam/part31-mainnet-stress.mjs
+import { createServer } from "node:http";
 import { join } from "node:path";
 import { formatEther, keccak256, parseAbi, parseEther, toHex, zeroAddress } from "viem";
 import { Cloak, GloamPrivate, drandRoundTime } from "@cloakely/sdk";
@@ -38,7 +39,27 @@ const fundsProver = (input) => snarkjs.groth16.fullProve(input, join(CIRCUITS, "
 
 const t0 = performance.now();
 const anvil = await startAnvil({ port: Number(process.env.STRESS_PORT ?? 8613), forkUrl: process.env.MAINNET_RPC ?? "https://rpc.elysium.kinetiq.xyz", chainId: MAINNET });
-const rpcUrl = anvil.rpcUrl;
+// anvil 1.5.1 deadlocks on a fork under many requests at once (seen here: every thread parked on a lock, no CPU, no
+// network, even eth_chainId unanswered). Everything goes through this relay, which hands anvil one request at a time.
+// The 8 people still act at once, so Cloak's own concurrency (the relay's send queue, nonces, the shared tree reads,
+// the price re-check) is what's tested. Only the fork sees requests one by one, as a node behind a gateway would
+let line = Promise.resolve();
+const gate = createServer((req, res) => {
+  const parts = [];
+  req.on("data", (c) => parts.push(c));
+  req.on("end", () => {
+    line = line.then(async () => {
+      try {
+        const r = await fetch(anvil.rpcUrl, { method: "POST", headers: { "content-type": "application/json" }, body: Buffer.concat(parts) });
+        res.writeHead(r.status, { "content-type": "application/json" }).end(Buffer.from(await r.arrayBuffer()));
+      } catch (e) {
+        res.writeHead(502).end(String(e));
+      }
+    });
+  });
+});
+await new Promise((ok) => gate.listen(Number(process.env.STRESS_PORT ?? 8613) + 1, "127.0.0.1", ok));
+const rpcUrl = `http://127.0.0.1:${gate.address().port}`;
 const who = (i) => clients(rpcUrl, ANVIL_KEYS[i], MAINNET);
 const keeper = who(9);
 const creatorC = who(0);
@@ -252,5 +273,6 @@ try {
   if (bugs.length) process.exitCode = 1;
 } finally {
   anvil.stop();
+  gate.close();
 }
 process.exit(process.exitCode ?? 0);
