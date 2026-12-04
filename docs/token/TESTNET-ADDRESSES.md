@@ -57,8 +57,8 @@ every new launch is a premium launch, and private trades go through router V5.
 | CloakV4Hook (**Legacy**: earlier launches' pools) | `0x04295229378E13f8bddE3014089b2C6625806A80` |
 | CloakPremiumFactory (premium launches) | `0x4a862d6498d915231ab5b9e53731ca447df86f98` |
 | CloakV4Hook (premium launch pools) | `0x93EF85014e65C5F06E890d707F403C644251aA80` |
-| Drop factory | `0x7981e75475ede391153adcbee7ff876923afefe5` |
-| Premium drop factory | `0x9a66137517c1951da295c97c85cc61eb72262539` |
+| Premium drop factory (every new NFT drop) | `0x9a66137517c1951da295c97c85cc61eb72262539` |
+| Drop factory (WL spot sales only: the spot book accepts only its drops; **Legacy** for NFT drops) | `0x7981e75475ede391153adcbee7ff876923afefe5` |
 | Escrow drop factory | `0xac4cc1fe9dd62a9a8101fa763a11f3a4530a3ec3` |
 | Spot book (WL spot sales) | `0x8da43271d9fd55c6bebc03372f17dc0d021175f7` |
 

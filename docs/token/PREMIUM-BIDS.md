@@ -142,6 +142,12 @@ Premium **drops** don't depend on the launch vault (NFTs), so they can go to tes
   0.01913 HYPE each (0.022 ÷ 1.15). `finishPending` claims, sends both NFTs to her named wallet and returns the refund
   as a note; her tCLOAK never moves.
 
+### Every new NFT drop is premium (Dec 4, testnet)
+
+The drop create page makes new NFT drops on the premium drop factory (`create({ premium })`), like launches. WL spot
+sales stay on the drop factory, because `CloakSpotBook` only accepts that factory's drops; auctions of existing NFTs
+(escrow drops) have no premium version. The MCP server's `create_launch` makes premium launches too.
+
 ### Premium launches end to end (Dec 4)
 
 Router V5's stack (Dec 4) put the premium factory and its hook on testnet, with launch vault 2 admitting their tokens.

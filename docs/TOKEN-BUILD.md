@@ -125,6 +125,9 @@ Decisions (Bob, Nov 30):
 testnet contracts, and `docs/token/ACCESS-REVIEW.md` redone with nothing open. Then Bob signs off.
 
 **Before mainnet**
+- [ ] **Legacy tags the day new contracts replace old ones on mainnet** (Bob, Dec 4): on /security (the `legacy` status and
+  `replacedBy` in `apps/web/src/pages/security/data.ts`) and in README's mainnet table, each with what replaced it.
+  Testnet's are tagged (README, `docs/token/TESTNET-ADDRESSES.md`).
 - [ ] End to end on anvil and a mainnet fork with real proofs, a stress run, and a written security review of every new
   contract.
 - [ ] Caps on what the governor holds until an outside audit.
