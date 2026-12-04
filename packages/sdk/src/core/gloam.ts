@@ -694,10 +694,15 @@ export class GloamCore implements PrivateCore {
     const big = [...free()].reverse().find((n) => n.amount > amount);
     if (!big) throw new Error("Not enough private balance in one note for this.");
     await this.transferOne(big, amount, undefined, onStatus);
-    await this.sync(onStatus);
-    const n = free().find((x) => x.amount === amount);
-    if (!n) throw new Error("split did not land");
-    return n;
+    // the split has landed (transferOne waited for it), but a read can come back a little behind under load (a node
+    // answering from a block back, a count that doesn't match yet): read again a few times before giving up
+    for (let i = 0; i < 6; i++) {
+      await this.sync(onStatus);
+      const n = free().find((x) => x.amount === amount);
+      if (n) return n;
+      await new Promise((r) => setTimeout(r, 1000 * (i + 1)));
+    }
+    throw new Error(`split did not land: the vault shows ${this.tree.leafCount} notes read up to block ${this.tree.scannedTo - 1n}, and none of yours is ${amount}`);
   }
 
   /** The unshield proof that spends `note` (whole) to `to`, without sending it. An escrow call carries it. */

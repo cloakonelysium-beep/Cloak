@@ -24,6 +24,7 @@ const HOLDERS = Math.floor(N / 2);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ms = (t) => Math.round(performance.now() - t);
 const results = [];
+const phase = (x) => console.log(`  [${new Date().toISOString().slice(11, 19)}] ${x}`);
 const record = (id, ok, detail) => {
   results.push({ id, ok, detail });
   console.log(`  ${ok ? "HELD" : "BUG "} ${id}: ${detail}`);
@@ -108,6 +109,7 @@ try {
     return c.ownNotes(asset).reduce((a, n) => a + n.amount, 0n);
   };
 
+  phase("shields");
   // 1. everyone shields at once
   let t = performance.now();
   const sh = await Promise.allSettled(apps.map((A, i) => (async () => {
@@ -122,6 +124,7 @@ try {
   record("shields at once", sh.every((x) => x.status === "fulfilled") && shOk.every(Boolean), `${sh.filter((x) => x.status === "fulfilled").length}/${N} landed, ${shOk.filter(Boolean).length}/${N} books match, wave ${timings.shieldWaveMs} ms`);
   sh.forEach((x, i) => x.status === "rejected" && console.log(`    person ${i}: ${x.reason?.shortMessage ?? x.reason?.message ?? x.reason}`));
 
+  phase("trades");
   // 2. two waves of private trades at once through the one relay
   const outs = [USDC, CLOAK, KNTQ];
   const wave = async (label, pick) => {
@@ -146,6 +149,7 @@ try {
   const nonces = await pub.getTransactionCount({ address: keeper.account.address });
   record("the relay's nonces", nonces > 0, `${nonces} transactions from the one relay wallet, none stuck or replaced (every trade above confirmed)`);
 
+  phase("launch and bids");
   // 3. a premium launch: 8 private bids at once (half holders), 8 public bids, 16 opened, 8 apps finish at once
   const creator = new Cloak(pub, creatorC.wallet, D.factory, undefined, S.prem.factory);
   const now = Number((await pub.getBlock()).timestamp);
@@ -164,6 +168,7 @@ try {
   const pubBids = await Promise.allSettled(users.map((u, i) => new Cloak(pub, u.wallet).bid(l.auction, { maxPrice: unit * BigInt(7 + (i % 6)), quantity: 300_000n * ONE })));
   record("8 public bids", pubBids.every((x) => x.status === "fulfilled"), `${pubBids.filter((x) => x.status === "fulfilled").length}/${N} placed`);
   pubBids.forEach((x, i) => x.status === "rejected" && console.log(`    person ${i}: ${x.reason?.shortMessage ?? x.reason?.message ?? x.reason}`));
+  phase("waiting for bidding to close and drand");
   const s = await creator.getAuction(l.auction);
   await waitChainTime(s.commitEnd);
   while (Date.now() / 1000 < drandRoundTime(s.tlockRound) + 1) await sleep(500);
@@ -188,6 +193,7 @@ try {
   const sold = await pub.readContract({ address: l.auction, abi: ALLOC, functionName: "sold" });
   const sum = allocs.reduce((a, x) => a + x[0], 0n);
   record("the sale's books", sum <= sold && sold - sum < 100n, `${formatEther(sum)} allocated of ${formatEther(sold)} sold (rounding left ${sold - sum} wei)`);
+  phase("finishing bids");
   t = performance.now();
   const fin = await Promise.allSettled(apps.map(async (A) => {
     await A.loadMarkets();
@@ -201,6 +207,7 @@ try {
   record("8 apps finish their bids at once", finOk === N && match, `${finOk}/${N} finished, ${wonEach.filter((w, i) => bidIds[i] >= 0 && w === allocs[bidIds[i]][0]).length}/${N} got exactly their allocation as a note in launch vault 2, wave ${timings.finishWaveMs} ms`);
   fin.forEach((x, i) => (x.status === "rejected" || x.value?.errors?.length) && console.log(`    person ${i}: ${x.reason?.message ?? JSON.stringify(x.value?.errors, (k, v) => (typeof v === "bigint" ? String(v) : v))}`));
 
+  phase("sales");
   // 4. 8 sales out of launch vault 2 at once, each paying the trade fee
   const fee0 = await pub.getBalance({ address: S.buyback });
   t = performance.now();
