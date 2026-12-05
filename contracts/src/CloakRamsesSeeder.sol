@@ -99,8 +99,14 @@ interface ICloakAuctionParamsR {
 ///
 ///         **It never reverts on a pool problem.** `settle()` calls the seeder with no fallback, so a seeder that
 ///         refuses would leave the auction stuck with everyone's deposits. Steps 1 to 4 run in a self-call; if anything
-///         there fails, the whole attempt rolls back and the seeder hands everything back to the auction, which then
-///         settles without a market (`SeedFailed`). Nothing is lost, and bidders get their tokens either way.
+///         there fails, the whole attempt rolls back.
+///
+///         **Then it tries the next tier** (security review R-2): 2%, then 1%, 3% and 5%, each its own pool, each
+///         attempt with `ATTEMPT_GAS`. Pools are open to anyone, so someone could make the 2% pool first and fill it
+///         with so many tiny positions that moving it to the clearing price runs out of gas; the launch then opens in
+///         the next tier instead. Only if every tier fails does the seeder hand everything back to the auction, which
+///         settles without a market (`SeedFailed` for each tier). Nothing is lost, and bidders get their tokens either
+///         way.
 ///
 ///         **Fees.** Anyone can call `collectFees(token)`: the position's swap fees go 20% (`PROTOCOL_SHARE_BPS`) to
 ///         Cloak's treasury and 80% to the launch's creator (0x…dEaD for a launch that burned its LP), as with Cloak's
@@ -114,17 +120,23 @@ interface ICloakAuctionParamsR {
 ///      the deployer, as with CloakV4Hook.
 contract CloakRamsesSeeder is IMarketSeeder {
     address public constant DEAD = 0x000000000000000000000000000000000000dEaD;
-    /// @notice Every Ramses launch pool's tick spacing: 200, the 2% tier (Bob, Dec 5). Ramses' admin sets the fee.
+    /// @notice A Ramses launch's pool tier: tick spacing 200, the 2% tier (Bob, Dec 5). Ramses' admin sets the fee.
     int24 public constant TICK_SPACING = 200;
-    int24 public constant MIN_TICK = -887200; // the lowest tick a multiple of 200 (TickMath's MIN_TICK = -887272)
-    int24 public constant MAX_TICK = 887200;
+    /// @dev TickMath's MAX_TICK; a full-range position uses the furthest multiple of the tier's spacing inside it
+    int24 internal constant TICK_LIMIT = 887272;
     uint160 internal constant MIN_SQRT_RATIO = 4295128739;
     uint160 internal constant MAX_SQRT_RATIO = 1461446703485210103287273052203988822378723970342;
     /// @notice Cloak's share of every launch pool's fees and rewards, in basis points. Fixed, as in CloakV4Hook.
     uint256 public constant PROTOCOL_SHARE_BPS = 2_000;
-    /// @notice Gas kept for the Ramses attempt. With less left, `seed` stops before trying, so a caller can't force the
-    ///         no-market outcome by sending too little gas.
-    uint256 public constant ATTEMPT_GAS = 15_000_000;
+    /// @notice Gas for each tier's attempt: a fresh pool takes about 5.6M (creating the pool is most of it). Four
+    ///         attempts stay inside a transaction's 32M gas. `seed` needs all of it left before it starts, so a caller
+    ///         can't force a fallback or the no-market outcome by sending too little gas.
+    uint256 public constant ATTEMPT_GAS = 7_000_000;
+
+    /// @notice The tiers a launch tries, in order: 2%, then 1%, 3% and 5% (tick spacings 200, 100, 300, 500).
+    function tiers() public pure returns (int24[4] memory) {
+        return [int24(200), int24(100), int24(300), int24(500)];
+    }
 
     IRamsesV3Factory public immutable ramsesFactory;
     IRamsesPositionManager public immutable positions;
@@ -223,15 +235,19 @@ contract CloakRamsesSeeder is IMarketSeeder {
         uint256 wPre = whype.balanceOf(address(this));
         uint256 tPre = IERC20R(token).balanceOf(address(this));
         require(IERC20R(token).transferFrom(msg.sender, address(this), tokenAmount), "tf");
-        require(gasleft() > ATTEMPT_GAS + 300_000, "gas");
+        int24[4] memory ts = tiers();
+        require(gasleft() > ts.length * ATTEMPT_GAS + 300_000, "gas");
 
         address feeTo = lpTo == DEAD ? DEAD : _creatorOf(msg.sender);
-        try this.open{value: msg.value, gas: ATTEMPT_GAS}(token, tokenAmount, price) returns (address pool, uint256 tokenId, uint128 liquidity, uint160 sqrtP, uint256 h, uint256 t) {
-            _launches[token] = Launch(pool, tokenId, feeTo, uint64(block.timestamp));
-            (market, uniPair, shares, hypeUsed, tokensUsed) = (pool, pool, liquidity, h, t);
-            emit Listed(token, pool, tokenId, feeTo, sqrtP, liquidity, h, t);
-        } catch (bytes memory reason) {
-            emit SeedFailed(token, reason);
+        for (uint256 i; i < ts.length; i++) {
+            try this.open{value: msg.value, gas: ATTEMPT_GAS}(token, tokenAmount, price, ts[i]) returns (address pool, uint256 tokenId, uint128 liquidity, uint160 sqrtP, uint256 h, uint256 t) {
+                _launches[token] = Launch(pool, tokenId, feeTo, uint64(block.timestamp));
+                (market, uniPair, shares, hypeUsed, tokensUsed) = (pool, pool, liquidity, h, t);
+                emit Listed(token, pool, tokenId, feeTo, sqrtP, liquidity, h, t);
+                break;
+            } catch (bytes memory reason) {
+                emit SeedFailed(token, reason);
+            }
         }
 
         // this launch's leftovers go back: tokens to the auction (it burns them), HYPE to its proceeds. Each is what's
@@ -256,7 +272,7 @@ contract CloakRamsesSeeder is IMarketSeeder {
     }
 
     /// @dev The Ramses attempt. Only this contract may call it (from `seed`); any revert rolls all of it back.
-    function open(address token, uint256 tokenAmount, uint256 price)
+    function open(address token, uint256 tokenAmount, uint256 price, int24 spacing)
         external
         payable
         returns (address pool, uint256 tokenId, uint128 liquidity, uint160 sqrtP, uint256 hypeIn, uint256 tokensIn)
@@ -266,9 +282,9 @@ contract CloakRamsesSeeder is IMarketSeeder {
         bool tokenIs0 = token < address(whype);
         sqrtP = sqrtPriceFor(price, tokenIs0);
 
-        pool = ramsesFactory.getPool(token, address(whype), TICK_SPACING);
+        pool = ramsesFactory.getPool(token, address(whype), spacing);
         if (pool == address(0)) {
-            pool = ramsesFactory.createPool(token, address(whype), TICK_SPACING, sqrtP);
+            pool = ramsesFactory.createPool(token, address(whype), spacing, sqrtP);
         } else {
             _moveTo(token, pool, sqrtP, tokenIs0, msg.value, tokenAmount);
         }
@@ -280,7 +296,7 @@ contract CloakRamsesSeeder is IMarketSeeder {
         uint256 a0;
         uint256 a1;
         (tokenId, liquidity, a0, a1) = positions.mint(
-            IRamsesPositionManager.MintParams(t0, t1, TICK_SPACING, MIN_TICK, MAX_TICK, b0, b1, 0, 0, address(this), block.timestamp)
+            IRamsesPositionManager.MintParams(t0, t1, spacing, -(TICK_LIMIT / spacing) * spacing, (TICK_LIMIT / spacing) * spacing, b0, b1, 0, 0, address(this), block.timestamp)
         );
         require(liquidity > 0, "liquidity");
         require(IERC20R(t0).approve(address(positions), 0) && IERC20R(t1).approve(address(positions), 0), "approve");

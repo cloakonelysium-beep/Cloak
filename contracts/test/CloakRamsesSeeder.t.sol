@@ -296,6 +296,45 @@ contract CloakRamsesSeederTest is Test {
         assertGe(_value(h + hb, tk + tb, PRICE), _value(HYPE_IN, TOKENS_IN, PRICE), "the launch lost nothing");
     }
 
+    /// Security review R-2: someone makes the 2% pool first, at 1000x the price, and puts a tiny position on every tick
+    /// between there and the clearing price, so moving it would cross hundreds of initialized ticks and run out of the
+    /// attempt's gas. The launch opens in the next tier (1%) instead, at the clearing price, and the 2% pool is left alone.
+    function test_griefed2PercentPool_opensInTheNextTier() public {
+        TT t = _token(LOW); // the token sorts first: its price in WHYPE is token1 per token0, so 1000x is a higher tick
+        address griefed = RF.createPool(address(t), address(WHYPE), 200, seeder.sqrtPriceFor(PRICE * 1_000, true));
+        int24 cur = _tickOf(t);
+        // tiny WHYPE-only positions (below the price, token1) on every 200-tick step down towards the clearing price
+        vm.deal(address(this), address(this).balance + 10 ether);
+        WHYPE.deposit{value: 10 ether}();
+        WHYPE.approve(address(NPM), type(uint256).max);
+        int24 top = _floor(cur);
+        uint256 n = 340;
+        for (uint256 k; k < n; k++) {
+            int24 hi = top - int24(int256(k)) * 200;
+            NPM.mint(IRamsesPositionManager.MintParams(address(t), address(WHYPE), 200, hi - 200, hi, 0, 1e12, 0, 0, address(this), block.timestamp));
+        }
+        vm.recordLogs();
+        auction.settle{value: HYPE_IN}(seeder, address(t), TOKENS_IN, PRICE, address(auction));
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        uint256 failed;
+        for (uint256 i; i < logs.length; i++) if (logs[i].emitter == address(seeder) && logs[i].topics[0] == CloakRamsesSeeder.SeedFailed.selector) failed++;
+        CloakRamsesSeeder.Launch memory l = seeder.launchOf(address(t));
+        address onePercent = RF.getPool(address(t), address(WHYPE), 100);
+        assertEq(failed, 1, "the griefed 2% attempt failed, once");
+        assertEq(l.pool, onePercent, "the launch opened in the 1% pool");
+        assertEq(_sqrtPrice(onePercent), seeder.sqrtPriceFor(PRICE, true), "at the clearing price");
+        assertEq(IERC721T(address(NPM)).ownerOf(l.tokenId), address(seeder));
+        assertTrue(griefed != onePercent);
+    }
+
+    function test_tiersInOrder() public view {
+        int24[4] memory ts = seeder.tiers();
+        assertEq(ts[0], 200);
+        assertEq(ts[1], 100);
+        assertEq(ts[2], 300);
+        assertEq(ts[3], 500);
+    }
+
     // ───────── never reverts ─────────
 
     function test_aPriceRamsesCantTake_settlesWithoutAMarket() public {

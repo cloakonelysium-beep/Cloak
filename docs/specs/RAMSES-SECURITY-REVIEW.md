@@ -34,7 +34,7 @@ All contract suites pass on the branch:
 | # | Finding | Severity | Status |
 |---|---|---|---|
 | R-1 | Stray funds sent to the seeder could strand a settlement for good | High | **Fixed** (this review) |
-| R-2 | A pool made early with many tiny positions could run the move out of gas, so the launch opens without a market | Medium | **Open: needs a decision** |
+| R-2 | A pool made early with many tiny positions could run the move out of gas, so the launch opens without a market | Medium | **Fixed**: the next fee tier (Bob, Dec 5) |
 | R-3 | HYPE routes through Ramses would have used the wrong WHYPE | High (would not work) | Fixed before review |
 | R-4 | The SDK read Ramses launches as v4 launches | Medium (wrong reads, not funds) | Fixed before review |
 | R-5 | The seeder's price conversion used a wrong square root | High (would not work) | Fixed before review |
@@ -63,7 +63,7 @@ call, and never more than came in (`_over`). Anything there before stays put, he
 - HYPE is forced in, and WHYPE and tokens are sent in, in both outcomes, plus a fuzzed version.
 - The no-market test failed with an arithmetic underflow on the old code, and passes now.
 
-## R-2. Gas griefing of the move (Medium, open)
+## R-2. Gas griefing of the move (Medium, fixed)
 
 **What can happen.** Anyone can create a launch's pool before settlement, so the seeder first moves such a pool to the
 clearing price by swapping (spec, section 2). That swap's gas grows with every initialized tick it crosses.
@@ -88,7 +88,21 @@ a dollar of gas on Elysium. This needs a fork test to confirm the number.
 2. **Only move a little.** Cap the ticks the move may cross. Past the cap, open at the next tier (as option 1).
 3. **Keep it as is, and document it.** The risk is a launch without a pool, never lost funds.
 
-Recommended: **option 1**. Fork-test it with a griefed pool before testnet.
+**Decided (Bob, Dec 5): option 1. Built.**
+- The seeder tries tick spacings 200, 100, 300 and 500 in order (2%, 1%, 3%, 5%), each its own pool, each attempt
+  with 7M gas.
+- A fresh pool takes about 5.6M, and four attempts stay inside a transaction's 32M.
+- `seed` needs all four attempts' gas left before it starts, so a caller still can't force a fallback by sending too
+  little.
+- A full-range position uses the furthest multiple of each tier's spacing.
+
+**The test** (`test_griefed2PercentPool_opensInTheNextTier`):
+1. The 2% pool is made first at 1000x the price.
+2. It gets a tiny position on each of 340 steps towards the clearing price.
+3. The 2% attempt runs out of gas once.
+4. The launch opens in the 1% pool at exactly the clearing price.
+
+To stop a launch for good, an attacker now has to grief all four tiers, losing money on each.
 
 ## R-3. The router wrapped HYPE with the wrong WHYPE (fixed before review)
 
@@ -174,7 +188,9 @@ and also clears its WHYPE.
 
 ## Before testnet
 
-- **Bob decides R-2.** Then build it, with a fork test using a griefed pool.
-- **Ramses answers on a testnet deployment.** Without one, testnet can't run Ramses launches (D-21's testnet step), and
-  their licence rules out deploying their code ourselves.
+- **R-2 is fixed and tested.**
+- **Testnet, for the Ramses part:** Ramses has no testnet deployment, and their licence rules out deploying their code
+  ourselves. **Bob, Dec 5:** until they have one, the testnet step for Ramses launches runs on a fork of mainnet, against
+  Ramses' real mainnet contracts. That's `part32`, and the fork tests here. Everything else in this branch (router V5's
+  settings, the SDK, keeper and site) goes to testnet as usual.
 - **Then the testnet security pass** (D-21).

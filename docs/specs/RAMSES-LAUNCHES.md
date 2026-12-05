@@ -111,8 +111,10 @@ address refuses a transfer claims later, as with the hook. If Ramses ever turns 
 swap fees go to voters (0% to LPs), and the position earns RAM emissions instead. So `collect` also claims
 `getReward(tokenId, ...)` and splits what it gets in the same 20 / 80.
 
-**Tier.** One tick spacing for every Ramses launch, fixed in the seeder: **200 (2%)**, the closest to today's launch
-pools and to Montra's. Decided by Bob, Dec 5. Ramses' admin can change a pool's fee later; the seeder doesn't depend on the number.
+**Tier.** Every Ramses launch opens in the **2% pool (tick spacing 200)**, the closest to today's launch pools and to
+Montra's. Decided by Bob, Dec 5. If that pool can't be opened (someone made it first and stuffed it with positions so
+moving it runs out of gas, security review R-2), the launch opens in the next tier instead: 1%, then 3%, then 5% (Bob,
+Dec 5). Only if all four fail does it settle without a market. Ramses' admin can change a pool's fee later; the seeder doesn't depend on the number.
 
 **What is lost compared with Cloak's v4 pools:**
 - **No anti-snipe fee.** Today's hook starts high and decays, so racing the listing costs the racer. Ramses pools have
@@ -155,8 +157,10 @@ pools and to Montra's. Decided by Bob, Dec 5. Ramses' admin can change a pool's 
   token and $CLOAK on Montra (two kinds, so two swaps, as the app does).
 - **End to end on the mainnet fork** (like `part30-mainnet-v5.mjs`): a premium launch into Ramses with a private holder
   bid, settled by the keeper, admitted to launch vault 2, traded privately through the router.
-- **Testnet:** Ramses' docs list no Elysium testnet deployment. Ask Ramses whether they have one. If not, testnet
-  runs the same seeder against a Uniswap v3 factory (the parked router work already handles both).
+- **Testnet:** Ramses' docs list no Elysium testnet deployment, and their licence rules out deploying their code
+  ourselves. **Bob, Dec 5:** until Ramses has one, the testnet step for Ramses launches runs on a fork of mainnet,
+  against Ramses' real mainnet contracts (`part32`, and the fork tests). The rest of the branch goes to testnet as
+  usual.
 
 ## 6. Questions
 
