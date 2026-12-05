@@ -32,7 +32,7 @@ contract CloakRouterV5V4Test is CloakLaunchSwapV4Test {
         gv.turnOnDepositLimits();
         gv.setDepositLimit(address(0), 1_000 ether, 100_000 ether);
         gv.endSetup();
-        st = new CloakRouterSettings(admin, new address[](0), new address[](0), new uint16[](0), new address[](0), new uint8[](0));
+        st = new CloakRouterSettings(admin, new address[](0), new address[](0), new uint16[](0), new address[](0), new uint8[](0), new address[](0));
         address fees = feeBps == 0 ? address(0) : address(new CloakTradeFee(admin, buyback, feeBps));
         if (feeBps != 0) lv.lowerWithdrawFee(0);
         rv = new CloakRouterV5(
@@ -206,7 +206,7 @@ contract CloakRouterV5MontraTest is Test {
         gv.endSetup();
         address[] memory hooks = new address[](1);
         hooks[0] = montraHook;
-        st = new CloakRouterSettings(admin, hooks, new address[](0), new uint16[](0), new address[](0), new uint8[](0));
+        st = new CloakRouterSettings(admin, hooks, new address[](0), new uint16[](0), new address[](0), new uint8[](0), new address[](0));
         rv = new CloakRouterV5(
             CloakRouterV5.Vaults(LAUNCH_VAULT, address(0), address(0), address(0), address(gv)), PM, WHYPE, CLOAK_HOOK, address(0), address(st)
         );
