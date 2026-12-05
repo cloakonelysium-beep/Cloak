@@ -81,6 +81,11 @@ DefiLlama takes pull requests from forks only. These steps need a GitHub account
    maintainers", and paste `PR-DefiLlama-Adapters.md` as the description.
 4. **Open the fees and volume pull request** the same way, with `PR-dimension-adapters.md`. Then replace
    LINK-TO-THAT-PR in each description with the other pull request's link.
+   Status (Dec 5): fees and volume is DefiLlama/dimension-adapters#11588, open, taken on by a DefiLlama maintainer,
+   who pushed f242f4c to our branch (volume marked double counted, as the launch pools sit in Uniswap v4's
+   PoolManager, which their v4 adapter already counts; sell fees valued through the HYPE side; one log read for all
+   pools; volume gross of fees). The files here match that commit. The TVL one (DefiLlama-Adapters#22523) is closed
+   until Cloak's own vaults hold priced tokens.
 5. **Wait.** DefiLlama reviews pull requests in order, and it is often a few days. Don't post about it on their
    Discord: they ask not to. Once merged, the page takes up to 24 hours to appear. To change listing details later,
    email metadata@defillama.com.
