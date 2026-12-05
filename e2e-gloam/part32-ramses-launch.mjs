@@ -12,7 +12,7 @@
 //
 // Build first: forge build in contracts, contracts-v4 and contracts-gloam, and the SDK.
 import { join } from "node:path";
-import { formatEther, parseAbi, parseEther, zeroAddress } from "viem";
+import { formatEther, parseAbi, parseEther, parseEventLogs, zeroAddress } from "viem";
 import { Cloak, GloamPrivate, drandRoundTime } from "@cloakely/sdk";
 import { createGloamRelay } from "../services/keeper/gloam.mjs";
 import { createGloamLoop } from "../services/keeper/gloamLoop.mjs";
@@ -38,6 +38,10 @@ const AUCTION = parseAbi([
 ]);
 const ERC20 = parseAbi(["function balanceOf(address) view returns (uint256)", "function transfer(address,uint256) returns (bool)"]);
 const NFT = parseAbi(["function ownerOf(uint256) view returns (address)"]);
+const FEES = parseAbi([
+  "event FeesCollected(address indexed token, address indexed to, uint256 hype, uint256 tokens)",
+  "event ProtocolFeesCollected(address indexed token, address indexed treasury, uint256 hype, uint256 tokens)",
+]);
 
 const t0 = performance.now();
 const anvil = await startAnvil({ port: Number(process.env.PART32_PORT ?? 8620), forkUrl: MAINNET_RPC, chainId: MAINNET });
@@ -184,10 +188,12 @@ try {
   // the creator's fees, through the SDK: the trades above paid them
   const cf = await creator.creatorFees(A.auction);
   assert(cf && same(cf.locker, R.seeder) && cf.whype + cf.tokens > 0n, `the creator's fees so far: ${formatEther(cf.whype)} HYPE and ${formatEther(cf.tokens)} RAMA`);
-  const c0 = await pub.getBalance({ address: creatorC.account.address });
   const tx = await creator.claimCreatorFees(A.auction);
-  const gas = await pub.getTransactionReceipt({ hash: tx }).then((x) => x.gasUsed * x.effectiveGasPrice);
-  assert((await pub.getBalance({ address: creatorC.account.address })) + gas - c0 === cf.whype, "the creator collected exactly that HYPE (80%; Cloak's 20% to the treasury)");
+  const ev = parseEventLogs({ abi: FEES, logs: (await pub.getTransactionReceipt({ hash: tx })).logs });
+  const paid = ev.find((e) => e.eventName === "FeesCollected" && same(e.address, R.seeder));
+  const cut = ev.find((e) => e.eventName === "ProtocolFeesCollected" && same(e.address, R.seeder));
+  assert(paid && same(paid.args.to, creatorC.account.address) && paid.args.hype === cf.whype && paid.args.tokens === cf.tokens, `the creator collected exactly that: ${formatEther(paid?.args.hype ?? 0n)} HYPE and ${formatEther(paid?.args.tokens ?? 0n)} RAMA`);
+  assert(cut && cut.args.hype * 4n <= cf.whype + 4n && cut.args.hype * 4n + 4n >= cf.whype, `Cloak's 20% to the treasury: ${formatEther(cut?.args.hype ?? 0n)} HYPE`);
 
   // ── 3. B: the pool made early, too expensive ─────────────────────────────────────────────────────────────────
   assert(same(await read(B.auction, AUCTION, "uniPair"), madeEarly), "B settled into the pool made early");
