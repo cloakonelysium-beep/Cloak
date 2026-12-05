@@ -33,6 +33,9 @@ contract CloakRouterSettings is CloakDelayed {
     /// @notice How an approved CL factory looks a pool up: 1 by tick spacing (Ramses), 2 by fee (Uniswap v3); 0 not
     ///         approved. A CL pool's fee is never stored here: Ramses changes fees per pool, so the pool's own is used.
     mapping(address => uint8) public clLookup;
+    /// @notice The wrapped HYPE an approved CL factory's pools pair with (Ramses: Elysium's WHYPE, not Cloak's). Routes
+    ///         that start or end in HYPE through that factory wrap and unwrap with it. 0: no HYPE routes through it.
+    mapping(address => address) public clWrappedNative;
     address[] public clFactoriesAdded;
     /// @notice The most hops a route may take.
     uint8 public maxHops;
@@ -48,7 +51,7 @@ contract CloakRouterSettings is CloakDelayed {
     event V2FactoryApproved(address indexed factory, uint16 feeBps);
     event V2FactoryRemoved(address indexed factory);
     event MaxHopsSet(uint8 maxHops);
-    event CLFactoryApproved(address indexed factory, uint8 lookup);
+    event CLFactoryApproved(address indexed factory, uint8 lookup, address wrappedNative);
     event CLFactoryRemoved(address indexed factory);
 
     error BadSetting();
@@ -56,15 +59,19 @@ contract CloakRouterSettings is CloakDelayed {
     /// @param hooks_ hooks approved from the start (fork-tested before deploy); more wait 3 days
     /// @param v2Factories_ V2 factories approved from the start, with their fees in v2Fees_
     /// @param clFactories_ CL factories approved from the start (fork-tested before deploy), with their lookups in clLookups_
+    ///        and the wrapped HYPE their pools use in clWrapped_ (0: no HYPE routes)
     constructor(
         address admin_,
         address[] memory hooks_,
         address[] memory v2Factories_,
         uint16[] memory v2Fees_,
         address[] memory clFactories_,
-        uint8[] memory clLookups_
+        uint8[] memory clLookups_,
+        address[] memory clWrapped_
     ) CloakDelayed(admin_) {
-        if (v2Factories_.length != v2Fees_.length || clFactories_.length != clLookups_.length) revert BadSetting();
+        if (v2Factories_.length != v2Fees_.length || clFactories_.length != clLookups_.length || clFactories_.length != clWrapped_.length) {
+            revert BadSetting();
+        }
         maxHops = MAX_HOPS;
         emit MaxHopsSet(MAX_HOPS);
         for (uint256 i = 0; i < hooks_.length; i++) {
@@ -76,8 +83,8 @@ contract CloakRouterSettings is CloakDelayed {
             _addFactory(v2Factories_[i], v2Fees_[i]);
         }
         for (uint256 i = 0; i < clFactories_.length; i++) {
-            _checkCL(clFactories_[i], clLookups_[i]);
-            _addCL(clFactories_[i], clLookups_[i]);
+            _checkCL(clFactories_[i], clLookups_[i], clWrapped_[i]);
+            _addCL(clFactories_[i], clLookups_[i], clWrapped_[i]);
         }
     }
 
@@ -93,8 +100,9 @@ contract CloakRouterSettings is CloakDelayed {
         revert UnknownSetting();
     }
 
-    /// @notice Queued through queueSetting (3 days): approve a CL factory with its lookup (1 by tick spacing, 2 by fee).
-    function addCLFactory(address, uint8) external pure {
+    /// @notice Queued through queueSetting (3 days): approve a CL factory with its lookup (1 by tick spacing, 2 by fee)
+    ///         and the wrapped HYPE its pools use (0: no HYPE routes through it).
+    function addCLFactory(address, uint8, address) external pure {
         revert UnknownSetting();
     }
 
@@ -118,6 +126,7 @@ contract CloakRouterSettings is CloakDelayed {
     function removeCLFactory(address factory) external onlyAdmin {
         if (clLookup[factory] == 0) revert BadSetting();
         clLookup[factory] = 0;
+        clWrappedNative[factory] = address(0);
         emit CLFactoryRemoved(factory);
     }
 
@@ -142,7 +151,7 @@ contract CloakRouterSettings is CloakDelayed {
     function _settingArgWords(bytes4 s) internal pure override returns (uint256) {
         if (s == this.addHook.selector) return 1;
         if (s == this.addV2Factory.selector) return 2;
-        if (s == this.addCLFactory.selector) return 2;
+        if (s == this.addCLFactory.selector) return 3;
         if (s == this.setMaxHops.selector) return 1;
         return 0;
     }
@@ -154,8 +163,8 @@ contract CloakRouterSettings is CloakDelayed {
             (address f, uint16 fee) = abi.decode(args, (address, uint16));
             _checkFactory(f, fee);
         } else if (s == this.addCLFactory.selector) {
-            (address f, uint8 lookup) = abi.decode(args, (address, uint8));
-            _checkCL(f, lookup);
+            (address f, uint8 lookup, address w) = abi.decode(args, (address, uint8, address));
+            _checkCL(f, lookup, w);
         } else {
             uint8 h = abi.decode(args, (uint8));
             if (h == 0 || h > MAX_HOPS) revert BadSetting();
@@ -170,8 +179,8 @@ contract CloakRouterSettings is CloakDelayed {
             (address f, uint16 fee) = abi.decode(args, (address, uint16));
             _addFactory(f, fee);
         } else if (s == this.addCLFactory.selector) {
-            (address f, uint8 lookup) = abi.decode(args, (address, uint8));
-            _addCL(f, lookup);
+            (address f, uint8 lookup, address w) = abi.decode(args, (address, uint8, address));
+            _addCL(f, lookup, w);
         } else {
             uint8 h = abi.decode(args, (uint8));
             maxHops = h;
@@ -187,17 +196,19 @@ contract CloakRouterSettings is CloakDelayed {
         if (f.code.length == 0 || fee == 0 || fee > MAX_V2_FEE_BPS) revert BadSetting();
     }
 
-    function _checkCL(address f, uint8 lookup) private view {
+    function _checkCL(address f, uint8 lookup, address w) private view {
         if (f.code.length == 0 || (lookup != CL_BY_SPACING && lookup != CL_BY_FEE)) revert BadSetting();
+        if (w != address(0) && w.code.length == 0) revert BadSetting();
     }
 
-    function _addCL(address f, uint8 lookup) private {
+    function _addCL(address f, uint8 lookup, address w) private {
         if (!_seenCL[f]) {
             _seenCL[f] = true;
             clFactoriesAdded.push(f);
         }
         clLookup[f] = lookup;
-        emit CLFactoryApproved(f, lookup);
+        clWrappedNative[f] = w;
+        emit CLFactoryApproved(f, lookup, w);
     }
 
     function _addHook(address h) private {

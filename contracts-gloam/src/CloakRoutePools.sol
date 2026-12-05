@@ -37,6 +37,7 @@ interface ICLFactoryByFeeP {
 interface IRouterSettingsP {
     function v2FeeBps(address factory) external view returns (uint16);
     function clLookup(address factory) external view returns (uint8);
+    function clWrappedNative(address factory) external view returns (address);
 }
 
 interface IWETHP {
@@ -76,6 +77,9 @@ library CloakRoutePools {
     ///      this project builds for Shanghai, as Gloam's vault does.
     bytes32 internal constant EXPECTED_SLOT = keccak256("cloak.routepools.expected");
     bytes32 internal constant PAID_SLOT = keccak256("cloak.routepools.paid");
+    /// @dev the wrapped HYPE an unwrap at the end of a CL route pays the router from: the router takes HYPE from it then
+    ///      only (NATIVE_FROM_SLOT is set just before the unwrap and zeroed after it)
+    bytes32 internal constant NATIVE_FROM_SLOT = keccak256("cloak.routepools.nativefrom");
 
     error BadRoute();
     error OverInput(uint256 need, uint256 have);
@@ -172,28 +176,43 @@ library CloakRoutePools {
     }
 
     /// @notice Exact output through CL pools, nested callbacks from the last pool back. The output stays in the router.
+    ///         HYPE in or out is wrapped or unwrapped with the wrapped HYPE the end pool's factory is approved with (its
+    ///         pools pair with that one, not necessarily the router's own WHYPE); a factory approved without one carries
+    ///         no HYPE routes.
     function swapCL(Ctx memory c, address assetIn, address assetOut, uint256 amountOut, uint256 maxIn, address[] memory pools)
         external
         returns (uint256 amountIn)
     {
         uint256 n = pools.length;
-        address weth = c.weth;
         if (n == 0 || n > c.maxHops || amountOut == 0 || amountOut > uint256(type(int256).max)) revert BadRoute();
         if (_sget(EXPECTED_SLOT) != 0) revert BadRoute(); // never inside another CL swap
+        address wIn = assetIn == NATIVE ? _wrappedOf(c.settings, pools[0]) : address(0);
+        address wOut = assetOut == NATIVE ? _wrappedOf(c.settings, pools[n - 1]) : address(0);
         address[] memory path = new address[](n + 1);
-        path[0] = assetIn == NATIVE ? weth : assetIn;
+        path[0] = assetIn == NATIVE ? wIn : assetIn;
         for (uint256 i = 0; i < n; i++) {
             (address t0, address t1) = clPool(c.settings, pools[i]);
             path[i + 1] = _other(path[i], t0, t1);
         }
-        _checkEnds(path, assetOut == NATIVE ? weth : assetOut);
+        _checkEnds(path, assetOut == NATIVE ? wOut : assetOut);
 
-        _hop(CLStep(n - 1, amountOut, maxIn, assetIn == NATIVE, weth, pools, path), address(this));
+        _hop(CLStep(n - 1, amountOut, maxIn, assetIn == NATIVE, wIn, pools, path), address(this));
         amountIn = _sget(PAID_SLOT);
         _sset(EXPECTED_SLOT, 0);
         _sset(PAID_SLOT, 0);
         if (amountIn == 0 || amountIn > maxIn) revert OverInput(amountIn, maxIn);
-        if (assetOut == NATIVE) IWETHP(weth).withdraw(amountOut);
+        if (assetOut == NATIVE) {
+            _sset(NATIVE_FROM_SLOT, uint256(uint160(wOut)));
+            IWETHP(wOut).withdraw(amountOut);
+            _sset(NATIVE_FROM_SLOT, 0);
+        }
+    }
+
+    /// @dev The wrapped HYPE `pool`'s factory is approved with; a route through a factory without one can't carry HYPE.
+    function _wrappedOf(address settings, address pool) private view returns (address w) {
+        if (pool.code.length == 0) revert PoolNotApproved(pool);
+        w = IRouterSettingsP(settings).clWrappedNative(ICLPoolP(pool).factory());
+        if (w == address(0)) revert BadRoute();
     }
 
     /// @notice The CL pool's callback, forwarded by the router: pay what the pool is owed, by swapping the pool before

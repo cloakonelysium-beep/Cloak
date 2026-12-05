@@ -139,6 +139,24 @@ contract CloakRouterV5 is CloakLaunchSwapV4 {
         return CloakRoutePools.clPool(address(settings), pool);
     }
 
+    /// @notice HYPE comes in as CloakLaunchSwapV4 takes it, and also, during a CL route's final unwrap only, from the
+    ///         wrapped HYPE that route's pools use (Ramses pairs with Elysium's WHYPE, not the router's own).
+    receive() external payable override {
+        if (_opening()) return;
+        if (!_inSwap()) revert NativeRefused();
+        if (msg.sender == weth || msg.sender == address(poolManager)) return;
+        // read inline, not through the library: WHYPE may pay with a 2,300-gas stipend (the slot is warm by then)
+        bytes32 slot = NATIVE_FROM_SLOT;
+        address from;
+        assembly {
+            from := sload(slot)
+        }
+        if (msg.sender != from) revert NativeRefused();
+    }
+
+    /// @dev CloakRoutePools.NATIVE_FROM_SLOT: the wrapped HYPE a CL route's final unwrap pays the router from
+    bytes32 private constant NATIVE_FROM_SLOT = keccak256("cloak.routepools.nativefrom");
+
     /// @notice A CL pool's swap callback. Only the one pool this router is waiting on, during its own swap, gets paid
     ///         (CloakRoutePools.clCallback); any other caller is refused.
     function uniswapV3SwapCallback(int256 amount0Delta, int256 amount1Delta, bytes calldata data) external {

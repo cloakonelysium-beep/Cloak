@@ -115,7 +115,7 @@ export async function deployMainnetV5({ pub, rpcUrl, keeper, timings = {} }) {
   ]);
   const ST = ourArtifact("CloakRouterSettings.sol", "CloakRouterSettings");
   // Ramses' V3 factory approved from the start, its pools found by tick spacing (docs/specs/RAMSES-LAUNCHES.md, part 3)
-  const settings = await deploy("CloakRouterSettings (premium hook, Montra's hook, Ramses V3)", ST, [OWNER, [prem.hook, MONTRA_HOOK], [], [], [RAMSES.factory], [1]]);
+  const settings = await deploy("CloakRouterSettings (premium hook, Montra's hook, Ramses V3)", ST, [OWNER, [prem.hook, MONTRA_HOOK], [], [], [RAMSES.factory], [1], [RAMSES.whype]]);
   const TF = ourArtifact("CloakTradeFee.sol", "CloakTradeFee");
   const tradeFee = await deploy("CloakTradeFee (0.25%, to the buyback)", TF, [OWNER, buyback, 25]);
   // the router's V2 and CL swaps live in a linked library (CloakRoutePools), deployed first and linked in
