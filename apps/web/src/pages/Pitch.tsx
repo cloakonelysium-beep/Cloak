@@ -167,7 +167,7 @@ export function Pitch() {
           <div className="p-road">
             <div className="on"><span className="eyebrow">Now · mainnet</span><h3>Launches, vault, SDK</h3><p>Sealed bids, one price, Uniswap pools with liquidity locked forever and creator fees. Private balances, swaps, sends, payment links, batch auctions and bids from a private balance. SDK and MCP server on npm. On Gloam's live vault and final keys, with one memo board shared by Cloak and Gloam. One site for testnet and mainnet.</p></div>
             <div><span className="eyebrow">Next · audit</span><h3>Audit and higher caps</h3><p>An external audit of Cloak's own contracts, then higher caps, with deposit caps that grow with Gloam.</p></div>
-            <div><span className="eyebrow">After</span><h3>Grow</h3><p>$CLOAK with buyback and burn from revenue, private xStocks, partner launchpads in Cloak's ecosystem vault, and more chains on one site.</p></div>
+            <div><span className="eyebrow">After</span><h3>Grow</h3><p>$CLOAK with buyback and burn from revenue, launches into Ramses pools, private xStocks, partner launchpads in Cloak's ecosystem vault, and more chains on one site.</p></div>
           </div>
         </Slide>
 
