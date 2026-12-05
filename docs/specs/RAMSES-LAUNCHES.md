@@ -45,6 +45,17 @@ What the chain says:
   fees and LPs earn RAM emissions instead.
 - **No hooks.** Ramses pools are Uniswap v3-style pools. Nothing runs on a swap but the pool itself.
 - **Pairs use real WHYPE** (`0xbA876237B0F021A6c6D852d6c26E107997cC5E81`), not native HYPE as Cloak's v4 pools do.
+- **Ramses' swap page is also an aggregator.** On Elysium it quotes Ramses' own pools and KyberSwap, 0x and Enso (read
+  from the page's code, Dec 5), so it trades tokens whose liquidity is elsewhere. Checked with KyberSwap's Elysium API on
+  Dec 5: HYPE to $CLOAK routes through Montra's pool, and HYPE to ECASH and RLY through **Cloak's own hooked launch
+  pools** (pool ids read from the hook). Ramses' docs don't mention this.
+- **Pool types:** Classic (Uniswap v2 style, volatile or stable), concentrated (Uniswap v3 style, by tick spacing) and
+  DLMM (price bins). Launches use concentrated pools.
+
+**So why launch into Ramses at all?** Not to be tradable on Ramses: every Cloak launch already is, through its
+aggregators. A Ramses launch puts the liquidity in a Ramses pool, which counts as Ramses' volume and depth, can earn
+Ramses rewards if they add a gauge, and is what Ramses can list and co-market. That is the partnership's value. A
+creator who prefers Cloak's anti-snipe fee and private-only option keeps a Cloak pool, and still trades on Ramses' app.
 
 License: Ramses' code is kBUSL 1.1, source-available, turning into GPL 2.0 on Oct 31, 2028. Until then nobody may
 "deploy or use" it, or a derivative, in production (mainnets and testnets) without their approval and a commercial
@@ -118,8 +129,9 @@ pools and to Montra's. Decided by Bob, Dec 5. Ramses' admin can change a pool's 
 
 ## 4. The app
 
-- **Create page:** the creator's choice, per launch (Bob, Dec 5), of where the token trades after the launch, "Cloak pool (Uniswap v4)" or "Ramses". Ramses
-  is described plainly: no anti-snipe fee, a 2% pool on Ramses, listed on Ramses' site.
+- **Create page:** the creator's choice, per launch (Bob, Dec 5), of where the launch's liquidity goes, "Cloak pool
+  (Uniswap v4)" or "Ramses". Both trade on Ramses' app and other aggregators. Ramses is described plainly: the
+  liquidity sits in a 2% Ramses pool, co-marketed with Ramses, possibly Ramses rewards, but no anti-snipe fee.
 - **Launch page:** a "Trade on Ramses" link once settled, and the pool's fee read from the pool.
 - **Volume page, DeFi Llama adapters and /security:** the new seeder, factory and pools added next to the v4 ones.
 
