@@ -5,6 +5,7 @@
 //   NODE_USE_ENV_PROXY=1 node e2e-gloam/part22-route-finder.mjs
 //
 // Build first: forge build in contracts-gloam, and pnpm --filter @cloakely/sdk build.
+import { linkLibrary } from "./mainnet-v5-stack.mjs";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseAbi, parseEther, zeroAddress } from "viem";
@@ -24,8 +25,9 @@ try {
   const { pub } = me;
   const deploy = async (label, art, args) => (await sendAndLog(pub, `deploy ${label}`, me.wallet.deployContract({ ...art, args }))).contractAddress;
   const montraHook = await pub.readContract({ address: CLOAK, abi: TOKEN_ABI, functionName: "hook" });
-  const settings = await deploy("CloakRouterSettings", ourArtifact("CloakRouterSettings.sol", "CloakRouterSettings"), [me.account.address, [montraHook], [], []]);
-  const router = await deploy("CloakRouterV5", ourArtifact("CloakRouterV5.sol", "CloakRouterV5"), [
+  const settings = await deploy("CloakRouterSettings", ourArtifact("CloakRouterSettings.sol", "CloakRouterSettings"), [me.account.address, [montraHook], [], [], [], [], []]);
+  const routePools = await deploy("CloakRoutePools (library)", ourArtifact("CloakRoutePools.sol", "CloakRoutePools"), []);
+  const router = await deploy("CloakRouterV5", linkLibrary(ourArtifact("CloakRouterV5.sol", "CloakRouterV5"), "src/CloakRoutePools.sol:CloakRoutePools", routePools), [
     { launchVault: M.launchVault, launchVault2: zeroAddress, ecosystemVault: M.ecosystemVault, ecosystemVault2: zeroAddress, gloamVault: M.gloamVault },
     M.poolManager,
     M.whype,
