@@ -107,8 +107,8 @@ interface IERC721T {
     function ownerOf(uint256) external view returns (address);
 }
 
-/// Against Ramses' real contracts on a fork of Elysium mainnet. Run with `--evm-version cancun`: Ramses' contracts use
-/// Cancun opcodes, which this project's default (shanghai) fork EVM refuses (Elysium itself runs Cancun).
+/// Against Ramses' real contracts on a fork of Elysium mainnet. Each test switches the fork's EVM to Cancun
+/// (setUp): Ramses' contracts use Cancun opcodes, which this project's default (shanghai) refuses. Elysium runs Cancun.
 contract CloakRamsesSeederTest is Test {
     IRamsesV3Factory constant RF = IRamsesV3Factory(0x29cd8852FF040CfE74fb20277A121eD1293AFb41);
     IRamsesPositionManager constant NPM = IRamsesPositionManager(0x6F17dB548544a19162E82b20c67aBee99960a89a);
@@ -130,6 +130,7 @@ contract CloakRamsesSeederTest is Test {
 
     function setUp() public {
         vm.createSelectFork(vm.envOr("MAINNET_RPC", string("https://rpc.elysium.kinetiq.xyz")));
+        vm.setEvmVersion("cancun"); // Ramses' contracts use Cancun opcodes (Elysium runs Cancun)
         seeder = new CloakRamsesSeeder(RF, NPM, WHYPE, address(this));
         factory = new FakeFactory(treasury);
         auction = new FakeAuction(creator);
