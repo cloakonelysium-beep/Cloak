@@ -113,7 +113,7 @@ contract CloakRamsesSeederTest is Test {
     IRamsesPositionManager constant NPM = IRamsesPositionManager(0x6F17dB548544a19162E82b20c67aBee99960a89a);
     IWHYPE constant WHYPE = IWHYPE(0xbA876237B0F021A6c6D852d6c26E107997cC5E81);
     address constant LOW = 0x0000000000000000000000000000000000c10A11; // sorts before WHYPE
-    address constant HIGH = 0xFfFfFFfFFfffFFfFfFffFFfFFfFfFfFFffC10A11; // sorts after WHYPE
+    address constant HIGH = 0xFfffFfFFfFfFFFFFFFfFfFFFfffffFfFFFc10a11; // sorts after WHYPE
     uint160 constant MIN_SQRT = 4295128740;
     uint160 constant MAX_SQRT = 1461446703485210103287273052203988822378723970341;
 
