@@ -411,7 +411,7 @@ contract CloakRamsesSeeder is IMarketSeeder {
         uint256 y = (x >> 1) + 1;
         while (y < z) {
             z = y;
-            y = (x / y + 1) >> 1;
+            y = (x / y + y) >> 1;
         }
     }
 }

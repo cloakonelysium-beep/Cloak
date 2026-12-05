@@ -107,7 +107,8 @@ interface IERC721T {
     function ownerOf(uint256) external view returns (address);
 }
 
-/// Against Ramses' real contracts on a fork of Elysium mainnet.
+/// Against Ramses' real contracts on a fork of Elysium mainnet. Run with `--evm-version cancun`: Ramses' contracts use
+/// Cancun opcodes, which this project's default (shanghai) fork EVM refuses (Elysium itself runs Cancun).
 contract CloakRamsesSeederTest is Test {
     IRamsesV3Factory constant RF = IRamsesV3Factory(0x29cd8852FF040CfE74fb20277A121eD1293AFb41);
     IRamsesPositionManager constant NPM = IRamsesPositionManager(0x6F17dB548544a19162E82b20c67aBee99960a89a);
@@ -225,10 +226,14 @@ contract CloakRamsesSeederTest is Test {
     /// The maker's own liquidity, all on one side, between its price and the clearing price: WHYPE below a too-high
     /// price, or tokens (as if vested early) above a too-low one.
     function _makerLiquidity(TT t, bool tooExpensive) internal {
+        _makerLiquidity(t, tooExpensive, 5 ether);
+    }
+
+    function _makerLiquidity(TT t, bool tooExpensive, uint256 whypeAmount) internal {
         bool tokenIs0 = address(t) < address(WHYPE);
         vm.startPrank(maker);
-        vm.deal(maker, 5 ether);
-        WHYPE.deposit{value: 5 ether}();
+        vm.deal(maker, whypeAmount);
+        WHYPE.deposit{value: whypeAmount}();
         t.mint(maker, 1_000_000e18);
         WHYPE.approve(address(NPM), type(uint256).max);
         t.approve(address(NPM), type(uint256).max);
@@ -237,8 +242,8 @@ contract CloakRamsesSeederTest is Test {
         int24 cur = _tickOf(t);
         bool give0 = tooExpensive ? !tokenIs0 : tokenIs0; // WHYPE if too expensive, else the token
         (int24 lo, int24 hi) = give0 ? (_floor(cur) + 200, _floor(cur) + 200 * 400) : (_floor(cur) - 200 * 400, _floor(cur));
-        uint256 a0 = give0 ? (tokenIs0 ? 1_000_000e18 : 5 ether) : 0;
-        uint256 a1 = give0 ? 0 : (tokenIs0 ? 5 ether : 1_000_000e18);
+        uint256 a0 = give0 ? (tokenIs0 ? 1_000_000e18 : whypeAmount) : 0;
+        uint256 a1 = give0 ? 0 : (tokenIs0 ? whypeAmount : 1_000_000e18);
         NPM.mint(IRamsesPositionManager.MintParams(t0, t1, 200, lo, hi, a0, a1, 0, 0, maker, block.timestamp));
         vm.stopPrank();
     }
@@ -273,6 +278,21 @@ contract CloakRamsesSeederTest is Test {
     function test_premade_tooCheap_withTokens() public {
         _premade(LOW, PRICE / 10, true);
         _premade(HIGH, PRICE / 10, true);
+    }
+
+    /// So much WHYPE in a pool made too expensive that half the launch's tokens can't move it all the way: the launch
+    /// still lists (where the price stopped), and still sold every token it moved at a price above the clearing price.
+    function test_premade_moveBudgetRunsOut_stillListsAndLosesNothing() public {
+        TT t = _token(LOW);
+        bool tokenIs0 = address(t) < address(WHYPE);
+        vm.prank(maker);
+        address pool = RF.createPool(address(t), address(WHYPE), 200, seeder.sqrtPriceFor(PRICE * 10, tokenIs0));
+        _makerLiquidity(t, true, 5_000 ether);
+        (address p, uint256 h, uint256 tk, uint256 hb, uint256 tb) = _settle(t, PRICE);
+        assertEq(p, pool, "listed anyway");
+        uint160 target = seeder.sqrtPriceFor(PRICE, tokenIs0);
+        assertTrue(_sqrtPrice(pool) != target, "stopped before the clearing price");
+        assertGe(_value(h + hb, tk + tb, PRICE), _value(HYPE_IN, TOKENS_IN, PRICE), "the launch lost nothing");
     }
 
     // ───────── never reverts ─────────
