@@ -24,7 +24,10 @@ approval.
 - `e2e-gloam/part32-ramses-launch.mjs`: the whole public and private flow, on a fork of Elysium mainnet against Ramses'
   real contracts.
 
-All contract suites pass: `contracts` 192, `contracts-gloam` (every suite run passed), `contracts-v4`.
+All contract suites pass on the branch:
+- `contracts`: 192 tests.
+- `contracts-gloam`: every suite. The governor's invariant suite, untouched here, was run on its own at 32 runs.
+- `contracts-v4`: 327 tests. Its router tests link router V5's library at a fixed address (foundry.toml).
 
 ## Summary
 
