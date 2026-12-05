@@ -8,6 +8,18 @@ later, if the Ramses community asks for it. Router V5 routing through Ramses poo
 
 Testnet first, then mainnet only with Bob's approval (D-05, D-08).
 
+**Built so far (Dec 5, on this branch):**
+- `contracts/src/CloakRamsesSeeder.sol` (section 2), with fork tests against Ramses' real contracts:
+  `contracts/test/CloakRamsesSeeder.t.sol` (16) and a whole premium launch `contracts/test/RamsesLaunch.t.sol` (4). All
+  189 contract tests pass. A fresh market costs about 5.6M gas, a settlement about 6.2M.
+- The Ramses premium factory deploys through the same path as the v4 one: `deployV2Factory({ ..., ramses })` in
+  `e2e-gloam/v2factory.mjs`, every setting read back.
+- `e2e-gloam/part32-ramses-launch.mjs` passes on a mainnet fork: the new stack, the Ramses factory, launches through the
+  SDK (drand reveals, settlement into the 2% pool at the clearing price, claims, the keeper's loop), a burned launch, and
+  a pool made early moved to the clearing price.
+- Still to do: part 3 (launch vault 2 admits the factory, router V5's Ramses routes, the SDK's markets and quotes),
+  part 4 (the app) and the docs and /security.
+
 ## 1. What Ramses is on Elysium (read from the chain, Dec 4)
 
 From Ramses' docs (https://www.ramses.xyz/docs/contract-addresses), each address checked on Elysium mainnet:
