@@ -233,7 +233,7 @@ Copy Gloam's split, automated in a contract:
 
 ## Part E. $CLOAK (moved to docs/CLOAK.md)
 
-Everything about $CLOAK, including its open questions, now lives in `docs/CLOAK.md`, so this file can close. Decided here: 500,000 supply, after the audit, Gloam's vault first if they list it, buyback and burn from revenue.
+Everything about $CLOAK, including its open questions, now lives in `docs/CLOAK.md`, so this file can close. Decided here (Nov 10): 500,000 supply, after the audit, Gloam's vault first if they list it, buyback and burn from revenue. It launched on Montra on Dec 1, 2026 with 1,000,001,010 instead: see docs/CLOAK.md.
 
 ## Part F. Wallets and keys (decided Nov 10: software wallets)
 

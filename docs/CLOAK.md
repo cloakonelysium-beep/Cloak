@@ -1,55 +1,104 @@
 # $CLOAK
 
-Nov 10. What's decided, what's open, and how $CLOAK fits into Cloak's vaults. The decisions behind it are in `docs/MAINNET-DECISIONS.md` (Part D and Part E).
+Updated Dec 5, 2026. $CLOAK is live. This page has the token's details as they stand on chain, how it fits into Cloak, and what's next. The figures below were read from Elysium mainnet on Dec 4. The decisions that came before launch are in `docs/MAINNET-DECISIONS.md` (Parts D and E) and in this file's git history.
 
-## In one paragraph
+## The token
 
-$CLOAK is Cloak's own token. There are 500,000 of them. It launches after the audit, wherever demand is best (Cloak itself is not promised). Its main job is the buyback: part of what Cloak earns buys $CLOAK in the market, and part of that is burned, so supply shrinks as Cloak is used. It's traded privately like any other token in Cloak, and the goal is to get it into Gloam's main vault as fast as Gloam allows.
+| | |
+|---|---|
+| Name / symbol | Cloak / CLOAK |
+| Chain | Elysium mainnet (chain `99901`) |
+| Contract | `0x5Ded55d1B995088658fd9Cd7C4df7d7005a8d877` |
+| Decimals | 18 |
+| Launched | Dec 1, 2026, 11:56:40 UTC (block 14513010), on Montra, started from Cloak's treasury wallet |
+| Minted | 1,000,001,010 CLOAK, once, in the launch transaction. Nothing more can be minted |
+| Burned | 10,000,100 CLOAK (Dec 3, treasury buyback, through `0x93A79E56efe7e185653C22B6E5966BD2778d48F9` to the zero address) |
+| Total supply | 990,000,909.99 |
+| Treasury | `0xBB5Df281F605B886C3a4E73ECD6560847719936b` holds 3,500,782.46 CLOAK (bought back, waiting to be burned or sent to the ecosystem reserve) |
+| Circulating | 986,500,127.53 (total supply minus the treasury) |
+| Allocation | 100% to the pool at launch. No team share, no presale, no private round, no airdrop |
+| Holders | 251 addresses with a balance (Dec 4) |
 
-## Decided
+The supply was first planned as 500,000 (Nov 10). The token launched on Montra instead, with Montra's 1,000,001,010 supply.
 
-- **Supply:** 500,000 $CLOAK, fixed. If it launches on Cloak it has no mint, no owner and no tax, like every Cloak launch token. If it launches elsewhere, we pick a launchpad whose tokens are the same.
-- **Timing:** after the audit of Cloak's own contracts. The mainnet beta opens without it.
-- **Where it launches:** open. It goes wherever it gets the most demand.
-- **Utility:** the buyback, copying Gloam's $GLOAM model. Plus a "pay with $CLOAK" option in the trade picker once it trades (it routes through HYPE, so it needs nothing new), and governance later, when the owner wallet becomes a multisig.
-- **Tone:** facts only, like Gloam: "half of Cloak's revenue buys back $CLOAK". No promises of price, yield or returns.
+## The pool
+
+| | |
+|---|---|
+| Pool | Uniswap v4, CLOAK/HYPE (native HYPE is currency0) |
+| Pool id | `0xe7b54685ab653ace76253da797c738405b17768f4642c9a5e91d2ef7bd72e156` |
+| PoolManager | `0xe2e105d3f7209a9da11f83ccf3e7398a753823f1` |
+| Hook | Montra's, `0x6b1216A40B65c83e9c9e18a562C446697B8cf8EC` |
+| Opened | in the launch transaction, with the whole supply in one position whose liquidity can never be removed |
+| Activity | about 7,286 swaps and 9,034 HYPE of volume to Dec 4 |
+
+Four other CLOAK pools exist on Elysium. Third parties made them, and none has more than 10 swaps. The Montra pool is the only real market. Bots trading in the opening minutes paid up to 99%, and that fee fell to normal over Montra's anti-snipe window.
+
+## Where it's listed
+
+- **CoinGecko:** requested Dec 4, standard review. What's pending is in `docs/LISTINGS-TODO.md`.
+- **DefiLlama:** the scripts are in `defillama/`, not yet submitted.
+- **Gloam's main vault:** the next step, Gloam's decision (below).
+
+## Private from the first trade
+
+Through Cloak's Montra page at elysium.oncloak.xyz, anyone can buy, hold and sell $CLOAK from a private balance. Each holding sits at a fresh one-time address, funded from Gloam's vault and sent by Cloak's relay, so the buyer's wallet never appears. The pool shows each trade's size. It doesn't show who made it.
+
+Private swaps of $CLOAK inside the Cloak app itself are next, including USDC to HYPE to $CLOAK in one private swap. Our router already sends any token that isn't in Cloak's own vaults to Gloam's, so once Gloam lists $CLOAK this works without new code.
+
+## The buyback
+
+Of every $100 Cloak earns:
+- $40 runs Cloak;
+- $60 buys $CLOAK on the market:
+  - $45 of it is burned for good;
+  - $15 goes to the ecosystem reserve (bug bounties, content contests, community rewards, grants and integrations).
+
+The team is paid from Cloak's revenue, never in $CLOAK.
+
+Cloak's revenue:
+- 1.5% of every successful launch raise (in HYPE);
+- 20% of every Cloak launch pool's trading fees (the creator gets 80%);
+- 0.25% of every private sale out of Cloak's own vaults (in HYPE or USDC);
+- half of Gloam's 0.5% on value leaving Gloam's vault through Cloak (private buys, bids and withdrawals), paid by Gloam monthly;
+- Cloak's fee on NFT drop sales.
+
+Deposits, private sends and the relay stay free; Cloak pays the gas.
+
+**Now:** the treasury buys and burns by hand and publishes every round. The first burn was 10,000,100 CLOAK on Dec 3.
+
+**Next:** the `CloakBuyback` contract.
+- It has no owner. Nothing leaves it except by being burned, and anyone can trigger a burn.
+- It buys in small pieces near the average price, at a random time each day, so nobody can trade ahead of it.
+
+## Utility
+
+**Now:**
+- the buyback and burn;
+- private buying, holding and selling through Montra.
+
+**Planned:**
+- **Private governance.** Holders lock $CLOAK in a one-time escrow that votes for them. Longer locks count for more (8 weeks gives 4x). Nobody can tell which holder voted.
+- **Premium sealed bids.** Holders of at least 1,000,000 $CLOAK get a 15% boost on bids in Cloak's launches and NFT drops. The boost is capped at 30%, and any change waits 3 days in public.
+- **Holder lists for NFT drops**, proved privately.
+- **Paying the launch fee in $CLOAK**, which is bought on the market and burned.
+- **"Pay with $CLOAK"** in the trade picker, routed through HYPE.
 
 ## Not doing, and why
 
-- **Holder fee discounts or launch priority.** To get a discount you'd have to prove you hold $CLOAK, which ties your wallet to your private trades. That breaks the point of Cloak. Doing it privately needs a new zero-knowledge circuit, which is a big build for a small perk.
+- **Holder fee discounts proved in public.** Proving you hold $CLOAK in public ties your wallet to your private trades, so every holder perk has to be proved privately.
 - **Staking for yield.** Paying holders from revenue looks like a security. Burning does the same job (less supply) without the promise.
 
-## Where $CLOAK lives in Cloak
-
-Cloak has three vaults: Gloam's (HYPE, USDC and whatever Gloam lists), our launch vault (Cloak launch tokens) and our ecosystem vault (vetted outside tokens). The router picks the vault from the token, so a token has one home.
-
-The order we'll try:
-1. **Gloam's vault, if Gloam agrees.** We wait out their 3-day timelock. The router already sends any token that isn't in our vaults to Gloam's, so nothing needs building.
-2. **If Gloam says no:** our ecosystem vault, through the launchpad it launched on (once we vet that launchpad), or listed on its own as KNTQ was. Listing is instant.
-3. **If it launches on Cloak:** our launch vault, automatically, the moment the sale settles.
-
-Two rules to remember:
-- **Our listings are permanent.** Once $CLOAK is in one of our vaults, the router always routes it there. Moving it to Gloam's later needs a new router version (easy, it holds no money) and holders moving their balance across. So wait for Gloam's answer before listing it in the ecosystem vault.
-- **Its pool must be one our router can trade:** a plain HYPE Uniswap v4 pool with no hook, or a Cloak launch pool. A launchpad whose pools use its own hook can't be routed, so $CLOAK must also get a plain pool, or Cloak can't trade it privately.
-
-## If it launches on Cloak
-
-Cloak's own rules apply to us like anyone:
-- Cloak, as the creator, can keep **at most 20%** of the supply (up to 100,000 $CLOAK) for the team and treasury. That share unlocks a little every second over a period we pick (at least 30 days; 12 to 24 months is normal for a team), and bidders see it before they bid.
-- Everything else is sold in the sealed-bid auction or goes into the pool, all at one clearing price, with no snipers (10% anti-snipe fee in the first 5 minutes).
-- The raise is capped by the beta bid caps (10,000 HYPE per launch) until we raise them after the audit. Raising them waits 3 days in public, which doubles as an announcement.
-- Cloak is the creator, so the pool's trading fees come to us too: 80% as creator plus the 20% treasury share.
-
-## Gloam and $CLOAK (Gloam, Nov 10)
+## Gloam and $CLOAK (Gloam, Nov 10; still the plan)
 
 Gloam's answer on listing $CLOAK in their main vault: **after Cloak's audit, and once $CLOAK has a market, they'll look at listing it, with starting caps through their usual 3-day public timelock.**
 
 What that means for us:
-- **The order holds.** We launch after the audit, then ask Gloam. If they list it, $CLOAK lives in Gloam's main vault, where the biggest private crowd is.
+- **$CLOAK now has a market** (the Montra pool above), so we put it forward once the audit is done. If Gloam lists it, $CLOAK lives in Gloam's main vault, where the biggest private crowd is. Every new asset there waits out a public 3-day timelock.
 - **No code needed for their vault.** Our router sends any token that isn't in Cloak's own vaults to Gloam's, so once they list it, private trading just works.
 - **Don't list it in our ecosystem vault while we wait for Gloam's answer.** Our listings are permanent, and once it's in our vault the router always sends it there.
 - **Starting caps will be small** (Gloam starts every asset small, like HYPE at 12 per deposit). Cloak's app already splits deposits, trades and bids to fit any cap, so small caps never limit what a holder can do.
-- **The pool must be one our router can trade:** a plain HYPE Uniswap v4 pool with no hook, or a Cloak launch pool.
+- **The pool must be one our router can trade:** a plain HYPE Uniswap v4 pool with no hook, or a Cloak launch pool. The Montra pool has Montra's hook, so before private swaps in the Cloak app go live, check that the router can trade it, or open a plain CLOAK/HYPE pool for the router.
 - **Announcements go out together with Gloam** (their ask).
 
 ## The buyback (decided Nov 10)
@@ -81,12 +130,9 @@ Bob's idea (Nov 10). **GLOAK is an experiment, not $CLOAK and not an ecosystem t
 - **Why as an experiment.** It's contained, so if it struggles nothing else is affected, and if it works it's a first worth announcing (with Gloam).
 - **When.** After mainnet is live. It needs its own token contract and a review.
 
-## Still open (Bob's questions, moved here from the mainnet decisions file)
+## Still open
 
-None of these block mainnet. Answer whenever you're ready.
-
-1. **Where does $CLOAK launch?** On Cloak (sealed bids, one price, it lives in our launch vault), or on another launchpad (then Gloam's vault if they list it, else our ecosystem vault through that launchpad or vetted on its own). Gloam's vault is the goal either way.
-2. **Who gets the first allocation?** A Cloak launch means the sale is the distribution: no separate airdrop pot unless it comes out of the team's share. Another launchpad has its own rules.
-3. **If it launches on Cloak: the team's share and its unlock period.** 0% to 20% of the 500,000, unlocking a little every second over a period we pick (at least 30 days; 12 to 24 months is usual for a team).
-4. **When to ask Gloam to list it.** Their answer: after our audit and once it has a market. Hold off on our ecosystem vault until they answer, since our listings are permanent.
-5. **The `CloakBuyback` contract.** Built once 1 and 4 are settled, since it has to know where $CLOAK trades.
+1. **When to ask Gloam to list it.** Gloam's answer was after our audit and once it has a market. It has a market now. Hold off on our ecosystem vault until they answer, since our listings are permanent.
+2. **The router and Montra's hook.** Can CloakRouterV4 trade the Montra pool, or does $CLOAK need a plain pool for private swaps in the app?
+3. **`CloakBuyback`.** Its splits are set by the article above (60% of revenue buys back, three quarters of that is burned). It's built against the Montra pool.
+4. **Governance.** The escrow and governor contracts for private voting.
