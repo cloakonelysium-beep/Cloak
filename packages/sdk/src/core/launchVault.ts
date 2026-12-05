@@ -6,7 +6,7 @@
  * note), so the keeper can't do it. The app keeps a record per action and calls finishPending() on every open: a swap's
  * leftover comes back as a note. Records hold no secrets: the keys come back from the account seed.
  */
-import { encodeAbiParameters, encodeFunctionData, keccak256, parseAbi, toHex, type Address, type Hex } from "viem";
+import { encodeAbiParameters, encodeFunctionData, keccak256, parseAbi, toHex, zeroAddress, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import type { Status } from "../private/common.js";
 import type { GloamCore } from "./gloam.js";
@@ -219,6 +219,13 @@ async function finishSwap(core: GloamCore, r: Extract<LaunchRecord, { kind: "lau
     if (opened) return { outcome: "swapped, no leftover", txHashes };
     const spent = (await pub.readContract({ address: core.config.pool, abi: parseAbi(["function isSpent(bytes32) view returns (bool)"]), functionName: "isSpent", args: [r.key.nullifier] })) as boolean;
     if (!spent) return now > r.key.deadline ? { outcome: "expired, the note never left the vault", txHashes } : null;
+    // A swap the relay refused leaves its note in the balance, and something else may spend it later (a bid, another
+    // trade). Then the note is spent but nothing ever reached this swap's escrow: there is nothing to rescue (the
+    // router would refuse with Used), so the record is done. A spend that did land here left its funds at the escrow.
+    const atEscrow = r.key.assetIn === zeroAddress
+      ? await pub.getBalance({ address: escrow })
+      : ((await pub.readContract({ address: r.key.assetIn, abi: parseAbi(["function balanceOf(address) view returns (uint256)"]), functionName: "balanceOf", args: [escrow] })) as bigint);
+    if (atEscrow === 0n) return { outcome: "never sent, the note was used for something else", txHashes };
     if (now <= r.key.deadline) return null; // the spend landed alone: the swap may still be sent again
     onStatus("Rescuing a swap that didn't finish");
     txHashes.push(await core.config.submit({ kind: "escrow", to: r.router, data: encodeFunctionData({ abi: SWAP, functionName: "rescue", args: [r.key] }) }));

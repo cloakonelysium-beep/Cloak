@@ -33,6 +33,7 @@ One spec per contract: what it does, what nobody can do, its settings, its limit
 | Doc | What it's for |
 |---|---|
 | [`ACCESS-REVIEW.md`](ACCESS-REVIEW.md) | Every state-changing function, who can call it and the worst it can do, the changes the review made, and open questions |
+| [`MAINNET-FORK.md`](MAINNET-FORK.md) | The new stack on a fork of mainnet: the rehearsal and the stress run (8 people at once), what they found and fixed |
 | [`TESTNET.md`](TESTNET.md) | The testnet runbook, addresses, and the battle-test checklist that must pass before `main` (D-08) |
 
 ## Deployments
