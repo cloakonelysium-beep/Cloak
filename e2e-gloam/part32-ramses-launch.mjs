@@ -12,15 +12,10 @@
 import { parseAbi, parseEther, zeroAddress } from "viem";
 import { Cloak, drandRoundTime } from "@cloakely/sdk";
 import { createGloamLoop } from "../services/keeper/gloamLoop.mjs";
-import { D, GM, MAINNET, ONE, OWNER, TREASURY, V2, DEPLOYER, deployMainnetV5, impersonate, same } from "./mainnet-v5-stack.mjs";
+import { D, GM, MAINNET, ONE, OWNER, RAMSES, TREASURY, V2, DEPLOYER, deployMainnetV5, impersonate, same } from "./mainnet-v5-stack.mjs";
 import { deployV2Factory } from "./v2factory.mjs";
 import { ANVIL_KEYS, assert, clients, rpc, sendAndLog, startAnvil, writeMeasurements } from "./lib.mjs";
 
-export const RAMSES = {
-  factory: "0x29cd8852FF040CfE74fb20277A121eD1293AFb41",
-  positions: "0x6F17dB548544a19162E82b20c67aBee99960a89a",
-  whype: "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
-};
 const MAINNET_RPC = process.env.MAINNET_RPC ?? "https://rpc.elysium.kinetiq.xyz";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const RF = parseAbi(["function getPool(address,address,int24) view returns (address)", "function createPool(address,address,int24,uint160) returns (address)"]);

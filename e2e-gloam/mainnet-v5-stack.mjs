@@ -6,7 +6,7 @@
 // mainnet's roles, every setting read back.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createWalletClient, encodeAbiParameters, encodeFunctionData, http, keccak256, parseAbi, parseEther, zeroAddress } from "viem";
+import { createWalletClient, encodeAbiParameters, encodeFunctionData, http, keccak256, parseAbi, parseEther, toHex, zeroAddress } from "viem";
 import { deployments } from "@cloakely/sdk";
 import { deployV2Factory } from "./v2factory.mjs";
 import { REPO, assert, chainFor, gloamArtifact, ourArtifact, rpc, sendAndLog } from "./lib.mjs";
@@ -27,6 +27,19 @@ export const USDC = D.assets.find((a) => a.symbol === "USDC").token;
 export const KNTQ = D.assets.find((a) => a.symbol === "KNTQ").token;
 export const GLOAM_GUARD = "0x268D7CAd645282D1e77461b5B2dd997bd54eFAf5";
 export const ONE = 10n ** 18n;
+/** Ramses V3 on Elysium mainnet (https://www.ramses.xyz/docs/contract-addresses, checked on chain Dec 5). */
+export const RAMSES = {
+  factory: "0x29cd8852FF040CfE74fb20277A121eD1293AFb41",
+  positions: "0x6F17dB548544a19162E82b20c67aBee99960a89a",
+  quoter: "0xAdAe75447D112cfC401C952744de3E6d32456465",
+  whype: "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+};
+/** An artifact with a library's address put in place of its link placeholder (`file:Name`, as solc keys it). */
+export function linkLibrary(a, fqName, address) {
+  const placeholder = "__$" + keccak256(toHex(fqName)).slice(2, 36) + "$__";
+  if (!a.bytecode.includes(placeholder)) throw new Error(`no link placeholder for ${fqName}`);
+  return { ...a, bytecode: a.bytecode.split(placeholder).join(address.slice(2).toLowerCase()) };
+}
 export const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 export const v1 = (file, name) => {
   const j = JSON.parse(readFileSync(join(REPO, "contracts/out", file, `${name}.json`), "utf8"));
@@ -101,10 +114,14 @@ export async function deployMainnetV5({ pub, rpcUrl, keeper, timings = {} }) {
     },
   ]);
   const ST = ourArtifact("CloakRouterSettings.sol", "CloakRouterSettings");
-  const settings = await deploy("CloakRouterSettings (premium hook, Montra's hook)", ST, [OWNER, [prem.hook, MONTRA_HOOK], [], []]);
+  // Ramses' V3 factory approved from the start, its pools found by tick spacing (docs/specs/RAMSES-LAUNCHES.md, part 3)
+  const settings = await deploy("CloakRouterSettings (premium hook, Montra's hook, Ramses V3)", ST, [OWNER, [prem.hook, MONTRA_HOOK], [], [], [RAMSES.factory], [1]]);
   const TF = ourArtifact("CloakTradeFee.sol", "CloakTradeFee");
   const tradeFee = await deploy("CloakTradeFee (0.25%, to the buyback)", TF, [OWNER, buyback, 25]);
-  const RV = ourArtifact("CloakRouterV5.sol", "CloakRouterV5");
+  // the router's V2 and CL swaps live in a linked library (CloakRoutePools), deployed first and linked in
+  const POOLS = ourArtifact("CloakRoutePools.sol", "CloakRoutePools");
+  const routePools = await deploy("CloakRoutePools (library)", POOLS);
+  const RV = linkLibrary(ourArtifact("CloakRouterV5.sol", "CloakRouterV5"), "src/CloakRoutePools.sol:CloakRoutePools", routePools);
   const vaults = { launchVault: G.launchVault, launchVault2: lv2, ecosystemVault: G.ecosystemVault, ecosystemVault2: ev2, gloamVault: G.gloamVault };
   const router = await deploy("CloakRouterV5", RV, [vaults, D.poolManager, G.whype, D.v4Hook, tradeFee, settings]);
   const routerBlock = await pub.getBlockNumber();
