@@ -1,0 +1,12 @@
+# Cloak research
+
+Research notes on other products and technologies Cloak could take ideas from. **Nothing here is built.** Each note says what's worth doing, at what size, and what to check first.
+
+| # | Note | Verdict |
+|---|---|---|
+| 00 | [What Cloak has today](00-WHAT-CLOAK-HAS.md) | The baseline (from `ramses`, Dec 5) |
+| 01 | [privacycash.fun](01-PRIVACYCASH-FUN.md) | Weaker privacy than Cloak; four product ideas |
+| 02 | [A creator's earnings into a private balance](02-PRIVATE-CREATOR-EARNINGS.md) | Small and high value; no new contract (creator = receive box) |
+| 03 | [Private limit orders](03-PRIVATE-LIMIT-ORDERS.md) | Doable on today's contracts (proofs made ahead, keeper-triggered); keeper state on disk first |
+| 04 | [Shield-and-buy](04-SHIELD-AND-BUY.md) | Build as a guided flow through batch rounds, not a one-click instant swap |
+| 05 | [Post-quantum](05-POST-QUANTUM.md) | Now: hybrid TLS, Gloam's ML-KEM sealing. Next: a private account not derived from a wallet signature |
