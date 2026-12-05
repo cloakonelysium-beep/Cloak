@@ -1231,5 +1231,39 @@ export const CONTRACTS: Contract[] = [
   "by": null,
   "note": null,
   "per": null
+ },
+ {
+  "group": "testnet",
+  "name": "CloakPremiumFactory (Ramses launches)",
+  "address": "",
+  "what": "Token launches with the holder boost whose pool opens on Ramses. The same launch code as the premium factory, built with CloakRamsesSeeder.",
+  "status": "testing",
+  "control": "Nobody.",
+  "fns": [
+   "createLaunch"
+  ],
+  "by": null,
+  "note": "Tested on a mainnet fork against Ramses' own contracts. Ramses has no testnet yet.",
+  "per": "Not deployed yet"
+ },
+ {
+  "group": "testnet",
+  "name": "CloakRamsesSeeder",
+  "address": "",
+  "what": "Opens a settled launch's 2% Ramses pool at the clearing price, keeps its liquidity forever and pays its fees 80% to the creator and 20% to Cloak. A pool someone made early is moved to the clearing price first, at their cost. If Ramses refuses, the launch still settles and nothing is stuck.",
+  "status": "testing",
+  "control": "Nobody at Cloak. Ramses' admin can change the pool's fee or put a gauge on it, which sends its fees to Ramses voters and gives the position Ramses rewards instead.",
+  "fns": [
+   "claimHeldFees",
+   "collectFees",
+   "collectRewards",
+   "open",
+   "seed",
+   "setFactory",
+   "uniswapV3SwapCallback"
+  ],
+  "by": null,
+  "note": "Tested on a mainnet fork against Ramses' own contracts. Ramses has no testnet yet.",
+  "per": "Not deployed yet"
  }
 ];

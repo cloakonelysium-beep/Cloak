@@ -309,6 +309,50 @@ contract CloakRamsesSeederTest is Test {
         assertEq(t.balanceOf(address(auction)), TOKENS_IN, "every token back");
     }
 
+    /// HYPE forced in (selfdestruct can push HYPE into any contract), WHYPE and launch tokens sent to the seeder before
+    /// settlement: none of it may make the settlement revert (it would strand the auction), and the auction gets back
+    /// only its own leftovers.
+    function _strays(TT t) internal {
+        vm.deal(address(seeder), 3 ether); // forced HYPE
+        vm.deal(address(this), address(this).balance + 2 ether);
+        WHYPE.deposit{value: 2 ether}();
+        WHYPE.transfer(address(seeder), 2 ether);
+        t.mint(address(seeder), 777e18);
+    }
+
+    function test_straysSentEarly_neverBlockAListing() public {
+        TT t = _token(LOW);
+        _strays(t);
+        (address pool, uint256 h, uint256 tk, uint256 hb, uint256 tb) = _settle(t, PRICE);
+        assertTrue(pool != address(0), "listed");
+        assertLe(hb, HYPE_IN, "never more HYPE back than came in");
+        assertLe(tb, TOKENS_IN, "never more tokens back than came in");
+        assertGt(h + tk, 0);
+        assertGe(address(seeder).balance, 3 ether, "the forced HYPE stays, it isn't paid to the auction");
+    }
+
+    function test_straysSentEarly_neverBlockTheNoMarketOutcome() public {
+        TT t = _token(LOW);
+        _strays(t);
+        (address market,,,,) = auction.settle{value: HYPE_IN}(seeder, address(t), TOKENS_IN, 1e60, address(auction));
+        assertEq(market, address(0), "no market");
+        assertEq(address(auction).balance, HYPE_IN, "exactly its own HYPE back");
+        assertEq(t.balanceOf(address(auction)), TOKENS_IN, "exactly its own tokens back");
+    }
+
+    /// forge-config: default.fuzz.runs = 32
+    function testFuzz_straysNeverBlockSettlement(uint96 forced, uint96 whypeGift, uint96 tokenGift) public {
+        TT t = _token(LOW);
+        vm.deal(address(seeder), forced);
+        vm.deal(address(this), address(this).balance + whypeGift);
+        WHYPE.deposit{value: whypeGift}();
+        WHYPE.transfer(address(seeder), whypeGift);
+        t.mint(address(seeder), tokenGift);
+        (,,, uint256 hb, uint256 tb) = _settle(t, PRICE);
+        assertLe(hb, HYPE_IN);
+        assertLe(tb, TOKENS_IN);
+    }
+
     function test_onlyTheFactorysAuctions() public {
         TT t = _token(LOW);
         vm.prank(address(auction));

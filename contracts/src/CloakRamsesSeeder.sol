@@ -216,6 +216,12 @@ contract CloakRamsesSeeder is IMarketSeeder {
         require(address(factory) != address(0) && factory.isAuction(msg.sender), "not a launch");
         require(msg.value > 0 && tokenAmount > 0 && price > 0, "zero");
         require(_launches[token].pool == address(0), "listed");
+        // what was here before this launch: held fees, and anything anyone sent or forced in (selfdestruct can push HYPE
+        // into any contract). Only this launch's own leftovers go back, so nothing sent in early can make a refund
+        // larger than what came in, or the "used" sums negative, and revert the settlement
+        uint256 hPre = address(this).balance - msg.value;
+        uint256 wPre = whype.balanceOf(address(this));
+        uint256 tPre = IERC20R(token).balanceOf(address(this));
         require(IERC20R(token).transferFrom(msg.sender, address(this), tokenAmount), "tf");
         require(gasleft() > ATTEMPT_GAS + 300_000, "gas");
 
@@ -228,18 +234,25 @@ contract CloakRamsesSeeder is IMarketSeeder {
             emit SeedFailed(token, reason);
         }
 
-        // everything not in the position goes back: tokens to the auction (it burns them), HYPE to its proceeds
-        uint256 tLeft = IERC20R(token).balanceOf(address(this));
+        // this launch's leftovers go back: tokens to the auction (it burns them), HYPE to its proceeds. Each is what's
+        // here now beyond what was here before, and never more than came in
+        uint256 tLeft = _over(IERC20R(token).balanceOf(address(this)), tPre, tokenAmount);
         if (tLeft > 0) require(IERC20R(token).transfer(msg.sender, tLeft), "t");
-        uint256 wLeft = whype.balanceOf(address(this));
-        if (wLeft > 0) whype.withdraw(wLeft);
-        uint256 hLeft = address(this).balance - _heldTotal;
+        uint256 wNow = whype.balanceOf(address(this));
+        if (wNow > wPre) whype.withdraw(wNow - wPre);
+        uint256 hLeft = _over(address(this).balance, hPre, msg.value);
         if (hLeft > 0) {
             (bool ok,) = msg.sender.call{value: hLeft}("");
             require(ok, "refund");
         }
         hypeUsed = msg.value - hLeft;
         tokensUsed = tokenAmount - tLeft;
+    }
+
+    /// @dev `now_ - pre`, at least 0 and at most `cap`.
+    function _over(uint256 now_, uint256 pre, uint256 cap) private pure returns (uint256 d) {
+        d = now_ > pre ? now_ - pre : 0;
+        if (d > cap) d = cap;
     }
 
     /// @dev The Ramses attempt. Only this contract may call it (from `seed`); any revert rolls all of it back.
