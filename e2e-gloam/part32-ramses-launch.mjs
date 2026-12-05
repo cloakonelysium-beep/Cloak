@@ -61,21 +61,29 @@ try {
     const l = await creator.createLaunch({ premium: true, name: `Ramses ${symbol}`, symbol, saleSupply: 1_000_000n * ONE, minPrice: unit, tickSize: unit, numTicks: 50, commitEnd: now + 120, revealEnd: now + 450, lpBps: 8000, lpLockUntil });
     return { creator, l };
   };
-  const finish = async ({ creator, l }) => {
+  // both launches run side by side: bids, drand, reveals, then one jump of the chain clock past both reveal windows
+  // (settling one first would move the fork's clock ahead of drand's, and the other's reveals would land too late)
+  const bidOn = async ({ l }) => {
     for (const [w, price, qty] of [[bob, 12n, 400_000n], [carol, 10n, 400_000n], [dave, 8n, 400_000n]]) await new Cloak(pub, w.wallet).bid(l.auction, { maxPrice: unit * price, quantity: qty * ONE });
-    const s = await creator.getAuction(l.auction);
-    await waitChainTime(s.commitEnd);
-    while (Date.now() / 1000 < drandRoundTime(s.tlockRound) + 1) await sleep(500);
-    const opened = await creator.revealAll(l.auction, { fromBlock: l.block });
-    assert(opened.revealed === 3, "three bids opened from drand");
-    await rpc(rpcUrl, "evm_setNextBlockTimestamp", [s.revealEnd + 1]);
-    await mine();
-    const settleTx = await creator.settle(l.auction);
-    return { s, settleTx };
   };
-
   const A = await launch("RAMA", "fees"); // locked forever, the creator earns the fees
-  const { settleTx } = await finish(A);
+  const B = await launch("RAMB"); // the SDK's default: liquidity burned, fees to 0x…dEaD
+  // someone makes B's pool early, at 1000x the minimum price
+  const tIs0 = BigInt(B.l.token) < BigInt(RAMSES.whype);
+  const early = await read(R.seeder, SEEDER, "sqrtPriceFor", [unit * 1_000n, tIs0]);
+  await sendAndLog(pub, "someone makes the pool early", carol.wallet.writeContract({ address: RAMSES.factory, abi: RF, functionName: "createPool", args: [B.l.token, RAMSES.whype, 200, early] }));
+  const madeEarly = await read(RAMSES.factory, RF, "getPool", [B.l.token, RAMSES.whype, 200]);
+  await bidOn(A);
+  await bidOn(B);
+  const sA = await A.creator.getAuction(A.l.auction);
+  const sB = await B.creator.getAuction(B.l.auction);
+  await waitChainTime(Math.max(sA.commitEnd, sB.commitEnd));
+  while (Date.now() / 1000 < Math.max(drandRoundTime(sA.tlockRound), drandRoundTime(sB.tlockRound)) + 1) await sleep(500);
+  for (const X of [A, B]) assert((await X.creator.revealAll(X.l.auction, { fromBlock: X.l.block })).revealed === 3, `three bids opened from drand (${X === A ? "A" : "B"})`);
+  await rpc(rpcUrl, "evm_setNextBlockTimestamp", [Math.max(sA.revealEnd, sB.revealEnd) + 1]);
+  await mine();
+  const settleTx = await A.creator.settle(A.l.auction);
+  await B.creator.settle(B.l.auction);
   const token = A.l.token;
   const pool = await read(RAMSES.factory, RF, "getPool", [token, RAMSES.whype, 200]);
   assert(pool !== zeroAddress && same(await read(A.l.auction, AUCTION, "uniPair"), pool), "settled into the 2% Ramses pool: the auction's market is that pool");
@@ -96,13 +104,7 @@ try {
   const tk = await loop.tick();
   assert(!tk.admitted.some((x) => same(x.token, token)), "the keeper's loop leaves it alone until launch vault 2 lists the Ramses factory");
 
-  // ── 4. a pool made early, too expensive ──────────────────────────────────────────────────────────────────────
-  const B = await launch("RAMB"); // the SDK's default: liquidity burned, fees to 0x…dEaD
-  const tIs0 = BigInt(B.l.token) < BigInt(RAMSES.whype);
-  const early = await read(R.seeder, SEEDER, "sqrtPriceFor", [unit * 1_000n, tIs0]);
-  await sendAndLog(pub, "someone makes the pool early", carol.wallet.writeContract({ address: RAMSES.factory, abi: RF, functionName: "createPool", args: [B.l.token, RAMSES.whype, 200, early] }));
-  const madeEarly = await read(RAMSES.factory, RF, "getPool", [B.l.token, RAMSES.whype, 200]);
-  await finish(B);
+  // ── 4. the pool made early, too expensive ────────────────────────────────────────────────────────────────
   assert(same(await read(B.l.auction, AUCTION, "uniPair"), madeEarly), "settled into the pool made early");
   assert(same((await read(R.seeder, SEEDER, "launchOf", [B.l.token])).feeTo, "0x000000000000000000000000000000000000dEaD"), "a burned launch's fees go to 0x…dEaD");
   const target = await read(R.seeder, SEEDER, "sqrtPriceFor", [await read(B.l.auction, AUCTION, "clearingPrice"), tIs0]);
