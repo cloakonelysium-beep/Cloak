@@ -81,7 +81,7 @@ swap fees go to voters (0% to LPs), and the position earns RAM emissions instead
 `getReward(tokenId, ...)` and splits what it gets in the same 20 / 80.
 
 **Tier.** One tick spacing for every Ramses launch, fixed in the seeder: **200 (2%)**, the closest to today's launch
-pools and to Montra's. Ramses' admin can change a pool's fee later; the seeder doesn't depend on the number.
+pools and to Montra's. Decided by Bob, Dec 5. Ramses' admin can change a pool's fee later; the seeder doesn't depend on the number.
 
 **What is lost compared with Cloak's v4 pools:**
 - **No anti-snipe fee.** Today's hook starts high and decays, so racing the listing costs the racer. Ramses pools have
@@ -106,7 +106,7 @@ pools and to Montra's. Ramses' admin can change a pool's fee later; the seeder d
 
 ## 4. The app
 
-- **Create page:** a choice of where the token trades after the launch, "Cloak pool (Uniswap v4)" or "Ramses". Ramses
+- **Create page:** the creator's choice, per launch (Bob, Dec 5), of where the token trades after the launch, "Cloak pool (Uniswap v4)" or "Ramses". Ramses
   is described plainly: no anti-snipe fee, a 2% pool on Ramses, listed on Ramses' site.
 - **Launch page:** a "Trade on Ramses" link once settled, and the pool's fee read from the pool.
 - **Volume page, DeFi Llama adapters and /security:** the new seeder, factory and pools added next to the v4 ones.
@@ -135,6 +135,6 @@ For Ramses:
   who receives its RAM emissions and voter fees?
 - Will they list Cloak-launched pools on their site from launch, and how? Their docs say pre-launch teams can apply.
 
-For Bob:
-- Is the 2% tier right for every Ramses launch?
-- Is the creator's choice of pool per launch, or does a partner launch always go to Ramses?
+For Bob (answered Dec 5):
+- The 2% tier for every Ramses launch: **yes**.
+- Where the token trades: **the creator chooses, per launch**, on the create page (section 4).
