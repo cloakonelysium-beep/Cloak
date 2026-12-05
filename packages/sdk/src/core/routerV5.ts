@@ -61,6 +61,14 @@ export function routeV5V4(keys: readonly PoolKeyV4[]): Hex {
   return concat(["0x00", encodeAbiParameters([POOL_KEY_TUPLE], [keys.map((k) => ({ ...k }))])]);
 }
 
+/**
+ * A concentrated-liquidity route for CloakRouterV5 (Ramses V3 pools): kind byte 2, then abi.encode(address[] pools), from
+ * the input to the output. HYPE at either end is wrapped with the WHYPE the pools' factory is approved with.
+ */
+export function routeV5CL(pools: readonly Address[]): Hex {
+  return concat(["0x02", encodeAbiParameters([{ type: "address[]" }], [[...pools]])]);
+}
+
 /** A V2 route for CloakRouterV5: the kind byte, then abi.encode(address[] pairs), pairs from the input to the output. */
 export function routeV5V2(pairs: readonly Address[]): Hex {
   return concat(["0x01", encodeAbiParameters([{ type: "address[]" }], [[...pairs]])]);

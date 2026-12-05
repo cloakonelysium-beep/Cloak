@@ -182,7 +182,7 @@ export function Launch({ auction }: { auction: Address }) {
               {short(s.token)} <Icon.copy size={13} />
             </button>
             {addrLink(s.token) && <a href={addrLink(s.token)} target="_blank" rel="noreferrer" className="link">Explorer ↗</a>}
-            {uni && trading && <a href={addrLink(s.uniPair)} target="_blank" rel="noreferrer" className="link">{s.pool === "v4" ? "Uniswap v4 pool ↗" : "Uniswap pool ↗"}</a>}
+            {uni && trading && <a href={addrLink(s.uniPair)} target="_blank" rel="noreferrer" className="link">{s.pool === "ramses" ? "Ramses pool ↗" : s.pool === "v4" ? "Uniswap v4 pool ↗" : "Uniswap pool ↗"}</a>}
             {!s.settled && <span className="mute">Uniswap v4 pool opens when the launch settles</span>}
           </div>
           {meta?.description && <p className="token-card-desc">{meta.description}</p>}

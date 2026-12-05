@@ -451,6 +451,12 @@ export function MyBids({ s, wallet, bids, onDone }: { s: AuctionState; wallet: W
 
 // ───────────────────────────── fair launch record ─────────────────────────────
 
+const CL_POOL_TOKENS = parseAbi([
+  "function token0() view returns (address)",
+  "function token1() view returns (address)",
+  "function balanceOf(address) view returns (uint256)",
+]);
+
 export function FairLaunchCard({ s }: { s: AuctionState }) {
   const [poolPrice, setPoolPrice] = useState<bigint>(0n);
   const [lp, setLp] = useState<{ hype: bigint; tok: bigint; burned: boolean } | null>(null);
@@ -460,7 +466,23 @@ export function FairLaunchCard({ s }: { s: AuctionState }) {
     if (!s.settled || s.failed) return;
     (async () => {
       const zero = "0x0000000000000000000000000000000000000000";
-      if (s.pair !== zero) {
+      if (s.pool === "ramses" && s.uniPair !== zero) {
+        // a Ramses pool: its price from slot0, and what it holds (every position in it, the launch's included)
+        const [slot0, token0] = await Promise.all([
+          publicClient.call({ to: s.uniPair, data: "0x3850c7bd" }),
+          publicClient.readContract({ address: s.uniPair, abi: CL_POOL_TOKENS, functionName: "token0" }),
+        ]);
+        const sp = BigInt((slot0.data ?? "0x").slice(0, 66) || "0x0");
+        const tokenIs0 = token0.toLowerCase() === s.token.toLowerCase();
+        const whype = tokenIs0 ? await publicClient.readContract({ address: s.uniPair, abi: CL_POOL_TOKENS, functionName: "token1" }) : token0;
+        const [rH, rT] = await Promise.all([
+          publicClient.readContract({ address: whype, abi: CL_POOL_TOKENS, functionName: "balanceOf", args: [s.uniPair] }),
+          publicClient.readContract({ address: s.token, abi: CL_POOL_TOKENS, functionName: "balanceOf", args: [s.uniPair] }),
+        ]);
+        if (sp > 0n) setPoolPrice(tokenIs0 ? (sp * sp * 10n ** 18n) >> 192n : ((1n << 192n) * 10n ** 18n) / (sp * sp));
+        // the seeder keeps the position for good: "burned" when the launch chose to burn its liquidity
+        setLp({ hype: rH, tok: rT, burned: s.lpLockUntil === 0 });
+      } else if (s.pair !== zero) {
         const [price, rH, rT, dead, total] = await Promise.all([
           publicClient.readContract({ address: s.pair, abi: cloakPairAbi, functionName: "price" }),
           publicClient.readContract({ address: s.pair, abi: cloakPairAbi, functionName: "reserveHype" }),
@@ -497,7 +519,7 @@ export function FairLaunchCard({ s }: { s: AuctionState }) {
     <div className="card">
       <div className="badge">
         <span style={{ fontSize: 22 }}>✓</span>
-        <div className="small"><b>Fair launch verified on-chain.</b> One clearing price for every winner, {BigInt(s.uniPair ?? 0) !== 0n ? "Uniswap pool" : "pool"} seeded at that price, liquidity {lockLabel}.</div>
+        <div className="small"><b>Fair launch verified on-chain.</b> One clearing price for every winner, {s.pool === "ramses" ? "Ramses pool" : BigInt(s.uniPair ?? 0) !== 0n ? "Uniswap pool" : "pool"} seeded at that price, liquidity {lockLabel}.</div>
       </div>
       <div className="fl">
         <div className="row"><span className="mute">Clearing price</span><span className="mono">{hype(s.clearingPrice)} HYPE</span></div>

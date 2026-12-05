@@ -125,6 +125,9 @@ export interface GloamDeployment {
     ramsesLaunchFactory?: Address;
     ramsesLaunchFactoryBlock?: bigint;
     ramsesSeeder?: Address;
+    /** Ramses' QuoterV2 and the WHYPE its pools pair with (Elysium's), for private trades of Ramses-launched tokens. */
+    ramsesQuoter?: Address;
+    ramsesWhype?: Address;
   };
   fundsGate?: Address;
   receiptCheck?: Address;

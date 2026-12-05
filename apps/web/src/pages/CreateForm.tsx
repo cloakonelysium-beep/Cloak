@@ -174,8 +174,9 @@ export function CreateForm({ wallet, onCreated }: { wallet: Wallet | null; onCre
       const commitEnd = now + Math.round(Number(f.commitMin) * 60);
       const revealEnd = commitEnd + Math.round(Number(f.revealMin) * 60);
       // D-18: every launch offers the $CLOAK holder class, so new launches are made on the premium factory where it exists
-      const r = await new Cloak(publicClient, wallet, FACTORY, undefined, onRamses ? RAMSES_LAUNCH_FACTORY : PREMIUM_LAUNCH_FACTORY).createLaunch({
+      const r = await new Cloak(publicClient, wallet, FACTORY, undefined, PREMIUM_LAUNCH_FACTORY, RAMSES_LAUNCH_FACTORY).createLaunch({
         premium: !!PREMIUM_LAUNCH_FACTORY,
+        ramses: onRamses,
         name: name.trim(),
         symbol: symbol.trim().toUpperCase(),
         saleSupply: plan.sale,
