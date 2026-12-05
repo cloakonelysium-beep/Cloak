@@ -10,3 +10,5 @@ Research notes on other products and technologies Cloak could take ideas from. *
 | 03 | [Private limit orders](03-PRIVATE-LIMIT-ORDERS.md) | Doable on today's contracts (proofs made ahead, keeper-triggered); keeper state on disk first |
 | 04 | [Shield-and-buy](04-SHIELD-AND-BUY.md) | Build as a guided flow through batch rounds, not a one-click instant swap |
 | 05 | [Post-quantum](05-POST-QUANTUM.md) | Now: hybrid TLS, Gloam's ML-KEM sealing. Next: a private account not derived from a wallet signature |
+| 06 | [Conclusions, Dec 5](06-CONCLUSIONS-DEC5.md) | Limit orders first (with Nillion Covenants compared), shield-and-buy next, private creators on the roadmap (through a seat), privacycash closed |
+| 07 | [Cloak and quantum computers](07-POST-QUANTUM-PAPER.md) | A public explainer, draft; confirm the marked lines first |
