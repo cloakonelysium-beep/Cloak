@@ -1,6 +1,6 @@
 # Launches into Ramses pools: spec
 
-Status: **spec, nothing built yet** (branch `ramses`, Dec 4, 2026). Decision (Bob, Dec 4): the first Ramses
+Status: **spec, nothing built yet** (branch `ramses`, Dec 4, 2026; corrected Dec 5 from Ramses' docs and the chain). Decision (Bob, Dec 4): the first Ramses
 integration is launches. A Cloak launch can settle into a Ramses concentrated-liquidity pool instead of Cloak's own
 Uniswap v4 pool, and Cloak and Ramses can market it together to new projects. Other privacy tooling for Ramses comes
 later, if the Ramses community asks for it. Router V5 routing through Ramses pools is already on this branch, parked
@@ -25,14 +25,25 @@ What the chain says:
 - **Fee tiers on Elysium, by tick spacing:** 1 = 0.01%, 5 = 0.025%, 10 = 0.05%, 50 = 0.3%, 100 = 1%, 200 = 2%,
   300 = 3%, 500 = 5%. Fees belong to the pool and Ramses' admin can change them. Pools are keyed by tick spacing, not by
   fee.
-- **No gauges on Elysium today:** the factory's `voter()` is the zero address. So a launch pool is "fee-only". By
-  Ramses' docs, LPs keep 95% of swap fees, and the protocol takes 5% (`feeProtocol` = 50,000, 5%).
+- **Gauges exist on Elysium, but only where Ramses' admin adds them.** The factory's `voter()` reads zero, yet Ramses'
+  Voter on Elysium (`0x136d9D100A7e0363fd521b483F5FaE2B94d8fA09`) holds 15 gauges, all live, on V3 pools from this
+  factory (Dec 5). Gauges are added and removed through Ramses' admin (the Voter's `accessHub` is the AccessHub above).
+  Their docs say manual voting runs on HyperEVM only. A new pool starts "fee-only": by Ramses' docs, LPs keep 95% of
+  swap fees and the protocol takes 5% (`feeProtocol` = 50,000). In a gauged pool, by default, voters take 100% of the
+  fees and LPs earn RAM emissions instead.
 - **No hooks.** Ramses pools are Uniswap v3-style pools. Nothing runs on a swap but the pool itself.
 - **Pairs use real WHYPE** (`0xbA876237B0F021A6c6D852d6c26E107997cC5E81`), not native HYPE as Cloak's v4 pools do.
 
-License: Ramses' code is kBUSL 1.1 (no production use of their code or a derivative without their licence). Cloak only
-calls Ramses' deployed contracts, and deploys none of their code. Confirm with Ramses in writing that this integration
-is fine. Audits: Consensys Diligence (Ramses V3, Aug 2024) and Code4rena (Oct 2024).
+License: Ramses' code is kBUSL 1.1, source-available, turning into GPL 2.0 on Oct 31, 2028. Until then nobody may
+"deploy or use" it, or a derivative, in production (mainnets and testnets) without their approval and a commercial
+licence (https://www.ramses.xyz/docs/busl). The docs don't say whether calling their deployed contracts counts as
+"use". Cloak only calls Ramses' deployed contracts and deploys none of their code, so it should be fine, but get it in
+writing (their licence contact is management@ramses.exchange).
+
+Launchpads: Ramses' "For Launchpads" page (https://www.ramses.xyz/docs/for-launchpads) says pre-launch teams can apply
+through a form, and that a launchpad sets up its own fee split ("Ramses does not pay it automatically"), which is what
+the seeder's `collect` does. That page lists Arbitrum, HyperEVM, Polygon and Robinhood Chain, not Elysium.
+Who changes a pool's fee: Ramses' `SWAP_FEE_SETTER` role (their audits page). Audits: Consensys Diligence (Ramses V3, Aug 2024) and Code4rena (Oct 2024).
 
 ## 2. The launch: a Ramses seeder
 
@@ -77,7 +88,8 @@ pools and to Montra's. Ramses' admin can change a pool's fee later; the seeder d
   no hooks. The sealed auction already sets the price, so the snipe window is smaller than on a bonding-curve launch.
   But it exists, and the launch page should say so.
 - **No private-only (GLOAK-style) pools.** That needs a hook.
-- **Ramses' admin can change the pool's fee, and its fee split if gauges come.** Cloak can't. This goes on /security.
+- **Ramses' admin can change the pool's fee, and can put a gauge on it**, which sends its swap fees to voters and gives
+  the position RAM emissions instead. Cloak can't stop either. This goes on /security and the create page.
 
 ## 3. Private trading of Ramses-launched tokens
 
@@ -117,9 +129,10 @@ pools and to Montra's. Ramses' admin can change a pool's fee later; the seeder d
 ## 6. Questions
 
 For Ramses:
-- Is there an Elysium testnet deployment?
+- Is there an Elysium testnet deployment? (Their docs list none.)
 - Written OK on the licence for an integration that only calls their contracts.
-- Do they plan gauges on Elysium? If so, when, and can a launch pool opt out?
+- Elysium has gauges on some pools already. Will a Cloak launch pool get one, and can it stay fee-only? If it gets one,
+  who receives its RAM emissions and voter fees?
 - Will they list Cloak-launched pools on their site from launch, and how? Their docs say pre-launch teams can apply.
 
 For Bob:
