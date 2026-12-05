@@ -60,11 +60,11 @@ Everything below comes from the site's own text, unless it's marked as Cloak's v
 
 ## 5. Ideas for Cloak, ranked
 
-### A. Creator earnings paid into a private balance (high value, small scope)
+### A. Creator earnings paid into a private balance (high value, small scope; see note 02)
 privacycash pays the creator's fee share to a shielded address registered at launch. In Cloak, a creator's raise (`withdrawProceeds`) and their 80% of hook fees go to a public address, so a creator's take-home is public and easy to track. **Idea:** let the creator name a `cloak:` receive address at launch, and route proceeds and fee claims through `CloakGloamReceive` into their private balance.
 To check: whether `CloakGloamReceive` can be the recipient of pull-based withdrawals. Vault deposit caps (12 HYPE / 500 USDC) mean a big raise has to be split. The hook's fee recipient is fixed per launch.
 
-### B. Private limit orders with an expiry (medium–high value, medium scope)
+### B. Private limit orders with an expiry (medium–high value, medium scope; see note 03)
 Their notes-as-orders (a limit and a last slot, filled or refunded whole) is a nice user experience, but there an operator reads every order. Cloak already has the two pieces to do it without that trust:
 - batch rounds, and
 - **drand timelock sealing** from the auction.
@@ -72,11 +72,11 @@ Their notes-as-orders (a limit and a last slot, filled or refunded whole) is a n
 **Idea:** a resting order is a note plus a timelock-sealed limit that opens only at its round. The keeper can't read the limit before it fills, and an order that misses its limit is refunded in full into the private balance. That would be a real edge over privacycash's design ("the operator can read every order").
 Open questions: which circuit carries the limit (Gloam's circuits are fixed, so the check probably has to live in an escrow like `CloakGloamBatcherV4`); and reveal-time front-running inside a round.
 
-### C. One-step "buy from public, land private" (medium value, check first)
+### C. One-step "buy from public, land private" (medium value; see note 04)
 privacycash's "public entry" buys from public SOL straight into a private balance in one step. **Check:** whether Cloak's app already combines deposit and private buy in one flow (bridge-in through `CloakGloamReceive` comes close). If not, a single "buy privately" button for wallets that hold no private balance yet cuts a step out of onboarding.
 Privacy note: the deposit amount links to the buy. Cloak's own tip ("don't deposit 1 HYPE and buy with exactly 1") applies, so the user interface should push standard sizes or a delay.
 
-### D. Hybrid post-quantum TLS on oncloak.xyz (low effort, low but real value)
+### D. Hybrid post-quantum TLS on oncloak.xyz (low effort, real value; see note 05)
 Their "quantum-safe" claim is only X25519MLKEM768 on TLS. **Check** whether Cloak's hosting (Render, Vercel, and the keeper at `keeper.oncloak.xyz`) negotiates X25519MLKEM768 today. Cloudflare and recent Chrome and Firefox support it, and it's usually on by default at the edge. If it's on, we can say so. If it isn't, it's a one-line config or a proxy change.
 Don't market it as more than it is: it protects relay traffic (proof payloads, which contain no secrets beyond what goes on chain) against harvest-now-decrypt-later. It doesn't protect the chain.
 
