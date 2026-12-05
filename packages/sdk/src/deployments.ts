@@ -118,6 +118,13 @@ export interface GloamDeployment {
     premiumHook: Address;
     /** CloakGloamBids on launch vault 2: private bids on premium launches (their tokens come back there). */
     premiumBids?: Address;
+    /**
+     * The second premium factory, whose launches settle into a 2% Ramses pool (CloakRamsesSeeder) instead of a Uniswap v4
+     * pool. The creator picks per launch (docs/specs/RAMSES-LAUNCHES.md). Absent where it isn't deployed.
+     */
+    ramsesLaunchFactory?: Address;
+    ramsesLaunchFactoryBlock?: bigint;
+    ramsesSeeder?: Address;
   };
   fundsGate?: Address;
   receiptCheck?: Address;
