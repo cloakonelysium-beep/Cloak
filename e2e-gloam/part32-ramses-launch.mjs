@@ -58,7 +58,7 @@ try {
   const launch = async (symbol) => {
     const creator = new Cloak(pub, creatorC.wallet, D.factory, undefined, R.factory);
     const now = Number((await pub.getBlock()).timestamp);
-    const l = await creator.createLaunch({ premium: true, name: `Ramses ${symbol}`, symbol, saleSupply: 1_000_000n * ONE, minPrice: unit, tickSize: unit, numTicks: 50, commitEnd: now + 120, revealEnd: now + 360, lpBps: 8000 });
+    const l = await creator.createLaunch({ premium: true, name: `Ramses ${symbol}`, symbol, saleSupply: 1_000_000n * ONE, minPrice: unit, tickSize: unit, numTicks: 50, commitEnd: now + 120, revealEnd: now + 450, lpBps: 8000 });
     return { creator, l };
   };
   const finish = async ({ creator, l }) => {
