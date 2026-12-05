@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { formatEther, type Address } from "viem";
+import { formatEther, type Address, parseAbi } from "viem";
 import { cloakAuctionAbi, cloakPairAbi, cloakV4MarketAbi, poolManagerAbi, type AuctionState } from "@cloakely/sdk";
 import { DEPLOYMENT } from "./config";
 import { hype, tinyPrice } from "./format";
@@ -10,6 +10,9 @@ const ZERO = "0x0000000000000000000000000000000000000000";
 const FROM_BLOCK = DEPLOYMENT?.factoryBlock ?? 0n;
 const WAD = 10n ** 18n;
 const MAX_POINTS = 160; // newest price changes read with their block times; older ones are rarely needed on a launch page
+
+/** A Ramses V3 pool's Swap event (Uniswap v3's). */
+const clPoolAbi = parseAbi(["event Swap(address indexed sender, address indexed recipient, int256 amount0, int256 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick)"]);
 
 const uniPairAbi = [
   { type: "function", name: "token0", inputs: [], outputs: [{ type: "address" }], stateMutability: "view" },
@@ -36,6 +39,20 @@ export async function priceHistory(s: AuctionState): Promise<PricePoint[]> {
     for (const e of swaps) {
       const sp = e.args.sqrtPriceX96;
       if (sp > 0n) raw.push({ block: e.blockNumber, p: Number(formatEther(((1n << 192n) * WAD) / (sp * sp))) });
+    }
+  } else if (s.pool === "ramses" && uni) {
+    // a Ramses pool (Uniswap v3 style): every Swap carries the price after it, as sqrt(token1 / token0)
+    const [token0, swaps] = await Promise.all([
+      publicClient.readContract({ address: s.uniPair, abi: uniPairAbi, functionName: "token0" }),
+      publicClient.getContractEvents({ address: s.uniPair, abi: clPoolAbi, eventName: "Swap", fromBlock: start, strict: true }),
+    ]);
+    const tokenIs0 = token0.toLowerCase() === s.token.toLowerCase();
+    for (const e of swaps) {
+      const sp = e.args.sqrtPriceX96;
+      if (sp === 0n) continue;
+      // HYPE per token: token1 / token0 when the token is token0, else its inverse
+      const p = tokenIs0 ? (sp * sp * WAD) >> 192n : ((1n << 192n) * WAD) / (sp * sp);
+      raw.push({ block: e.blockNumber, p: Number(formatEther(p)) });
     }
   } else if (uni) {
     const [token0, syncs] = await Promise.all([

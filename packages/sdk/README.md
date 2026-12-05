@@ -38,6 +38,7 @@ const { auction } = await cloak.createLaunch({
   minPrice: 10n ** 12n, tickSize: 10n ** 12n, numTicks: 100,
   commitEnd: now + 3600, revealEnd: now + 3600 + 600, // a reveal window of 5 minutes to 7 days
   lpBps: 5000, lpLockUntil: "fees",                   // locked forever, the creator earns the trading fees
+  // ramses: true,                                    // open a 2% Ramses pool instead, where the network has the Ramses factory
 });
 
 // a bidder: a hash and a drand time-locked ciphertext on chain, nothing else

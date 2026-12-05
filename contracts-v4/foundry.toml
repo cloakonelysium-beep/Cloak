@@ -22,6 +22,9 @@ remappings = [
 ]
 # Cloak v2 on Gloam's v4 venue is tested here against the real PoolManager (test/CloakLaunchSwapV4.t.sol)
 allow_paths = ["../contracts", "../vendor", "../contracts-gloam"]
+# router V5 (imported from ../contracts-gloam) calls the linked library CloakRoutePools, which forge can't link from a
+# source outside this project: the tests that deploy the router place its code at this address first (_routePools)
+libraries = ["cloak-gloam/CloakRoutePools.sol:CloakRoutePools:0x00000000000000000000000000000000c1A0B001"]
 fs_permissions = [{ access = "read", path = "../vendor/gloam/contracts/test/fixtures" }]
 
 # Uniswap's own settings, for building the PoolManager that goes on testnet (must match mainnet byte for byte)

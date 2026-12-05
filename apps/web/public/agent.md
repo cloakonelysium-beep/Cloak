@@ -5,8 +5,8 @@ yourself. Ask the person only for what you can't do, in plain words, one thing a
 
 **What Cloak is:** private trading on Elysium (Kinetiq's chain). Tokens launch with sealed bids, and trades, sends and
 withdrawals run from a private balance: each one is proven on this machine and sent by a relayer, so the wallet never
-appears on it. New launches open a normal Uniswap v4 pool at their clearing price, so their tokens trade anywhere, and
-private trades use that same pool. **Cloak is live on mainnet, but this guide is for testnet only. Everything here uses free play money (testnet
+appears on it. New launches open a normal Uniswap v4 pool at their clearing price (or, where the network has it and
+the creator picks it on the site, a Ramses pool), so their tokens trade anywhere, and private trades use that same pool. **Cloak is live on mainnet, but this guide is for testnet only. Everything here uses free play money (testnet
 HYPE). Never use real funds.** Every protocol rule (caps, fees, penalties, batch guards) with its number:
 https://oncloak.xyz/docs#rules
 

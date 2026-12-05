@@ -148,10 +148,15 @@ export interface AuctionState {
   pair: Address;
   /** The launch's Uniswap pool: a V2 pool (token / WHYPE), or for a v4 launch its CloakV4Market. Zero for a CloakPair. */
   uniPair: Address;
-  /** Which market the launch opens: a Uniswap v4 pool with Cloak's hook, a Uniswap V2 pool, or (earlier launches) a CloakPair. */
-  pool: "v4" | "v2" | "cloak";
+  /**
+   * Which market the launch opens: a Uniswap v4 pool with Cloak's hook, a 2% Ramses pool (CloakRamsesSeeder; `uniPair`
+   * is the Ramses pool), a Uniswap V2 pool, or (earlier launches) a CloakPair.
+   */
+  pool: "v4" | "ramses" | "v2" | "cloak";
   /** For a v4 launch: the hook that seeds and looks after its pool. */
   hook?: Address;
+  /** For a Ramses launch: the CloakRamsesSeeder that opened its pool, keeps its position and pays its fees (collectFees). */
+  ramsesSeeder?: Address;
   /** The LP is locked forever and the creator earns its trading fees (see `creatorFees`). */
   creatorFees: boolean;
   tokenName: string;
@@ -271,6 +276,13 @@ export interface LaunchHolderTerms {
   gateId: bigint;
 }
 
+/** CloakRamsesSeeder, as far as telling it apart and paying its fees go. */
+const RAMSES_SEEDER = parseAbi([
+  "function ramsesFactory() view returns (address)",
+  "function launchOf(address token) view returns ((address pool, uint256 tokenId, address feeTo, uint64 listedAt))",
+  "function collectFees(address token) returns (uint256 hype, uint256 tokens)",
+]);
+
 export class Cloak {
   constructor(
     readonly publicClient: PublicClient,
@@ -280,6 +292,8 @@ export class Cloak {
     readonly legacyFactory?: Address | readonly Address[],
     /** CloakPremiumFactory: launches with the $CLOAK holder class (D-18: every launch offers it), listed first. */
     readonly premiumFactory?: Address,
+    /** The premium factory whose launches settle into a 2% Ramses pool (createLaunch({ ramses: true })), listed too. */
+    readonly ramsesFactory?: Address,
   ) {}
 
   private premiumAuctions = new Map<string, boolean>();
@@ -336,19 +350,21 @@ export class Cloak {
    * A client for a network's launches, wired from the SDK's deployment record: the launch factory, and the premium
    * launch factory where the network has one (D-18), so new launches are premium by default.
    */
-  static forNetwork(publicClient: PublicClient, walletClient: Wallet | undefined, d: { factory?: Address; gloam?: { v5?: { premiumLaunchFactory?: Address } } }): Cloak {
-    return new Cloak(publicClient, walletClient, d.factory, undefined, d.gloam?.v5?.premiumLaunchFactory);
+  static forNetwork(publicClient: PublicClient, walletClient: Wallet | undefined, d: { factory?: Address; gloam?: { v5?: { premiumLaunchFactory?: Address; ramsesLaunchFactory?: Address } } }): Cloak {
+    return new Cloak(publicClient, walletClient, d.factory, undefined, d.gloam?.v5?.premiumLaunchFactory, d.gloam?.v5?.ramsesLaunchFactory);
   }
 
   /**
    * Every new launch is premium where this client has the premium factory (D-18: $CLOAK holders' bids rank higher and
-   * pay less). `premium: false` makes a launch on the earlier factory, which is legacy there.
+   * pay less). `premium: false` makes a launch on the earlier factory, which is legacy there. `ramses: true` makes it on
+   * the Ramses factory: the same premium launch, settling into a 2% Ramses pool instead of a Uniswap v4 pool.
    */
-  async createLaunch(p: LaunchParams & { premium?: boolean }): Promise<{ auction: Address; token: Address; txHash: Hex; block: bigint }> {
+  async createLaunch(p: LaunchParams & { premium?: boolean; ramses?: boolean }): Promise<{ auction: Address; token: Address; txHash: Hex; block: bigint }> {
     if (!this.factory) throw new Error("Cloak: factory address required");
-    const premium = p.premium ?? !!this.premiumFactory;
-    if (premium && !this.premiumFactory) throw new Error("Premium launches aren't available on this network yet.");
-    const factory = premium ? this.premiumFactory! : this.factory;
+    if (p.ramses && !this.ramsesFactory) throw new Error("Launches into Ramses aren't available on this network yet.");
+    const premium = p.ramses || (p.premium ?? !!this.premiumFactory);
+    if (premium && !p.ramses && !this.premiumFactory) throw new Error("Premium launches aren't available on this network yet.");
+    const factory = p.ramses ? this.ramsesFactory! : premium ? this.premiumFactory! : this.factory;
     const w = this.wallet();
     const lock = p.lpLockUntil === undefined || p.lpLockUntil === "burn" ? 0n : p.lpLockUntil === "fees" ? LOCK_FOREVER_FEES : BigInt(p.lpLockUntil);
     if (lock !== 0n && lock !== LOCK_FOREVER_FEES && !(await this.timedLocks())) throw new Error("Launches from this factory open a Uniswap v4 pool, whose liquidity stays locked: choose \"burn\" or \"fees\" (locked forever, trading fees to the creator), not a lock date.");
@@ -414,12 +430,13 @@ export class Cloak {
   async listLaunches(): Promise<{ auction: Address; token: Address; creator: Address; launchpad: Address; creatorAlloc: bigint; vesting: Address; factory: Address; index: bigint; legacy?: boolean }[]> {
     if (!this.factory) throw new Error("Cloak: factory address required");
     // every factory, and every launch in it, read at once (a multicall client folds them into a few requests)
-    const [premium, current, ...legacy] = await Promise.all([
+    const [premium, ramses, current, ...legacy] = await Promise.all([
       this.premiumFactory ? this.listCurrent(this.premiumFactory) : Promise.resolve([]),
+      this.ramsesFactory ? this.listCurrent(this.ramsesFactory) : Promise.resolve([]),
       this.listCurrent(),
       ...this.legacyFactories.map((f) => this.listLegacy(f)),
     ]);
-    return [...premium, ...current, ...legacy.flat()];
+    return [...premium, ...ramses, ...current, ...legacy.flat()];
   }
 
   private async listLegacy(factory: Address) {
@@ -481,7 +498,9 @@ export class Cloak {
       ]);
     // a v4 launch's seeder is CloakV4Hook, the only seeder that says it can't hand LP back after a timed lock
     const seeder = await r.readContract({ ...c, functionName: "seeder" }).catch(() => zeroAddress);
-    const v4 = seeder !== zeroAddress && (await r.readContract({ address: seeder, abi: cloakV4HookAbi, functionName: "timedLocks" }).then((t) => t === false, () => false));
+    // CloakRamsesSeeder also refuses timed locks: it is the one that names a Ramses factory
+    const ramses = seeder !== zeroAddress && (await r.readContract({ address: seeder, abi: RAMSES_SEEDER, functionName: "ramsesFactory" }).then((f) => f !== zeroAddress, () => false));
+    const v4 = !ramses && seeder !== zeroAddress && (await r.readContract({ address: seeder, abi: cloakV4HookAbi, functionName: "timedLocks" }).then((t) => t === false, () => false));
     const [creator, saleSupply, lpReserve, minPrice, tickSize, numTicks, commitEnd, revealEnd, lpBps, noRevealPenaltyBps, lpLockUntil, tlockRound, minRaise] =
       params;
     const [tokenName, tokenSymbol] = await Promise.all([
@@ -517,10 +536,11 @@ export class Cloak {
       raised,
       pair,
       uniPair,
-      pool: v4 ? "v4" : uniPair !== zeroAddress ? "v2" : "cloak",
+      pool: v4 ? "v4" : ramses ? "ramses" : uniPair !== zeroAddress ? "v2" : "cloak",
       ...(v4 ? { hook: seeder } : {}),
-      // a v4 launch "locked forever" pays its creator through the hook rather than the V2 fee locker
-      creatorFees: creatorFees || (v4 && BigInt(lpLockUntil) === LOCK_FOREVER_FEES),
+      ...(ramses ? { ramsesSeeder: seeder } : {}),
+      // a v4 or Ramses launch "locked forever" pays its creator through its seeder rather than the V2 fee locker
+      creatorFees: creatorFees || ((v4 || ramses) && BigInt(lpLockUntil) === LOCK_FOREVER_FEES),
       tokenName,
       tokenSymbol,
       launchFeeBps,
@@ -558,6 +578,16 @@ export class Cloak {
       const [h, t] = result;
       return { locker: s.hook, position: 0n, beneficiary: launch.feeTo, claimableLp: h + t > 0n ? 1n : 0n, tokens: t, whype: h };
     }
+    if (s.pool === "ramses") {
+      // the same for a Ramses launch: its seeder collects the position's fees and splits them as the hook does
+      if (!s.creatorFees || !s.ramsesSeeder) return null;
+      const [{ result }, launch] = await Promise.all([
+        this.publicClient.simulateContract({ address: s.ramsesSeeder, abi: RAMSES_SEEDER, functionName: "collectFees", args: [s.token] }),
+        this.publicClient.readContract({ address: s.ramsesSeeder, abi: RAMSES_SEEDER, functionName: "launchOf", args: [s.token] }),
+      ]);
+      const [h, t] = result;
+      return { locker: s.ramsesSeeder, position: 0n, beneficiary: launch.feeTo, claimableLp: h + t > 0n ? 1n : 0n, tokens: t, whype: h };
+    }
     const on = await this.publicClient.readContract({ ...c, functionName: "creatorFees" }).catch(() => false);
     if (!on) return null;
     const [locker, position, token, uniPair] = await Promise.all([
@@ -584,6 +614,7 @@ export class Cloak {
     if (f.claimableLp === 0n) throw new Error("no fees earned yet");
     const s = await this.getAuction(auction);
     if (s.pool === "v4") return this.send(await this.wallet().writeContract({ address: f.locker, abi: cloakV4HookAbi, functionName: "collectFees", args: [s.token] })).then((r) => r.transactionHash);
+    if (s.pool === "ramses") return this.send(await this.wallet().writeContract({ address: f.locker, abi: RAMSES_SEEDER, functionName: "collectFees", args: [s.token] })).then((r) => r.transactionHash);
     return this.send(await this.wallet().writeContract({ address: f.locker, abi: cloakFeeLockerAbi, functionName: "claim", args: [f.position] })).then((r) => r.transactionHash);
   }
 

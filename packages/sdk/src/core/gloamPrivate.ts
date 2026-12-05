@@ -26,7 +26,7 @@ import { secureRandom, splitAmount, type ScheduledPiece, type Status } from "../
 import { GloamCore, gloamKeysFromSignature, type GloamAccountKeys, type GloamCoreConfig, type OwnedGloamNote } from "./gloam.js";
 import { announce, finishPending, hypeCoreOf, launchRoute, launchRouteV4, launchSwap, type LaunchRecord } from "./launchVault.js";
 import { notesFor, type HolderProver } from "./gloamProofs.js";
-import { quoteV4ExactOut, routeV5V4, vaultForV5 } from "./routerV5.js";
+import { quoteV4ExactOut, routeV5CL, routeV5V4, vaultForV5 } from "./routerV5.js";
 import type { GovChoice, GovRecord } from "./gloamGovern.js";
 import { gloamFundsContext, type FundsProof } from "../private/funds.js";
 
@@ -78,6 +78,13 @@ export interface GloamPrivateConfig {
   routerV5?: Address;
   /** The launch hooks whose pools launch vault 2's tokens trade in (the premium launch hook), read with keyFor. */
   launchHooks?: Address[];
+  /**
+   * Launches into Ramses (docs/specs/RAMSES-LAUNCHES.md): the CloakRamsesSeeders whose launches' tokens trade in their
+   * 2% Ramses pools (read with launchOf), Ramses' QuoterV2, and the WHYPE Ramses pools pair with (Elysium's, not Cloak's).
+   */
+  ramsesSeeders?: Address[];
+  ramsesQuoter?: Address;
+  ramsesWhype?: Address;
   /** CloakLaunchVault2 (premium launches) and CloakEcosystemVault2, read with routerV5. */
   launchVault2?: { pool: Address; poolBlock: bigint };
   ecosystemVault2?: { pool: Address; poolBlock: bigint };
@@ -112,11 +119,21 @@ export interface GloamMarket {
   hypeKey?: PoolKeyV4;
   /** a launch token in launch vault 2 (premium launches), traded through its launch's v4 pool via router V5 */
   v4Key?: PoolKeyV4;
+  /** a launch token in launch vault 2 whose launch settled into Ramses: its 2% Ramses pool, traded via router V5 (kind 2) */
+  clPool?: Address;
+  clSpacing?: number;
 }
 
 /** A Uniswap v4 pool key. */
 export type PoolKeyV4 = { currency0: Address; currency1: Address; fee: number; tickSpacing: number; hooks: Address };
 
+const RAMSES_SEEDER = parseAbi(["function launchOf(address token) view returns ((address pool, uint256 tokenId, address feeTo, uint64 listedAt))"]);
+const CL_POOL = parseAbi(["function tickSpacing() view returns (int24)"]);
+const POOL_ID_OF = parseAbi(["function poolIdOf(address token) view returns (bytes32)"]);
+/** Ramses' QuoterV2: Uniswap's, with a pool's tick spacing where Uniswap has its fee. */
+const RAMSES_QUOTER = parseAbi([
+  "function quoteExactInputSingle((address tokenIn, address tokenOut, uint256 amountIn, int24 tickSpacing, uint160 sqrtPriceLimitX96) params) returns (uint256 amountOut, uint160 sqrtPriceX96After, uint32 initializedTicksCrossed, uint256 gasEstimate)",
+]);
 const EXTSLOAD = parseAbi(["function extsload(bytes32 slot) view returns (bytes32)"]);
 const POOL_KEY_TYPE = [{ type: "tuple", components: [{ name: "currency0", type: "address" }, { name: "currency1", type: "address" }, { name: "fee", type: "uint24" }, { name: "tickSpacing", type: "int24" }, { name: "hooks", type: "address" }] }] as const;
 
@@ -284,8 +301,20 @@ export class GloamPrivate {
       const n = await pub.readContract({ address: lv2, abi: VAULT, functionName: "launchTokensCount" }).catch(() => 0n);
       for (let i = 0n; i < n; i++) {
         const token = await pub.readContract({ address: lv2, abi: VAULT, functionName: "launchTokens", args: [i] });
+        // a launch that settled into Ramses first: the seeder that opened its pool knows it
+        let cl: { clPool: Address; clSpacing: number } | undefined;
+        for (const sd of this.cfg.ramsesSeeders ?? []) {
+          const l = (await pub.readContract({ address: sd, abi: RAMSES_SEEDER, functionName: "launchOf", args: [token] }).catch(() => null)) as { pool: Address } | null;
+          if (l && l.pool !== zeroAddress) {
+            cl = { clPool: l.pool, clSpacing: Number(await pub.readContract({ address: l.pool, abi: CL_POOL, functionName: "tickSpacing" })) };
+            break;
+          }
+        }
+        // else its launch hook's pool, from a hook that listed it (keyFor builds a key for any token, listed or not)
         let v4Key: PoolKeyV4 | undefined;
-        for (const h of this.cfg.launchHooks) {
+        for (const h of cl ? [] : this.cfg.launchHooks) {
+          const id = (await pub.readContract({ address: h, abi: POOL_ID_OF, functionName: "poolIdOf", args: [token] }).catch(() => null)) as Hex | null;
+          if (!id || BigInt(id) === 0n) continue;
           const k = (await pub.readContract({ address: h, abi: KEY, functionName: "keyFor", args: [token] }).catch(() => null)) as PoolKeyV4 | null;
           if (k && lc(k.hooks) === lc(h) && (lc(k.currency1) === lc(token) || lc(k.currency0) === lc(token))) {
             v4Key = k;
@@ -293,7 +322,7 @@ export class GloamPrivate {
           }
         }
         const [symbol, decimals] = await Promise.all([pub.readContract({ address: token, abi: ERC20, functionName: "symbol" }).catch(() => "token"), pub.readContract({ address: token, abi: ERC20, functionName: "decimals" }).catch(() => 18)]);
-        out.push({ token, pool: token, pair: null, symbol, decimals: Number(decimals), v4: true, ...(v4Key ? { v4Key } : {}) });
+        out.push({ token, pool: token, pair: null, symbol, decimals: Number(decimals), v4: !cl, ...(v4Key ? { v4Key } : {}), ...(cl ?? {}) });
       }
     }
     for (const m of this.markets) if (!out.some((x) => lc(x.token) === lc(m.token))) out.push(m);
@@ -627,6 +656,13 @@ export class GloamPrivate {
   private async v2Quote(token: Address, side: "buy" | "sell", amountIn: bigint): Promise<bigint> {
     const m = this.market(token);
     const pub = this.cfg.publicClient;
+    if (m.clPool) {
+      // a Ramses pool: Ramses' own quoter runs the swap (eth_call), at the pool's current fee, through every tick
+      if (!this.cfg.ramsesQuoter || !this.cfg.ramsesWhype) throw new Error("Ramses quotes aren't set up on this deployment.");
+      const [tokenIn, tokenOut] = side === "buy" ? [this.cfg.ramsesWhype, token] : [token, this.cfg.ramsesWhype];
+      const { result } = await pub.simulateContract({ address: this.cfg.ramsesQuoter, abi: RAMSES_QUOTER, functionName: "quoteExactInputSingle", args: [{ tokenIn, tokenOut, amountIn, tickSpacing: m.clSpacing ?? 200, sqrtPriceLimitX96: 0n }] });
+      return result[0];
+    }
     const plain = m.ecoKey ?? m.hypeKey ?? m.v4Key;
     if (plain && lc(plain.hooks) !== lc(zeroAddress) && (plain.fee & DYNAMIC_FEE_FLAG) !== 0 && !(m.v4Key && !m.ecoKey && !m.hypeKey)) {
       // another launchpad's pool behind its own hook with a dynamic fee ($CLOAK on Montra): its fee and any cut the hook
@@ -755,6 +791,11 @@ export class GloamPrivate {
     return this.launchCore;
   }
 
+  /** The Ramses pool between `asset` and HYPE, or undefined for an asset that doesn't trade on Ramses. */
+  private clPoolOf(asset: Address): Address | undefined {
+    return asset === zeroAddress ? undefined : this.market(asset).clPool;
+  }
+
   /** The pool between `asset` and HYPE, as a route hop. */
   private async hopOf(asset: Address): Promise<PoolKeyV4> {
     const m = this.market(asset);
@@ -853,10 +894,20 @@ export class GloamPrivate {
     if (this.cfg.routerV5 && this.cfg.gloamVault) {
       // router V5: the same pools through HYPE, with the route's kind byte (v4 pools)
       router = this.cfg.routerV5;
-      const hops: PoolKeyV4[] = [];
-      if (assetIn !== zeroAddress) hops.push(await this.hopOf(assetIn));
-      if (assetOut !== zeroAddress) hops.push(await this.hopOf(assetOut));
-      route = routeV5V4(hops);
+      const [clIn, clOut] = [this.clPoolOf(assetIn), this.clPoolOf(assetOut)];
+      if (clIn || clOut) {
+        // a Ramses-launched token: Ramses pools only, one kind per route (the router doesn't mix kinds in one swap).
+        // HYPE to the token is one pool; two Ramses tokens are two pools through Ramses' WHYPE
+        if ((assetIn !== zeroAddress && !clIn) || (assetOut !== zeroAddress && !clOut)) {
+          throw new Error("This pair trades in two steps: trade one token for HYPE, then HYPE for the other.");
+        }
+        route = routeV5CL([clIn, clOut].filter((p): p is Address => !!p));
+      } else {
+        const hops: PoolKeyV4[] = [];
+        if (assetIn !== zeroAddress) hops.push(await this.hopOf(assetIn));
+        if (assetOut !== zeroAddress) hops.push(await this.hopOf(assetOut));
+        route = routeV5V4(hops);
+      }
     } else if (viaRouter) {
       router = this.cfg.router;
       const hops: PoolKeyV4[] = [];

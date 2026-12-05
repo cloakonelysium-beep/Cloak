@@ -172,7 +172,10 @@ for (const m of ["writeContract", "sendTransaction"]) {
 // premium launches (D-18: every launch offers the $CLOAK holder class), opened and settled like any other.
 // PREMIUM_LAUNCH_FACTORY=0 leaves them alone.
 const PREMIUM_LAUNCH_FACTORY = process.env.PREMIUM_LAUNCH_FACTORY === "0" ? undefined : process.env.PREMIUM_LAUNCH_FACTORY || KNOWN?.gloam?.v5?.premiumLaunchFactory;
-const cloak = new Cloak(publicClient, walletClient, FACTORY, undefined, PREMIUM_LAUNCH_FACTORY);
+// launches into Ramses (docs/specs/RAMSES-LAUNCHES.md): the second premium factory, opened, settled and admitted to launch
+// vault 2 like premium launches. RAMSES_LAUNCH_FACTORY=0 leaves them alone.
+const RAMSES_LAUNCH_FACTORY = process.env.RAMSES_LAUNCH_FACTORY === "0" ? undefined : process.env.RAMSES_LAUNCH_FACTORY || KNOWN?.gloam?.v5?.ramsesLaunchFactory;
+const cloak = new Cloak(publicClient, walletClient, FACTORY, undefined, PREMIUM_LAUNCH_FACTORY, RAMSES_LAUNCH_FACTORY);
 
 // The Gloam loop: follow-ups that need no user secret (gloamLoop.mjs). On when GLOAM_LAUNCH_VAULT or
 // GLOAM_BATCHER or GLOAM_FUNDS_GATE is set. Every GLOAM_LOOP_SECS (default 60): admit settled launches, settle batch
@@ -186,7 +189,7 @@ const gloamLoop = process.env.GLOAM_LAUNCH_VAULT || process.env.GLOAM_BATCHER ||
       launchFactory: process.env.GLOAM_LAUNCH_FACTORY ?? FACTORY,
       // router V5's launch vault: premium launches are admitted there (GLOAM_LAUNCH_VAULT2, default the SDK's record)
       launchVault2: process.env.GLOAM_LAUNCH_VAULT2 || KNOWN?.gloam?.v5?.launchVault2,
-      launchVault2Factories: PREMIUM_LAUNCH_FACTORY ? [PREMIUM_LAUNCH_FACTORY] : [],
+      launchVault2Factories: [PREMIUM_LAUNCH_FACTORY, RAMSES_LAUNCH_FACTORY].filter(Boolean),
       batcher: process.env.GLOAM_BATCHER,
       batcherBlock: BigInt(process.env.GLOAM_BATCHER_BLOCK ?? "0"),
       batcherV4: process.env.GLOAM_BATCHER_V4,

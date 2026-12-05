@@ -171,7 +171,7 @@ contract CloakRouterV5Test is Test {
         v2f[0] = address(uni);
         uint16[] memory fees = new uint16[](1);
         fees[0] = 30;
-        st = new CloakRouterSettings(admin, hooks, v2f, fees);
+        st = new CloakRouterSettings(admin, hooks, v2f, fees, new address[](0), new uint8[](0), new address[](0));
         CloakTradeFee tf = new CloakTradeFee(admin, buyback, 25);
         rv = new CloakRouterV5(
             CloakRouterV5.Vaults(address(lv), address(lv2), address(0), address(ev2), address(gv)),

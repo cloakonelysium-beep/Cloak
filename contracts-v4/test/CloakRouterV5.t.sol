@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.26;
 
-import {Test, stdJson} from "forge-std/Test.sol";
+import {Test, Vm, stdJson} from "forge-std/Test.sol";
 import {ShieldPoolPayments} from "gloam/ShieldPoolPayments.sol";
 import {PoolKey} from "gloam/GloamVaultSwapV4.sol";
 import {CloakLaunchSwapBase} from "cloak-gloam/CloakLaunchSwap.sol";
@@ -11,6 +11,11 @@ import {CloakRouterSettings} from "cloak-gloam/CloakRouterSettings.sol";
 import {CloakTradeFee} from "cloak-gloam/CloakTradeFee.sol";
 import {CloakQuoterV5} from "cloak-gloam/CloakQuoterV5.sol";
 import {CloakLaunchSwapV4Test, ToV, YesV} from "./CloakLaunchSwapV4.t.sol";
+
+/// Router V5's linked CloakRoutePools at the address foundry.toml links it to (forge can't link it from ../contracts-gloam).
+function _routePools(Vm vm_) {
+    vm_.etch(address(0x00000000000000000000000000000000c1A0B001), vm_.getDeployedCode("CloakRoutePools.sol:CloakRoutePools"));
+}
 
 /**
  * CloakRouterV5's v4 kind against the real Uniswap v4 PoolManager and CloakV4Hook: a launch token in Cloak's launch
@@ -24,6 +29,7 @@ contract CloakRouterV5V4Test is CloakLaunchSwapV4Test {
     address buyback = address(0xB0B);
 
     function _setUpV5(uint16 feeBps) internal {
+        _routePools(vm);
         _setUpVault();
         owner = vm.addr(ownerPk);
         gv = new ShieldPoolPayments(_poseidon(), address(new ToV()));
@@ -32,7 +38,7 @@ contract CloakRouterV5V4Test is CloakLaunchSwapV4Test {
         gv.turnOnDepositLimits();
         gv.setDepositLimit(address(0), 1_000 ether, 100_000 ether);
         gv.endSetup();
-        st = new CloakRouterSettings(admin, new address[](0), new address[](0), new uint16[](0));
+        st = new CloakRouterSettings(admin, new address[](0), new address[](0), new uint16[](0), new address[](0), new uint8[](0), new address[](0));
         address fees = feeBps == 0 ? address(0) : address(new CloakTradeFee(admin, buyback, feeBps));
         if (feeBps != 0) lv.lowerWithdrawFee(0);
         rv = new CloakRouterV5(
@@ -185,6 +191,7 @@ contract CloakRouterV5MontraTest is Test {
         string memory rpc = vm.envOr("MAINNET_RPC", string(""));
         if (bytes(rpc).length == 0) return;
         vm.createSelectFork(rpc);
+        _routePools(vm);
         live = true;
         owner = vm.addr(ownerPk);
         montraHook = IMontraToken5(TOKEN).hook();
@@ -206,7 +213,7 @@ contract CloakRouterV5MontraTest is Test {
         gv.endSetup();
         address[] memory hooks = new address[](1);
         hooks[0] = montraHook;
-        st = new CloakRouterSettings(admin, hooks, new address[](0), new uint16[](0));
+        st = new CloakRouterSettings(admin, hooks, new address[](0), new uint16[](0), new address[](0), new uint8[](0), new address[](0));
         rv = new CloakRouterV5(
             CloakRouterV5.Vaults(LAUNCH_VAULT, address(0), address(0), address(0), address(gv)), PM, WHYPE, CLOAK_HOOK, address(0), address(st)
         );

@@ -6,7 +6,7 @@
 // mainnet's roles, every setting read back.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createWalletClient, encodeAbiParameters, encodeFunctionData, http, keccak256, parseAbi, parseEther, zeroAddress } from "viem";
+import { createWalletClient, encodeAbiParameters, encodeFunctionData, http, keccak256, parseAbi, parseEther, toHex, zeroAddress } from "viem";
 import { deployments } from "@cloakely/sdk";
 import { deployV2Factory } from "./v2factory.mjs";
 import { REPO, assert, chainFor, gloamArtifact, ourArtifact, rpc, sendAndLog } from "./lib.mjs";
@@ -27,6 +27,19 @@ export const USDC = D.assets.find((a) => a.symbol === "USDC").token;
 export const KNTQ = D.assets.find((a) => a.symbol === "KNTQ").token;
 export const GLOAM_GUARD = "0x268D7CAd645282D1e77461b5B2dd997bd54eFAf5";
 export const ONE = 10n ** 18n;
+/** Ramses V3 on Elysium mainnet (https://www.ramses.xyz/docs/contract-addresses, checked on chain Dec 5). */
+export const RAMSES = {
+  factory: "0x29cd8852FF040CfE74fb20277A121eD1293AFb41",
+  positions: "0x6F17dB548544a19162E82b20c67aBee99960a89a",
+  quoter: "0xAdAe75447D112cfC401C952744de3E6d32456465",
+  whype: "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+};
+/** An artifact with a library's address put in place of its link placeholder (`file:Name`, as solc keys it). */
+export function linkLibrary(a, fqName, address) {
+  const placeholder = "__$" + keccak256(toHex(fqName)).slice(2, 36) + "$__";
+  if (!a.bytecode.includes(placeholder)) throw new Error(`no link placeholder for ${fqName}`);
+  return { ...a, bytecode: a.bytecode.split(placeholder).join(address.slice(2).toLowerCase()) };
+}
 export const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 export const v1 = (file, name) => {
   const j = JSON.parse(readFileSync(join(REPO, "contracts/out", file, `${name}.json`), "utf8"));
@@ -44,7 +57,7 @@ export async function impersonate(rpcUrl, addr) {
 }
 
 /** Deploy the stack on the fork at `rpcUrl` (keeper: the buyback's keeper). Returns every address. */
-export async function deployMainnetV5({ pub, rpcUrl, keeper, timings = {} }) {
+export async function deployMainnetV5({ pub, rpcUrl, keeper, timings = {}, ramses = false }) {
   const as = (a) => impersonate(rpcUrl, a);
   // ── 1. Gloam lists $CLOAK in its vault (what Bob and Gloam are arranging), through its own timelock ──────────────
   const gloam = await as((await pub.readContract({ address: GLOAM_GUARD, abi: parseAbi(["function controller() view returns (address)"]), functionName: "controller" })));
@@ -67,6 +80,10 @@ export async function deployMainnetV5({ pub, rpcUrl, keeper, timings = {} }) {
   const PC = v1("CloakPremiumConfig.sol", "CloakPremiumConfig");
   const premium = await deploy("CloakPremiumConfig (15%, 1M $CLOAK)", PC, [CLOAK, G.fundsGate, OWNER, 1500, 1_000_000n * ONE]);
   const prem = await deployV2Factory({ pub, wallet: dep, treasury: TREASURY, copyFrom: V2.config, owner: OWNER, poolManager: D.poolManager, vaultVerifier: GM.verifier, premium });
+  // `ramses`: the second premium factory, launching into 2% Ramses pools (docs/specs/RAMSES-LAUNCHES.md), deployed before
+  // launch vault 2 so the vault lists it from the start (on mainnet, adding it later waits 3 days in public)
+  const ram = ramses ? await deployV2Factory({ pub, wallet: dep, treasury: TREASURY, copyFrom: V2.config, owner: OWNER, vaultVerifier: GM.verifier, premium, ramses: RAMSES }) : null;
+  const lv2Factories = ram ? [prem.factory, ram.factory] : [prem.factory];
   const dropFactory = await deploy("CloakPremiumDropFactory", v1("CloakDropPremium.sol", "CloakPremiumDropFactory"), [V2.config, premium, "https://oncloak.xyz/api/nft/"]);
   const escrowFactory = await deploy("CloakPremiumEscrowDropFactory", v1("CloakEscrowDropPremium.sol", "CloakPremiumEscrowDropFactory"), [V2.config, premium]);
 
@@ -76,7 +93,7 @@ export async function deployMainnetV5({ pub, rpcUrl, keeper, timings = {} }) {
   // the first launch vault's per-launch caps, read from the chain, hard bounds at 10 times
   const per = parseEther("1000000000");
   const total = parseEther("100000000000");
-  const lv2 = await deploy("CloakLaunchVault2 (premium factory only)", LV2, [GM.poseidon, GM.verifier, OWNER, OWNER, [prem.factory], per, total, per * 10n, total * 10n]);
+  const lv2 = await deploy(ram ? "CloakLaunchVault2 (premium and Ramses factories)" : "CloakLaunchVault2 (premium factory only)", LV2, [GM.poseidon, GM.verifier, OWNER, OWNER, lv2Factories, per, total, per * 10n, total * 10n]);
   const ev2 = await deploy("CloakEcosystemVault2", EV2, [GM.poseidon, GM.verifier, G.launchVault, lv2, G.ecosystemVault, G.gloamVault, OWNER]);
   const guards = {};
   const ownerW = await as(OWNER);
@@ -101,10 +118,14 @@ export async function deployMainnetV5({ pub, rpcUrl, keeper, timings = {} }) {
     },
   ]);
   const ST = ourArtifact("CloakRouterSettings.sol", "CloakRouterSettings");
-  const settings = await deploy("CloakRouterSettings (premium hook, Montra's hook)", ST, [OWNER, [prem.hook, MONTRA_HOOK], [], []]);
+  // Ramses' V3 factory approved from the start, its pools found by tick spacing (docs/specs/RAMSES-LAUNCHES.md, part 3)
+  const settings = await deploy("CloakRouterSettings (premium hook, Montra's hook, Ramses V3)", ST, [OWNER, [prem.hook, MONTRA_HOOK], [], [], [RAMSES.factory], [1], [RAMSES.whype]]);
   const TF = ourArtifact("CloakTradeFee.sol", "CloakTradeFee");
   const tradeFee = await deploy("CloakTradeFee (0.25%, to the buyback)", TF, [OWNER, buyback, 25]);
-  const RV = ourArtifact("CloakRouterV5.sol", "CloakRouterV5");
+  // the router's V2 and CL swaps live in a linked library (CloakRoutePools), deployed first and linked in
+  const POOLS = ourArtifact("CloakRoutePools.sol", "CloakRoutePools");
+  const routePools = await deploy("CloakRoutePools (library)", POOLS);
+  const RV = linkLibrary(ourArtifact("CloakRouterV5.sol", "CloakRouterV5"), "src/CloakRoutePools.sol:CloakRoutePools", routePools);
   const vaults = { launchVault: G.launchVault, launchVault2: lv2, ecosystemVault: G.ecosystemVault, ecosystemVault2: ev2, gloamVault: G.gloamVault };
   const router = await deploy("CloakRouterV5", RV, [vaults, D.poolManager, G.whype, D.v4Hook, tradeFee, settings]);
   const routerBlock = await pub.getBlockNumber();
@@ -113,8 +134,8 @@ export async function deployMainnetV5({ pub, rpcUrl, keeper, timings = {} }) {
 
   const checks = {
     "premium: 15% for 1M $CLOAK, the live funds gate, owned by the owner wallet": (await read(premium, PC.abi, "current"))[0] === 1500 && same(await read(premium, PC.abi, "gate"), G.fundsGate) && same(await read(premium, PC.abi, "owner"), OWNER),
-    "launch vault 2: the premium factory only, admin and pauser the owner wallet, setup ended, 0% fee, owned by its guard":
-      (await read(lv2, LV2.abi, "isFactory", [prem.factory])) && !(await read(lv2, LV2.abi, "isFactory", [V2.factory])) && Number(await read(lv2, LV2.abi, "factoriesCount")) === 1 &&
+    [`launch vault 2: the premium factory${ram ? " and the Ramses factory" : " only"}, admin and pauser the owner wallet, setup ended, 0% fee, owned by its guard`]:
+      (await Promise.all(lv2Factories.map((f) => read(lv2, LV2.abi, "isFactory", [f])))).every(Boolean) && !(await read(lv2, LV2.abi, "isFactory", [V2.factory])) && Number(await read(lv2, LV2.abi, "factoriesCount")) === lv2Factories.length &&
       same(await read(lv2, LV2.abi, "admin"), OWNER) && same(await read(lv2, LV2.abi, "launchPauser"), OWNER) && (await read(lv2, LV2.abi, "setupMode")) === false &&
       Number(await read(lv2, LV2.abi, "withdrawFeeBps")) === 0 && same(await read(lv2, LV2.abi, "owner"), guards["launch vault 2"]),
     "ecosystem vault 2: its neighbours, 0% fee, setup ended, owned by its guard":
@@ -132,5 +153,5 @@ export async function deployMainnetV5({ pub, rpcUrl, keeper, timings = {} }) {
   for (const [k, ok] of Object.entries(checks)) assert(ok, k);
   console.log(`  deployed and read back in ${timings.deploySeconds} s`);
 
-  return { premium, prem, dropFactory, escrowFactory, lv2, ev2, lv2Block, guards, buyback, BB, settings, tradeFee, router, routerBlock, premiumBids };
+  return { premium, prem, ram, dropFactory, escrowFactory, lv2, ev2, lv2Block, guards, buyback, BB, settings, tradeFee, router, routerBlock, premiumBids };
 }

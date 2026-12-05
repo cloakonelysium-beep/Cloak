@@ -73,7 +73,7 @@ contract CloakLaunchSwapV4 is CloakLaunchSwapBase {
     }
 
     /// @notice HYPE comes in from an escrow as it opens, or during a swap from WHYPE (an unwrap) or the PoolManager (a take).
-    receive() external payable override {
+    receive() external payable virtual override {
         if (_opening()) return;
         if (!_inSwap() || (msg.sender != weth && msg.sender != address(poolManager))) revert NativeRefused();
     }

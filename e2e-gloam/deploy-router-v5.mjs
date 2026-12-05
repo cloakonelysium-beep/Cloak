@@ -15,6 +15,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createWalletClient, formatEther, http, parseEther } from "viem";
 import { deployV2Factory } from "./v2factory.mjs";
+import { linkLibrary } from "./mainnet-v5-stack.mjs";
 import { ELYSIUM_TESTNET_RPC, REPO, chainFor, clients, gloamArtifact, ourArtifact, refuseRedeploy, rpc, sendAndLog, startAnvil } from "./lib.mjs";
 
 const REHEARSE = process.argv.includes("--rehearse");
@@ -94,10 +95,12 @@ try {
 
   // 4. the router's settings, Cloak's fee to the buyback, and the router
   const ST = ourArtifact("CloakRouterSettings.sol", "CloakRouterSettings");
-  const settings = await deploy("CloakRouterSettings", ST, [OWNER, [prem.hook], [], []]);
+  const settings = await deploy("CloakRouterSettings", ST, [OWNER, [prem.hook], [], [], [], [], []]); // no CL factory: Ramses has no testnet
   const TF = ourArtifact("CloakTradeFee.sol", "CloakTradeFee");
   const tradeFee = await deploy("CloakTradeFee (to the buyback)", TF, [OWNER, T.buyback, 25]);
-  const RV = ourArtifact("CloakRouterV5.sol", "CloakRouterV5");
+  // the router's V2 and CL swaps are a linked library (CloakRoutePools), deployed first
+  const routePools = await deploy("CloakRoutePools (library)", ourArtifact("CloakRoutePools.sol", "CloakRoutePools"));
+  const RV = linkLibrary(ourArtifact("CloakRouterV5.sol", "CloakRouterV5"), "src/CloakRoutePools.sol:CloakRoutePools", routePools);
   const vaults = { launchVault: G.launchVault, launchVault2: lv2, ecosystemVault: G.ecosystemVault, ecosystemVault2: ev2, gloamVault: G.gloamVault };
   const router = await deploy("CloakRouterV5", RV, [vaults, G.poolManager, G.whype, G.v4Hook, tradeFee, settings]);
   const routerBlock = await pub.getBlockNumber();
