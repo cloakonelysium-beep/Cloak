@@ -55,10 +55,10 @@ try {
 
   // ── 3. a launch on it, through the SDK ───────────────────────────────────────────────────────────────────────
   const unit = 10n ** 9n;
-  const launch = async (symbol) => {
+  const launch = async (symbol, lpLockUntil) => {
     const creator = new Cloak(pub, creatorC.wallet, D.factory, undefined, R.factory);
     const now = Number((await pub.getBlock()).timestamp);
-    const l = await creator.createLaunch({ premium: true, name: `Ramses ${symbol}`, symbol, saleSupply: 1_000_000n * ONE, minPrice: unit, tickSize: unit, numTicks: 50, commitEnd: now + 120, revealEnd: now + 450, lpBps: 8000 });
+    const l = await creator.createLaunch({ premium: true, name: `Ramses ${symbol}`, symbol, saleSupply: 1_000_000n * ONE, minPrice: unit, tickSize: unit, numTicks: 50, commitEnd: now + 120, revealEnd: now + 450, lpBps: 8000, lpLockUntil });
     return { creator, l };
   };
   const finish = async ({ creator, l }) => {
@@ -74,7 +74,7 @@ try {
     return { s, settleTx };
   };
 
-  const A = await launch("RAMA");
+  const A = await launch("RAMA", "fees"); // locked forever, the creator earns the fees
   const { settleTx } = await finish(A);
   const token = A.l.token;
   const pool = await read(RAMSES.factory, RF, "getPool", [token, RAMSES.whype, 200]);
@@ -97,13 +97,14 @@ try {
   assert(!tk.admitted.some((x) => same(x.token, token)), "the keeper's loop leaves it alone until launch vault 2 lists the Ramses factory");
 
   // ── 4. a pool made early, too expensive ──────────────────────────────────────────────────────────────────────
-  const B = await launch("RAMB");
+  const B = await launch("RAMB"); // the SDK's default: liquidity burned, fees to 0x…dEaD
   const tIs0 = BigInt(B.l.token) < BigInt(RAMSES.whype);
   const early = await read(R.seeder, SEEDER, "sqrtPriceFor", [unit * 1_000n, tIs0]);
   await sendAndLog(pub, "someone makes the pool early", carol.wallet.writeContract({ address: RAMSES.factory, abi: RF, functionName: "createPool", args: [B.l.token, RAMSES.whype, 200, early] }));
   const madeEarly = await read(RAMSES.factory, RF, "getPool", [B.l.token, RAMSES.whype, 200]);
   await finish(B);
   assert(same(await read(B.l.auction, AUCTION, "uniPair"), madeEarly), "settled into the pool made early");
+  assert(same((await read(R.seeder, SEEDER, "launchOf", [B.l.token])).feeTo, "0x000000000000000000000000000000000000dEaD"), "a burned launch's fees go to 0x…dEaD");
   const target = await read(R.seeder, SEEDER, "sqrtPriceFor", [await read(B.l.auction, AUCTION, "clearingPrice"), tIs0]);
   const now_ = await sqrtOf(madeEarly);
   const diff = now_ > target ? now_ - target : target - now_;
