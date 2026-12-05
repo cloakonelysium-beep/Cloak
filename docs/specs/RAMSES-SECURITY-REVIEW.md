@@ -104,6 +104,9 @@ a dollar of gas on Elysium. This needs a fork test to confirm the number.
 
 To stop a launch for good, an attacker now has to grief all four tiers, losing money on each.
 
+`part32` still passes end to end with the fallback in place: settlement uses about 6.2M gas, though it needs about
+28.3M available.
+
 ## R-3. The router wrapped HYPE with the wrong WHYPE (fixed before review)
 
 Elysium has two WHYPE contracts: Cloak's own, the router's `weth`, and the standard one Ramses pools pair with. The
