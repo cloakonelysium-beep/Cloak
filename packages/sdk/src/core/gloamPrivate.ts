@@ -129,6 +129,7 @@ export type PoolKeyV4 = { currency0: Address; currency1: Address; fee: number; t
 
 const RAMSES_SEEDER = parseAbi(["function launchOf(address token) view returns ((address pool, uint256 tokenId, address feeTo, uint64 listedAt))"]);
 const CL_POOL = parseAbi(["function tickSpacing() view returns (int24)"]);
+const POOL_ID_OF = parseAbi(["function poolIdOf(address token) view returns (bytes32)"]);
 /** Ramses' QuoterV2: Uniswap's, with a pool's tick spacing where Uniswap has its fee. */
 const RAMSES_QUOTER = parseAbi([
   "function quoteExactInputSingle((address tokenIn, address tokenOut, uint256 amountIn, int24 tickSpacing, uint160 sqrtPriceLimitX96) params) returns (uint256 amountOut, uint160 sqrtPriceX96After, uint32 initializedTicksCrossed, uint256 gasEstimate)",
@@ -300,23 +301,24 @@ export class GloamPrivate {
       const n = await pub.readContract({ address: lv2, abi: VAULT, functionName: "launchTokensCount" }).catch(() => 0n);
       for (let i = 0n; i < n; i++) {
         const token = await pub.readContract({ address: lv2, abi: VAULT, functionName: "launchTokens", args: [i] });
+        // a launch that settled into Ramses first: the seeder that opened its pool knows it
+        let cl: { clPool: Address; clSpacing: number } | undefined;
+        for (const sd of this.cfg.ramsesSeeders ?? []) {
+          const l = (await pub.readContract({ address: sd, abi: RAMSES_SEEDER, functionName: "launchOf", args: [token] }).catch(() => null)) as { pool: Address } | null;
+          if (l && l.pool !== zeroAddress) {
+            cl = { clPool: l.pool, clSpacing: Number(await pub.readContract({ address: l.pool, abi: CL_POOL, functionName: "tickSpacing" })) };
+            break;
+          }
+        }
+        // else its launch hook's pool, from a hook that listed it (keyFor builds a key for any token, listed or not)
         let v4Key: PoolKeyV4 | undefined;
-        for (const h of this.cfg.launchHooks) {
+        for (const h of cl ? [] : this.cfg.launchHooks) {
+          const id = (await pub.readContract({ address: h, abi: POOL_ID_OF, functionName: "poolIdOf", args: [token] }).catch(() => null)) as Hex | null;
+          if (!id || BigInt(id) === 0n) continue;
           const k = (await pub.readContract({ address: h, abi: KEY, functionName: "keyFor", args: [token] }).catch(() => null)) as PoolKeyV4 | null;
           if (k && lc(k.hooks) === lc(h) && (lc(k.currency1) === lc(token) || lc(k.currency0) === lc(token))) {
             v4Key = k;
             break;
-          }
-        }
-        // not a v4 launch: a launch that settled into Ramses, found by the seeder that opened its pool
-        let cl: { clPool: Address; clSpacing: number } | undefined;
-        if (!v4Key) {
-          for (const sd of this.cfg.ramsesSeeders ?? []) {
-            const l = (await pub.readContract({ address: sd, abi: RAMSES_SEEDER, functionName: "launchOf", args: [token] }).catch(() => null)) as { pool: Address } | null;
-            if (l && l.pool !== zeroAddress) {
-              cl = { clPool: l.pool, clSpacing: Number(await pub.readContract({ address: l.pool, abi: CL_POOL, functionName: "tickSpacing" })) };
-              break;
-            }
           }
         }
         const [symbol, decimals] = await Promise.all([pub.readContract({ address: token, abi: ERC20, functionName: "symbol" }).catch(() => "token"), pub.readContract({ address: token, abi: ERC20, functionName: "decimals" }).catch(() => 18)]);
