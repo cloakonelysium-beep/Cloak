@@ -3,7 +3,10 @@
 # Work branches don't build previews, and spicenet works with Privy only on oncloak.xyz.
 case "$VERCEL_GIT_COMMIT_REF" in claude/*|spicenet) exit 0 ;; esac
 cd ../..
-PREV="${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}"
+# no earlier deployment to compare with (a deployment made by hand, or a branch's first): build. Guessing the last
+# commit instead skipped the build whenever that commit was docs only (docs/NETWORKS.md)
+[ -z "$VERCEL_GIT_PREVIOUS_SHA" ] && exit 1
+PREV="$VERCEL_GIT_PREVIOUS_SHA"
 # the previous commit missing from Vercel's clone: build rather than fail
 git cat-file -e "$PREV" 2>/dev/null || exit 1
 # a redeploy of the commit already live (say, after changing an environment variable): always build
