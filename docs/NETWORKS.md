@@ -1,7 +1,8 @@
 # Mainnet and testnet: one repo, two branches
 
 Decided by Bob, Dec 6, 2026 (D-22, now permanent). Testnet runs from the `continuous-innovation` branch and mainnet
-from `main`, so new work is used on testnet without touching mainnet.
+from `main`, so new work is used on testnet without touching mainnet. The step-by-step checklist is
+`docs/PIPELINE.md`, and `sh scripts/check-networks.sh` shows whether testnet is behind main.
 
 ## Which branch serves what
 
