@@ -146,3 +146,12 @@ contract refused it with the expected error, without spending gas.
 | Dec 3, 2026 | buyback: the keeper buys 496.027303890107812554 tCLOAK for 0.0005 HYPE, at least 492.5 | `0xfbbf4e8745…` | passed |
 | Dec 3, 2026 | buyback: 75% burned in the same transaction, 25% to the treasury | simulated from a stranger | passed |
 | Dec 3, 2026 | buyback: a second buy within the hour is refused | simulated from a stranger | passed |
+
+Dec 6: tCLOAK listed in Cloak's test vault. The listing queued at deploy (Dec 3) passed the vault's 3-day timelock,
+and the testnet main wallet (the guard's controller) executed it. `depositLimit(tCLOAK)` reads 2,500,000 per deposit
+and 200,000,000 in total. Private tCLOAK can now be shielded, so the governor's checks and the app's can start.
+
+| Date | Check | Transaction | Result |
+|---|---|---|---|
+| Dec 6, 2026 | tCLOAK listing executed on guard `0x8660964d…1cCD` (block 34461888) | `0x3318e2f6d8e252163b52e8655cdb2f54f3ae6b768c1cfd16b873de0e36be1b45` | passed |
+| Dec 6, 2026 | `depositLimit(tCLOAK)` is 2,500,000 / 200,000,000 | read | passed |
