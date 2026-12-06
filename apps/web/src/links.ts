@@ -1,5 +1,5 @@
-import { GloamPrivate, LINK_TOKEN_DECIMALS, LINK_TOKENS, gloamLinkAddress, gloamLinkCheck, gloamLinkKeys, gloamRelaySubmitter, openGloamLinkKeys, type ClaimLink, type LinkToken } from "@cloakely/sdk";
-import { keccak256, concat, toBytes, formatUnits, type Address, type Hex } from "viem";
+import { GloamPrivate, LINK_TOKEN_DECIMALS, LINK_TOKENS, gloamLinkAddress, gloamLinkCheck, gloamLinkKeys, gloamRelaySubmitter, linkV2Keys, linkV2Notes, linkV2State, openGloamLinkKeys, openLinkV2, type ClaimLink, type LinkToken, type LinkV2Note, type LinkV2ShareState } from "@cloakely/sdk";
+import { keccak256, concat, toBytes, formatUnits, parseAbi, toHex, zeroAddress, type Address, type Hex } from "viem";
 import { ASSETS, GLOAM, RELAYER_URL, chain } from "./config";
 import { cloakAsset, cloakAssetReady, cloakVault } from "./cloakAsset";
 import { gloamProvers } from "./gloam";
@@ -304,4 +304,78 @@ export function shareTargets(url: string, text: string) {
     { name: "WhatsApp", href: `https://wa.me/?text=${t}%20${u}` },
     { name: "Email", href: `mailto:?subject=${t}&body=${u}` },
   ];
+}
+
+// ── v2 links: the link names its notes (docs/specs/PAYMENT-LINKS-V2.md) ──────────────────────────────
+
+/** The vault a v2 link's token lives in: Gloam's, or for $CLOAK the vault that lists it. */
+export function linkVault(t: LinkToken): { pool: Address; poolBlock: bigint } {
+  if (!GLOAM) throw new Hint("Payment links aren't available on this deployment yet.");
+  const v = t === "CLOAK" ? cloakVault() : undefined;
+  if (v && GLOAM.ecosystemVault && v.toLowerCase() === GLOAM.ecosystemVault.toLowerCase()) return { pool: v, poolBlock: GLOAM.ecosystemVaultBlock ?? GLOAM.block };
+  return { pool: GLOAM.gloamVault, poolBlock: GLOAM.block };
+}
+
+/** A link token's asset in the vault: the native asset for HYPE, the token for USDC and $CLOAK. */
+export function linkAsset(t: LinkToken): Address {
+  if (t === "HYPE") return zeroAddress;
+  const a = t === "CLOAK" ? cloakAsset() : ASSETS.find((x) => x.symbol.toUpperCase() === "USDC");
+  if (!a) throw new Hint(t === "CLOAK" ? "$CLOAK isn't held privately on this deployment yet." : "USDC isn't available on this deployment.");
+  return a.token;
+}
+
+/** A v2 link, opened: its shares' notes, its vault, and an account that can spend them (no history is ever read). */
+export interface LinkV2 {
+  notes: LinkV2Note[];
+  vault: Address;
+  asset: Address;
+  /** spends a share: no markets are loaded, so nothing but the vault's tree is read, and only on a claim */
+  acct: Priv;
+}
+
+/** Open a v2 link (with its passcode if locked). A wrong passcode throws WrongPasscodeError before any network call. */
+export async function openLinkV2Account(link: ClaimLink, passcode?: string): Promise<LinkV2> {
+  if (!GLOAM || !RELAYER_URL) throw new Hint("Payment links aren't available on this deployment yet.");
+  if (link.version !== 2 || !link.token || !link.each) throw new Error("not a v2 link");
+  const base = await openLinkV2(link, passcode);
+  await cloakAssetReady();
+  const vault = linkVault(link.token);
+  const asset = linkAsset(link.token);
+  const acct = new GloamPrivate(
+    { publicClient, chainId: chain.id, gloamVault: vault, payMemo: GLOAM.memoBoard, provers: gloamProvers(), submit: gloamRelaySubmitter(RELAYER_URL), whype: GLOAM.whype, spendReceived: true, logChunk: 1_000_000n },
+    linkV2Keys(base),
+  );
+  return { notes: await linkV2Notes(base, link.shares ?? 1, link.each, asset), vault: vault.pool, asset, acct };
+}
+
+/** Every share's state, in one round of reads. */
+export function linkV2States(l: LinkV2): Promise<LinkV2ShareState[]> {
+  return withRetry(() => linkV2State(publicClient, l.vault, l.notes));
+}
+
+const CLAIM_EVENTS = parseAbi(["event Transferred(bytes32 indexed nullifier, bytes32[2] newCommitments)", "event Unshielded(bytes32 indexed nullifier, address indexed asset, address indexed to, uint256 amount)"]);
+
+/** Who claimed a v2 link's spent shares: the vault's events, looked up by each share's nullifier (no history scan). */
+export async function linkV2Claims(t: LinkToken, l: LinkV2, states: LinkV2ShareState[]): Promise<LinkClaim[]> {
+  const from = linkVault(t).poolBlock;
+  const out: LinkClaim[] = [];
+  for (const n of l.notes.filter((_, i) => states[i] === "spent")) {
+    const nullifier = toHex(n.nullifier, { size: 32 });
+    const [tr, un] = await Promise.all([
+      publicClient.getContractEvents({ address: l.vault, abi: CLAIM_EVENTS, eventName: "Transferred", args: { nullifier }, fromBlock: from }),
+      publicClient.getContractEvents({ address: l.vault, abi: CLAIM_EVENTS, eventName: "Unshielded", args: { nullifier }, fromBlock: from }),
+    ]);
+    const e = un[0] ?? tr[0];
+    if (!e) continue;
+    const b = await publicClient.getBlock({ blockNumber: e.blockNumber! });
+    out.push({ token: t, amount: formatUnits(n.amount, TOKEN_DECIMALS[t]), to: un[0] ? (un[0].args.to as Address) : "private", at: Number(b.timestamp) * 1000, tx: e.transactionHash! });
+  }
+  return out.sort((a, b) => b.at - a.at);
+}
+
+/** The core of `p` for a vault (a v2 link's account has only that one; a sender's private account has every vault). */
+export function coreForVault(p: Priv, vault: Address) {
+  const c = p.cores.find((x) => x.config.pool.toLowerCase() === vault.toLowerCase());
+  if (!c) throw new Hint("This deployment can't reach the vault this link uses.");
+  return c;
 }
