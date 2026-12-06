@@ -86,10 +86,10 @@ fresh wallet that holds nothing special.
 - [ ] Winning votes stay locked for their conviction's periods; losing and no-conviction votes are free at the end;
       `release` before then is refused.
 - [ ] `release` back into the vault as new notes, and the owner spends them.
-- [ ] Wrong role calls `cancel`, `kill`, `queueParams`, `lowerMaxLocked`, `offerGuardian`: refused.
+- [x] Wrong role calls `cancel`, `kill`, `queueParams`, `lowerMaxLocked`, `offerGuardian`: refused.
 - [ ] `queueParams`, then `applyParams` before 3 days: refused; after: applied, and only new proposals use it.
 - [ ] Lower the cap; an action above it is refused; nothing held moves.
-- [ ] Guardian handover to a second wallet and back.
+- [x] Guardian handover to a second wallet and back.
 
 ### The app (testnet.oncloak.xyz/app/govern)
 - [ ] The governor's address and block are in the SDK's testnet entry (`token.governor`, `token.governorBlock`), and the
@@ -154,3 +154,16 @@ and 200,000,000 in total. Private tCLOAK can now be shielded, so the governor's 
 |---|---|---|---|
 | Dec 6, 2026 | tCLOAK listing executed on guard `0x8660964d…1cCD` (block 34461888) | `0x3318e2f6d8e252163b52e8655cdb2f54f3ae6b768c1cfd16b873de0e36be1b45` | passed |
 | Dec 6, 2026 | `depositLimit(tCLOAK)` is 2,500,000 / 200,000,000 | read | passed |
+
+Round 2, Dec 6, governor part A (`e2e-gloam/battle-govern.mjs`, full hashes in `e2e-gloam/battle-govern.last.json`):
+the guardian's powers and the 3-day rule, 11 of 11 passed. The rules queued are today's own numbers, so applying them
+changes nothing. `--apply` runs after Dec 9, 12:13 UTC. Part B (proposals, deposits, votes, release, exit) needs
+private tCLOAK and real proofs. Lowering the cap comes last, so it doesn't limit part B.
+
+| Date | Check | Transaction | Result |
+|---|---|---|---|
+| Dec 6, 2026 | governor: a stranger can't call `cancel`, `kill`, `queueParams`, `lowerMaxLocked`, `offerGuardian` or `acceptGuardian` (6 checks) | simulated from a stranger | passed |
+| Dec 6, 2026 | governor: the guardian queues rules (the same numbers) | `0x3395853dde…` | passed |
+| Dec 6, 2026 | governor: applying them before 3 days is refused | simulated from a stranger | passed |
+| Dec 6, 2026 | governor: the role goes to a fresh wallet, the old guardian loses every power | `0x19215f9c53…` | passed |
+| Dec 6, 2026 | governor: and back to the main wallet | `0x4586e42535…` | passed |
