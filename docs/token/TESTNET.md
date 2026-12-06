@@ -138,7 +138,6 @@ contract refused it with the expected error, without spending gas.
 | Dec 3, 2026 | buyback: a stranger can't sell tokens | simulated from a stranger | passed |
 | Dec 3, 2026 | buyback: a stranger can't name the keeper | simulated from a stranger | passed |
 | Dec 3, 2026 | buyback: a stranger can't buy within 2 days of the deploy | simulated from a stranger | passed |
-| Dec 6, 2026 | tCLOAK listed in the test vault after its 3-day queue: simulated first, then executed; the limit read back | `0x3318e2f6d8…` | passed |
 | Dec 3, 2026 | buyback: a stranger can't run the swap callback | simulated from a stranger | passed |
 | Dec 3, 2026 | buyback: the treasury changes the keeper and back | `0x3175b2ab0d…` | passed |
 | Dec 3, 2026 | buyback: 4 price samples, 5 minutes apart | `0x0760a7561b…` | passed |
