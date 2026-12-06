@@ -1,6 +1,6 @@
 # Payment links v2: claimed or not, in a second
 
-Status: **spec, building on branch `payment-links`** (Bob, Dec 6, 2026). This follows D-21: build on the branch, test
+Status: **built and tested on branch `payment-links`, security pass done (section 7)** (Bob, Dec 6, 2026). This follows D-21: build on the branch, test
 on the branch, security-test on the branch, then testnet, then mainnet only with Bob's approval.
 
 ## 1. The problem
@@ -138,3 +138,52 @@ Nothing changes on chain: no contract, no circuit and no key.
 
 Later, if Gloam agrees: single-note Cloak links in Gloam's own short format (their table already has Elysium ids), so
 a Cloak link opens on gloam.trade and the other way round.
+
+## 7. Built, tested, and the security pass on the branch (Dec 6)
+
+**Built:**
+- **SDK:**
+  - the v2 format (`buildClaimLinkV2`; `parseClaimLink` reads both versions);
+  - `linkV2Base`, `linkV2Check`, `linkV2Notes`, `openLinkV2`, `linkV2State` and `linkV2Keys`;
+  - `GloamCore.payToSecret` and `spendBearer`.
+- **Site:** new links are v2. The claim page and "Your links" read a v2 link in one round and claim or take back with
+  no sync.
+- **v1 links:** they read Gloam's vault only, once.
+
+**Tests:**
+- `packages/sdk/test/links-v2.test.mjs`: 8 tests. They cover the format round trip and length, the checksum, v1 still
+  parsing, the share secrets, Gloam's own commitment and nullifier, passcode spellings, and the state read.
+- **SDK suite:** 76 pass.
+- **`e2e-gloam/part33-links-v2.mjs`** (anvil, Gloam's final keys, through the relay):
+  - a locked 3-share link opens in **166 ms**, scrypt included;
+  - one share goes to a gas-less wallet and one into a private balance, about 1 s each;
+  - claiming the same share twice is refused;
+  - the sender takes the last one back, and the link then reads spent;
+  - an unpaid link reads "not paid yet";
+  - a share paid twice is refused by the vault.
+- **In a browser:** a locked v2 envelope shows its sender, share, message and riddle, and refuses a wrong answer on the
+  device.
+- **Regression:** the site builds, the MCP server passes 7 and the keeper passes 3.
+
+**The security pass:**
+
+| # | Question | Finding |
+|---|---|---|
+| L-1 | Can someone claim without the link? | No. Each share's secret comes from a 128-bit seed (and the passcode, if locked). Commitments and nullifiers on chain reveal nothing about it (Poseidon). |
+| L-2 | Can a claim be redirected or copied from the mempool? | No. The unshield proof binds the recipient (`_requireUnshieldProof(…, to, amount)`) and the transfer proof binds its new commitments, so a copied proof pays the same place. Only the first spend of a nullifier lands. |
+| L-3 | Can a share be paid out twice? | No. The vault refuses a spent nullifier. A second claim, or a claim racing the sender's take-back, gets "already spent" (tested). |
+| L-4 | Can a share be funded twice by mistake? | No. The vault refuses a commitment it has seen (`DuplicateCommitment`, tested), so a retried funding fails instead of paying twice. |
+| L-5 | A changed or cut link? | Refused by its 2-byte checksum, plus strict bounds: 1 to 20 shares, a positive amount, sane varints, text lengths inside the record, nothing left over. A forged link with other amounts names notes that don't exist, so it reads "not paid yet". |
+| L-6 | Guessing a locked link's passcode | As in v1: a 32-bit check lets a guesser test offline, but each guess costs a full scrypt (N = 2^15). A strong passcode is the protection, as the Links page already says. |
+| L-7 | What a link reveals to whoever holds it | Its notes' commitments, so which deposits they are. A v1 link's holder could already find them by searching. The funding transfer shows nothing about the sender, as before. |
+| L-8 | What the RPC sees | `isSpent` and `commitmentSeen` calls for these notes, instead of v1's full log reads. The provider learns which notes a visitor asked about: a small trade, and the one Gloam makes. Using the relay for claims is unchanged. |
+| L-9 | The throwaway spender's keys | They come from the link's base, so anyone with the link has them. It only ever holds empty change notes: a share is spent in full. Nothing of value sits under those keys. |
+| L-10 | A funding that stops halfway | As in v1: the record is saved before any money moves. "Your links" shows what landed ("k of n"), the claim page counts only shares that landed, and take back returns them. |
+
+**Display note, not security:** when the sender covers the claim fee, each share's note holds the share plus the fee.
+So a v2 link shows that slightly larger amount, with the relayer fee below it, instead of v1's "covered by the sender".
+The claimer ends up with the same. A later polish could carry a "fee covered" flag in the link.
+
+**Next (D-21):** merge into the CI branch when Bob says so. Testnet takes it from there (the site and keeper deploy
+from the CI branch once Bob's Vercel and Render steps are done), then the testnet security pass, then mainnet with
+Bob's approval. Later, if Gloam agrees: single-note links in Gloam's own short format.
