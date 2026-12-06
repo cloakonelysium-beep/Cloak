@@ -7,9 +7,9 @@ from `main`, so new work is used on testnet without touching mainnet.
 
 | | Mainnet (Elysium 99901) | Testnet (Elysium 99801) |
 |---|---|---|
-| Site | `oncloak.xyz` and `www`, Vercel production, built from `main` | `testnet.oncloak.xyz`, a Vercel domain tied to the `continuous-innovation` branch |
+| Site | Vercel project `cloak`: `oncloak.xyz` and `www`, production built from `main` | Vercel project `cloak-testnet`: `testnet.oncloak.xyz`, production built from `continuous-innovation` |
 | Keeper | Render `cloak-mainnet-keeper`, deploys from `main` | Render `cloak-testnet-keeper`, deploys from `continuous-innovation` |
-| Vercel settings it reads | Production | Preview |
+| Vercel settings it reads | `cloak`'s | `cloak-testnet`'s (`CLOAK_SITE=testnet`) |
 | Contracts | deployed only with Bob's approval (D-05, D-08) | deployed from the branch, testnet wallet only |
 
 ## What keeps them apart
@@ -17,16 +17,17 @@ from `main`, so new work is used on testnet without touching mainnet.
 - **The address picks the network** (`apps/web/api/_net.js`): only `oncloak.xyz` and `www` are mainnet. Every other
   address, including `testnet.oncloak.xyz` and every preview, is testnet. So a testnet build can never show mainnet,
   whatever branch it comes from.
-- **Separate settings:** mainnet reads Vercel's Production settings, and testnet reads Preview ones. A secret meant
-  for mainnet only is ticked for Production only.
+- **Separate Vercel projects (Dec 6):** each site has its own settings, firewall, usage and deployments. A secret
+  set on `cloak` never reaches testnet.
 - **Separate keepers, keys and records:** each keeper has its own wallet (set in Render, never in the repo), its own
   addresses, and its own deploy records (`deployments/elysium-mainnet-*`, `deployments/elysium-testnet-*`).
-- **Previews stay private:** Vercel's login covers every preview. The two custom addresses are public.
+- **Previews stay private:** Vercel's login covers every preview. Each site's own address is its production domain,
+  so it's public. (A domain tied to a branch counts as a preview, which is why testnet has its own project.)
 
 ## What they still share
 
-- **One Vercel project:** the firewall rules, bot protection and usage limits cover both. A rule added for one
-  network applies to the other.
+- **One Vercel account:** the same team and plan. The firewall is copied per project: a rule added on one must be
+  added on the other.
 - **One repo:** a fix on `main` reaches testnet only when `main` is merged into `continuous-innovation`.
 
 ## The flow
@@ -67,5 +68,6 @@ both branches.
 ## Vercel builds
 
 `apps/web/scripts/vercel-ignore.sh` skips a build when nothing the site uses changed, and skips `claude/*` work
-branches. A deployment made by hand always builds. Testnet rebuilds whenever `continuous-innovation` changes the site,
-the SDK or the deploy records.
+branches. `cloak-testnet` builds only `continuous-innovation`, and `cloak` leaves that branch to it. A deployment made
+by hand always builds. Testnet rebuilds whenever `continuous-innovation` changes the site, the SDK or the deploy
+records. Testnet's `RELAY_API_KEY` is unset, so its bridge uses Relay's keyless quote (it only bridges to mainnet anyway).
