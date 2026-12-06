@@ -1,0 +1,55 @@
+# Mainnet and testnet: one repo, two branches
+
+Decided by Bob, Dec 6, 2026 (D-22, now permanent). Testnet runs from the `continuous-innovation` branch and mainnet
+from `main`, so new work is used on testnet without touching mainnet.
+
+## Which branch serves what
+
+| | Mainnet (Elysium 99901) | Testnet (Elysium 99801) |
+|---|---|---|
+| Site | `oncloak.xyz` and `www`, Vercel production, built from `main` | `testnet.oncloak.xyz`, a Vercel domain tied to the `continuous-innovation` branch |
+| Keeper | Render `cloak-mainnet-keeper`, deploys from `main` | Render `cloak-testnet-keeper`, deploys from `continuous-innovation` |
+| Vercel settings it reads | Production | Preview |
+| Contracts | deployed only with Bob's approval (D-05, D-08) | deployed from the branch, testnet wallet only |
+
+## What keeps them apart
+
+- **The address picks the network** (`apps/web/api/_net.js`): only `oncloak.xyz` and `www` are mainnet. Every other
+  address, including `testnet.oncloak.xyz` and every preview, is testnet. So a testnet build can never show mainnet,
+  whatever branch it comes from.
+- **Separate settings:** mainnet reads Vercel's Production settings, and testnet reads Preview ones. A secret meant
+  for mainnet only is ticked for Production only.
+- **Separate keepers, keys and records:** each keeper has its own wallet (set in Render, never in the repo), its own
+  addresses, and its own deploy records (`deployments/elysium-mainnet-*`, `deployments/elysium-testnet-*`).
+- **Previews stay private:** Vercel's login covers every preview. The two custom addresses are public.
+
+## What they still share
+
+- **One Vercel project:** the firewall rules, bot protection and usage limits cover both. A rule added for one
+  network applies to the other.
+- **One repo:** a fix on `main` reaches testnet only when `main` is merged into `continuous-innovation`.
+
+## The flow
+
+1. **New work:** build and test on a work branch, then merge into `continuous-innovation` (D-21). Testnet updates on
+   its own.
+2. **Testnet:** use it there, and run the testnet security pass.
+3. **To mainnet, only with Bob's approval:** a branch from `main` carries just the approved pieces. It gets a preview
+   pinned to mainnet data (`VITE_CHAIN_ID=99901`) for Bob to check, then a pull request into `main`. `main` never takes
+   the whole of `continuous-innovation` in one go.
+4. **After anything lands on `main`:** merge `main` into `continuous-innovation` the same day, so testnet never runs
+   older code than mainnet.
+
+## Render
+
+One Blueprint ("Cloak Testnet Keeper") syncs `render.yaml` from `main` and manages both keepers. The file names each
+keeper's branch, so a sync can't move either one. The mainnet keeper's values live in the file. The testnet keeper's
+addresses are `sync: false`: they're set on the service itself (Render's dashboard or API) from
+`continuous-innovation`'s records, so changing testnet never needs a commit to `main`. Keep `render.yaml` the same on
+both branches.
+
+## Vercel builds
+
+`apps/web/scripts/vercel-ignore.sh` skips a build when nothing the site uses changed, and skips `claude/*` work
+branches. A deployment made by hand always builds. Testnet rebuilds whenever `continuous-innovation` changes the site,
+the SDK or the deploy records.
