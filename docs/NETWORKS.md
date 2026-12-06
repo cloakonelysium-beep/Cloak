@@ -40,6 +40,14 @@ from `main`, so new work is used on testnet without touching mainnet.
 4. **After anything lands on `main`:** merge `main` into `continuous-innovation` the same day, so testnet never runs
    older code than mainnet.
 
+## Render
+
+One Blueprint ("Cloak Testnet Keeper") syncs `render.yaml` from `main` and manages both keepers. The file names each
+keeper's branch, so a sync can't move either one. The mainnet keeper's values live in the file. The testnet keeper's
+addresses are `sync: false`: they're set on the service itself (Render's dashboard or API) from
+`continuous-innovation`'s records, so changing testnet never needs a commit to `main`. Keep `render.yaml` the same on
+both branches.
+
 ## Vercel builds
 
 `apps/web/scripts/vercel-ignore.sh` skips a build when nothing the site uses changed, and skips `claude/*` work

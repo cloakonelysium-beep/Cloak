@@ -1,5 +1,9 @@
-# Cloak v2 testnet keeper on Render's free plan (Blueprint: New > Blueprint, this repo). The testnet site is on Vercel at testnet.oncloak.xyz; the keeper keeps its onrender.com address.
-# Testnet values from deployments/elysium-testnet-gloam.json and elysium-testnet-v2-factory.json (redeployed Nov 12). For mainnet, swap in the mainnet addresses and blocks.
+# Cloak's two keepers on Render, one Blueprint ("Cloak Testnet Keeper", synced from main's copy of this file).
+# Mainnet and testnet are kept apart (docs/NETWORKS.md, D-22):
+#   - cloak-mainnet-keeper runs main, with every value below.
+#   - cloak-testnet-keeper runs continuous-innovation. Its addresses are not kept here: they are "sync: false", set on
+#     the service itself from the continuous-innovation branch, so a testnet change never needs a commit to main.
+#     The keeper also reads its branch's deploy records (the SDK's testnet entry) for anything not set.
 # Free plan notes (docs/WHITEPAPER.md, section 11):
 #   - Render stops a free service after 15 minutes with no incoming request. The keeper requests its own address
 #     (RENDER_EXTERNAL_URL, set by Render) every 10 minutes only while it has work pending, so it sleeps when idle and
@@ -8,6 +12,8 @@
 services:
   - type: web
     name: cloak-testnet-keeper
+    # testnet runs from continuous-innovation, never main (docs/NETWORKS.md)
+    branch: continuous-innovation
     runtime: node
     plan: free
     region: oregon
@@ -27,65 +33,57 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
-      # the network: 99801 (testnet). The mainnet keeper is a separate service with 99901 (scripts/keeper-env.mjs mainnet)
       - key: CHAIN_ID
         value: "99801"
-      # the keeper and relayer key: set in Render's dashboard, never in the repo
-      - key: KEEPER_PK
-        sync: false
-      # Cloak v2's own launch factory (launches, reveals, settles) and the block it was made at
-      - key: FACTORY
-        value: "0x395db13360cf54d3dbc583a68ca956a407aef4d4"
-      - key: START_BLOCK
-        value: "28280297"
-      # backup RPCs, comma-separated (for example a QuickNode Elysium endpoint; it carries a key, so set it in the dashboard)
-      - key: RPC_BACKUP
-        sync: false
       - key: CORS_ORIGINS
         value: "https://testnet.oncloak.xyz,http://localhost:5173"
-      # one proxy (Render's) in front: the client IP for rate limits comes from it (review O-03)
-      # NFT drops: v2's own drop contracts (since Nov 12; nothing shared with Cloak v1). "0" turns them off
-      - key: DROPS
-        value: "1"
       - key: TRUSTED_PROXY_HOPS
         value: "1"
-      # the weekly buyback round (D-17, services/keeper/buyback.mjs): Saturday at a hidden hour, only with at least this
-      # much HYPE in the budget. Runs only if KEEPER_PK is the buyback's keeper (the treasury names it with setKeeper)
+      # secrets: Render's dashboard only
+      - key: KEEPER_PK
+        sync: false
+      - key: RPC_BACKUP
+        sync: false
+      # testnet addresses and settings: set on the service from continuous-innovation (docs/NETWORKS.md)
+      - key: FACTORY
+        sync: false
+      - key: START_BLOCK
+        sync: false
+      - key: DROPS
+        sync: false
       - key: BUYBACK_MIN_BUDGET
-        value: "0.01"
-      # Cloak's test vault (Cloak's own copy of Gloam's open-source vault, testnet only; deployed and run by the testnet main wallet since Nov 13) and Cloak's launch vault
+        sync: false
       - key: GLOAM_VAULT
-        value: "0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678"
+        sync: false
       - key: GLOAM_VAULT_BLOCK
-        value: "28358841"
+        sync: false
       - key: GLOAM_LAUNCH_VAULT
-        value: "0x0b7b1b12fb05fa433ec157d0d097f20fe1270f56"
+        sync: false
       - key: GLOAM_LAUNCH_VAULT_BLOCK
-        value: "28359290"
-      # Cloak's ecosystem vault (outside tokens), for the public leaf list
+        sync: false
       - key: GLOAM_ECOSYSTEM_VAULT
-        value: "0x5235f1e5a1c3f284f67ba6361846b71e9f3ea336"
+        sync: false
       - key: GLOAM_ECOSYSTEM_VAULT_BLOCK
-        value: "28359290"
+        sync: false
       - key: GLOAM_MEMO
-        value: "0x7612118bDE6e371a79A909dF6abCD981e5320cbC"
-      # Cloak's escrows the relay sends for: launch swap v4, router v4, batcher v4, bids, receive, funds gate, $CLOAK governor (graduation removed for the beta)
+        sync: false
       - key: GLOAM_ESCROWS
-        value: "0x3a100249a9cd1757fedf7740ffa583cb0300c218,0x79da9a53d719e420b13d260e13061d85b6edc867,0x5f96d587364b90da6ef03704c19f688f43759baf,0xf356b11b723a2a497b4ffaf83ba2548dbc92bcfb,0x11ef5ff51002f7dc1adb7d60b8c569d61486c9f6,0xe2e5c9531348197e7913a0464961c7fdd2a23deb,0x31ffd5cce54aaa6d4c2d2c17cd2214d9e3851478,0xfd04912b8f244ff6b87fa98adab56e979e76c254,0x629ef526b0844c541940161d333ea1d85aa41156"
-      # router V5's two new vaults (Dec 4): relayed like the launch vault
+        sync: false
       - key: GLOAM_EXTRA_VAULTS
-        value: "0xde0ee791f0c9c89111bceedb54f1e767508709c2,0x65c8c9b2b4a1fc47ffc41910a97dea646efa1cc0"
+        sync: false
       - key: GLOAM_BATCHER_V4
-        value: "0x5f96d587364b90da6ef03704c19f688f43759baf"
+        sync: false
       - key: GLOAM_BATCHER_V4_BLOCK
-        value: "28359290"
+        sync: false
       - key: GLOAM_FUNDS_GATE
-        value: "0xe2e5c9531348197e7913a0464961c7fdd2a23deb"
+        sync: false
 
   # Cloak v2 MAINNET keeper (Elysium 99901, Nov 13). Every value from the deploy records (node scripts/keeper-env.mjs mainnet).
   # Secrets in Render's dashboard only: KEEPER_PK (the mainnet keeper wallet 0x4039…5442) and RPC_BACKUP (the keyed mainnet backup RPC).
   - type: web
     name: cloak-mainnet-keeper
+    # mainnet runs from main only (docs/NETWORKS.md)
+    branch: main
     runtime: node
     plan: free
     region: oregon
