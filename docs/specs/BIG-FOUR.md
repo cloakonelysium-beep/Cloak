@@ -57,9 +57,10 @@ private features. Branch `big-four` → `continuous-innovation` (testnet) → `m
      router to keep.
 4. **Keeper:** nothing changes. The relay already sends for Gloam's vault.
 
-## Open questions for Bob
+## Decided (Bob, Dec 6)
 
-- **Order:** ship $CLOAK and KNTQ sends and links on mainnet first (no contract), and swaps when router V5 is
-  approved? Or wait and ship them together?
-- **Show the deposit limits?** KNTQ's cap is small: 1,400 a deposit and 70,000 in total. Should the shield form show
-  the limit before someone tries more?
+- **Ship what's available first:** $CLOAK and KNTQ sends and links go to mainnet without waiting for router V5.
+  $CLOAK swaps follow when router V5 is approved.
+- **Every shield shows its vault's cap**, for HYPE, USDC, $CLOAK and KNTQ alike. The cap is read from the chain and
+  shown under the amount: the cap per deposit and the room left, or "full right now". Before this it was only in the
+  explanation text.
