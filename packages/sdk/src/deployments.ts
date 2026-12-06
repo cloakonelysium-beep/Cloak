@@ -252,9 +252,9 @@ export const deployments: Record<number, CloakDeployment> = {
       bids: "0xf356b11b723a2a497b4ffaf83ba2548dbc92bcfb",
       fundsGate: "0xe2e5c9531348197e7913a0464961c7fdd2a23deb",
       v5: {
-        router: "0xfd04912b8f244ff6b87fa98adab56e979e76c254",
-        routerBlock: 33869626n,
-        settings: "0x54f79d57a7dd2d4bde20ddd528a0b9cac074ea6e",
+        router: "0x2b6603ebcc685997b08e4d7d23206bae53172ed1",
+        routerBlock: 34486332n,
+        settings: "0xaaf2a38221cdc60679718561a0f891672530cb96",
         tradeFee: "0xb9c2b863c4fbf2fb3badffce78b7cf73b33f04af",
         launchVault2: "0xde0ee791f0c9c89111bceedb54f1e767508709c2",
         launchVault2Block: 33869579n,

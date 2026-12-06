@@ -167,3 +167,13 @@ private tCLOAK and real proofs. Lowering the cap comes last, so it doesn't limit
 | Dec 6, 2026 | governor: applying them before 3 days is refused | simulated from a stranger | passed |
 | Dec 6, 2026 | governor: the role goes to a fresh wallet, the old guardian loses every power | `0x19215f9c53…` | passed |
 | Dec 6, 2026 | governor: and back to the main wallet | `0x4586e42535…` | passed |
+
+Dec 6: router V5 with the concentrated-liquidity route deployed on testnet (`e2e-gloam/deploy-router-v5-cl.mjs`,
+rehearsed on a testnet fork first, `deployments/elysium-testnet-router-v5-cl.json`). New library, settings and router
+over the same vaults and trade fee. No CL factory on testnet: Ramses has none, so its pools stay tested on the
+mainnet fork. The SDK's testnet record, /security and the testnet keeper's relay allowlist point at it. The old
+router stays in the allowlist so swaps already started on it can finish.
+
+| Date | Check | Transaction | Result |
+|---|---|---|---|
+| Dec 6, 2026 | CloakRoutePools `0x3d204433…705a`, CloakRouterSettings `0xaaf2a382…cb96`, CloakRouterV5 `0x2b6603eb…2ed1` (block 34486332), every setting read back | deploy | passed |

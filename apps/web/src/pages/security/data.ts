@@ -372,6 +372,7 @@ export const CONTRACTS: Contract[] = [
    "exit",
    "rescue",
    "swap",
+   "uniswapV3SwapCallback",
    "unlockCallback"
   ],
   "by": null,
@@ -1145,8 +1146,8 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakRouterSettings",
-  "address": "0x54f79d57a7dd2d4bde20ddd528a0b9cac074ea6e",
-  "what": "Which hooks and V2 pairs router V5 may use, and its hop limit. Adding one waits a public 3 days.",
+  "address": "0xaaf2a38221cdc60679718561a0f891672530cb96",
+  "what": "Which hooks, V2 pairs and concentrated-liquidity factories router V5 may use, and its hop limit. Adding one waits a public 3 days.",
   "status": "testing",
   "control": "The owner wallet. Removing a hook or pair is instant.",
   "fns": [
@@ -1155,6 +1156,7 @@ export const CONTRACTS: Contract[] = [
    "cancelSetting",
    "lowerMaxHops",
    "queueSetting",
+   "removeCLFactory",
    "removeHook",
    "removeV2Factory",
    "transferAdmin"
@@ -1185,8 +1187,8 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakRouterV5",
-  "address": "0xfd04912b8f244ff6b87fa98adab56e979e76c254",
-  "what": "Private swaps across every Cloak vault and Gloam's, through Uniswap v4 pools and approved V2 pairs.",
+  "address": "0x2b6603ebcc685997b08e4d7d23206bae53172ed1",
+  "what": "Private swaps across every Cloak vault and Gloam's, through Uniswap v4 pools, approved V2 pairs and approved concentrated-liquidity pools.",
   "status": "testing",
   "control": "Nobody. What it may route through is in CloakRouterSettings.",
   "fns": [

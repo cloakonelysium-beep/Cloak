@@ -41,8 +41,10 @@ every new launch is a premium launch, and private trades go through router V5.
 
 | Contract | Address |
 |---|---|
-| CloakRouterV5 (the app's private trades) | `0xfd04912b8f244ff6b87fa98adab56e979e76c254` |
-| CloakRouterSettings | `0x54f79d57a7dd2d4bde20ddd528a0b9cac074ea6e` |
+| CloakRouterV5 (the app's private trades, with the CL route since Dec 6) | `0x2b6603ebcc685997b08e4d7d23206bae53172ed1` |
+| CloakRouterSettings | `0xaaf2a38221cdc60679718561a0f891672530cb96` |
+| CloakRoutePools (router V5's linked library) | `0x3d204433907ad01df5377077346a129023ea705a` |
+| CloakRouterV5, first (**Legacy**: replaced Dec 6) | `0xfd04912b8f244ff6b87fa98adab56e979e76c254` |
 | CloakTradeFee (0.25%, paid to the buyback) | `0xb9c2b863c4fbf2fb3badffce78b7cf73b33f04af` |
 | CloakRouterV4 (**Legacy**: replaced by router V5) | `0x79da9a53d719e420b13d260e13061d85b6edc867` |
 | CloakLaunchSwapV4 (**Legacy**: replaced by router V5) | `0x3a100249a9cd1757fedf7740ffa583cb0300c218` |

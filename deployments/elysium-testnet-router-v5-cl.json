@@ -1,0 +1,15 @@
+{
+ "chainId": 99801,
+ "note": "Router V5 with the CL route (branch ramses): CloakRoutePools (linked library), CloakRouterSettings (premium hook, no CL factory: Ramses has no testnet) and CloakRouterV5 over router-v5's vaults and trade fee. Testnet only.",
+ "block": 34486318,
+ "routePools": "0x3d204433907ad01df5377077346a129023ea705a",
+ "routerSettings": "0xaaf2a38221cdc60679718561a0f891672530cb96",
+ "router": "0x2b6603ebcc685997b08e4d7d23206bae53172ed1",
+ "routerBlock": 34486332,
+ "replaces": {
+  "router": "0xfd04912b8f244ff6b87fa98adab56e979e76c254",
+  "routerSettings": "0x54f79d57a7dd2d4bde20ddd528a0b9cac074ea6e"
+ },
+ "owner": "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
+ "costHype": "0.0008052811"
+}
