@@ -1,0 +1,40 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:'Inter Tight';src:url('../../apps/web/public/brand/fonts/inter-tight-latin-wght-normal.woff2') format('woff2');font-weight:100 900}
+@font-face{font-family:'JetBrains Mono';src:url('../../apps/web/public/brand/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2');font-weight:100 900}
+html,body{margin:0}
+.card{position:relative;width:1200px;height:675px;overflow:hidden;background:#0b1013 url('../../apps/web/public/brand/kit/texture/cloak-fractal-glass.jpg') right center/cover no-repeat;font-family:'Inter Tight',sans-serif;color:#eef1f0}
+.card:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(11,16,19,.94) 0%,rgba(11,16,19,.78) 60%,rgba(11,16,19,.5) 100%)}
+.card>*{position:absolute}
+.logo{top:56px;right:64px;height:34px}
+.eyebrow{left:72px;top:58px;font-family:'JetBrains Mono',monospace;font-size:17px;letter-spacing:.16em;text-transform:uppercase;color:#6cb6cb}
+h1{left:72px;top:86px;margin:0;font-size:58px;font-weight:500;letter-spacing:-.035em}
+h1 span{color:#6cb6cb}
+.grid{left:72px;right:72px;top:196px;bottom:96px;display:grid;grid-template-columns:1.25fr 1fr;grid-template-rows:1fr 1fr 1fr;gap:14px}
+.t{position:relative;border-radius:28px;background:rgba(238,241,240,.05);border:1px solid rgba(238,241,240,.12);backdrop-filter:blur(24px);padding:26px 30px;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden}
+.big{font-size:44px;font-weight:500;letter-spacing:-.03em;line-height:1}
+.big em{font-style:normal;color:#6cb6cb}
+.lbl{margin-top:10px;font-size:19px;color:rgba(238,241,240,.66)}
+.coin{grid-row:span 3;justify-content:flex-end}
+.coin img{position:absolute;right:-24px;top:-34px;width:290px;filter:drop-shadow(0 0 50px rgba(108,182,203,.35)) drop-shadow(0 20px 40px rgba(0,0,0,.6))}
+.coin .glow{position:absolute;right:10px;top:0px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,rgba(108,182,203,.28),transparent 70%)}
+.stats{display:flex;gap:36px;margin-top:22px}
+.stats div{font-size:30px;font-weight:500;letter-spacing:-.02em}
+.stats small{display:block;font-family:'JetBrains Mono',monospace;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:rgba(238,241,240,.6);margin-bottom:6px;font-weight:400}
+.row{flex-direction:row;align-items:center;justify-content:space-between;padding:0 30px}.mark{height:30px}
+.url{left:72px;bottom:44px;font-family:'JetBrains Mono',monospace;font-size:19px;letter-spacing:.04em;color:rgba(238,241,240,.7)}
+</style></head><body><div class="card">
+<img class="logo" src="../../apps/web/public/brand/kit/cloak-wordmark-white.svg">
+<div class="eyebrow">Week in review</div>
+<h1>This week at <span>Cloak.</span></h1>
+<div class="grid">
+ <div class="t coin"><div class="glow"></div><img src="coin.png">
+  <div class="big">$CLOAK <em>is live.</em></div>
+  <div class="stats"><div><small>Volume</small>$508.7K</div><div><small>To holders</small>42.7 HYPE</div></div>
+  <div class="lbl" style="font-size:15px;margin-top:14px;font-family:'JetBrains Mono',monospace;letter-spacing:.06em">FIRST 24 HOURS</div>
+ </div>
+ <div class="t row"><div class="big" style="font-size:30px">Official <em>partner</em></div><img class="mark" src="../../apps/web/public/partners/gloam-wordmark-white.svg"></div>
+ <div class="t row"><div class="big" style="font-size:30px">Ecosystem <em>listed</em></div><img src="../../apps/web/public/brand/elysium.svg" style="height:46px"></div>
+ <div class="t row"><div class="big" style="font-size:30px"><em>$5.7K+</em> shielded</div><span class="mono" style="font-family:'JetBrains Mono',monospace;font-size:14px;letter-spacing:.1em;color:rgba(238,241,240,.6)">VOLUME</span></div>
+</div>
+<div class="url">oncloak.xyz</div>
+</div></body></html>
