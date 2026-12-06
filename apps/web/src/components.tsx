@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { formatEther, parseAbi, parseEther, type Address, type Hex } from "viem";
-import { budgetBuckets, cloakAuctionAbi, cloakPairAbi, cloakTokenAbi, type AuctionState, type Wallet, Cloak } from "@cloakely/sdk";
+import { budgetBuckets, cloakAuctionAbi, cloakPairAbi, cloakTokenAbi, gloamHolderProver, type AuctionState, type HolderProver, type LaunchHolderTerms, type Wallet, Cloak } from "@cloakely/sdk";
 import { addrLink, FACTORY, GLOAM, txLink } from "./config";
 import { hype, short, tokens } from "./format";
 import { loadSecrets, publicClient, saveSecret } from "./wallet";
@@ -84,6 +84,10 @@ export function DemandChart({ s, curve }: { s: AuctionState; curve: bigint[] }) 
 
 // ───────────────────────────── bid ─────────────────────────────
 
+// Gloam's funds circuit (final keys, hash-checked) loads on the first holder bid
+let fundsProver: HolderProver | null = null;
+const getFundsProver = async () => (fundsProver ??= gloamHolderProver("funds"));
+
 export function BidCard({ s, wallet, onDone }: { s: AuctionState; wallet: Wallet | null; onDone: () => void }) {
   const { connect, priv, unlock, unlocking, toast } = useApp();
   const [from, setFrom] = useState<"wallet" | "private">("wallet");
@@ -99,6 +103,14 @@ export function BidCard({ s, wallet, onDone }: { s: AuctionState; wallet: Wallet
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [ok, setOk] = useState<Hex | undefined>();
+  // a premium launch: $CLOAK holders may bid privately with the holder boost
+  const [terms, setTerms] = useState<LaunchHolderTerms | undefined>();
+  const [asHolder, setAsHolder] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    new Cloak(publicClient).holderTerms(s.address).then((t) => alive && setTerms(t)).catch(() => {});
+    return () => void (alive = false);
+  }, [s.address]);
 
   const quote = useMemo(() => {
     try {
@@ -178,7 +190,9 @@ export function BidCard({ s, wallet, onDone }: { s: AuctionState; wallet: Wallet
       if (from === "private") {
         const p = priv ?? (await unlock());
         if (!p) throw new Error("Unlock your private account to bid from it.");
-        const r = await p.bidPrivately(s.address, { maxPrice: parseEther(maxPrice), quantity: parseEther(qty), deposit }, setStatus);
+        const holder = !!terms && asHolder;
+        if (holder) setStatus("Loading the proving files…");
+        const r = await p.bidPrivately(s.address, { maxPrice: parseEther(maxPrice), quantity: parseEther(qty), deposit, ...(holder ? { holder: true, prover: await getFundsProver() } : {}) }, setStatus);
         saveSecret(r.secret);
         setOk(r.secret.txHash);
         toast("Bid sealed from a one-time wallet");
@@ -219,6 +233,14 @@ export function BidCard({ s, wallet, onDone }: { s: AuctionState; wallet: Wallet
             <> <button className="btn btn-text btn-sm" style={{ padding: 0 }} disabled={unlocking} onClick={() => unlock()}>{unlocking ? "Unlocking…" : "Unlock your private account"}</button></>
           )}
         </p>
+      )}
+      {from === "private" && terms && (
+        <label className="check" style={{ display: "flex", gap: 8, alignItems: "flex-start", margin: "0 0 14px" }}>
+          <input type="checkbox" checked={asHolder} onChange={(e) => setAsHolder(e.target.checked)} />
+          <span className="small">
+            Bid as a $CLOAK holder. Your bid ranks {terms.boostBps / 100}% higher and you pay {terms.boostBps / 100}% less if you win. A private proof shows you hold at least {tokens(terms.threshold)} $CLOAK, without showing your balance or your wallet. Keep that $CLOAK where it is until the bids open, or the bid counts as a normal one. It goes in as one bid, paid from one private HYPE note.
+          </span>
+        </label>
       )}
       <div className="field">
         <label>
@@ -429,6 +451,12 @@ export function MyBids({ s, wallet, bids, onDone }: { s: AuctionState; wallet: W
 
 // ───────────────────────────── fair launch record ─────────────────────────────
 
+const CL_POOL_TOKENS = parseAbi([
+  "function token0() view returns (address)",
+  "function token1() view returns (address)",
+  "function balanceOf(address) view returns (uint256)",
+]);
+
 export function FairLaunchCard({ s }: { s: AuctionState }) {
   const [poolPrice, setPoolPrice] = useState<bigint>(0n);
   const [lp, setLp] = useState<{ hype: bigint; tok: bigint; burned: boolean } | null>(null);
@@ -438,7 +466,23 @@ export function FairLaunchCard({ s }: { s: AuctionState }) {
     if (!s.settled || s.failed) return;
     (async () => {
       const zero = "0x0000000000000000000000000000000000000000";
-      if (s.pair !== zero) {
+      if (s.pool === "ramses" && s.uniPair !== zero) {
+        // a Ramses pool: its price from slot0, and what it holds (every position in it, the launch's included)
+        const [slot0, token0] = await Promise.all([
+          publicClient.call({ to: s.uniPair, data: "0x3850c7bd" }),
+          publicClient.readContract({ address: s.uniPair, abi: CL_POOL_TOKENS, functionName: "token0" }),
+        ]);
+        const sp = BigInt((slot0.data ?? "0x").slice(0, 66) || "0x0");
+        const tokenIs0 = token0.toLowerCase() === s.token.toLowerCase();
+        const whype = tokenIs0 ? await publicClient.readContract({ address: s.uniPair, abi: CL_POOL_TOKENS, functionName: "token1" }) : token0;
+        const [rH, rT] = await Promise.all([
+          publicClient.readContract({ address: whype, abi: CL_POOL_TOKENS, functionName: "balanceOf", args: [s.uniPair] }),
+          publicClient.readContract({ address: s.token, abi: CL_POOL_TOKENS, functionName: "balanceOf", args: [s.uniPair] }),
+        ]);
+        if (sp > 0n) setPoolPrice(tokenIs0 ? (sp * sp * 10n ** 18n) >> 192n : ((1n << 192n) * 10n ** 18n) / (sp * sp));
+        // the seeder keeps the position for good: "burned" when the launch chose to burn its liquidity
+        setLp({ hype: rH, tok: rT, burned: s.lpLockUntil === 0 });
+      } else if (s.pair !== zero) {
         const [price, rH, rT, dead, total] = await Promise.all([
           publicClient.readContract({ address: s.pair, abi: cloakPairAbi, functionName: "price" }),
           publicClient.readContract({ address: s.pair, abi: cloakPairAbi, functionName: "reserveHype" }),
@@ -475,7 +519,7 @@ export function FairLaunchCard({ s }: { s: AuctionState }) {
     <div className="card">
       <div className="badge">
         <span style={{ fontSize: 22 }}>✓</span>
-        <div className="small"><b>Fair launch verified on-chain.</b> One clearing price for every winner, {BigInt(s.uniPair ?? 0) !== 0n ? "Uniswap pool" : "pool"} seeded at that price, liquidity {lockLabel}.</div>
+        <div className="small"><b>Fair launch verified on-chain.</b> One clearing price for every winner, {s.pool === "ramses" ? "Ramses pool" : BigInt(s.uniPair ?? 0) !== 0n ? "Uniswap pool" : "pool"} seeded at that price, liquidity {lockLabel}.</div>
       </div>
       <div className="fl">
         <div className="row"><span className="mute">Clearing price</span><span className="mono">{hype(s.clearingPrice)} HYPE</span></div>

@@ -1,0 +1,232 @@
+import { useEffect, useState } from "react";
+import { Link } from "../../router";
+import { GITHUB, X_URL } from "../../ui";
+import { CONTRACTS, type Contract, type Status } from "./data";
+import "./security.css";
+
+/**
+ * /security: every contract Cloak uses on mainnet (Cloak's and Gloam's, circuits too), what each does, who controls it
+ * and whether it's audited, then the review log, open findings and how to report a bug. Modelled on gloam.trade/security.
+ * Addresses always point at mainnet (this page is about what holds real money); testnet contracts are listed apart.
+ */
+
+const MAINNET_EXPLORER = "https://elysium.kinetiq.xyz/explorer";
+const TESTNET_EXPLORER = "https://elysium.kinetiq.xyz/testnet-explorer";
+const KANN_PDF = "https://gloam.trade/audits/gloam-kann-security-review-2026-11-01.pdf";
+const GLOAM_SECURITY = "https://www.gloam.trade/security";
+const SECURITY_MD = `${GITHUB}/blob/main/SECURITY.md`;
+const ADVISORY = `${GITHUB}/security/advisories/new`;
+
+const GROUPS: [Contract["group"], string, string][] = [
+  ["gloam", "Gloam's vault", "The shielded vault every private balance lives in. Powered by Gloam."],
+  ["circuits", "Circuits", "The zero knowledge circuits behind every proof. Gloam's circuits, used by Cloak as they are."],
+  ["private", "Private balances and trading", "Cloak's vaults and the escrows that move money between them privately."],
+  ["launches", "Sealed launches", "Token launches with sealed bids and one clearing price."],
+  ["drops", "NFT drops", "Sealed NFT drops and auctions of existing NFTs."],
+  ["token", "$CLOAK", "The token and its burner."],
+  ["outside", "Outside contracts we use", "Code Cloak relies on but didn't write."],
+  ["testnet", "On testnet, in testing", "Not on mainnet. Each one goes to mainnet only after its testnet checks pass."],
+];
+
+const LABEL: Record<Status, string> = { audited: "Audited", pending: "Pending audit", outside: "Third party", testing: "Testnet only", legacy: "Legacy" };
+
+const NAV: [string, string][] = [
+  ["overview", "Overview"],
+  ["contracts", "Contracts"],
+  ["roles", "Who controls what"],
+  ["reviews", "Reviews"],
+  ["known", "Known issues"],
+  ["thanks", "Thanks"],
+  ["report", "Report a bug"],
+];
+
+function Badge({ s }: { s: Status }) {
+  return <span className={`sec-badge sec-${s}`}>{LABEL[s]}</span>;
+}
+
+function Addr({ a, testnet }: { a: string; testnet?: boolean }) {
+  return (
+    <a className="sec-addr" href={`${testnet ? TESTNET_EXPLORER : MAINNET_EXPLORER}/address/${a}`} target="_blank" rel="noreferrer">
+      <code>{a.slice(0, 6)}…{a.slice(-4)}</code>
+    </a>
+  );
+}
+
+function Row({ c }: { c: Contract }) {
+  return (
+    <div className="sec-row">
+      <div className="sec-row-head">
+        <div className="sec-name">
+          <b>{c.name}</b>
+          {c.by && <span className="sec-by">{c.by === "Gloam" ? "Powered by Gloam" : c.by}</span>}
+        </div>
+        <div className="sec-row-meta">
+          {c.address ? <Addr a={c.address} testnet={c.group === "testnet"} /> : c.per ? <span className="sec-per">{c.per}</span> : null}
+          <Badge s={c.status} />
+        </div>
+      </div>
+      <p className="sec-what">{c.what}</p>
+      <p className="sec-control"><span className="sec-k">Control</span>{c.control}</p>
+      {c.status === "legacy" && c.replacedBy && <p className="sec-note">Replaced by {c.replacedBy}. It stays on chain and keeps serving what was made with it, but nothing new goes through it.</p>}
+      {c.note && <p className="sec-note">{c.note}</p>}
+      {c.fns.length > 0 && (
+        <details className="sec-fns">
+          <summary>{c.fns.length} functions that change state</summary>
+          <div className="sec-fn-list">{c.fns.map((f) => <code key={f}>{f}</code>)}</div>
+        </details>
+      )}
+    </div>
+  );
+}
+
+const REVIEWS: [string, string, string][] = [
+  ["Nov 1, 2026", "Kann Audits, for Gloam", "Audit of Gloam's vault contracts. No Critical, High or Medium findings. Covered the vault only, not Gloam's routers, owner guard, generated verifiers or circuits, and not Cloak's contracts."],
+  ["Oct 11, 2026", "Independent review, for Gloam", "Review of Gloam's circuits. No way found to steal, inflate, double spend or redirect funds. Every finding fixed or switched off."],
+  ["Nov 6, 2026", "KupiaSec", "Reported a price window weakness in Cloak v1's batcher. Cloak v2's batchers were written with the fix built in."],
+  ["Nov 7, 2026", "Proovant", "AI assisted review of Cloak's launch and drop contracts with proofs of concept. 12 findings, all fixed or decided."],
+  ["Nov 8, 2026", "Shieldify Security", "Findings on sealed bids and the batcher's price window. Both led to fixes."],
+  ["Nov 9, 2026", "Stress test", "An overnight stress test of the contracts, the relay and the site on testnet. Every finding fixed or decided."],
+  ["Nov 10, 2026", "Code review", "Five findings, R-01 to R-05. R-01 (Medium) and R-02 and R-03 (Low) fixed with tests, R-04 and R-05 need no change."],
+  ["Nov 14, 2026", "Elysium chain review", "Our contracts checked against how Elysium differs from Ethereum, measured on chain. Two Low findings, listed below."],
+];
+
+const KNOWN: [string, string, string, string][] = [
+  ["W-01", "High on paper", "Accepted for the beta", "One bidder with about 10,000 HYPE across many wallets can fill a launch's cap at the creator's minimum price. They still pay at least that price and get the rest of their deposit back. It goes away when the beta caps are lifted after the audit."],
+  ["W-03", "Low", "Mitigated", "A bidder can post a sealed bid that never opens and keep the choice to withhold it. Every unopened bid loses at least 20%, burned, which makes the trick cost more than it gains in almost every sale."],
+  ["E-1", "Low", "Mostly fixed", "Bidders can't steer the tie draw in NFT drops. Only Elysium's single block producer could, in theory."],
+  ["E-2", "Informational", "Harmless", "A block number check in the launch rules never fires. What it guards is empty on mainnet."],
+];
+
+export function Security() {
+  const [on, setOn] = useState("overview");
+  useEffect(() => {
+    const obs = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && setOn(e.target.id)), { rootMargin: "-80px 0px -70% 0px" });
+    NAV.forEach(([id]) => { const el = document.getElementById(id); if (el) obs.observe(el); });
+    if (location.hash) setTimeout(() => document.getElementById(location.hash.slice(1))?.scrollIntoView(), 50);
+    return () => obs.disconnect();
+  }, []);
+  const go = (id: string) => (e: React.MouseEvent) => {
+    e.preventDefault();
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+    history.replaceState(null, "", `#${id}`);
+  };
+  const live = CONTRACTS.filter((c) => c.group !== "testnet");
+  const count = (s: Status) => live.filter((c) => c.status === s).length;
+
+  return (
+    <div className="wrap docs sec">
+      <nav className="docs-nav">
+        <div className="eyebrow">Security</div>
+        {NAV.map(([id, label]) => <a key={id} href={`#${id}`} className={on === id ? "on" : ""} onClick={go(id)}>{label}</a>)}
+      </nav>
+      <article className="doc">
+        <h1 id="overview">Security</h1>
+        <p className="sec-lede">
+          Cloak runs on Gloam's shielded vault. Kann Audits reviewed Gloam's vault contracts and found no Critical, High or
+          Medium issues. Cloak's own contracts are not audited yet, so mainnet runs with deposit caps until they are.
+        </p>
+        <div className="sec-actions">
+          <a className="btn btn-ink" href={KANN_PDF} target="_blank" rel="noreferrer">Gloam's audit report (Kann)</a>
+          <a className="btn btn-ghost" href="#report" onClick={go("report")}>Report a bug</a>
+        </div>
+
+        <dl className="sec-counts">
+          <div><dd>{live.length}</dd><dt>Contracts and circuits in use</dt></div>
+          <div><dd>{count("audited")}</dd><dt>Audited</dt></div>
+          <div><dd>{count("pending")}</dd><dt>Pending audit</dt></div>
+          <div><dd>{count("outside")}</dd><dt>Third party</dt></div>
+        </dl>
+
+        <div className="sec-callout">
+          <b>What nobody can do, including us</b>
+          <ul>
+            <li>Move your money. A note leaves a vault only with its owner's zero knowledge proof.</li>
+            <li>Swap a proof checker in any vault. The owner guards don't allow it.</li>
+            <li>Change a rule in secret. Loosening one waits a public 3 days. Tightening one is instant.</li>
+            <li>Redirect a relayed transaction. The relay can only send it, delay it or refuse it.</li>
+          </ul>
+        </div>
+
+        <h2 id="contracts">Contracts</h2>
+        <p>
+          Everything Cloak uses on Elysium mainnet, whoever wrote it. Addresses open in Elysium's explorer. "Pending audit"
+          means no outside firm has audited it yet. Source and tests are on <a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>.
+        </p>
+        {GROUPS.map(([g, title, blurb]) => {
+          const rows = CONTRACTS.filter((c) => c.group === g);
+          if (!rows.length) return null;
+          return (
+            <section key={g} className="sec-group">
+              <h3>{title}</h3>
+              <p className="mute">{blurb}</p>
+              {g === "gloam" && (
+                <p className="sec-note">
+                  Audit by Kann Audits, Nov 1, 2026. <a href={KANN_PDF} target="_blank" rel="noreferrer">Read the report</a> or <a href={GLOAM_SECURITY} target="_blank" rel="noreferrer">Gloam's security page</a>.
+                </p>
+              )}
+              <div className="sec-rows">{rows.map((c) => <Row key={c.name} c={c} />)}</div>
+            </section>
+          );
+        })}
+
+        <h2 id="roles">Who controls what</h2>
+        <table>
+          <tbody>
+            <tr><td>Owner wallet<br /><Addr a="0x430c0A8547674ac2Fc09ad55eaF71FaAfB6bDf16" /></td><td>Owns the launch rules and the trade fee, controls both vault guards, and can pause new launch admissions. Holds only gas. Moving to a 2 of 3 Safe.</td></tr>
+            <tr><td>Treasury<br /><Addr a="0xBB5Df281F605B886C3a4E73ECD6560847719936b" /></td><td>Receives fees. Never signs for the protocol.</td></tr>
+            <tr><td>Keeper<br /><Addr a="0x4039F9dD5198108e417A6e568D53b4A8Fd0F5442" /></td><td>Reveals, settles and relays. Holds no role. If its key leaked, only its gas would be at risk. Anyone can do its job.</td></tr>
+            <tr><td>Deployer<br /><Addr a="0xBCB87773362387812532a1403d8F75D4E13F259d" /></td><td>Used once on deploy day. Handed every role to the owner and holds nothing.</td></tr>
+          </tbody>
+        </table>
+        <p>
+          Rule changes that loosen anything are queued on chain, wait 3 days in public and lapse after 14 days if nobody
+          executes them. Gloam's vault is controlled by Gloam, the same way.
+        </p>
+
+        <h2 id="reviews">Reviews</h2>
+        <div className="sec-log">
+          {REVIEWS.map(([d, who, what]) => (
+            <div key={d + who} className="sec-log-row"><span className="mute">{d}</span><div><b>{who}</b><p>{what}</p></div></div>
+          ))}
+        </div>
+        <p>Every finding and what was done about it is in <a href={SECURITY_MD} target="_blank" rel="noreferrer">SECURITY.md</a>. An outside audit of Cloak's own contracts is being arranged.</p>
+
+        <h2 id="known">Known issues</h2>
+        <p>Open findings we live with for now. None of them lets anyone take funds.</p>
+        <table className="sec-known">
+          <tbody>
+            {KNOWN.map(([id, sev, st, what]) => (
+              <tr key={id}><td><b>{id}</b><br /><span className="mute">{sev}</span><br /><span className="pill">{st}</span></td><td>{what}</td></tr>
+            ))}
+          </tbody>
+        </table>
+
+        <h2 id="thanks">Thanks</h2>
+        <p>To the people who reviewed Cloak's code on their own time and reported privately.</p>
+        <ul>
+          <li><a href="https://x.com/proovant_ai" target="_blank" rel="noreferrer">Proovant</a>, run by Haider Ali</li>
+          <li><a href="https://x.com/shieldifysec" target="_blank" rel="noreferrer">Shieldify Security</a></li>
+          <li>KupiaSec</li>
+        </ul>
+        <p className="mute">None of these were audits.</p>
+
+        <h2 id="report">Report a bug</h2>
+        <p>Tell us privately, and please don't post details until a fix ships.</p>
+        <table>
+          <tbody>
+            <tr><td>Direct message</td><td><a href={X_URL} target="_blank" rel="noreferrer">@cloakonelysium on X</a></td></tr>
+            <tr><td>Private advisory</td><td><a href={ADVISORY} target="_blank" rel="noreferrer">On GitHub</a></td></tr>
+            <tr><td>Policy</td><td><a href={`${SECURITY_MD}#reporting-a-vulnerability`} target="_blank" rel="noreferrer">SECURITY.md</a></td></tr>
+          </tbody>
+        </table>
+        <p>
+          A proof of concept helps most, as a forge test or a run on a local chain or testnet. Never test against mainnet
+          funds. We reply within 3 days and credit you once the fix ships, if you'd like. Issues in Gloam's vault,
+          circuits or keys go to <a href={GLOAM_SECURITY} target="_blank" rel="noreferrer">Gloam</a>. There is no paid bug
+          bounty yet.
+        </p>
+        <p className="mute">See also the <Link to="/docs#limits">limits and threat model</Link>.</p>
+      </article>
+    </div>
+  );
+}

@@ -68,7 +68,7 @@ The one downside: $GLOAM and GLOAK are both 500,000 too, so expect "Cloak copied
 - **A pool our router can always trade.** It's a Cloak launch pool, which is one of the two kinds `CloakRouterV4` routes.
 - **Leftovers are burned by code.** `CloakAuction.settle` already sends unsold tokens and the unused pool reserve to `0x…dEaD`.
 
-Gloam's main vault is still the end goal. The existing graduation path (`CloakGraduation`) moves holders across once Gloam lists it, as Gloam said they'd consider after the audit.
+Gloam's main vault is still the end goal. The existing graduation path (`CloakGraduation`) moves holders across if Gloam lists it, which is their decision.
 
 ### 4.2 The allocation
 

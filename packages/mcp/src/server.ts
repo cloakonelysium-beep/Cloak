@@ -135,7 +135,9 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
   }) as PublicClient;
   const account = settings.privateKey ? privateKeyToAccount(settings.privateKey) : undefined;
   const wallet = account ? (createWalletClient({ chain: settings.chain, transport: http(settings.rpcUrl), account }) as Wallet) : undefined;
-  const cloak = new Cloak(pub, wallet, d.factory);
+  // premium launches (D-18) where the network has them: listed with the others, and every new launch is made there
+  const premiumLaunchFactory = d.gloam?.v5?.premiumLaunchFactory;
+  const cloak = new Cloak(pub, wallet, d.factory, undefined, premiumLaunchFactory);
   /** Where to start scanning a launch's bids: the factory's first block. */
   const bidsFrom = async (_auction: Address) => d.factoryBlock;
   const spending = account ? new Spending(settings.limits, settings.stateDir, account.address) : undefined;
@@ -494,7 +496,7 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
 
   const dropsFor = (w?: Wallet) => {
     if (!d.dropFactory) throw new Error("NFT drops aren't deployed on this network yet.");
-    return new CloakDrops(pub, w, d.dropFactory, d.dropFactoryBlock ?? 0n, d.escrowDropFactory);
+    return new CloakDrops(pub, w, d.dropFactory, d.dropFactoryBlock ?? 0n, d.escrowDropFactory, d.premiumDropFactory, d.premiumEscrowDropFactory);
   };
   const spotsFor = (w?: Wallet) => (d.spotBook ? new CloakSpots(dropsFor(w), d.spotBook) : null);
   const dropPhase = (s: DropState) => (s.failed ? "ended with no sale (every bid refunded)" : s.phase === "gtd" ? "gtd (guaranteed list minting; bidding opens after)" : s.phase === "settle" || s.phase === "numbering" ? "settling" : s.phase);
@@ -695,7 +697,7 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
       return exclusive(async () => {
         // again inside the queue: parallel calls each passed the first check before any recorded (review O-09)
         spending.check("launches", 1n);
-        const l = await cloak.createLaunch(params);
+        const l = await cloak.createLaunch({ ...params, premium: !!premiumLaunchFactory });
         spending.record("launches", 1n);
         return { created: true, auction: l.auction, token: l.token, tx: link(l.txHash), biddingEnds: plan.biddingEnds, revealsEnd: plan.revealsEnd, next: "Share the auction address. Bids open by themselves after bidding closes, and the keeper settles the launch." };
       });
@@ -1028,7 +1030,7 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
   /** HYPE or USDC: the only tokens a payment link carries today. */
   async function linkAsset(asset: string): Promise<Asset> {
     const a = await resolve(asset);
-    if (a.kind === "token") throw new Error("Payment links carry HYPE or USDC.");
+    if (a.kind === "token") throw new Error("Payment links carry HYPE, USDC or $CLOAK (where a vault lists it).");
     return a;
   }
   /** A wallet-less client for the private account a claim link opens. */

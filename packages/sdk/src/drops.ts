@@ -11,7 +11,7 @@
  * DropDetails event, so anyone can rebuild a proof; a list that doesn't match the root proves nothing.
  */
 import { logsToHead } from "./head.js";
-import { encodeAbiParameters, getAddress, isAddress, keccak256, toHex, type Address, type Hex, type PublicClient } from "viem";
+import { encodeAbiParameters, getAddress, isAddress, keccak256, parseAbi, toHex, type Address, type Hex, type PublicClient } from "viem";
 import { cloakDropAbi, cloakDropFactoryAbi, cloakEscrowDropAbi, cloakEscrowDropFactoryAbi } from "./abis.js";
 import { commitmentOf, type Wallet } from "./cloak.js";
 import { drandRoundAt, drandRoundTime, sealBid, unsealBid } from "./seal.js";
@@ -189,7 +189,32 @@ export interface DropDetails {
   spots?: { partner: string; kind?: SpotKind };
 }
 
+/** CloakDropPremium, as far as it differs from CloakDrop: the $CLOAK holder class (docs/token/PREMIUM-BIDS.md). */
+export const premiumDropAbi = parseAbi([
+  "function holderGate() view returns (address)",
+  "function holderGateId() view returns (uint256)",
+  "function holderBoostBps() view returns (uint16)",
+  "function holderThreshold() view returns (uint128)",
+  "function holderUnitPrice() view returns (uint256)",
+  "function commitHolder(bytes32 commitment, bytes sealedBid) payable returns (uint256)",
+  "function getBid(uint256 id) view returns ((address bidder, uint16 tick, bool wl, bool holder, bool revealed, bool claimed, uint32 quantity, uint32 tieStart, uint128 deposit, bytes32 commitment))",
+  "event HolderBid(uint256 indexed id, bool confirmed)",
+]);
+
+/** A premium drop's holder class: $CLOAK holders' bids rank `boostBps` higher and pay that much less. */
+export interface DropHolderTerms {
+  boostBps: number;
+  /** The $CLOAK a bidder must hold, proven privately. */
+  threshold: bigint;
+  gate: Address;
+  gateId: bigint;
+  /** What a holder winner pays per NFT (once settled). */
+  price: bigint;
+}
+
 export interface CreateDropOptions {
+  /** Make it on the premium factory: $CLOAK holders' bids get the premium boost (where the network has one). */
+  premium?: boolean;
   name: string;
   symbol: string;
   /** Token metadata: tokenURI(n) = baseURI + n, e.g. "ipfs://<folder>/". */
@@ -298,12 +323,16 @@ export interface DropState {
   tieDemand: number;
   /** Set for an auction of existing NFTs (CloakEscrowDrop). */
   escrow?: DropEscrow;
+  /** Set for a premium drop (CloakDropPremium). */
+  holder?: DropHolderTerms;
 }
 
 export interface DropBid {
   id: bigint;
   bidder: Address;
   wl: boolean;
+  /** A $CLOAK holder's premium bid (once opened, confirmed holders only; an unconfirmed one counts as public). */
+  holder?: boolean;
   revealed: boolean;
   claimed: boolean;
   tick: number;
@@ -327,10 +356,30 @@ export class CloakDrops {
     readonly fromBlock = 0n,
     /** CloakEscrowDropFactory: auctions of NFTs that already exist, listed next to the drops. */
     readonly escrowFactory?: Address,
+    /** CloakPremiumDropFactory: drops with the $CLOAK holder class, listed next to the others. */
+    readonly premiumFactory?: Address,
+    /** CloakPremiumEscrowDropFactory: auctions of existing NFTs with the $CLOAK holder class (D-19), listed with the others. */
+    readonly premiumEscrowFactory?: Address,
   ) {}
 
+  private premiumDrops = new Map<string, boolean>();
+
+  /** Whether a drop is a CloakDropPremium (its bids carry a holder flag, so they read with another ABI). */
+  async isPremium(drop: Address): Promise<boolean> {
+    const k = drop.toLowerCase();
+    if (!this.premiumDrops.has(k)) {
+      const gate = await this.publicClient.readContract({ address: drop, abi: premiumDropAbi, functionName: "holderGate" }).catch(() => undefined);
+      this.premiumDrops.set(k, !!gate);
+    }
+    return this.premiumDrops.get(k)!;
+  }
+
+  private async bidAbi(drop: Address) {
+    return (await this.isPremium(drop)) ? premiumDropAbi : cloakDropAbi;
+  }
+
   private get factories(): Address[] {
-    return this.escrowFactory ? [this.factory, this.escrowFactory] : [this.factory];
+    return [this.factory, this.escrowFactory, this.premiumFactory, this.premiumEscrowFactory].filter((f): f is Address => !!f);
   }
 
   /** Many reads in one multicall where the chain has multicall3, else one by one (a local chain). */
@@ -405,8 +454,9 @@ export class CloakDrops {
     const detailsJson = JSON.stringify(details);
     if (new TextEncoder().encode(detailsJson).length > DROP_MAX_DETAILS)
       throw new Error("The images and lists are too big to publish together. Link the banner (https:// or ipfs://) instead of uploading it, or use a smaller image.");
+    if (o.premium && !this.premiumFactory) throw new Error("Premium drops aren't available on this network yet.");
     const { result, request } = await this.publicClient.simulateContract({
-      address: this.factory,
+      address: o.premium ? this.premiumFactory! : this.factory,
       abi: cloakDropFactoryAbi,
       functionName: "createDrop",
       args: [params, o.name.trim(), o.symbol.trim(), o.baseURI.trim(), detailsJson],
@@ -484,7 +534,48 @@ export class CloakDrops {
       tieSupply: Number(r[14]),
       tieDemand: Number(r[15]),
       escrow: await this.escrowOf(drop),
+      holder: await this.holderOf(drop, settled),
     };
+  }
+
+  /** A premium drop's holder class, or undefined for a drop without one. */
+  async holderOf(drop: Address, settled?: boolean): Promise<DropHolderTerms | undefined> {
+    const c = { address: drop, abi: premiumDropAbi } as const;
+    const gate = await this.publicClient.readContract({ ...c, functionName: "holderGate" }).catch(() => undefined);
+    if (!gate) return undefined;
+    const [gateId, boostBps, threshold] = await Promise.all([
+      this.publicClient.readContract({ ...c, functionName: "holderGateId" }),
+      this.publicClient.readContract({ ...c, functionName: "holderBoostBps" }),
+      this.publicClient.readContract({ ...c, functionName: "holderThreshold" }),
+    ]);
+    const price = settled ? await this.publicClient.readContract({ ...c, functionName: "holderUnitPrice" }) : 0n;
+    return { gate, gateId, boostBps: Number(boostBps), threshold, price };
+  }
+
+  /**
+   * A $CLOAK holder's sealed bid on a premium drop, from this wallet. The wallet must be in the drop's holder gate first
+   * (joinFundsGate, with `wallet` set to it), which links it to a holding of at least the threshold; a private bid
+   * account (gloamHolderDropBid) keeps that link private. Same sealing and deposit as bid().
+   */
+  async bidAsHolder(drop: Address, o: { price: bigint; quantity: number; deposit?: bigint; fields?: Record<string, string> }): Promise<{ id: bigint; txHash: Hex; tick: number; salt: Hex }> {
+    const w = this.wallet();
+    const s = await this.get(drop);
+    if (!s.holder) throw new Error("This drop has no $CLOAK holder bids.");
+    if (s.phase !== "bidding") throw new Error(s.phase === "gtd" ? "Bidding opens when the GTD window closes." : "Bidding has closed.");
+    if (!Number.isInteger(o.quantity) || o.quantity < 1 || o.quantity > s.maxPerBid) throw new Error(`Bid for 1 to ${s.maxPerBid} NFTs.`);
+    const answers = checkFieldAnswers((await this.details(drop)).fields, o.fields);
+    const tick = CloakDrops.tickFor(s, o.price);
+    const cost = CloakDrops.priceAt(s, tick) * BigInt(o.quantity);
+    const deposit = o.deposit ?? cost;
+    if (deposit < cost) throw new Error("The deposit must cover the bid.");
+    const salt = toHex(crypto.getRandomValues(new Uint8Array(32)));
+    const quantity = BigInt(o.quantity);
+    const commitment = commitmentOf(drop, w.account.address, tick, quantity, salt);
+    const sealed = await sealBid({ auction: drop, bidder: w.account.address, tick, quantity, salt, ...(answers ? { fields: answers } : {}) }, s.tlockRound);
+    const { result, request } = await this.publicClient.simulateContract({ address: drop, abi: premiumDropAbi, functionName: "commitHolder", args: [commitment, sealed], value: deposit, account: w.account });
+    const txHash = await w.writeContract(request);
+    await this.send(txHash);
+    return { id: result, txHash, tick, salt };
   }
 
   /** Where an escrow drop's tokens come from, or undefined for a drop that mints its own. */
@@ -506,9 +597,12 @@ export class CloakDrops {
    * factory for the collection if it isn't yet (one transaction), then creates the auction, which moves every token
    * into it. Returns the drop's address.
    */
-  async createEscrow(o: CreateEscrowDropOptions): Promise<{ drop: Address; txHash: Hex; approvalTx?: Hex }> {
+  async createEscrow(o: CreateEscrowDropOptions & { premium?: boolean }): Promise<{ drop: Address; txHash: Hex; approvalTx?: Hex }> {
     const w = this.wallet();
-    if (!this.escrowFactory) throw new Error("Auctions of existing NFTs aren't available on this network yet.");
+    if (o.premium && !this.premiumEscrowFactory) throw new Error("Premium auctions of existing NFTs aren't available on this network yet.");
+    // the factory the auction is made on (and the collection approves): the premium one for a premium auction
+    const factory = o.premium ? this.premiumEscrowFactory! : this.escrowFactory;
+    if (!factory) throw new Error("Auctions of existing NFTs aren't available on this network yet.");
     if (!o.name.trim() || o.name.length > 64 || !o.symbol.trim() || o.symbol.length > 16) throw new Error("Give the auction a name (up to 64 characters) and a symbol (up to 16).");
     if (!isAddress(o.collection)) throw new Error("Enter the collection's contract address.");
     const ids = [...new Set(o.tokenIds.map((x) => BigInt(x)))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
@@ -525,8 +619,8 @@ export class CloakDrops {
     const notMine = ids.filter((_, i) => String(owners[i]).toLowerCase() !== me);
     if (notMine.length) throw new Error(`This wallet doesn't own token${notMine.length > 1 ? "s" : ""} ${notMine.slice(0, 5).map(String).join(", ")}${notMine.length > 5 ? "…" : ""}.`);
     let approvalTx: Hex | undefined;
-    if (!(await this.publicClient.readContract({ ...nft, functionName: "isApprovedForAll", args: [w.account.address, this.escrowFactory] }))) {
-      approvalTx = await w.writeContract({ ...nft, functionName: "setApprovalForAll", args: [this.escrowFactory, true], account: w.account, chain: w.chain });
+    if (!(await this.publicClient.readContract({ ...nft, functionName: "isApprovedForAll", args: [w.account.address, factory] }))) {
+      approvalTx = await w.writeContract({ ...nft, functionName: "setApprovalForAll", args: [factory, true], account: w.account, chain: w.chain });
       await this.send(approvalTx);
     }
     const wlList = (o.wl?.list ?? []).map((a) => getAddress(a));
@@ -559,7 +653,7 @@ export class CloakDrops {
     const detailsJson = JSON.stringify(details);
     if (new TextEncoder().encode(detailsJson).length > DROP_MAX_DETAILS) throw new Error("The images and lists are too big to publish together. Link the banner (https:// or ipfs://) instead of uploading it, or use a smaller image.");
     const { result, request } = await this.publicClient.simulateContract({
-      address: this.escrowFactory,
+      address: factory,
       abi: cloakEscrowDropFactoryAbi,
       functionName: "createDrop",
       args: [params, nft.address, ids, o.name.trim(), o.symbol.trim(), detailsJson],
@@ -716,13 +810,14 @@ export class CloakDrops {
     const [s, n] = await Promise.all([this.get(drop), this.publicClient.readContract({ address: drop, abi: cloakDropAbi, functionName: "bidsCount" })]);
     if (!n) return [];
     const ids = Array.from({ length: Number(n) }, (_, i) => BigInt(i));
-    const raw = (await this.reads(ids.map((id) => ({ address: drop, abi: cloakDropAbi, functionName: "getBid", args: [id] })))) as { bidder: Address; wl: boolean; revealed: boolean; claimed: boolean; tick: number; quantity: number; deposit: bigint }[];
+    const abi = await this.bidAbi(drop);
+    const raw = (await this.reads(ids.map((id) => ({ address: drop, abi, functionName: "getBid", args: [id] })))) as { bidder: Address; wl: boolean; holder?: boolean; revealed: boolean; claimed: boolean; tick: number; quantity: number; deposit: bigint }[];
     const ready = s.settled && (s.tieSupply === 0 || s.phase === "settled");
     const alloc = ready ? await this.reads(ids.map((id) => ({ address: drop, abi: cloakDropAbi, functionName: "allocationOf", args: [id] }))) : [];
     return raw
       .map((b, i) => {
         const a = alloc[i] as readonly [number, bigint, bigint, bigint] | undefined;
-        return { id: ids[i], bidder: b.bidder, wl: b.wl, revealed: b.revealed, claimed: b.claimed, tick: b.tick, price: CloakDrops.priceAt(s, b.tick), quantity: b.quantity, deposit: b.deposit, nfts: a ? Number(a[0]) : 0, paid: a?.[1] ?? 0n, refund: a?.[2] ?? 0n };
+        return { id: ids[i], bidder: b.bidder, wl: b.wl, ...(b.holder ? { holder: true } : {}), revealed: b.revealed, claimed: b.claimed, tick: b.tick, price: CloakDrops.priceAt(s, b.tick), quantity: b.quantity, deposit: b.deposit, nfts: a ? Number(a[0]) : 0, paid: a?.[1] ?? 0n, refund: a?.[2] ?? 0n };
       })
       .filter((b) => !bidder || b.bidder.toLowerCase() === bidder.toLowerCase());
   }
@@ -752,8 +847,9 @@ export class CloakDrops {
     const log = opts.log ?? (() => {});
     const logs = await this.committedLogs(drop);
     const reveals: { id: bigint; tick: number; quantity: bigint; salt: Hex }[] = [];
+    const bidAbi = await this.bidAbi(drop);
     for (const l of logs) {
-      const b = await this.publicClient.readContract({ address: drop, abi: cloakDropAbi, functionName: "getBid", args: [l.args.id] });
+      const b = (await this.publicClient.readContract({ address: drop, abi: bidAbi as typeof cloakDropAbi, functionName: "getBid", args: [l.args.id] })) as { revealed: boolean; bidder: Address; commitment: Hex };
       if (b.revealed) continue;
       try {
         const p = await unsealBid(l.args.sealedBid);

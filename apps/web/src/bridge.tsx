@@ -16,6 +16,8 @@ const PREVIEW = import.meta.env.VITE_BRIDGE_PREVIEW === "1";
 /** Where a preview quotes into (Relay prices it, nothing is sent from here). */
 const DEST = relayServes(CHAIN_ID) ? CHAIN_ID : 99901;
 const LIVE = relayServes(CHAIN_ID);
+/** Tags Cloak's bridges at Relay so /volume can count them (api/bridges.js). Nothing about the person. */
+export const RELAY_REFERRER = "oncloak.xyz";
 
 /** Network logos (Relay's chain icons, kept in /chains), and Elysium's own mark. */
 const CHAIN_LOGOS = new Set([42161, 8453, 1, 56, 10, 137, 43114, 143, 130, 59144, 480, 146, 5000, 80094, 324, 534352, 57073]);
@@ -188,7 +190,7 @@ export function BridgeIn({ recipient, onArrived }: { recipient: (avoid: string[]
     try {
       const to = await recipient(pending.filter((p) => p.stage !== "failed" && p.stage !== "refunded").map((p) => p.to.toLowerCase()));
       if (!to) throw new Error("Couldn't make a receive address. Try again.");
-      const x = await relayQuote({ from: { chainId, symbol: token.symbol }, to: { chainId: DEST, symbol: dest }, amount, recipient: to, refundTo, wallet: fromWallet ? wallet?.account?.address : undefined });
+      const x = await relayQuote({ from: { chainId, symbol: token.symbol }, to: { chainId: DEST, symbol: dest }, amount, recipient: to, refundTo, wallet: fromWallet ? wallet?.account?.address : undefined }, { referrer: RELAY_REFERRER, quoteUrl: "/api/relay-quote" });
       setQ(x);
       if (!fromWallet && LIVE) track(x);
       if (fromWallet) await pay(x);
@@ -425,7 +427,7 @@ export function RelayDepositAddress({ recipient, onArrived }: { recipient: (avoi
     try {
       const to = await recipient(pending.filter((p) => p.stage !== "failed" && p.stage !== "refunded").map((p) => p.to.toLowerCase()));
       if (!to) throw new Error("Couldn't make a receive address. Try again.");
-      const x = await relayQuote({ from: { chainId: src.id, symbol: token.symbol }, to: { chainId: DEST, symbol: dest }, amount, recipient: to, refundTo });
+      const x = await relayQuote({ from: { chainId: src.id, symbol: token.symbol }, to: { chainId: DEST, symbol: dest }, amount, recipient: to, refundTo }, { referrer: RELAY_REFERRER, quoteUrl: "/api/relay-quote" });
       setQ(x);
       if (LIVE) {
         const p: Pending = { requestId: x.requestId, to: x.recipient, line: `${x.send.token.symbol} on ${x.send.chain}, lands as ${x.receive.token.symbol}`, at: Date.now(), stage: "waiting", deposit: x.depositAddress ?? undefined };

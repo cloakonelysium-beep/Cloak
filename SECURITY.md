@@ -73,14 +73,24 @@ Thank you to the people who reviewed Cloak's code on their own time and reported
   and the batcher's price window (Nov 8, 2026). This was not an audit. Both findings led to fixes, described in Report 2
   of [Findings in detail](#findings-in-detail).
 
-## Known issues (accepted for the beta)
+## Known issues (accepted or mitigated)
 
-- **W-01 (High): one well-funded bidder can fill a launch's deposit cap.** With 100 wallets and about 10,000 HYPE, someone can fill a launch's 10,000 HYPE cap with bids at the creator's minimum price, lock others out, and buy the whole sale at that price. They always pay at least the creator's minimum, and their deposit beyond the cost comes back. It exists only while the beta caps do, and the fix (counting each bid's cost rather than its deposit, or dropping the total cap) waits for after the beta (`docs/WHITEPAPER.md`, section 13).
+Open findings we have decided to live with for now, each with its rating and why it can wait. None of them can take
+anyone's funds. They are fixed when the contract they live in is next replaced for another reason, not on their own.
 
-## To do: Elysium (ArbOS) findings, Nov 14
+| ID | Rating | Where it stands | Why it can wait |
+|---|---|---|---|
+| W-01 | High (rated), unlikely today | Accepted for the beta | One bidder with about 10,000 HYPE across many wallets can fill a launch's cap at the creator's minimum price and lock others out. They still pay at least that minimum, and their extra deposit comes back. It exists only while the beta caps do. Fix when the caps lift: count each bid's cost toward the cap, or drop the per-launch total. |
+| W-03 | Low | Mitigated | A bidder could post a sealed bid that never opens and keep the option to withhold it. Every unopened bid loses at least 20%, burned, which prices the trick out of almost every sale (Report 2 below). The full fix checks at reveal that each bid opens (EIP-2537, live on Elysium). |
+| E-1 | Low | Mostly fixed (CL-01) | Bidders can't steer the NFT drops' tie draw. Only Elysium's single block producer could, in theory (details below). Full fix: seed from a drand round. Until then, don't run drops where a tie decides something valuable. |
+| E-2 | Informational | Harmless | A block-number check in `CloakConfig._register()` never fires. The registry it guards is empty on mainnet (details below). |
+
+Details of W-01 are in `docs/WHITEPAPER.md`, section 13.
+
+## Elysium (ArbOS) findings, Nov 14
 
 From Parapet Labs' article "Elysium security: ArbOS, HyperEVM, HyperCore" (parapetlabs.net, Nov 7), checked against our
-contracts and measured on chain on Nov 14. Not fixed yet; tracked here.
+contracts and measured on chain on Nov 14. E-1 and E-2 are open and accepted (Known issues above); E-3 and E-4 need nothing.
 
 Measured: inside a contract on Elysium, `block.number` is HyperEVM's block number, not Elysium's. On mainnet it read
 51,219,671 while Elysium was at block 6,310,176 (testnet: 69,576,909 against 28,648,868), and it stayed the same across
@@ -97,13 +107,13 @@ rehearsals run on anvil, where `block.number` is the chain's own number, so they
   compromising Elysium's sequencer itself, and ties only matter when a drop is oversubscribed at its clearing price. Also: once the seed block's hash exists, anyone can compute the result before drawing; if nobody draws
   within 256 HyperEVM blocks (minutes) it is re-drawn from a new block, so a tied bidder could only re-roll it by keeping
   everyone else, the keeper included, from drawing. The keeper draws within seconds.
-  **Fix (next drop factory, not urgent):** seed from a drand round after the reveal deadline, as the launches' time-lock already
+  **Full fix (whenever the drop factory is next replaced, not urgent):** seed from a drand round after the reveal deadline, as the launches' time-lock already
   does (planned since CL-01, see Findings in detail). **Until then:** don't run drops where a tie decides something
   valuable, or say so on the drop, if we want to remove even the operator's theoretical influence.
 - **E-2 (Low, informational): `CloakConfig._register()` compares a start block with `block.number`.** Start blocks are
   Elysium's numbers and `block.number` is HyperEVM's, which is far larger on both networks, so the check
   `startBlock > block.number` never fires: it can't block a real registration, it just checks nothing. The registry is
-  a Cloak v1 feature and is empty on v2's mainnet config. **Fix (next config):** compare with `ArbSys.arbBlockNumber()`,
+  a Cloak v1 feature and is empty on v2's mainnet config. **Fix (whenever the config is next replaced):** compare with `ArbSys.arbBlockNumber()`,
   or drop the check.
 - **E-3 (none): how Elysium orders transactions.** Measured on mainnet on Nov 29: first come, first served (in 40
   recent blocks, none had its transactions sorted by priority fee), as Report 2.1 below said, not by priority fee

@@ -6,11 +6,11 @@
  * note), so the keeper can't do it. The app keeps a record per action and calls finishPending() on every open: a swap's
  * leftover comes back as a note. Records hold no secrets: the keys come back from the account seed.
  */
-import { encodeAbiParameters, encodeFunctionData, keccak256, parseAbi, toHex, type Address, type Hex } from "viem";
+import { encodeAbiParameters, encodeFunctionData, keccak256, parseAbi, toHex, zeroAddress, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import type { Status } from "../private/common.js";
 import type { GloamCore } from "./gloam.js";
-import { gloamFinishBid, type GloamBidRecord } from "./gloamBids.js";
+import { gloamBidOwnerCall, gloamFinishBid, type GloamBidRecord } from "./gloamBids.js";
 
 const SPEND_SWAP = "(bytes proof, bytes32 root, bytes32 nullifier, address asset, uint256 amount)";
 const DEPOSIT_SWAP = "(bytes proof, bytes32 commitment, address asset, uint256 amount)";
@@ -70,7 +70,9 @@ export interface BatchOrderKey {
 export type LaunchRecord =
   | { kind: "batchOrder"; batcher: Address; id: Hex; key: BatchOrderKey; round: bigint; txHash: Hex }
   | { kind: "launchSwap"; router: Address; id: Hex; key: LaunchSwapKey; txHash: Hex; vaultIn?: Address }
-  | ({ kind: "bid" } & GloamBidRecord);
+  | ({ kind: "bid" } & GloamBidRecord)
+  /** A private bid on an NFT drop: won NFTs go to `nftTo` (a vault holds no NFTs), the HYPE refund back as a note. */
+  | ({ kind: "dropBid"; nftTo: Address; holder?: boolean } & GloamBidRecord);
 
 /** A Uniswap v4 route as CloakLaunchSwapV4 reads it: abi.encode(PoolKey[]), pools from the input to the output. */
 export function launchRouteV4(keys: readonly { currency0: Address; currency1: Address; fee: number; tickSpacing: number; hooks: Address }[]): Hex {
@@ -174,6 +176,8 @@ export async function finishPending(
           ? await finishSwap(r.vaultIn ? coreOf(r.vaultIn, core, opts.cores) : core, r, now, onStatus)
           : r.kind === "bid"
             ? await finishBid(core, r, onStatus, opts.cores)
+            : r.kind === "dropBid"
+              ? await finishDropBid(core, r, onStatus, opts.cores)
             : r.kind === "batchOrder"
               ? await finishBatchOrder(core, r, onStatus, opts.cores)
               : null; // a record this version doesn't know (an earlier graduation): kept as it is
@@ -215,6 +219,13 @@ async function finishSwap(core: GloamCore, r: Extract<LaunchRecord, { kind: "lau
     if (opened) return { outcome: "swapped, no leftover", txHashes };
     const spent = (await pub.readContract({ address: core.config.pool, abi: parseAbi(["function isSpent(bytes32) view returns (bool)"]), functionName: "isSpent", args: [r.key.nullifier] })) as boolean;
     if (!spent) return now > r.key.deadline ? { outcome: "expired, the note never left the vault", txHashes } : null;
+    // A swap the relay refused leaves its note in the balance, and something else may spend it later (a bid, another
+    // trade). Then the note is spent but nothing ever reached this swap's escrow: there is nothing to rescue (the
+    // router would refuse with Used), so the record is done. A spend that did land here left its funds at the escrow.
+    const atEscrow = r.key.assetIn === zeroAddress
+      ? await pub.getBalance({ address: escrow })
+      : ((await pub.readContract({ address: r.key.assetIn, abi: parseAbi(["function balanceOf(address) view returns (uint256)"]), functionName: "balanceOf", args: [escrow] })) as bigint);
+    if (atEscrow === 0n) return { outcome: "never sent, the note was used for something else", txHashes };
     if (now <= r.key.deadline) return null; // the spend landed alone: the swap may still be sent again
     onStatus("Rescuing a swap that didn't finish");
     txHashes.push(await core.config.submit({ kind: "escrow", to: r.router, data: encodeFunctionData({ abi: SWAP, functionName: "rescue", args: [r.key] }) }));
@@ -294,11 +305,88 @@ async function finishBid(core: GloamCore, r: Extract<LaunchRecord, { kind: "bid"
   if (!(await pub.readContract({ address: r.key.auction, abi: A, functionName: "settled" }))) return null;
   const [tokens, refund] = await pub.readContract({ address: r.key.auction, abi: A, functionName: "allocationOf", args: [idPlus1 - 1n] });
   const token = await pub.readContract({ address: r.key.auction, abi: A, functionName: "token" });
+  // the tokens go back into the launch vault that admitted the launch: the first one, or launch vault 2 (premium
+  // launches). Until one has admitted it (the keeper does, right after settlement) there is nowhere to put them: wait.
+  const tokenCore = tokens > 0n ? await listingCore(token, core, cores) : core;
+  if (!tokenCore) return null;
   onStatus("Bringing the bid back into your private balance");
   // a refund too small to be worth a note (rounding dust) stays in the bid account, where an exit can still take it:
   // a note for it would only add a piece to the balance
   const DUST = 10n ** 12n;
   const back = [{ asset: token, amount: tokens }, { asset: "0x0000000000000000000000000000000000000000" as Address, amount: refund >= DUST ? refund : 0n }];
-  const txHashes = await gloamFinishBid(core, r, back, onStatus, await hypeCoreOf(r.bids, core, cores));
+  const txHashes = await gloamFinishBid(tokenCore, r, back, onStatus, await hypeCoreOf(r.bids, core, cores));
   return { outcome: `${tokens} tokens and ${back[1].amount} wei of HYPE back as notes${refund > back[1].amount ? ` (${refund} wei of dust left in the bid account)` : ""}`, txHashes };
+}
+
+/**
+ * A private drop bid once the drop is settled (and any tie drawn): the bid account claims, sends each NFT it won to
+ * the record's wallet, and its HYPE refund comes back as a note. Each step is checked first, so a run that stopped
+ * halfway picks up where it was.
+ */
+async function finishDropBid(core: GloamCore, r: Extract<LaunchRecord, { kind: "dropBid" }>, onStatus: Status, cores: GloamCore[] = []) {
+  const pub = core.config.publicClient;
+  const drop = r.key.auction;
+  const B = parseAbi(["function bidIdPlus1(address) view returns (uint256)", "function closed(address) view returns (bool)"]);
+  const D = parseAbi([
+    "function settled() view returns (bool)",
+    "function phase() view returns (uint8)",
+    "function allocationOf(uint256) view returns (uint32 nfts, uint256 paid, uint256 refund, uint256 penalty)",
+    "function claim(uint256 id)",
+    "function ownerOf(uint256) view returns (address)",
+    "function transferFrom(address from, address to, uint256 tokenId)",
+    "event Claimed(uint256 indexed id, address indexed bidder, address to, uint32 nfts, uint256 paid, uint256 refund, uint256 penalty)",
+    "event Transfer(address indexed from, address indexed to, uint256 indexed tokenId)",
+  ]);
+  if (await pub.readContract({ address: r.bids, abi: B, functionName: "closed", args: [r.account] }).catch(() => false)) return { outcome: "already back in the private balance", txHashes: [] as Hex[] };
+  const idPlus1 = await pub.readContract({ address: r.bids, abi: B, functionName: "bidIdPlus1", args: [r.account] });
+  if (idPlus1 === 0n) return null; // not placed (yet)
+  const id = idPlus1 - 1n;
+  if (!(await pub.readContract({ address: drop, abi: D, functionName: "settled" }))) return null;
+  const txHashes: Hex[] = [];
+  const from = (await pub.getTransactionReceipt({ hash: r.txHash })).blockNumber;
+  const claimed = await pub.getContractEvents({ address: drop, abi: D, eventName: "Claimed", args: { id }, fromBlock: from });
+  let refund: bigint;
+  if (claimed.length) refund = claimed[0].args.refund!;
+  else {
+    // tied bids wait for the draw: claim() reverts until then, so wait for the next open
+    const ok = await pub.simulateContract({ address: drop, abi: D, functionName: "claim", args: [id], account: r.account }).then(() => true, () => false);
+    if (!ok) return null;
+    onStatus("Claiming the drop bid");
+    const h = await gloamBidOwnerCall(core, r, { target: drop, data: encodeFunctionData({ abi: D, functionName: "claim", args: [id] }) });
+    await pub.waitForTransactionReceipt({ hash: h });
+    txHashes.push(h);
+    refund = (await pub.readContract({ address: drop, abi: D, functionName: "allocationOf", args: [id] }))[2];
+  }
+  // which tokens the bid won, and on which contract they live: a new drop mints its own (its Transfer events say which);
+  // an auction of existing NFTs (an escrow drop) delivers the collection's own tokens, which it names (tokensOf)
+  const ESC = parseAbi(["function collection() view returns (address)", "function tokensOf(uint256 id) view returns (uint256[])"]);
+  const collection = (await pub.readContract({ address: drop, abi: ESC, functionName: "collection" }).catch(() => null)) as Address | null;
+  const nftAt: Address = collection ?? drop;
+  const tokenIds: bigint[] = collection
+    ? [...((await pub.readContract({ address: drop, abi: ESC, functionName: "tokensOf", args: [id] })) as readonly bigint[])]
+    : (await pub.getContractEvents({ address: drop, abi: D, eventName: "Transfer", args: { to: r.account }, fromBlock: from })).map((ev) => ev.args.tokenId!);
+  let sent = 0;
+  for (const tokenId of tokenIds) {
+    if ((await pub.readContract({ address: nftAt, abi: D, functionName: "ownerOf", args: [tokenId] })).toLowerCase() !== r.account.toLowerCase()) continue;
+    onStatus(`Sending NFT #${tokenId} to your wallet`);
+    const h = await gloamBidOwnerCall(core, r, { target: nftAt, data: encodeFunctionData({ abi: D, functionName: "transferFrom", args: [r.account, r.nftTo, tokenId] }) });
+    await pub.waitForTransactionReceipt({ hash: h });
+    txHashes.push(h);
+    sent++;
+  }
+  onStatus("Bringing the refund back into your private balance");
+  const DUST = 10n ** 12n;
+  const back = [{ asset: "0x0000000000000000000000000000000000000000" as Address, amount: refund >= DUST ? refund : 0n }];
+  txHashes.push(...(await gloamFinishBid(core, r, back, onStatus, await hypeCoreOf(r.bids, core, cores))));
+  return { outcome: `${sent} NFTs to ${r.nftTo}, ${back[0].amount} wei of HYPE back as a note`, txHashes };
+}
+
+/** The core of the launch vault that lists `token` (isLaunchToken), among `core` and `cores`; undefined until one does. */
+async function listingCore(token: Address, core: GloamCore, cores: GloamCore[] = []): Promise<GloamCore | undefined> {
+  const LT = parseAbi(["function isLaunchToken(address) view returns (bool)"]);
+  for (const c of [core, ...cores.filter((x) => x !== core)]) {
+    const yes = await c.config.publicClient.readContract({ address: c.config.pool, abi: LT, functionName: "isLaunchToken", args: [token] }).catch(() => false);
+    if (yes) return c;
+  }
+  return undefined;
 }

@@ -148,10 +148,15 @@ export interface AuctionState {
   pair: Address;
   /** The launch's Uniswap pool: a V2 pool (token / WHYPE), or for a v4 launch its CloakV4Market. Zero for a CloakPair. */
   uniPair: Address;
-  /** Which market the launch opens: a Uniswap v4 pool with Cloak's hook, a Uniswap V2 pool, or (earlier launches) a CloakPair. */
-  pool: "v4" | "v2" | "cloak";
+  /**
+   * Which market the launch opens: a Uniswap v4 pool with Cloak's hook, a 2% Ramses pool (CloakRamsesSeeder; `uniPair`
+   * is the Ramses pool), a Uniswap V2 pool, or (earlier launches) a CloakPair.
+   */
+  pool: "v4" | "ramses" | "v2" | "cloak";
   /** For a v4 launch: the hook that seeds and looks after its pool. */
   hook?: Address;
+  /** For a Ramses launch: the CloakRamsesSeeder that opened its pool, keeps its position and pays its fees (collectFees). */
+  ramsesSeeder?: Address;
   /** The LP is locked forever and the creator earns its trading fees (see `creatorFees`). */
   creatorFees: boolean;
   tokenName: string;
@@ -251,6 +256,33 @@ const LEGACY_LAUNCHES_ABI = [
   },
 ] as const;
 
+/** CloakAuctionPremium, as far as it differs from CloakAuction: the $CLOAK holder class (docs/token/PREMIUM-BIDS.md). */
+export const premiumAuctionAbi = parseAbi([
+  "function holderGate() view returns (address)",
+  "function holderGateId() view returns (uint256)",
+  "function holderBoostBps() view returns (uint16)",
+  "function holderThreshold() view returns (uint128)",
+  "function commitHolder(bytes32 commitment, bytes sealedBid) payable returns (uint256)",
+  "function getBid(uint256 id) view returns ((address bidder, uint16 tick, bool revealed, bool claimed, bool holder, uint128 deposit, uint128 quantity, bytes32 commitment))",
+  "event HolderBid(uint256 indexed id, bool confirmed)",
+]);
+
+/** A premium launch's holder class: bids from $CLOAK holders rank `boostBps` higher and pay that much less. */
+export interface LaunchHolderTerms {
+  boostBps: number;
+  /** The $CLOAK a bidder must hold, proven privately. */
+  threshold: bigint;
+  gate: Address;
+  gateId: bigint;
+}
+
+/** CloakRamsesSeeder, as far as telling it apart and paying its fees go. */
+const RAMSES_SEEDER = parseAbi([
+  "function ramsesFactory() view returns (address)",
+  "function launchOf(address token) view returns ((address pool, uint256 tokenId, address feeTo, uint64 listedAt))",
+  "function collectFees(address token) returns (uint256 hype, uint256 tokens)",
+]);
+
 export class Cloak {
   constructor(
     readonly publicClient: PublicClient,
@@ -258,7 +290,43 @@ export class Cloak {
     readonly factory?: Address,
     /** Earlier deployments' factories (newest first), so their launches still list and settle. */
     readonly legacyFactory?: Address | readonly Address[],
+    /** CloakPremiumFactory: launches with the $CLOAK holder class (D-18: every launch offers it), listed first. */
+    readonly premiumFactory?: Address,
+    /** The premium factory whose launches settle into a 2% Ramses pool (createLaunch({ ramses: true })), listed too. */
+    readonly ramsesFactory?: Address,
   ) {}
+
+  private premiumAuctions = new Map<string, boolean>();
+
+  /** Whether a launch is a CloakAuctionPremium (its bids carry a holder flag, so they read with another ABI). */
+  async isPremium(auction: Address): Promise<boolean> {
+    const k = auction.toLowerCase();
+    if (!this.premiumAuctions.has(k)) {
+      const gate = await this.publicClient.readContract({ address: auction, abi: premiumAuctionAbi, functionName: "holderGate" }).catch(() => undefined);
+      this.premiumAuctions.set(k, !!gate);
+    }
+    return this.premiumAuctions.get(k)!;
+  }
+
+  /** One bid, in the same shape for both kinds of launch (`holder` only on premium ones). */
+  async readBid(auction: Address, id: bigint): Promise<{ bidder: Address; tick: number; revealed: boolean; claimed: boolean; holder?: boolean; deposit: bigint; quantity: bigint; commitment: Hex }> {
+    if (await this.isPremium(auction)) return this.publicClient.readContract({ address: auction, abi: premiumAuctionAbi, functionName: "getBid", args: [id] });
+    return this.publicClient.readContract({ address: auction, abi: cloakAuctionAbi, functionName: "getBid", args: [id] });
+  }
+
+  /** A premium launch's holder class, or undefined for a launch without one (or with premium off at its birth). */
+  async holderTerms(auction: Address): Promise<LaunchHolderTerms | undefined> {
+    if (!(await this.isPremium(auction))) return undefined;
+    const c = { address: auction, abi: premiumAuctionAbi } as const;
+    const [gate, gateId, boostBps, threshold] = await Promise.all([
+      this.publicClient.readContract({ ...c, functionName: "holderGate" }),
+      this.publicClient.readContract({ ...c, functionName: "holderGateId" }),
+      this.publicClient.readContract({ ...c, functionName: "holderBoostBps" }),
+      this.publicClient.readContract({ ...c, functionName: "holderThreshold" }),
+    ]);
+    if (boostBps === 0) return undefined;
+    return { gate, gateId, boostBps: Number(boostBps), threshold };
+  }
 
   private get legacyFactories(): readonly Address[] {
     return this.legacyFactory === undefined ? [] : typeof this.legacyFactory === "string" ? [this.legacyFactory] : this.legacyFactory;
@@ -278,8 +346,25 @@ export class Cloak {
   // ───────────── launchpad side ─────────────
 
 
-  async createLaunch(p: LaunchParams): Promise<{ auction: Address; token: Address; txHash: Hex; block: bigint }> {
+  /**
+   * A client for a network's launches, wired from the SDK's deployment record: the launch factory, and the premium
+   * launch factory where the network has one (D-18), so new launches are premium by default.
+   */
+  static forNetwork(publicClient: PublicClient, walletClient: Wallet | undefined, d: { factory?: Address; gloam?: { v5?: { premiumLaunchFactory?: Address; ramsesLaunchFactory?: Address } } }): Cloak {
+    return new Cloak(publicClient, walletClient, d.factory, undefined, d.gloam?.v5?.premiumLaunchFactory, d.gloam?.v5?.ramsesLaunchFactory);
+  }
+
+  /**
+   * Every new launch is premium where this client has the premium factory (D-18: $CLOAK holders' bids rank higher and
+   * pay less). `premium: false` makes a launch on the earlier factory, which is legacy there. `ramses: true` makes it on
+   * the Ramses factory: the same premium launch, settling into a 2% Ramses pool instead of a Uniswap v4 pool.
+   */
+  async createLaunch(p: LaunchParams & { premium?: boolean; ramses?: boolean }): Promise<{ auction: Address; token: Address; txHash: Hex; block: bigint }> {
     if (!this.factory) throw new Error("Cloak: factory address required");
+    if (p.ramses && !this.ramsesFactory) throw new Error("Launches into Ramses aren't available on this network yet.");
+    const premium = p.ramses || (p.premium ?? !!this.premiumFactory);
+    if (premium && !p.ramses && !this.premiumFactory) throw new Error("Premium launches aren't available on this network yet.");
+    const factory = p.ramses ? this.ramsesFactory! : premium ? this.premiumFactory! : this.factory;
     const w = this.wallet();
     const lock = p.lpLockUntil === undefined || p.lpLockUntil === "burn" ? 0n : p.lpLockUntil === "fees" ? LOCK_FOREVER_FEES : BigInt(p.lpLockUntil);
     if (lock !== 0n && lock !== LOCK_FOREVER_FEES && !(await this.timedLocks())) throw new Error("Launches from this factory open a Uniswap v4 pool, whose liquidity stays locked: choose \"burn\" or \"fees\" (locked forever, trading fees to the creator), not a lock date.");
@@ -307,7 +392,7 @@ export class Cloak {
       minRaise,
     };
     const txHash = await w.writeContract({
-      address: this.factory,
+      address: factory,
       abi: cloakFactoryAbi,
       functionName: "createLaunch",
       args: [p.name, p.symbol, p.creatorAlloc ?? 0n, BigInt(p.creatorAlloc ? (p.creatorVestSecs ?? 90 * 86400) : 0), params, p.metadataURI ?? ""],
@@ -345,8 +430,13 @@ export class Cloak {
   async listLaunches(): Promise<{ auction: Address; token: Address; creator: Address; launchpad: Address; creatorAlloc: bigint; vesting: Address; factory: Address; index: bigint; legacy?: boolean }[]> {
     if (!this.factory) throw new Error("Cloak: factory address required");
     // every factory, and every launch in it, read at once (a multicall client folds them into a few requests)
-    const [current, ...legacy] = await Promise.all([this.listCurrent(), ...this.legacyFactories.map((f) => this.listLegacy(f))]);
-    return [...current, ...legacy.flat()];
+    const [premium, ramses, current, ...legacy] = await Promise.all([
+      this.premiumFactory ? this.listCurrent(this.premiumFactory) : Promise.resolve([]),
+      this.ramsesFactory ? this.listCurrent(this.ramsesFactory) : Promise.resolve([]),
+      this.listCurrent(),
+      ...this.legacyFactories.map((f) => this.listLegacy(f)),
+    ]);
+    return [...premium, ...ramses, ...current, ...legacy.flat()];
   }
 
   private async listLegacy(factory: Address) {
@@ -363,8 +453,7 @@ export class Cloak {
     );
   }
 
-  private async listCurrent() {
-    const factory = this.factory!;
+  private async listCurrent(factory: Address = this.factory!) {
     const n = await this.publicClient.readContract({ address: factory, abi: cloakFactoryAbi, functionName: "launchesCount" });
     return Promise.all(
       Array.from({ length: Number(n) }, async (_, k) => {
@@ -409,7 +498,9 @@ export class Cloak {
       ]);
     // a v4 launch's seeder is CloakV4Hook, the only seeder that says it can't hand LP back after a timed lock
     const seeder = await r.readContract({ ...c, functionName: "seeder" }).catch(() => zeroAddress);
-    const v4 = seeder !== zeroAddress && (await r.readContract({ address: seeder, abi: cloakV4HookAbi, functionName: "timedLocks" }).then((t) => t === false, () => false));
+    // CloakRamsesSeeder also refuses timed locks: it is the one that names a Ramses factory
+    const ramses = seeder !== zeroAddress && (await r.readContract({ address: seeder, abi: RAMSES_SEEDER, functionName: "ramsesFactory" }).then((f) => f !== zeroAddress, () => false));
+    const v4 = !ramses && seeder !== zeroAddress && (await r.readContract({ address: seeder, abi: cloakV4HookAbi, functionName: "timedLocks" }).then((t) => t === false, () => false));
     const [creator, saleSupply, lpReserve, minPrice, tickSize, numTicks, commitEnd, revealEnd, lpBps, noRevealPenaltyBps, lpLockUntil, tlockRound, minRaise] =
       params;
     const [tokenName, tokenSymbol] = await Promise.all([
@@ -445,10 +536,11 @@ export class Cloak {
       raised,
       pair,
       uniPair,
-      pool: v4 ? "v4" : uniPair !== zeroAddress ? "v2" : "cloak",
+      pool: v4 ? "v4" : ramses ? "ramses" : uniPair !== zeroAddress ? "v2" : "cloak",
       ...(v4 ? { hook: seeder } : {}),
-      // a v4 launch "locked forever" pays its creator through the hook rather than the V2 fee locker
-      creatorFees: creatorFees || (v4 && BigInt(lpLockUntil) === LOCK_FOREVER_FEES),
+      ...(ramses ? { ramsesSeeder: seeder } : {}),
+      // a v4 or Ramses launch "locked forever" pays its creator through its seeder rather than the V2 fee locker
+      creatorFees: creatorFees || ((v4 || ramses) && BigInt(lpLockUntil) === LOCK_FOREVER_FEES),
       tokenName,
       tokenSymbol,
       launchFeeBps,
@@ -486,6 +578,16 @@ export class Cloak {
       const [h, t] = result;
       return { locker: s.hook, position: 0n, beneficiary: launch.feeTo, claimableLp: h + t > 0n ? 1n : 0n, tokens: t, whype: h };
     }
+    if (s.pool === "ramses") {
+      // the same for a Ramses launch: its seeder collects the position's fees and splits them as the hook does
+      if (!s.creatorFees || !s.ramsesSeeder) return null;
+      const [{ result }, launch] = await Promise.all([
+        this.publicClient.simulateContract({ address: s.ramsesSeeder, abi: RAMSES_SEEDER, functionName: "collectFees", args: [s.token] }),
+        this.publicClient.readContract({ address: s.ramsesSeeder, abi: RAMSES_SEEDER, functionName: "launchOf", args: [s.token] }),
+      ]);
+      const [h, t] = result;
+      return { locker: s.ramsesSeeder, position: 0n, beneficiary: launch.feeTo, claimableLp: h + t > 0n ? 1n : 0n, tokens: t, whype: h };
+    }
     const on = await this.publicClient.readContract({ ...c, functionName: "creatorFees" }).catch(() => false);
     if (!on) return null;
     const [locker, position, token, uniPair] = await Promise.all([
@@ -512,6 +614,7 @@ export class Cloak {
     if (f.claimableLp === 0n) throw new Error("no fees earned yet");
     const s = await this.getAuction(auction);
     if (s.pool === "v4") return this.send(await this.wallet().writeContract({ address: f.locker, abi: cloakV4HookAbi, functionName: "collectFees", args: [s.token] })).then((r) => r.transactionHash);
+    if (s.pool === "ramses") return this.send(await this.wallet().writeContract({ address: f.locker, abi: RAMSES_SEEDER, functionName: "collectFees", args: [s.token] })).then((r) => r.transactionHash);
     return this.send(await this.wallet().writeContract({ address: f.locker, abi: cloakFeeLockerAbi, functionName: "claim", args: [f.position] })).then((r) => r.transactionHash);
   }
 
@@ -567,6 +670,29 @@ export class Cloak {
       args: [commitment, sealed],
       value: deposit,
     });
+    const r = await this.send(txHash);
+    const [ev] = parseEventLogs({ abi: cloakAuctionAbi, logs: r.logs, eventName: "Committed" });
+    return { id: ev.args.id, auction, bidder, tick: q.tick, quantity: opts.quantity, salt, deposit, commitment, txHash };
+  }
+
+  /**
+   * A $CLOAK holder's sealed bid on a premium launch, from this wallet. The wallet must be in the launch's holder gate
+   * first (joinFundsGate with `wallet` set to it); a private bid account (GloamPrivate.bidPrivately with `holder`) keeps
+   * that link private. Same sealing and deposit as bid().
+   */
+  async bidAsHolder(auction: Address, opts: { maxPrice: bigint; quantity: bigint; deposit?: bigint }): Promise<BidSecret> {
+    const w = this.wallet();
+    if (!(await this.holderTerms(auction))) throw new Error("This launch has no $CLOAK holder bids.");
+    const s = await this.getAuction(auction);
+    if (s.phase !== "commit") throw new Error("commit phase is over");
+    const q = this.quoteBid(s, opts.maxPrice, opts.quantity);
+    const deposit = opts.deposit ?? q.deposit;
+    if (deposit < q.cost) throw new Error("deposit is below the bid's cost");
+    const salt = randomSalt();
+    const bidder = w.account.address;
+    const commitment = commitmentOf(auction, bidder, q.tick, opts.quantity, salt);
+    const sealed = await sealBid({ auction, bidder, tick: q.tick, quantity: opts.quantity, salt }, s.tlockRound);
+    const txHash = await w.writeContract({ address: auction, abi: premiumAuctionAbi, functionName: "commitHolder", args: [commitment, sealed], value: deposit });
     const r = await this.send(txHash);
     const [ev] = parseEventLogs({ abi: cloakAuctionAbi, logs: r.logs, eventName: "Committed" });
     return { id: ev.args.id, auction, bidder, tick: q.tick, quantity: opts.quantity, salt, deposit, commitment, txHash };
@@ -634,7 +760,7 @@ export class Cloak {
         if (ids.length) {
           const rows = await Promise.all(
             ids.map(async (id) => {
-              const [bid, alloc] = await Promise.all([r.readContract({ ...c, functionName: "getBid", args: [id] }), r.readContract({ ...c, functionName: "allocationOf", args: [id] })]);
+              const [bid, alloc] = await Promise.all([this.readBid(l.auction, id), r.readContract({ ...c, functionName: "allocationOf", args: [id] })]);
               return { id, claimed: bid.claimed, tokens: alloc[0], refund: alloc[1] };
             }),
           );
@@ -684,7 +810,7 @@ export class Cloak {
     return Promise.all(
       mine.map(async (l) => {
         const [bid, alloc] = await Promise.all([
-          this.publicClient.readContract({ address: auction, abi: cloakAuctionAbi, functionName: "getBid", args: [l.args.id] }),
+          this.readBid(auction, l.args.id),
           this.publicClient.readContract({ address: auction, abi: cloakAuctionAbi, functionName: "allocationOf", args: [l.args.id] }),
         ]);
         return { id: l.args.id, ...bid, tokens: alloc[0], refund: alloc[1], penalty: alloc[2] };
@@ -720,12 +846,7 @@ export class Cloak {
     const reveals: { id: bigint; tick: number; quantity: bigint; salt: Hex }[] = [];
     const unopenable: { id: bigint; bidder: Address; deposit: bigint; why: string }[] = [];
     for (const l of logs) {
-      const bid = await this.publicClient.readContract({
-        address: auction,
-        abi: cloakAuctionAbi,
-        functionName: "getBid",
-        args: [l.args.id],
-      });
+      const bid = await this.readBid(auction, l.args.id);
       if (bid.revealed) continue;
       try {
         const p = await unsealBid(l.args.sealedBid);
@@ -759,12 +880,7 @@ export class Cloak {
     const logs = await this.committedLogs(auction, opts.fromBlock ?? 0n);
     const ids: bigint[] = [];
     for (const l of logs) {
-      const bid = await this.publicClient.readContract({
-        address: auction,
-        abi: cloakAuctionAbi,
-        functionName: "getBid",
-        args: [l.args.id],
-      });
+      const bid = await this.readBid(auction, l.args.id);
       if (!bid.claimed) ids.push(l.args.id);
     }
     const size = opts.batchSize ?? 40;

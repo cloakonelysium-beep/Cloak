@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { formatEther, type Address } from "viem";
 import { cloakPairAbi, type AuctionState } from "@cloakely/sdk";
 import { isHidden } from "../hidden";
-import { FACTORY } from "../config";
+import { FACTORY, isLegacyLaunch } from "../config";
 import { duration, hype, pctChange, tokens } from "../format";
 import { Link } from "../router";
 import { Icon, TokenIcon } from "../ui";
@@ -13,6 +13,8 @@ import { save, saved } from "../snapshot";
 
 const ZERO = "0x0000000000000000000000000000000000000000";
 const FAILED_SHOWN = 6;
+/** Auctions of launches made before premium (filled from the factory list), shown with a Legacy tag. */
+const legacy = new Set<string>();
 
 /** The price each trading launch has now, from its pool. */
 async function pricesNow(list: AuctionState[]): Promise<Record<string, bigint>> {
@@ -43,7 +45,7 @@ function Card({ s, price, now }: { s: AuctionState; price?: bigint; now: number 
       <TokenIcon symbol={s.tokenSymbol} token={s.token} size={48} />
       <div className="tcard-id">
         <b>{s.tokenName}</b>
-        <span className="mute">${s.tokenSymbol}</span>
+        <span className="mute">${s.tokenSymbol}{legacy.has(s.address.toLowerCase()) && <span className="chip" style={{ marginLeft: 6 }} title="Launched before premium bids. It trades and claims as before.">Legacy</span>}</span>
       </div>
       <span className={`chip tcard-tag ${trading ? c?.dir ?? "" : left > 0 ? "live" : ""}`}>
         {trading ? (c && c.dir !== "flat" ? c.text : "Trading") : s.failed ? "Refunds open" : left > 0 ? <><span className="dot live" />Bidding</> : "Opening bids"}
@@ -89,7 +91,9 @@ export function Launches() {
   useEffect(() => {
     if (!FACTORY) return;
     (async () => {
-      const states = (await Promise.all((await readCloak.listLaunches()).filter((l) => !isHidden(l.auction)).map((l) => readCloak.getAuction(l.auction as Address)))).reverse().filter((x) => !isHidden(x.address) && !isHidden(x.token));
+      const listed = await readCloak.listLaunches();
+      for (const l of listed) if (isLegacyLaunch(l.factory)) legacy.add(l.auction.toLowerCase());
+      const states = (await Promise.all(listed.filter((l) => !isHidden(l.auction)).map((l) => readCloak.getAuction(l.auction as Address)))).reverse().filter((x) => !isHidden(x.address) && !isHidden(x.token));
       setList(states);
       save("launches", states);
       setPrices(await pricesNow(states));

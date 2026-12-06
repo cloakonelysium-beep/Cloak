@@ -9,6 +9,7 @@ import { commitmentOf } from "../cloak.js";
 import { sealBid } from "../seal.js";
 import type { Status } from "../private/common.js";
 import type { GloamCore } from "./gloam.js";
+import { joinFundsGate, type HolderProver } from "./gloamProofs.js";
 
 const SPEND = "(bytes proof, bytes32 root, bytes32 nullifier, address asset, uint256 amount)";
 const DEPOSIT = "(bytes proof, bytes32 commitment, address asset, uint256 amount)";
@@ -33,12 +34,19 @@ export const CLOAK_GLOAM_BIDS_ABI = parseAbi([
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const BIDS = CLOAK_GLOAM_BIDS_ABI as any;
 
-const COMMITS = parseAbi(["function commit(bytes32 commitment, bytes sealedBid) payable returns (uint256)", "function commit(bytes32 commitment, bytes sealedBid, bool wl, bytes32[] wlProof) payable returns (uint256)"]);
+const COMMITS = parseAbi([
+  "function commit(bytes32 commitment, bytes sealedBid) payable returns (uint256)",
+  "function commit(bytes32 commitment, bytes sealedBid, bool wl, bytes32[] wlProof) payable returns (uint256)",
+  "function commitHolder(bytes32 commitment, bytes sealedBid) payable returns (uint256)",
+]);
 
 /** CloakAuction.commit(commitment, sealedBid). */
 export const launchBidCall = (commitment: Hex, sealedBid: Hex): Hex => encodeFunctionData({ abi: [COMMITS[0]], functionName: "commit", args: [commitment, sealedBid] });
 /** CloakDrop.commit(commitment, sealedBid, false, []): a public bid (a WL bid must come from the listed wallet). */
 export const dropBidCall = (commitment: Hex, sealedBid: Hex): Hex => encodeFunctionData({ abi: [COMMITS[1]], functionName: "commit", args: [commitment, sealedBid, false, []] });
+
+/** CloakDropPremium.commitHolder(commitment, sealedBid): a $CLOAK holder's bid (the bidder must be in the drop's gate). */
+export const dropHolderBidCall = (commitment: Hex, sealedBid: Hex): Hex => encodeFunctionData({ abi: [COMMITS[2]], functionName: "commitHolder", args: [commitment, sealedBid] });
 
 export interface GloamBidKey {
   nullifier: Hex;
@@ -77,6 +85,8 @@ export async function gloamBid(
     exitAfter: bigint;
     /** Builds the auction call from the commitment and sealed bid. Default: CloakAuction.commit. Drops: dropBidCall. */
     bidCall?: (commitment: Hex, sealedBid: Hex) => Hex;
+    /** Runs once the bid account is known, before the note is spent: a holder bid enters the account in a gate here. */
+    beforePlace?: (account: Address) => Promise<void>;
   },
   onStatus: Status = () => {},
 ): Promise<GloamBidRecord> {
@@ -86,6 +96,7 @@ export async function gloamBid(
   const ownerPk = core.exitKeyFor(nullifier);
   const key: GloamBidKey = { nullifier, amount: p.amount, auction: p.auction, ownerKey: privateKeyToAccount(ownerPk).address, fallbackTo: p.fallbackTo, exitAfter: p.exitAfter };
   const account: Address = (await pub.readContract({ address: p.bids, abi: BIDS, functionName: "accountFor", args: [key] })) as Address;
+  if (p.beforePlace) await p.beforePlace(account);
   const salt = toHex(randomBytes(32));
   const commitment = commitmentOf(p.auction, account, p.tick, p.quantity, salt);
   onStatus("Sealing the bid");
@@ -97,6 +108,52 @@ export async function gloamBid(
   onStatus("Placing the bid");
   const txHash = await core.config.submit({ kind: "escrow", to: p.bids, data: encodeFunctionData({ abi: BIDS, functionName: "place", args: [s, key, bidCall, signature] }) });
   return { bids: p.bids, key, account, tick: p.tick, quantity: p.quantity, salt, txHash };
+}
+
+export const PREMIUM_DROP_ABI = parseAbi([
+  "function holderGate() view returns (address)",
+  "function holderGateId() view returns (uint256)",
+  "function holderBoostBps() view returns (uint16)",
+  "function holderThreshold() view returns (uint128)",
+]);
+
+/**
+ * A $CLOAK holder's private bid on a premium drop (CloakDropPremium): the one-time bid account is entered in the drop's
+ * holder gate with a funds proof from `holderCore`'s $CLOAK notes (made for that account and that drop only), then the
+ * bid is placed with commitHolder from a HYPE note in `core`, as gloamBid does. The proof's notes must stay unspent
+ * until bidding closes, or the bid counts as a public one (no boost, nothing lost).
+ */
+/**
+ * A $CLOAK holder's private bid on a premium launch or drop: the one-time bid account enters the sale's holder gate with
+ * a funds proof from the private $CLOAK (sent by the relay), then places commitHolder. Launches and drops share the call.
+ */
+export const gloamHolderBid = (...a: Parameters<typeof gloamHolderDropBid>) => gloamHolderDropBid(...a);
+
+export async function gloamHolderDropBid(
+  core: GloamCore,
+  p: Omit<Parameters<typeof gloamBid>[1], "bidCall" | "beforePlace"> & { prover: HolderProver; holderCore?: GloamCore },
+  onStatus: Status = () => {},
+): Promise<GloamBidRecord & { gateTx: Hex }> {
+  const pub = core.config.publicClient;
+  const [gate, gateId] = (await Promise.all([
+    pub.readContract({ address: p.auction, abi: PREMIUM_DROP_ABI, functionName: "holderGate" }),
+    pub.readContract({ address: p.auction, abi: PREMIUM_DROP_ABI, functionName: "holderGateId" }),
+  ])) as [Address, bigint];
+  let gateTx: Hex = "0x";
+  const rec = await gloamBid(
+    core,
+    {
+      ...p,
+      bidCall: dropHolderBidCall,
+      beforePlace: async (account) => {
+        onStatus("Proving you hold enough $CLOAK, for this bid only");
+        gateTx = (await joinFundsGate(p.holderCore ?? core, { gate, gateId, wallet: account, prover: p.prover }, onStatus)).txHash;
+        await pub.waitForTransactionReceipt({ hash: gateTx });
+      },
+    },
+    onStatus,
+  );
+  return { ...rec, gateTx };
 }
 
 /**

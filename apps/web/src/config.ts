@@ -60,9 +60,23 @@ export const DROP_FACTORY = (D?.dropFactory || undefined) as Address | undefined
 export const DROP_FACTORY_BLOCK = D?.dropFactoryBlock ?? 0n;
 /** WL spot sales (CloakSpotBook): drops that sell a partner collection's whitelist spots. */
 export const ESCROW_DROP_FACTORY = (D?.escrowDropFactory || undefined) as Address | undefined;
+export const PREMIUM_DROP_FACTORY = (D?.premiumDropFactory || undefined) as Address | undefined;
+/** Premium auctions of existing NFTs (D-19): every new one is made here where it exists. */
+export const PREMIUM_ESCROW_DROP_FACTORY = (D?.premiumEscrowDropFactory || undefined) as Address | undefined;
+/** CloakPremiumFactory (router V5's stack): every new launch is made here where it exists (D-18). */
+export const PREMIUM_LAUNCH_FACTORY = (D?.gloam?.v5?.premiumLaunchFactory || undefined) as Address | undefined;
+/** The premium factory whose launches settle into a 2% Ramses pool. The create page offers it where it's deployed. */
+export const RAMSES_LAUNCH_FACTORY = (D?.gloam?.v5?.ramsesLaunchFactory || undefined) as Address | undefined;
+/**
+ * A launch made before premium launches, on a network that has them (testnet since Dec 4): shown as Legacy. It still
+ * trades and claims as before; nothing new is made that way. Never on a network without premium launches (mainnet
+ * until they ship there).
+ */
+export const isLegacyLaunch = (factory: string | undefined) =>
+  !!PREMIUM_LAUNCH_FACTORY && !!factory && ![PREMIUM_LAUNCH_FACTORY, RAMSES_LAUNCH_FACTORY].some((x) => x && x.toLowerCase() === factory.toLowerCase());
 export const SPOT_BOOK = (D?.spotBook || undefined) as Address | undefined;
 /** Tokens that aren't launches (USDC). On Gloam an asset's pool id is its token. */
-export const ASSETS: { symbol: string; token: Address; pool: Address; decimals: number; hop?: { fee: number; tickSpacing: number } }[] = (D?.assets ?? []).map((a) => ({ ...a, pool: a.token, hop: a.pool }));
+export const ASSETS: { symbol: string; token: Address; pool: Address; decimals: number; hop?: { fee: number; tickSpacing: number; hooks?: Address } }[] = (D?.assets ?? []).map((a) => ({ ...a, pool: a.token, hop: a.pool }));
 
 /** $CLOAK's governor on this network, once deployed (testnet only for now). The token page's settings are CLOAK_TOKEN below. */
 export const GOVERNOR = (D?.token?.governor || undefined) as Address | undefined;

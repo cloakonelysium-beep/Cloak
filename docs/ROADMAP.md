@@ -60,14 +60,7 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
     branch). `SECURITY.md` is the public picture of where Cloak stands on security, so it lists more.
 - [ ] **A 2-of-3 Safe for the owner wallet** (Safe 1.3.0, live on Elysium). Today one software wallet owns the rules,
   both vault guards, the trade fee and the pauser.
-- [ ] **For the next contract versions** (each needs a redeploy, so batch them, and put them in the audit):
-  - **Provable sealed bids (closes W-03 for good).** EIP-2537 is live, so a reveal can carry the drand signature for
-    its round and the auction can check that the ciphertext opens to the commitment. A bid that doesn't open could then
-    never be revealed, so the option to withhold disappears;
-  - E-1: the drop tie draw seeded from a drand round, not `blockhash`;
-  - E-2: `CloakConfig._register()` compares Elysium's block number (`ArbSys.arbBlockNumber()`), or drops the check
-    (harmless today: the registry is empty on mainnet);
-  - W-01's fix after the beta: count each bid's cost toward the cap, or drop the per-launch total.
+- Open findings that can wait (W-01, W-03, E-1, E-2) are tracked in `SECURITY.md`, "Known issues", not here.
 
 ## Now: operations
 
@@ -102,11 +95,20 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
 - [ ] **Listings:** DexScreener and GeckoTerminal chain requests, the DefiLlama pull request, and the token list to the
   explorer (the message drafts are in the archive).
 - [ ] **Cloak OTC** (`docs/specs/OTC.md`).
-- [ ] **Launches into Ramses v3 pools**, after the audit (Ramses co-markets only on audited security). A second launch
-  factory with a Ramses v3 seeder (opens the pool at the clearing price, full range) and a v3 fee locker that holds the
-  position forever and splits its fees between the creator, Cloak and the position. Those launches lose private trading
-  (the router and batcher are v4 only) and the anti-snipe fee. Asked Ramses for their Elysium contracts, fee tiers and
-  full-range support. New contracts go into the audit scope before any deploy.
+- [ ] **Launches into Ramses pools** (branch `ramses`, `docs/specs/RAMSES-LAUNCHES.md`). Built and tested on the branch,
+  Dec 5:
+  - **The choice:** a creator picks, per launch, a Uniswap v4 pool (the default) or a 2% Ramses pool.
+  - **`CloakRamsesSeeder`:**
+    - opens the pool at the clearing price and keeps the position forever;
+    - splits fees 80 / 20 between the creator and Cloak;
+    - falls back to the 1%, 3% and 5% tiers if a pool was griefed.
+  - **Private trading included:** router V5's CL route, and launch vault 2 lists the Ramses factory.
+  - **What's lost:** the anti-snipe fee, which needs a hook.
+  - **Security review:** `docs/specs/RAMSES-SECURITY-REVIEW.md`, with two findings fixed.
+  - **Testnet:** Ramses has no testnet, so the Ramses part is tested on a mainnet fork (Bob, Dec 5). The rest goes to
+    testnet.
+  - **Still waiting on:** Ramses' answers (licence, gauges, listing), then merging into the CI branch and testnet.
+  - **Audit:** the new contracts join the audit scope before mainnet.
 - [ ] **More swap pairs** without an aggregator: `CloakLaunchSwapV4` on Gloam's vault, after Gloam says yes.
 - [ ] **The Telegram helper bot** (`docs/specs/TELEGRAM-BOT.md`): the open decisions in its section 15.
 - [ ] **Solana deposits** through Relay (needs a Relay API key and a small server route).

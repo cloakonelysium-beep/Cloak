@@ -62,6 +62,7 @@ const GROUPS: [string, Item[]][] = [
 const LEARN: Item[] = [
   { to: "/docs", label: "Docs", I: Icon.book, on: (p) => p === "/docs" },
   { to: "/sdk", label: "SDK", I: Icon.code, on: (p) => p === "/sdk" },
+  { to: "/security", label: "Security", I: Icon.shield, on: (p) => p === "/security" },
   { to: "/token", label: "$CLOAK", I: Icon.layers, on: (p) => p === "/token" },
 ];
 
@@ -209,7 +210,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const bar = useRef<HTMLElement>(null);
   const [keeper, setKeeper] = useState<"up" | "down" | "?">("?");
   // someone opening a claim link, a payment request or a proof came for that: no welcome or checklist on top of it
-  const arrival = /^\/(claim|pay|proof)$/.test(path);
+  const arrival = /^\/(claim|pay|proof|security)$/.test(path);
   const [welcome, setWelcome] = useState(() => {
     try {
       return localStorage.getItem("cloak.welcomed") !== "1";

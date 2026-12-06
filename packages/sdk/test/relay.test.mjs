@@ -75,6 +75,34 @@ test("bad inputs are refused before asking Relay", async () => {
   await assert.rejects(relayQuote(ask({ from: { chainId: 728126428, symbol: "USDT" }, refundTo: "TLa2f6VPqDgRE67v1736s7bJ8Ray5wYjU7", wallet: W }), { fetch: never }), /EVM chains only/);
 });
 
+test("v3 answers: the deposit address as an object, transactions on the steps, the new fee parts", async () => {
+  const v3 = answer({});
+  v3.requestId = RID;
+  v3.steps = [{ id: "deposit", kind: "transaction", depositAddress: { address: "0x59f521189f4421240add8cc3bbd18822f55b8ac5", type: "open" } }];
+  v3.fees = { execution: { usd: "0.05" }, swap: { usd: "0.02" }, platform: { usd: "0" }, app: { usd: "0" } };
+  let url = "";
+  const q = await relayQuote(ask(), { fetch: async (u, init) => ((url = String(u)), new Response(JSON.stringify(v3))), referrer: "oncloak.xyz" });
+  assert.equal(url, "https://api.relay.link/quote/v3");
+  assert.equal(q.depositAddress, "0x59f521189f4421240add8cc3bbd18822f55b8ac5");
+  assert.equal(q.feeUsd, 0.07);
+  const w = answer({});
+  w.requestId = RID;
+  w.steps = walletSteps().map(({ items, ...st }) => ({ ...st, requestId: undefined, data: items[0].data }));
+  const qw = await relayQuote(ask({ wallet: W }), { fetch: fake(w) });
+  assert.equal(qw.txs.length, 2);
+  assert.equal(qw.txs[1].to, DEP);
+  const bad = structuredClone(w);
+  bad.steps[1].data.chainId = 1;
+  await assert.rejects(relayQuote(ask({ wallet: W }), { fetch: fake(bad) }), /couldn't be checked/);
+});
+
+test("quotes can go through the site's own endpoint, with the referrer", async () => {
+  let sent;
+  await relayQuote(ask(), { quoteUrl: "/api/relay-quote", referrer: "oncloak.xyz", fetch: async (u, init) => ((sent = { u: String(u), body: JSON.parse(init.body) }), new Response(JSON.stringify(answer({})))) });
+  assert.equal(sent.u, "/api/relay-quote");
+  assert.equal(sent.body.referrer, "oncloak.xyz");
+});
+
 test("Relay's own errors read plainly", async () => {
   await assert.rejects(relayQuote(ask(), { fetch: fake({ message: "Amount is too low" }, 400) }), /too small/);
 });

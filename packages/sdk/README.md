@@ -27,7 +27,8 @@ import { Cloak, deploymentFor, elysiumTestnet } from "@cloakely/sdk";
 const d = deploymentFor(elysiumTestnet.id);
 const publicClient = createPublicClient({ chain: elysiumTestnet, transport: http() });
 const walletClient = createWalletClient({ chain: elysiumTestnet, transport: custom(window.ethereum) });
-const cloak = new Cloak(publicClient, walletClient, d.factory);
+// wired from the deployment record: new launches are premium where the network has the premium factory (D-18)
+const cloak = Cloak.forNetwork(publicClient, walletClient, d);
 
 // a sealed-bid launch: at settlement it opens a Uniswap v4 pool at the clearing price
 const now = Math.floor(Date.now() / 1000);
@@ -37,6 +38,7 @@ const { auction } = await cloak.createLaunch({
   minPrice: 10n ** 12n, tickSize: 10n ** 12n, numTicks: 100,
   commitEnd: now + 3600, revealEnd: now + 3600 + 600, // a reveal window of 5 minutes to 7 days
   lpBps: 5000, lpLockUntil: "fees",                   // locked forever, the creator earns the trading fees
+  // ramses: true,                                    // open a 2% Ramses pool instead, where the network has the Ramses factory
 });
 
 // a bidder: a hash and a drand time-locked ciphertext on chain, nothing else

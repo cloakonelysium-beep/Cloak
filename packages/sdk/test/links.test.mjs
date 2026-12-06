@@ -43,6 +43,9 @@ test("request link round-trips and checks the payee and amount", () => {
   assert.equal(url, `https://oncloak.xyz/pay#to=${to}&amount=12.5&token=USDC&note=Invoice+42&name=Robin`);
   assert.deepEqual(parseRequestLink(url), { to, token: "USDC", amount: "12.5", note: "Invoice 42", name: "Robin" });
   assert.deepEqual(parseRequestLink(`https://oncloak.xyz/pay?to=${to}`), { to, token: "HYPE", amount: undefined, note: undefined, name: undefined });
+  const c = buildRequestLink({ to, token: "CLOAK", amount: "1000000.123456789012345678" });
+  assert.deepEqual(parseRequestLink(c), { to, token: "CLOAK", amount: "1000000.123456789012345678", note: undefined, name: undefined });
+  assert.throws(() => parseRequestLink(`https://oncloak.xyz/pay#to=${to}&amount=5&token=DOGE`), /asks for DOGE/);
   assert.throws(() => buildRequestLink({ to: "bob", token: "HYPE" }), /cloak: address or a 0x/);
   assert.throws(() => normalizeLinkAmount("1.1234567", 6), /6 decimal/);
   assert.equal(normalizeLinkAmount("", 18), "");

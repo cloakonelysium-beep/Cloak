@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { parseClaimLink, WrongPasscodeError, type ClaimLink, type LinkToken } from "@cloakely/sdk";
+import { GloamPrivate, LINK_TOKENS, parseClaimLink, WrongPasscodeError, type ClaimLink, type LinkToken } from "@cloakely/sdk";
 import type { Priv } from "../state";
 import { formatUnits, isAddress, parseUnits, type Address, type Hex } from "viem";
 import { friendly, Hint, linkProblem } from "../errors";
-import { linkClaims, linkState, openLinkAccount, tokenOf, TOKEN_DECIMALS, type LinkClaim } from "../links";
+import { coreForVault, linkClaims, linkState, linkV2Claims, linkV2States, openLinkAccount, openLinkV2Account, tokenOf, TOKEN_DECIMALS, type LinkClaim, type LinkV2 } from "../links";
 import { IS_MAINNET, txLink } from "../config";
 import { Link } from "../router";
 import { useApp } from "../state";
@@ -57,6 +57,8 @@ export function Claim() {
   const [err, setErr] = useState("");
   const [done, setDone] = useState<{ t: LinkToken; amount: bigint; tx: Hex }[] | null>(null);
   const pass = useRef<string | undefined>(undefined);
+  /** a v2 link, opened: its shares' notes and the account that spends them (docs/specs/PAYMENT-LINKS-V2.md) */
+  const v2 = useRef<LinkV2 | null>(null);
 
   useEffect(() => {
     document.title = "Cloak · You've been sent money";
@@ -84,7 +86,11 @@ export function Claim() {
     setBusy(l.locked ? (l.hint ? "Checking your answer…" : "Checking the passcode…") : "Opening the link…");
     let a: Priv;
     try {
-      a = await openLinkAccount(l, passcode);
+      if (l.version === 2) {
+        // a v2 link names its notes: no account to search, one read of the vault answers
+        v2.current = await openLinkV2Account(l, passcode);
+        a = v2.current.acct;
+      } else a = await openLinkAccount(l, passcode);
       pass.current = passcode;
     } catch (e) {
       setBusy("");
@@ -100,14 +106,38 @@ export function Claim() {
 
   /** Reads what the link holds and why it might hold nothing. */
   async function read(l: ClaimLink, a: Priv, quiet = false) {
-    if (!quiet) setBusy("Finding the money in the vault…");
+    if (!quiet) setBusy(v2.current ? "Checking the link…" : "Finding the money in the vault…");
     try {
+      if (v2.current && l.token) {
+        // one round of reads: isSpent and commitmentSeen for every share
+        const states = await linkV2States(v2.current);
+        const waiting = states.filter((x) => x === "waiting").length;
+        const b = Object.fromEntries(LINK_TOKENS.map((t) => [t, 0n])) as Record<LinkToken, bigint>;
+        b[l.token] = BigInt(waiting) * (l.each ?? 0n);
+        if (l.shares) setLeft(waiting);
+        if (!waiting) {
+          if (states.some((x) => x === "spent")) {
+            setEmpty({ kind: "claimed" });
+            linkV2Claims(l.token, v2.current, states).then((c) => setEmpty({ kind: "claimed", last: c[0] })).catch(() => {});
+          } else setEmpty({ kind: "unfunded" });
+        } else {
+          setEmpty(null);
+          a.relayFee().then((q) => {
+            const f: Record<string, bigint> = {};
+            for (const t of LINK_TOKENS) f[`${t}private`] = f[`${t}wallet`] = q.fee;
+            setFees(f);
+          }).catch(() => {});
+        }
+        setBals(b);
+        setNetErr("");
+        return;
+      }
       const st = await linkState(a, l.token);
-      const b = { HYPE: st.HYPE.waiting, USDC: st.USDC.waiting };
+      const b = Object.fromEntries(LINK_TOKENS.map((t) => [t, st[t].waiting])) as Record<LinkToken, bigint>;
       if (l.shares && l.token) setLeft(st[l.token].open);
-      const any = b.HYPE > 0n || b.USDC > 0n;
+      const any = LINK_TOKENS.some((t) => b[t] > 0n);
       if (!any) {
-        const spent = st.HYPE.spent + st.USDC.spent;
+        const spent = LINK_TOKENS.reduce((n, t) => n + st[t].spent, 0);
         if (spent > 0) {
           setEmpty({ kind: "claimed" });
           linkClaims(a, st).then((c) => setEmpty({ kind: "claimed", last: c[0] })).catch(() => {});
@@ -120,7 +150,7 @@ export function Claim() {
           const f: Record<string, bigint> = {};
           if (tr !== undefined) f.HYPEprivate = tr;
           if (un !== undefined) f.HYPEwallet = un;
-          if (us !== undefined) f.USDCprivate = f.USDCwallet = us;
+          if (us !== undefined) for (const t of LINK_TOKENS) if (t !== "HYPE") f[`${t}private`] = f[`${t}wallet`] = us;
           setFees(f);
         });
       }
@@ -151,7 +181,32 @@ export function Claim() {
         })).address;
       }
       const out: { t: LinkToken; amount: bigint; tx: Hex }[] = [];
-      for (const t of ["HYPE", "USDC"] as LinkToken[]) {
+      const L = v2.current;
+      if (L && link?.token) {
+        // a v2 share: spent straight from its note, no sync; if someone takes it a moment earlier, the next one
+        const core = coreForVault(acct, L.vault);
+        const target = dest === "wallet" ? dst : GloamPrivate.tagOf(dst);
+        for (let attempt = 0; ; attempt++) {
+          const states = await linkV2States(L);
+          const i = states.indexOf("waiting");
+          if (i < 0) throw new Error(link.shares ? "already spent: every share" : "already spent");
+          try {
+            const hs = await core.spendBearer(L.notes[i], target, setBusy);
+            const tx = hs[hs.length - 1];
+            setBusy("Waiting for it to land…");
+            if (tx) await publicClient.waitForTransactionReceipt({ hash: tx });
+            out.push({ t: link.token, amount: dest === "wallet" ? await acct.afterFee(L.asset, L.notes[i].amount) : L.notes[i].amount, tx: tx ?? "0x" });
+            break;
+          } catch (e) {
+            if (attempt >= 3 || !/already|spent|nullifier|in use|being used/i.test(String(e))) throw e;
+            setBusy(link.shares ? "Someone took that share first, trying another…" : "Checking again…");
+          }
+        }
+        setDone(out);
+        setBals(Object.fromEntries(LINK_TOKENS.map((t) => [t, 0n])) as Record<LinkToken, bigint>);
+        return;
+      }
+      for (const t of LINK_TOKENS) {
         if (bals[t] === 0n) continue;
         // a split link: take one share, and if someone grabbed the same one a moment earlier, try another
         let r: Awaited<ReturnType<typeof acct.sweep>> | undefined;
@@ -170,7 +225,7 @@ export function Claim() {
         if (link?.shares) break;
       }
       setDone(out);
-      setBals({ HYPE: 0n, USDC: 0n });
+      setBals(Object.fromEntries(LINK_TOKENS.map((t) => [t, 0n])) as Record<LinkToken, bigint>);
     } catch (e) {
       setErr(/already|spent|nullifier/i.test(String(e)) ? (link?.shares ? "Every share was taken a moment before you." : "Someone claimed this link a moment before you.") : friendly(e));
     } finally {
@@ -198,7 +253,7 @@ export function Claim() {
     );
   }
   if (!link) return null;
-  const held = bals ? (["HYPE", "USDC"] as LinkToken[]).filter((t) => bals[t] > 0n) : [];
+  const held = bals ? LINK_TOKENS.filter((t) => bals[t] > 0n) : [];
   // the sender's stated amount, when the link holds at least that (the rest is the claim fee they covered)
   let meant: bigint | null = null;
   try {

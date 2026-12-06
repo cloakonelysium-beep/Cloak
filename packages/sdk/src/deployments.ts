@@ -28,6 +28,10 @@ export interface CloakDeployment {
   spotBook?: Address;
   /** CloakEscrowDropFactory: sealed auctions of NFTs that already exist (listed with the drops). */
   escrowDropFactory?: Address;
+  /** CloakPremiumDropFactory: drops where $CLOAK holders' bids get the premium boost (listed with the drops). */
+  premiumDropFactory?: Address;
+  /** CloakPremiumEscrowDropFactory: auctions of existing NFTs with the premium boost (D-19). */
+  premiumEscrowDropFactory?: Address;
   /**
    * Tokens that aren't launches (USDC): private balances in Gloam's vault. `pool` is the asset's plain native-HYPE
    * Uniswap v4 pool (no hook): with gloam.router set, the asset trades privately against HYPE, and through HYPE against
@@ -95,6 +99,36 @@ export interface GloamDeployment {
   receive?: Address;
   /** CloakGloamBids on the launch vault: sealed bids from the private balance. */
   bids?: Address;
+  /**
+   * Router V5's stack (testnet, Dec 4; deployments/elysium-testnet-router-v5.json, docs/specs/VAULTS-AND-ROUTER.md):
+   * CloakRouterV5 over every vault, its settings and trade fee, launch vault 2 (v2's factory and premium launches),
+   * ecosystem vault 2, and premium launches' factory and hook. Read with routerV5.ts (findRouteV5, quoteV4ExactOut).
+   */
+  v5?: {
+    router: Address;
+    routerBlock: bigint;
+    settings: Address;
+    tradeFee: Address;
+    launchVault2: Address;
+    launchVault2Block: bigint;
+    ecosystemVault2: Address;
+    ecosystemVault2Block: bigint;
+    premiumLaunchFactory: Address;
+    premiumLaunchFactoryBlock: bigint;
+    premiumHook: Address;
+    /** CloakGloamBids on launch vault 2: private bids on premium launches (their tokens come back there). */
+    premiumBids?: Address;
+    /**
+     * The second premium factory, whose launches settle into a 2% Ramses pool (CloakRamsesSeeder) instead of a Uniswap v4
+     * pool. The creator picks per launch (docs/specs/RAMSES-LAUNCHES.md). Absent where it isn't deployed.
+     */
+    ramsesLaunchFactory?: Address;
+    ramsesLaunchFactoryBlock?: bigint;
+    ramsesSeeder?: Address;
+    /** Ramses' QuoterV2 and the WHYPE its pools pair with (Elysium's), for private trades of Ramses-launched tokens. */
+    ramsesQuoter?: Address;
+    ramsesWhype?: Address;
+  };
   fundsGate?: Address;
   receiptCheck?: Address;
   /** The WHYPE the launch swap trades through. */
@@ -191,6 +225,10 @@ export const deployments: Record<number, CloakDeployment> = {
     dropFactoryBlock: 28037996n,
     spotBook: "0x8da43271d9fd55c6bebc03372f17dc0d021175f7",
     escrowDropFactory: "0xac4cc1fe9dd62a9a8101fa763a11f3a4530a3ec3",
+    // premium drops (deployments/elysium-testnet-premium.json): holders of 1M tCLOAK bid 15% higher, proven privately
+    premiumDropFactory: "0x9a66137517c1951da295c97c85cc61eb72262539",
+    // premium auctions of existing NFTs (D-19, deployments/elysium-testnet-premium-escrow.json, Dec 4)
+    premiumEscrowDropFactory: "0x0d0fb64120ac78ec281b2a42b96e14ede628bc10",
     // in Gloam's vault: Elysium testnet USDC (bridged from Circle's USDC on HyperEVM) and a test KNTQ (KNTQ has no
     // contract on testnet; anyone can mint this one). Neither has a HYPE pool on testnet, so both are held, sent and
     // withdrawn privately but not traded.
@@ -213,6 +251,21 @@ export const deployments: Record<number, CloakDeployment> = {
       receive: "0x11ef5ff51002f7dc1adb7d60b8c569d61486c9f6",
       bids: "0xf356b11b723a2a497b4ffaf83ba2548dbc92bcfb",
       fundsGate: "0xe2e5c9531348197e7913a0464961c7fdd2a23deb",
+      v5: {
+        router: "0xfd04912b8f244ff6b87fa98adab56e979e76c254",
+        routerBlock: 33869626n,
+        settings: "0x54f79d57a7dd2d4bde20ddd528a0b9cac074ea6e",
+        tradeFee: "0xb9c2b863c4fbf2fb3badffce78b7cf73b33f04af",
+        launchVault2: "0xde0ee791f0c9c89111bceedb54f1e767508709c2",
+        launchVault2Block: 33869579n,
+        ecosystemVault2: "0x65c8c9b2b4a1fc47ffc41910a97dea646efa1cc0",
+        ecosystemVault2Block: 33869609n,
+        premiumLaunchFactory: "0x4a862d6498d915231ab5b9e53731ca447df86f98",
+        premiumLaunchFactoryBlock: 33869530n,
+        premiumHook: "0x93EF85014e65C5F06E890d707F403C644251aA80",
+        // deployments/elysium-testnet-premium-bids.json (Dec 4)
+        premiumBids: "0x629ef526b0844c541940161d333ea1d85aa41156",
+      },
       receiptCheck: "0xa25ad83921e85d4a6490fb1fc82eeffcaa1162d4",
       whype: "0xe44b27113D4b947c0B1bDf4a93878D0e115f4bdD",
     },

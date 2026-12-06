@@ -49,6 +49,10 @@ services:
         value: "1"
       - key: TRUSTED_PROXY_HOPS
         value: "1"
+      # the weekly buyback round (D-17, services/keeper/buyback.mjs): Saturday at a hidden hour, only with at least this
+      # much HYPE in the budget. Runs only if KEEPER_PK is the buyback's keeper (the treasury names it with setKeeper)
+      - key: BUYBACK_MIN_BUDGET
+        value: "0.01"
       # Cloak's test vault (Cloak's own copy of Gloam's open-source vault, testnet only; deployed and run by the testnet main wallet since Nov 13) and Cloak's launch vault
       - key: GLOAM_VAULT
         value: "0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678"
@@ -67,7 +71,10 @@ services:
         value: "0x7612118bDE6e371a79A909dF6abCD981e5320cbC"
       # Cloak's escrows the relay sends for: launch swap v4, router v4, batcher v4, bids, receive, funds gate, $CLOAK governor (graduation removed for the beta)
       - key: GLOAM_ESCROWS
-        value: "0x3a100249a9cd1757fedf7740ffa583cb0300c218,0x79da9a53d719e420b13d260e13061d85b6edc867,0x5f96d587364b90da6ef03704c19f688f43759baf,0xf356b11b723a2a497b4ffaf83ba2548dbc92bcfb,0x11ef5ff51002f7dc1adb7d60b8c569d61486c9f6,0xe2e5c9531348197e7913a0464961c7fdd2a23deb,0x31ffd5cce54aaa6d4c2d2c17cd2214d9e3851478"
+        value: "0x3a100249a9cd1757fedf7740ffa583cb0300c218,0x79da9a53d719e420b13d260e13061d85b6edc867,0x5f96d587364b90da6ef03704c19f688f43759baf,0xf356b11b723a2a497b4ffaf83ba2548dbc92bcfb,0x11ef5ff51002f7dc1adb7d60b8c569d61486c9f6,0xe2e5c9531348197e7913a0464961c7fdd2a23deb,0x31ffd5cce54aaa6d4c2d2c17cd2214d9e3851478,0xfd04912b8f244ff6b87fa98adab56e979e76c254,0x629ef526b0844c541940161d333ea1d85aa41156"
+      # router V5's two new vaults (Dec 4): relayed like the launch vault
+      - key: GLOAM_EXTRA_VAULTS
+        value: "0xde0ee791f0c9c89111bceedb54f1e767508709c2,0x65c8c9b2b4a1fc47ffc41910a97dea646efa1cc0"
       - key: GLOAM_BATCHER_V4
         value: "0x5f96d587364b90da6ef03704c19f688f43759baf"
       - key: GLOAM_BATCHER_V4_BLOCK

@@ -65,3 +65,37 @@ something. Options:
    Gloam's guard can sweep it.
 2. **Ask Gloam to send that HYPE to `CloakBuyback`.** Private holders still don't get it, but it buys and burns $CLOAK.
 3. **Ask Montra to exclude Gloam's vault** in a later token version. Not possible for this token: the list is fixed.
+
+## Open questions: the buyback (D-17)
+
+**Built (Dec 4):** the keeper's Saturday round, `services/keeper/buyback.mjs`. The hour is drawn each week from a
+secret derived from the keeper's key (HMAC of the Saturday's day number), between 1:00 and the latest hour that leaves
+room for the day's buys, and never published (the keeper's `/status` says "Saturday"). From 30 minutes before, it
+records just enough price samples; at the hour it calls `split()`, then starts only if the budget is at least
+`BUYBACK_MIN_BUDGET` HYPE (default one full buy); else the budget waits a week. It then buys whenever the contract
+allows, an hour apart, until the day's cap, the budget or midnight. Tested on a fork of testnet against the live
+`CloakBuyback` as its keeper (`e2e-gloam/part26-buyback-saturday.mjs`): a Friday does nothing, a Saturday under the
+minimum is skipped, the next one samples only in the window, buys only from the hour, 11 buys an hour apart, nothing on
+Sunday. On testnet it runs once the Render keeper's key is the buyback's keeper (the main wallet names it with
+`setKeeper`, today it is the main wallet itself).
+
+Weekly buys on Saturday are agreed. Notes for later, none blocking:
+
+1. **A known day invites trading around it.** If everyone knows the buy happens on Saturday, traders can buy on Friday
+   and sell into the buy. The 30-minute median and the 1% band stop a price pushed in the minutes before, not a day of
+   positioning. Proposed: a random hour on Saturday, chosen by the keeper and not published in advance. The pieces stay
+   small, so the effect is small either way.
+2. **The limits must fit a week's revenue.** Today's contract caps one buy and one day. A week of revenue may not fit
+   one Saturday; what doesn't waits for the next. Under D-16 the mainnet buyback gets these limits as timelocked
+   settings, so they can be raised without a redeploy.
+3. **Who pays the keeper's gas.** The keeper pays its own gas (no refund in v1). About 10 transactions a week.
+4. **If the keeper misses a Saturday,** anyone can call `buy()` after 2 days without a buy, so nothing stalls.
+   **Pushback (Dec 4):** with a weekly round, that fallback opens every week. From Monday, two days after Saturday's
+   last buy, anyone can call `buy()` at a moment they choose, which undoes the hidden hour of point 1. The per-buy,
+   per-day, median and slippage limits still bound it, so it is a nuisance, not a loss. The fix belongs in the mainnet
+   buyback (it is redeployed anyway for D-16): the fallback after about 8 days (one missed Saturday), and the minimum
+   budget checked by the contract as a timelocked setting. Until then the minimum is the keeper's setting
+   (`BUYBACK_MIN_BUDGET`), since the deployed contract can't hold one.
+5. **Private holders and fees.** Same question as above: whether private $CLOAK holders should share in revenue (or
+   the holder rewards) is open with Gloam (D-14).
+

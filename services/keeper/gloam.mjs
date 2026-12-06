@@ -28,6 +28,7 @@
 // still can't spend more than what came in plus the base budget. Fees in launch tokens stay owed to the recipient.
 //
 //   POST /gloam/relay {kind, to, data} -> {txHash}
+import { makeQueue } from "./sendQueue.mjs";
 import { decodeFunctionData, keccak256, parseAbi, parseEther, toFunctionSelector, zeroAddress } from "viem";
 
 const VAULT_ABI = parseAbi([
@@ -90,6 +91,8 @@ export function createGloamRelay({
   launchVault,
   /** Cloak's ecosystem vault (CloakEcosystemVault): outside tokens, Cloak's like the launch vault */
   ecosystemVault,
+  /** More of Cloak's vaults on the same terms (router V5's CloakLaunchVault2 and CloakEcosystemVault2) */
+  extraVaults = [],
   memoBoard,
   escrows = [],
   gloamEscrows = [],
@@ -106,6 +109,7 @@ export function createGloamRelay({
   if (vault) targets.set(lc(vault), { role: "vault", cloak: false, address: vault });
   if (launchVault) targets.set(lc(launchVault), { role: "vault", cloak: true, address: launchVault });
   if (ecosystemVault) targets.set(lc(ecosystemVault), { role: "vault", cloak: true, address: ecosystemVault });
+  for (const v of extraVaults) targets.set(lc(v), { role: "vault", cloak: true, address: v });
   if (memoBoard) targets.set(lc(memoBoard), { role: "memo", cloak: false, address: memoBoard });
   for (const e of escrows) targets.set(lc(e), { role: "escrow", cloak: true, address: e });
   for (const e of gloamEscrows) targets.set(lc(e), { role: "escrow", cloak: false, address: e });
@@ -113,6 +117,10 @@ export function createGloamRelay({
 
   const inflight = new Map(); // spend -> when it was locked
   const sends = new Map(); // spend -> { hash, nonce, at }: the last send for it, kept a day
+  // one send at a time from the keeper's wallet (sendQueue.mjs): two relay sends started together would pick the same
+  // nonce and one would fail (the mainnet-fork stress run, Dec 4). The keeper also queues its whole wallet, so its
+  // other jobs take turns with the relay too.
+  const sendInTurn = makeQueue();
   let memoSpentWei = 0n; // the memo budget spent this hour
   const memoed = new Set();
   let windowStart = Date.now();
@@ -327,8 +335,17 @@ export function createGloamRelay({
           }
         }
       }
-      // no nonce of our own: the keeper's wallet sends one transaction at a time and picks it (review O-06)
-      const hash = await walletClient.sendTransaction({ account: walletClient.account, chain: walletClient.chain, to: body.to, data: body.data, gas: (gas * 12n) / 10n });
+      // no nonce of our own: the keeper's wallet sends one transaction at a time, in turn, and picks it (review O-06)
+      // checked again once it's this call's turn: calls queued ahead of it (other people's trades in the same pool) can
+      // move a price past what it allows, and a call that would now revert is refused here instead of paid for on chain
+      const hash = await sendInTurn(async () => {
+        try {
+          await publicClient.estimateGas({ account: walletClient.account, to: body.to, data: body.data });
+        } catch (e) {
+          throw fail(409, `this call would fail now (a price may have moved while it waited): ${e.shortMessage ?? e.message}`);
+        }
+        return walletClient.sendTransaction({ account: walletClient.account, chain: walletClient.chain, to: body.to, data: body.data, gas: (gas * 12n) / 10n });
+      });
       sent = true;
       // what was sent for this spend, kept a day: a later request for it waits until this send can no longer land
       const nonce = (await publicClient.getTransaction({ hash }).catch(() => null))?.nonce;

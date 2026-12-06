@@ -10,7 +10,7 @@ import { useApp } from "../state";
 import { compressBanner, compressImage } from "../tokenMeta";
 import { Icon } from "../ui";
 import { EscrowCreate } from "./EscrowCreate";
-import { ESCROW_DROP_FACTORY } from "../config";
+import { ESCROW_DROP_FACTORY, PREMIUM_DROP_FACTORY } from "../config";
 
 const WALLET_DAYS = [1, 2, 3, 7, 14];
 const DURATIONS: [string, number][] = [["10 minutes", 600], ["1 hour", 3600], ["6 hours", 21600], ["24 hours", 86400], ["3 days", 259200]];
@@ -59,7 +59,9 @@ function wei(v: string): bigint | null {
 /** Set up a sealed NFT drop: the collection, an optional GTD list and WL, the price and the bidding window. */
 export function DropCreate() {
   const { wallet, connect, toast } = useApp();
-  const canSpots = !!spotsClient();
+  // Selling WL/GTD spots moves to the OTC page with OTC (D-20, docs/specs/OTC.md): no new spot sales from here.
+  // Spot sales already live still show and run on the drop pages.
+  const canSpots = false;
   const [spots, setSpots] = useState(() => canSpots && typeof location !== "undefined" && /[?&]spots\b/.test(location.search));
   const [existing, setExisting] = useState(() => !!ESCROW_DROP_FACTORY && typeof location !== "undefined" && /[?&]existing\b/.test(location.search));
   const [partner, setPartner] = useState("");
@@ -171,6 +173,9 @@ export function DropCreate() {
       if (!w) return;
       setBusy(spots ? "Confirm 1 of 2 in your wallet…" : "Confirm in your wallet…");
       const { drop } = await dropsClient(w).create({
+        // every new NFT drop is premium where the network has the premium drop factory ($CLOAK holders' bids rank higher
+        // and pay less), like launches. WL spot sales stay on the drop factory: the spot book only accepts its drops.
+        premium: !spots && !!PREMIUM_DROP_FACTORY,
         name: f.name.trim(),
         symbol: f.symbol.trim().toUpperCase(),
         baseURI: f.baseURI.trim(),
