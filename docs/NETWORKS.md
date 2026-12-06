@@ -40,6 +40,22 @@ from `main`, so new work is used on testnet without touching mainnet.
 4. **After anything lands on `main`:** merge `main` into `continuous-innovation` the same day, so testnet never runs
    older code than mainnet.
 
+## Fixing mainnet directly
+
+Allowed only for small site fixes (wording, layout, a broken link, an urgent bug in what mainnet already runs). Branch
+from `main`, check it on a preview pinned to mainnet, open a pull request, and once it's in, merge `main` into
+`continuous-innovation` the same day. Anything that touches contracts, the keeper, the SDK's money paths or a deploy
+record goes through testnet first. The keeper can only be tested on testnet, so a direct keeper fix on `main` would
+reach mainnet untested.
+
+## The keepers
+
+Two services with their own wallet, branch, settings and addresses. Changing the testnet keeper's settings or code on
+`continuous-innovation` never reaches the mainnet keeper. Keeper code reaches mainnet only through a pull request into
+`main`. Each keeper answers only its own site (`CORS_ORIGINS`). Two things touch both:
+- a change to `render.yaml` on `main` redeploys both keepers (it's in both build filters);
+- the testnet keeper's settings are changed on the service (dashboard or API), never in `render.yaml`.
+
 ## Render
 
 One Blueprint ("Cloak Testnet Keeper") syncs `render.yaml` from `main` and manages both keepers. The file names each
