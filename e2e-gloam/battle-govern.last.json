@@ -1,0 +1,73 @@
+{
+  "at": "2026-12-06T12:13:10.659Z",
+  "governor": "0x31ffd5cce54aaa6d4c2d2c17cd2214d9e3851478",
+  "part": "A",
+  "log": [
+    {
+      "check": "governor: a stranger can't call cancel",
+      "ok": true,
+      "tx": "simulated from a stranger",
+      "note": ""
+    },
+    {
+      "check": "governor: a stranger can't call kill",
+      "ok": true,
+      "tx": "simulated from a stranger",
+      "note": ""
+    },
+    {
+      "check": "governor: a stranger can't call queueParams",
+      "ok": true,
+      "tx": "simulated from a stranger",
+      "note": ""
+    },
+    {
+      "check": "governor: a stranger can't call lowerMaxLocked",
+      "ok": true,
+      "tx": "simulated from a stranger",
+      "note": ""
+    },
+    {
+      "check": "governor: a stranger can't call offerGuardian",
+      "ok": true,
+      "tx": "simulated from a stranger",
+      "note": ""
+    },
+    {
+      "check": "governor: a stranger can't accept the guardian's role",
+      "ok": true,
+      "tx": "simulated from a stranger",
+      "note": ""
+    },
+    {
+      "check": "governor: the guardian queues rules (the same numbers, so nothing changes)",
+      "ok": true,
+      "tx": "0x3395853dde72373006da753b9b8f0697d1c9bcd2f1b0affde05da20cf4777da9",
+      "note": "appliable after 2026-12-09T12:13:06.000Z"
+    },
+    {
+      "check": "governor: applying them before 3 days is refused",
+      "ok": true,
+      "tx": "simulated from a stranger",
+      "note": ""
+    },
+    {
+      "check": "governor: the guardian hands the role to a second wallet",
+      "ok": true,
+      "tx": "0x19215f9c53d73fd02321986665a3bdd85c896fd49bf132743b110c72764c0e08",
+      "note": "offer 0xba9e3f9d7935458919bcae854869318a3f433806628a9a70a30442eb59cea4ec, gas 0x67fb321adaf6a01d574d38475701ec3c1cdad3049b45e72ad8c447fad51b860b"
+    },
+    {
+      "check": "governor: the old guardian has no powers left",
+      "ok": true,
+      "tx": "simulated from the old guardian",
+      "note": ""
+    },
+    {
+      "check": "governor: and back to the main wallet",
+      "ok": true,
+      "tx": "0x4586e42535c8b1d13aed31b35b4a32437d350ff789850404fe6e6b3ec1043d34",
+      "note": "offer 0xaf24a80ed2573d86a8d78eeeabfe829660eba1b1d8fd6abbbbd8322df8e8f25c"
+    }
+  ]
+}
