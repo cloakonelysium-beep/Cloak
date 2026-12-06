@@ -29,10 +29,13 @@ export const LINK_NAME_MAX = 40;
 export const LINK_HINT_MAX = 120;
 /** Most shares one link can be split into. Each share is its own private send, so more means a longer wait to make it. */
 export const LINK_SHARES_MAX = 20;
-/** Tokens a link can carry. CLOAK is $CLOAK (test $CLOAK on testnet), wherever a vault lists it. */
-export const LINK_TOKENS = ["HYPE", "USDC", "CLOAK"] as const;
+/**
+ * Tokens a link can carry: the big four in Gloam's vault. CLOAK is $CLOAK (test $CLOAK on testnet), wherever a vault
+ * lists it. The order is the v2 format's token index: new tokens are only ever appended.
+ */
+export const LINK_TOKENS = ["HYPE", "USDC", "CLOAK", "KNTQ"] as const;
 export type LinkToken = (typeof LINK_TOKENS)[number];
-export const LINK_TOKEN_DECIMALS: Record<LinkToken, number> = { HYPE: 18, USDC: 6, CLOAK: 18 };
+export const LINK_TOKEN_DECIMALS: Record<LinkToken, number> = { HYPE: 18, USDC: 6, CLOAK: 18, KNTQ: 18 };
 
 const b64url = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64url = (s: string) => {

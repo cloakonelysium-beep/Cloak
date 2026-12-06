@@ -9,10 +9,17 @@ import { Hint } from "./errors";
 
 export const TOKEN_DECIMALS = LINK_TOKEN_DECIMALS;
 
-/** The link tokens this deployment can carry right now: HYPE, USDC where listed, $CLOAK once a vault lists it. */
+
+/** A link token's place in this deployment's vaults: $CLOAK once a vault lists it, the others by their asset entry. */
+function tokenAsset(t: LinkToken) {
+  return t === "CLOAK" ? cloakAsset() : ASSETS.find((x) => x.symbol.toUpperCase() === t);
+}
+const missing = (t: LinkToken) => new Hint(t === "CLOAK" ? "$CLOAK isn't held privately on this deployment yet." : `${t} isn't available on this deployment.`);
+
+/** The link tokens this deployment can carry right now: HYPE, and USDC, $CLOAK and KNTQ wherever a vault lists them. */
 export async function linkTokens(): Promise<LinkToken[]> {
   await cloakAssetReady();
-  return LINK_TOKENS.filter((t) => t === "HYPE" || (t === "USDC" ? ASSETS.some((x) => x.symbol.toUpperCase() === "USDC") : !!cloakAsset()));
+  return LINK_TOKENS.filter((t) => t === "HYPE" || !!tokenAsset(t));
 }
 
 /**
@@ -57,8 +64,8 @@ export async function newLinkTarget(secret: Uint8Array, passcode?: string): Prom
 /** The token address a private client uses for a link token. */
 export function tokenOf(p: Priv, t: LinkToken): Address {
   if (t === "HYPE") return p.hypeMarket.token;
-  const a = t === "CLOAK" ? cloakAsset() : ASSETS.find((x) => x.symbol.toUpperCase() === "USDC");
-  if (!a) throw new Hint(t === "CLOAK" ? "$CLOAK isn't held privately on this deployment yet." : "USDC isn't available on this deployment.");
+  const a = tokenAsset(t);
+  if (!a) throw missing(t);
   return a.token;
 }
 
@@ -133,7 +140,7 @@ export interface LinkClaim {
  */
 export async function linkClaims(p: Priv, state: LinkState): Promise<LinkClaim[]> {
   const out: LinkClaim[] = [];
-  for (const t of ["HYPE", "USDC"] as LinkToken[]) {
+  for (const t of LINK_TOKENS) {
     if (!state[t].notes.some((n) => n.spent)) continue;
     for (const c of await withRetry(() => p.claims(p.market(tokenOf(p, t)).pool))) {
       out.push({ token: t, amount: formatUnits(c.amount, TOKEN_DECIMALS[t]), to: c.to, at: c.at, tx: c.tx });

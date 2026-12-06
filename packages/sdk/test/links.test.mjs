@@ -79,3 +79,9 @@ test("a passcode check catches a wrong code before any network call, and forgive
   // an unlocked link needs no code
   assert.equal(await gloamLinkAddress(await openGloamLinkKeys(parseClaimLink(buildClaimLink({ secret, block: 1n })))), await gloamLinkAddress(await gloamLinkKeys(secret)));
 });
+
+test("KNTQ is a link token, and the earlier tokens keep their place", async () => {
+  const { LINK_TOKENS, LINK_TOKEN_DECIMALS } = await import("../dist/index.js");
+  assert.deepEqual([...LINK_TOKENS], ["HYPE", "USDC", "CLOAK", "KNTQ"]);
+  assert.equal(LINK_TOKEN_DECIMALS.KNTQ, 18);
+});
