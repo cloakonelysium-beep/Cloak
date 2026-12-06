@@ -82,7 +82,7 @@ const API: [string, [string, string][]][] = [
     ["bidPrivately(auction, …) · finishPrivateBids(auction)", "A sealed bid paid from the private balance, and its tokens and refund back into it once the launch settles."],
     ["shieldHype · shieldToken(wallet, …, amount)", "Public HYPE or a token → a private note."],
     ["buy · sell(token, amount)", "Instant private swap through the launch's Uniswap v4 pool, submitted by the relayer."],
-    ["trade(tokenIn, tokenOut, amount) · tradePlan(…)", "Any two markets in one private swap, through HYPE (USDC to a launch token, say). Bigger than a vault's per-deposit cap, it goes in parts; tradePlan shows how many first."],
+    ["trade(tokenIn, tokenOut, amount) · tradePlan(…)", "Any two markets in one private swap, through HYPE (USDC to a launch token, say). It goes in parts when no single note holds the amount (Gloam spends one note per trade and never merges notes) or the output is over a vault's per-deposit cap. tradePlan shows how many first, tradePlanWhy says why."],
     ["depositCaps(token)", "A vault's caps right now: the most one deposit can be, and the room left. Shields, trades and bids split to fit them automatically."],
     ["receiveAddress(n) · collectReceived()", "A normal address anyone can pay (a wallet, an exchange, a bridge), and moving what arrived into the private balance."],
     ["batch(token, side, amount)", "Split into standard sizes and place sealed orders in the current round."],
