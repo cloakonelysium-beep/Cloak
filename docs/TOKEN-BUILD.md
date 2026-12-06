@@ -71,8 +71,8 @@ Decisions (Bob, Nov 30):
   page lists launch vault 2's tokens. End to end on a fork of testnet: `e2e-gloam/part28-premium-launch.mjs`.
 
 **App and SDK**
-- [x] One $CLOAK entry per network in the SDK (`deployments[chain].cloak`). The test $CLOAK's listing in Cloak's test
-  vault is queued and executes after Dec 6 (main wallet).
+- [x] One $CLOAK entry per network in the SDK (`deployments[chain].cloak`). The test $CLOAK is listed in Cloak's test
+  vault (executed Dec 6, `0x3318e2f6…`).
 - [x] **$CLOAK in payment links, private sends and private balances** (Dec 3). `CLOAK` is a link token (claim and
   request links; a request for a token the app doesn't know is refused, never read as HYPE). The app adds $CLOAK as a
   private asset the moment a vault lists it, read from the chain (`apps/web/src/cloakAsset.ts`), so testnet turns on
@@ -109,13 +109,12 @@ Decisions (Bob, Nov 30):
   `SECURITY.md`), and how to report a vulnerability. Kept in step with `deployments/` and `SECURITY.md`.
 
 **Testnet first (ASAP, Bob's request, Nov 30): for testers and the X article's "[Testnet contract addresses]"**
-- [ ] `TestCloak` on Elysium testnet (faucet: 100,000 a day per address), listed in Cloak's test vault (a 3-day queue).
-  Deployed Dec 3; the listing is queued and executes from Dec 6, 12:05 UTC (a session with the main wallet's key is
-  scheduled for it).
+- [x] `TestCloak` on Elysium testnet (faucet: 100,000 a day per address), listed in Cloak's test vault (a 3-day queue).
+  Deployed Dec 3; listed Dec 6, 12:10 UTC (`0x3318e2f6…`, block 34461888): 2,500,000 per deposit, 200,000,000 in all.
 - [x] Deploy to testnet: `CloakGovernor`, `CloakBurner`, the premium drop factory and its holder gate (Dec 3), and
   router V5's stack with premium launches' factory and hook (Dec 4). `CloakRouterV4Montra` is replaced by router V5.
-  The buyback's keeper is the Render keeper (`setKeeper`, Dec 4, `0xc6d57d12…`). Left: tCLOAK's listing in the test
-  vault, executable from Dec 6, 12:05 UTC.
+  The buyback's keeper is the Render keeper (`setKeeper`, Dec 4, `0xc6d57d12…`). tCLOAK listed in the test vault
+  Dec 6 (`0x3318e2f6…`).
 - [ ] The governance page and the token page (supply, burns, the burn button) on testnet.oncloak.xyz: built, live
   there once `continuous-innovation` is merged to main.
 - [x] Publish the testnet addresses: deployment records, the SDK's testnet entry, /security's testnet section, and one

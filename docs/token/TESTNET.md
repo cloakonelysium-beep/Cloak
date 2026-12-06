@@ -2,8 +2,8 @@
 
 Status: **deployed Dec 3, 2026** (block 33657728, 0.101 test HYPE), every read-back check passed. Premium settings and
 the premium drop factory are deployed too (`deployments/elysium-testnet-premium.json`). Battle-test round 1 (the burner
-and the buyback): 16 of 16 passed (section 6). tCLOAK's listing in the test vault executes after **Dec 6, 12:05 UTC**;
-the governance and holder-proof checks need it.
+and the buyback): 16 of 16 passed (section 6). **tCLOAK is listed in the test vault** (Dec 6, 12:10 UTC, block 34461888,
+`0x3318e2f6…`): 2,500,000 per deposit, 200,000,000 in all. The governance and holder-proof checks can run now.
 Decisions: D-05 (testnet first), D-08 (battle-tested before `main`).
 
 ## 1. What gets deployed
@@ -119,7 +119,7 @@ Record: `deployments/elysium-testnet-token.json`. Explorer: elysium.kinetiq.xyz/
 | CloakBuyback | `0x3af8fd3dd678671990e80bbfc57d9eacdbfa522f` |
 | CloakGovernor | `0x31ffd5cce54aaa6d4c2d2c17cd2214d9e3851478` (from block 33663195; D-12 deposit rules. The first one, `0x9eebb8381addacd4c4b6e44c48e812761d30905b`, had the old rules and is unused) |
 | Treasury, keeper, guardian | `0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6` (the testnet main wallet, for now) |
-| tCLOAK listing | queued on guard `0x8660964d071B9FD6f8aB3E63b368bd8aab911cCD`; `executeChange` from the main wallet after Dec 6, 12:05 UTC |
+| tCLOAK listing | **executed Dec 6, 2026** on guard `0x8660964d071B9FD6f8aB3E63b368bd8aab911cCD` by the main wallet (`0x3318e2f6d8e252163b52e8655cdb2f54f3ae6b768c1cfd16b873de0e36be1b45`, block 34461888): `depositLimit(tCLOAK)` = 2,500,000 per deposit, 200,000,000 in all |
 
 ## 6. Battle-test log
 
