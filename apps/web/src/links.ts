@@ -1,7 +1,7 @@
 import { GloamPrivate, LINK_TOKEN_DECIMALS, LINK_TOKENS, gloamLinkAddress, gloamLinkCheck, gloamLinkKeys, gloamRelaySubmitter, openGloamLinkKeys, type ClaimLink, type LinkToken } from "@cloakely/sdk";
 import { keccak256, concat, toBytes, formatUnits, type Address, type Hex } from "viem";
 import { ASSETS, GLOAM, RELAYER_URL, chain } from "./config";
-import { cloakAsset, cloakAssetReady } from "./cloakAsset";
+import { cloakAsset, cloakAssetReady, cloakVault } from "./cloakAsset";
 import { gloamProvers } from "./gloam";
 import type { Priv } from "./state";
 import { publicClient } from "./wallet";
@@ -23,16 +23,22 @@ export async function openLinkAccount(link: ClaimLink, passcode?: string): Promi
   return gloamLinkAccount(await openGloamLinkKeys(link, passcode));
 }
 
-/** A claim link's account: both vaults, spending what it received directly, through the relay. */
+/**
+ * A claim link's account, spending what it received directly, through the relay. Only the vaults a link's money can be
+ * in: Gloam's (HYPE, USDC, and $CLOAK where Gloam lists it), and the ecosystem vault only where that's the one listing
+ * $CLOAK. Never the launch vault: no link token is there, and reading its history cost every visitor about 8 seconds
+ * (docs/specs/PAYMENT-LINKS-V2.md).
+ */
 async function gloamLinkAccount(keys: Awaited<ReturnType<typeof gloamLinkKeys>>): Promise<GloamPrivate> {
   if (!GLOAM || !RELAYER_URL) throw new Hint("Payment links aren't available on this deployment yet.");
+  await cloakAssetReady();
+  const eco = GLOAM.ecosystemVault && cloakVault()?.toLowerCase() === GLOAM.ecosystemVault.toLowerCase();
   const p = new GloamPrivate(
     {
       publicClient,
       chainId: chain.id,
       gloamVault: { pool: GLOAM.gloamVault, poolBlock: GLOAM.block },
-      launchVault: { pool: GLOAM.launchVault, poolBlock: GLOAM.launchVaultBlock ?? GLOAM.block },
-      ecosystemVault: GLOAM.ecosystemVault ? { pool: GLOAM.ecosystemVault, poolBlock: GLOAM.ecosystemVaultBlock ?? GLOAM.block } : undefined,
+      ecosystemVault: eco ? { pool: GLOAM.ecosystemVault!, poolBlock: GLOAM.ecosystemVaultBlock ?? GLOAM.block } : undefined,
       payMemo: GLOAM.memoBoard,
       provers: gloamProvers(),
       submit: gloamRelaySubmitter(RELAYER_URL),
@@ -43,7 +49,6 @@ async function gloamLinkAccount(keys: Awaited<ReturnType<typeof gloamLinkKeys>>)
     keys,
   );
   await p.loadMarkets();
-  await cloakAssetReady();
   ASSETS.forEach((a) => p.addAsset({ ...a, pool: a.hop }));
   return p;
 }
@@ -70,7 +75,7 @@ export interface LinkHolding {
   /** notes already claimed (or taken back) */
   spent: number;
   /** the account's notes in the link's token (shape depends on the backend) */
-  notes: { amount: bigint; spent?: boolean; nullifier?: unknown }[];
+  notes: { amount: bigint; spent?: boolean; nullifier?: unknown; vault?: Address }[];
 }
 export type LinkState = Record<LinkToken, LinkHolding>;
 
@@ -135,7 +140,9 @@ export async function linkClaims(p: Priv, state: LinkState): Promise<LinkClaim[]
   const out: LinkClaim[] = [];
   for (const t of ["HYPE", "USDC"] as LinkToken[]) {
     if (!state[t].notes.some((n) => n.spent)) continue;
-    for (const c of await withRetry(() => p.claims(p.market(tokenOf(p, t)).pool))) {
+    // the notes the first read found: no second read of the vault
+    const known = state[t].notes.filter((n): n is typeof n & { nullifier: bigint; vault: Address } => typeof n.nullifier === "bigint" && !!n.vault);
+    for (const c of await withRetry(() => p.claims(p.market(tokenOf(p, t)).pool, known))) {
       out.push({ token: t, amount: formatUnits(c.amount, TOKEN_DECIMALS[t]), to: c.to, at: c.at, tx: c.tx });
     }
   }

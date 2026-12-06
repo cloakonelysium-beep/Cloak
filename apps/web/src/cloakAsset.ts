@@ -14,6 +14,10 @@ export const CLOAK_SYMBOL = IS_MAINNET ? "CLOAK" : "tCLOAK";
 const LIMIT = parseAbi(["function depositLimit(address) view returns (uint128 perDeposit, uint128 total)"]);
 
 let ready: Promise<boolean> | null = null;
+let listedIn: Address | undefined;
+
+/** The vault that lists $CLOAK here (Gloam's or the ecosystem vault), once cloakAssetReady() has found it. */
+export const cloakVault = (): Address | undefined => listedIn;
 
 /** Whether $CLOAK is listed here; adds it to ASSETS the first time it is. Never throws (unreadable means not yet). */
 export function cloakAssetReady(): Promise<boolean> {
@@ -25,6 +29,7 @@ export function cloakAssetReady(): Promise<boolean> {
       ready = null; // ask again next time: the listing may execute while the page is open
       return false;
     }
+    listedIn = vaults[listed.findIndex(Boolean)];
     if (!ASSETS.some((a) => a.token.toLowerCase() === C.token.toLowerCase())) {
       const plain = /^0x0{40}$/i.test(C.pool.hooks);
       const hop = plain ? { fee: C.pool.fee, tickSpacing: C.pool.tickSpacing } : GLOAM.v5 ? { fee: C.pool.fee, tickSpacing: C.pool.tickSpacing, hooks: C.pool.hooks as Address } : undefined;
