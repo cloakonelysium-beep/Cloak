@@ -120,7 +120,7 @@ export function Pay() {
       if (t === "HYPE") tx = await w.sendTransaction({ account: w.account!, chain: w.chain, to: req!.to as Address, value: units });
       else {
         // a plain transfer from the wallet: $CLOAK needs no vault listing for this
-        const token = t === "CLOAK" ? DEPLOYMENT?.cloak?.token : ASSETS.find((x) => x.symbol.toUpperCase() === "USDC")?.token;
+        const token = t === "CLOAK" ? DEPLOYMENT?.cloak?.token : ASSETS.find((x) => x.symbol.toUpperCase() === t)?.token;
         if (!token) throw new Hint(`${t} isn't available here.`);
         tx = await w.writeContract({ account: w.account!, chain: w.chain, address: token, abi: erc20Abi, functionName: "transfer", args: [req!.to as Address, units] });
       }
