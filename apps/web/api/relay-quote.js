@@ -9,16 +9,52 @@
 //   POST /api/relay-quote  (body: Relay's quote request)
 //
 // Needs RELAY_API_KEY (the same key /api/bridges reads) for v3. Without it, it uses the old keyless v1 quote.
+//
+// Abuse (SECURITY-REVIEW.md S-1): with the key set, anyone calling this could use up Cloak's Relay allowance. So it
+// answers only the site itself (a browser's POST always carries Origin, and it must be this site's own host), and at
+// most RATE_MAX quotes a minute per visitor on each running instance. Scripts can fake Origin and instances are many,
+// so the firm limit is Vercel's firewall: a rate-limit rule on /api/relay-quote (docs/token/SECURITY-REVIEW.md).
 import { MAINNET } from "./_net.js";
 
 export const config = { maxDuration: 15 };
 
 const FIELDS = ["user", "recipient", "originChainId", "destinationChainId", "originCurrency", "destinationCurrency", "amount", "tradeType", "useDepositAddress", "refundTo"];
 const REFERRER = "oncloak.xyz";
+const RATE_MAX = 30;
+const RATE_WINDOW_MS = 60_000;
+/** Recent quote times per visitor (IP), on this instance only. */
+const seen = new Map();
+
+/** This site's own pages: the request's own host, or one of Cloak's domains. */
+function fromSite(req) {
+  const origin = req.headers.get("origin");
+  if (!origin) return false;
+  let host;
+  try {
+    host = new URL(origin).host.toLowerCase();
+  } catch {
+    return false;
+  }
+  const own = (req.headers.get("x-forwarded-host") || req.headers.get("host") || "").toLowerCase();
+  return host === own || host === "oncloak.xyz" || host.endsWith(".oncloak.xyz");
+}
+
+/** Whether this visitor has asked for more than RATE_MAX quotes in the last minute (and counts this one). */
+function tooMany(req, now = Date.now()) {
+  const ip = (req.headers.get("x-real-ip") || req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "unknown";
+  const recent = (seen.get(ip) || []).filter((t) => now - t < RATE_WINDOW_MS);
+  recent.push(now);
+  seen.set(ip, recent);
+  if (seen.size > 10_000) for (const [k, v] of seen) if (now - v[v.length - 1] >= RATE_WINDOW_MS) seen.delete(k);
+  return recent.length > RATE_MAX;
+}
+
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
 export async function POST(req) {
   const key = (typeof process !== "undefined" ? process.env.RELAY_API_KEY : "")?.trim();
+  if (!fromSite(req)) return json({ message: "Quotes are for Cloak's bridge page." }, 403);
+  if (tooMany(req)) return json({ message: "Too many quotes. Wait a minute and try again." }, 429);
   const text = await req.text();
   if (text.length > 4096) return json({ message: "Request too large." }, 413);
   let body;
