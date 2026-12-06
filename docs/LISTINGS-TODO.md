@@ -48,6 +48,6 @@ DefiLlama is one of the sources that clears it. These are the others worth doing
 
 ## What Claude can do now, if asked
 
-- Fix `docs/CLOAK.md`. It still says 500,000 CLOAK, but the chain shows 1,000,001,010 minted and the article says 1B. Reviewers may find it through oncloak.xyz/docs.
+- ~~Fix `docs/CLOAK.md`~~: done Dec 5 (on-chain token and pool details, buyback split matching the article; roadmap updated to match).
 - Draft the two DefiLlama PR descriptions.
 - Update the DefiLlama scripts for the new contracts after the mainnet deploy.
