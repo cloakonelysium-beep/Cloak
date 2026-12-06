@@ -44,7 +44,7 @@ const VAULT_EVENTS = parseAbi([
   "event Transferred(bytes32 indexed nullifier, bytes32[2] newCommitments)",
   "function launchTokensCount() view returns (uint256)",
 ]);
-// every swap contract the site has sent through emits this: the V2 and v4 launch swaps, CloakRouterV4 and router V5
+// every swap contract the site has sent through emits this: the V2 and v4 launch swaps, and CloakRouterV4 (router V5 joins when it reaches mainnet)
 const SWAP_EVENTS = parseAbi(["event LaunchSwap(bytes32 indexed id, address indexed assetIn, address indexed assetOut, uint256 amountIn, uint256 amountOut, uint256 leftover)"]);
 const DROP_READ = parseAbi(["function totalDeposits() view returns (uint256)", "function bidsCount() view returns (uint256)"]);
 
@@ -57,7 +57,6 @@ async function loadStats(): Promise<Stats> {
   if (cache && Date.now() - cache.at < 20_000) return cache.data;
   const g = GLOAM;
   if (!g) throw new Error("Cloak v2 isn't deployed on this network.");
-  const v5 = g.v5;
   const ev = (address: Address | undefined, from: bigint, abi: readonly unknown[], eventName: string): Promise<Ev[]> =>
     address ? (publicClient.getContractEvents({ address, abi: abi as never, eventName: eventName as never, fromBlock: from, toBlock: "latest", strict: true }) as Promise<Ev[]>) : Promise.resolve([]);
   // each contract from its own deploy block
@@ -66,10 +65,9 @@ async function loadStats(): Promise<Stats> {
     [g.gloamVault, g.block],
     [g.launchVault, lvFrom],
     ...(g.ecosystemVault ? [[g.ecosystemVault, g.ecosystemVaultBlock ?? lvFrom] as [Address, bigint]] : []),
-    ...(v5 ? [[v5.launchVault2, v5.launchVault2Block] as [Address, bigint], [v5.ecosystemVault2, v5.ecosystemVault2Block] as [Address, bigint]] : []),
   ];
   const swappers = new Map<string, [Address, bigint]>();
-  for (const [a, b] of [[g.launchSwap, lvFrom], [g.launchSwapV4, lvFrom], [g.router, lvFrom], [v5?.router, v5?.routerBlock ?? lvFrom]] as [Address | undefined, bigint][]) if (a) swappers.set(a.toLowerCase(), [a, b]);
+  for (const [a, b] of [[g.launchSwap, lvFrom], [g.launchSwapV4, lvFrom], [g.router, lvFrom]] as [Address | undefined, bigint][]) if (a) swappers.set(a.toLowerCase(), [a, b]);
   const all = (name: string) => Promise.all(vaults.map(([v, b]) => ev(v, b, VAULT_EVENTS, name))).then((x) => x.flat());
   const [shields, unshields, transfers, swaps, launches, vaultHype, tokensLive, drops] = await Promise.all([
     all("Shielded"),
