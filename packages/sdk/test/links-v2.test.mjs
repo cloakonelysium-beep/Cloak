@@ -101,3 +101,15 @@ test("linkV2State reads spent, waiting and unfunded per share", async () => {
   const fake = { readContract: async ({ functionName, args }) => (functionName === "isSpent" ? spent.has(args[0]) : seen.has(args[0])) };
   assert.deepEqual(await linkV2State(fake, USDC, notes), ["spent", "waiting", "unfunded"]);
 });
+
+test("KNTQ rides in v2 links, and old token indexes never move", async () => {
+  const { LINK_TOKENS, LINK_TOKEN_DECIMALS } = await import("../dist/index.js");
+  assert.deepEqual(LINK_TOKENS.slice(0, 3), ["HYPE", "USDC", "CLOAK"], "links already sent keep their token");
+  assert.equal(LINK_TOKENS.indexOf("KNTQ"), 3);
+  assert.equal(LINK_TOKEN_DECIMALS.KNTQ, 18);
+  const url = buildClaimLinkV2({ secret: newLinkSeed(), block: 7n, token: "KNTQ", each: 25n * 10n ** 17n, shares: 2 });
+  const l = parseClaimLink(url);
+  assert.equal(l.token, "KNTQ");
+  assert.equal(l.amount, "2.5");
+  assert.equal(l.shares, 2);
+});

@@ -338,7 +338,7 @@ function LinkTokenPicker({ value, onChange, bals }: { value: LinkToken; onChange
   );
 }
 
-const TOKEN_NAMES: Record<LinkToken, string> = { HYPE: "Hyperliquid", USDC: "USD Coin", CLOAK: "Cloak" };
+const TOKEN_NAMES: Record<LinkToken, string> = { HYPE: "Hyperliquid", USDC: "USD Coin", CLOAK: "Cloak", KNTQ: "Kinetiq" };
 const trim = (s: string) => (s.includes(".") ? s.replace(/(\.\d{0,6})\d*$/, "$1").replace(/\.?0+$/, "") : s);
 
 
