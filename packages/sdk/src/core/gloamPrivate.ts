@@ -435,11 +435,12 @@ export class GloamPrivate {
    * Where this account's spent notes in `pool` went, from the vault's own events: a cash out names its wallet, a private
    * transfer shows only that it happened.
    */
-  async claims(pool: Address): Promise<{ amount: bigint; to: "private" | Address; at: number; tx: Hex }[]> {
+  async claims(pool: Address, known?: { amount: bigint; nullifier: bigint; vault: Address; spent?: boolean }[]): Promise<{ amount: bigint; to: "private" | Address; at: number; tx: Hex }[]> {
     const pub = this.cfg.publicClient;
     const EV = parseAbi(["event Transferred(bytes32 indexed nullifier, bytes32[2] newCommitments)", "event Unshielded(bytes32 indexed nullifier, address indexed asset, address indexed to, uint256 amount)"]);
     const out: { amount: bigint; to: "private" | Address; at: number; tx: Hex }[] = [];
-    for (const n of (await this.history(pool)).filter((x) => x.spent)) {
+    // `known`: the notes a history() just read, so the vault isn't read again
+    for (const n of (known ?? (await this.history(pool))).filter((x) => x.spent)) {
       const nullifier = toHex(n.nullifier, { size: 32 });
       const from = this.cores.find((c) => c.config.pool === n.vault)!.config.poolBlock;
       const [tr, un] = await Promise.all([

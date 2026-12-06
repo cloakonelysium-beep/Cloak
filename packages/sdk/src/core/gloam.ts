@@ -766,6 +766,55 @@ export class GloamCore implements PrivateCore {
     return { link, commitment: h32(commitment), txHashes };
   }
 
+  /**
+   * Pay `amount` into a note whose secret the caller chose (a v2 link's share: docs/specs/PAYMENT-LINKS-V2.md). A copy
+   * of the note is sealed to this account, so any of its devices can take it back. The vault refuses a commitment it
+   * has seen, so paying the same share twice fails instead of paying twice.
+   */
+  async payToSecret(asset: Address, amount: bigint, secret: bigint, onStatus: Status = () => {}): Promise<{ commitment: Hex; txHashes: Hex[] }> {
+    await this.sync(onStatus);
+    const [p] = this.plan(asset, amount);
+    if (!p || p.take !== amount) throw new Error("Each share is paid from one note: not enough in a single note. Make the shares smaller or send fewer at once.");
+    const txHashes = await this.transferOne(p.note, amount, { secret }, onStatus);
+    return { commitment: h32(await gloam.noteCommitmentPoseidon(secret, amount, asset)), txHashes };
+  }
+
+  /**
+   * Spend one known bearer note (a v2 link's share) in full: to a wallet (`0x…`, an unshield) or into a private
+   * account (a receive tag). No sync: only the vault's tree is read, for the proof. Throws if it's already spent.
+   */
+  async spendBearer(note: { asset: Address; amount: bigint; secret: bigint }, to: string, onStatus: Status = () => {}): Promise<Hex[]> {
+    const commitment = await gloam.noteCommitmentPoseidon(note.secret, note.amount, note.asset);
+    const nullifier = await gloam.noteNullifierPoseidon(note.secret, commitment);
+    const spent = await this.cfg.publicClient.readContract({ address: this.cfg.pool, abi: GLOAM_POOL_ABI, functionName: "isSpent", args: [h32(nullifier)] });
+    if (spent) throw new Error("already spent");
+    const n: OwnedGloamNote = { asset: note.asset, amount: note.amount, secret: note.secret, commitment, nullifier, own: false };
+    if (!to.startsWith("0x")) {
+      gloam.assertReceiveTag(to, "recipient");
+      return this.transferOne(n, note.amount, to, onStatus);
+    }
+    const path = await this.pathOf(commitment);
+    onStatus("Proving the withdrawal");
+    const { proofBytes } = await this.cfg.provers.unshield({
+      root: path.root.toString(),
+      nullifier: nullifier.toString(),
+      asset: assetField(note.asset).toString(),
+      amount: note.amount.toString(),
+      recipient: BigInt(to).toString(),
+      secret: note.secret.toString(),
+      pathElements: path.pathElements.map((x: bigint) => x.toString()),
+      pathIndices: path.pathIndices.map(String),
+    });
+    onStatus("Withdrawing");
+    try {
+      return [await this.cfg.submit({ kind: "unshield", to: this.cfg.pool, data: encodeFunctionData({ abi: GLOAM_POOL_ABI, functionName: "unshield", args: [proofBytes, h32(path.root), h32(nullifier), note.asset, to as Address, note.amount] }) })];
+    } catch (e) {
+      if (!(await this.landedAnyway(nullifier))) throw e;
+      onStatus("It went through, though the relay's answer was lost");
+      return [];
+    }
+  }
+
   /** Take a claim link into this account (a sweep). The same call takes back an unclaimed link of one's own. */
   async claimLink(link: string, onStatus: Status = () => {}): Promise<{ amount: bigint; asset: Address; txHashes: Hex[] }> {
     const pack = gloam.decodeNotePackage(link.slice(link.indexOf(gloam.NOTE_PACKAGE_PREFIX)));
