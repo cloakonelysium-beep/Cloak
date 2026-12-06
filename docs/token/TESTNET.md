@@ -177,3 +177,11 @@ router stays in the allowlist so swaps already started on it can finish.
 | Date | Check | Transaction | Result |
 |---|---|---|---|
 | Dec 6, 2026 | CloakRoutePools `0x3d204433…705a`, CloakRouterSettings `0xaaf2a382…cb96`, CloakRouterV5 `0x2b6603eb…2ed1` (block 34486332), every setting read back | deploy | passed |
+
+Dec 6, stress on a fork of live testnet (`e2e-gloam/stressB-*.mjs`; deployed contracts, real proofs, the keeper's
+relay run locally, nothing sent to the live chain): payment links v2 under load 12 of 12 (10 senders, 30 shares,
+claimers racing the sender, every share paid once, books exact to the wei); trades through router V5 `0x2b6603eb`
+7 of 7 (fee to the buyback to the wei); governor part B 22 of 22 (every D-12 burn, votes at each conviction, bad
+signatures refused, locks, releases back as notes, books exact). Two fixes came out of it: a claimer who lost a race
+for a link share was told they'd claimed it (`landedAnyway` now checks this call's own change note or recipient), and a
+trade refused for a moved price now says so instead of "Something went wrong".

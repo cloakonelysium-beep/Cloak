@@ -30,6 +30,9 @@ import { GloamTree } from "./gloamTree.js";
 import type { CoreSubmitter, PrivateCore, SendResult } from "./types.js";
 import type { Status } from "../private/common.js";
 
+// what tells one spend of a nullifier from another (landedAnyway)
+const LANDED_ABI = parseAbi(["function commitmentSeen(bytes32) view returns (bool)", "event Unshielded(bytes32 indexed nullifier, address indexed asset, address indexed to, uint256 amount)"]);
+
 export const FIELD = 21888242871839275222246405745257275088548364400416034343698204186575808495617n;
 const HKDF_INFO = "cloak-gloam-account-v1";
 const SELF_PREFIX = "cloakself1.";
@@ -258,14 +261,32 @@ export class GloamCore implements PrivateCore {
     }
   }
 
-  /** @internal After a call that spends `nullifier` failed: whether it landed anyway (a lost answer, not a failure). */
-  async landedAnyway(nullifier: bigint): Promise<boolean> {
+  /**
+   * @internal After a call that spends `nullifier` failed: whether THIS call landed anyway (a lost answer, not a
+   * failure). A spent nullifier alone isn't enough: a link's share or a shared note can be spent by someone else who
+   * holds the same secret, and then this call lost the race. `mine` names what only this call makes: a new commitment
+   * (a transfer's change note, random per call) or an unshield's recipient.
+   */
+  async landedAnyway(nullifier: bigint, mine?: { commitment?: bigint; to?: Address }): Promise<boolean> {
     for (let i = 0; i < 4; i++) {
       const spent = await this.cfg.publicClient.readContract({ address: this.cfg.pool, abi: GLOAM_POOL_ABI, functionName: "isSpent", args: [h32(nullifier)] }).catch(() => false);
-      if (spent) return true;
+      if (spent) return mine ? this.spentByMe(nullifier, mine) : true;
       await new Promise((r) => setTimeout(r, 1500));
     }
     return false;
+  }
+
+  private async spentByMe(nullifier: bigint, mine: { commitment?: bigint; to?: Address }): Promise<boolean> {
+    const pub = this.cfg.publicClient;
+    if (mine.commitment !== undefined) {
+      return (await pub.readContract({ address: this.cfg.pool, abi: LANDED_ABI, functionName: "commitmentSeen", args: [h32(mine.commitment)] }).catch(() => false)) as boolean;
+    }
+    if (mine.to) {
+      const head = await pub.getBlockNumber();
+      const logs = await pub.getContractEvents({ address: this.cfg.pool, abi: LANDED_ABI, eventName: "Unshielded", args: { nullifier: h32(nullifier) }, fromBlock: head > 5000n ? head - 5000n : 0n }).catch(() => []);
+      return logs.some((l) => (l.args.to ?? "").toLowerCase() === mine.to!.toLowerCase());
+    }
+    return true;
   }
 
   /** @internal */ async selfTicket(n: { nonce: bigint; asset: Address; amount: bigint }): Promise<string> {
@@ -629,7 +650,7 @@ export class GloamCore implements PrivateCore {
         data: encodeFunctionData({ abi: GLOAM_POOL_ABI, functionName: "transfer", args: [proofBytes, h32(path.root), h32(n.nullifier), [h32(payCommitment), h32(change.commitment)]] }),
       });
     } catch (e) {
-      if (!(await this.landedAnyway(n.nullifier))) throw e;
+      if (!(await this.landedAnyway(n.nullifier, { commitment: change.commitment }))) throw e;
       onStatus("It went through, though the relay's answer was lost");
     }
     this.notes.delete(h32(n.commitment));
@@ -809,7 +830,7 @@ export class GloamCore implements PrivateCore {
     try {
       return [await this.cfg.submit({ kind: "unshield", to: this.cfg.pool, data: encodeFunctionData({ abi: GLOAM_POOL_ABI, functionName: "unshield", args: [proofBytes, h32(path.root), h32(nullifier), note.asset, to as Address, note.amount] }) })];
     } catch (e) {
-      if (!(await this.landedAnyway(nullifier))) throw e;
+      if (!(await this.landedAnyway(nullifier, { to: to as Address }))) throw e;
       onStatus("It went through, though the relay's answer was lost");
       return [];
     }
@@ -893,7 +914,7 @@ export class GloamCore implements PrivateCore {
       try {
         out.push(await this.cfg.submit({ kind: "unshield", to: this.cfg.pool, data: encodeFunctionData({ abi: GLOAM_POOL_ABI, functionName: "unshield", args: [proofBytes, h32(path.root), h32(note.nullifier), asset, to, note.amount] }) }));
       } catch (e) {
-        if (!(await this.landedAnyway(note.nullifier))) throw e;
+        if (!(await this.landedAnyway(note.nullifier, { to }))) throw e;
         onStatus("It went through, though the relay's answer was lost");
       }
       this.notes.delete(h32(note.commitment));

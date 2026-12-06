@@ -50,6 +50,9 @@ const SELECTORS: Record<string, string> = Object.fromEntries(
 
 // require() strings from CloakAuction / CloakPair, and messages thrown by the SDK.
 const RULES: [RegExp, string][] = [
+  // a trade refused because the pool's price moved while it waited (people trading the same pool at once): the relay's
+  // re-check, router V5's OverInput, or Uniswap v4's SafeCastOverflow on a hooked pool. Nothing was spent
+  [/price may have moved|0xb707f920|overinput|0x93dafdf1|safecastoverflow/, "The price moved while your trade waited, because others traded the same pool at that moment. Nothing was spent. Try again at the new price."],
   // wallet
   [/user rejected|user denied|rejected the request|action_rejected|request rejected|user cancel|denied transaction|code:4001\b/, "You cancelled the request in your wallet. Nothing was sent."],
   [/already pending|code:-32002\b/, "Your wallet already has a request waiting. Open your wallet to approve or reject it."],
