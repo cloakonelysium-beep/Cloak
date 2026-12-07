@@ -1,81 +1,64 @@
-# Research 15: the post-quantum login spec
+# Research 15: the login spec (three doors, one of them post-quantum)
 
-Status: **research spec, nothing built.** Written Dec 7, 2026, from Bob's direction: keep "connect wallet = everything derived from the wallet" for now, and add Gloam's way (random secrets, an encrypted backup) behind passkey and Google sign-in, as one sign-in screen. Builds on notes 05 (the account spec), 10 (part 3 of the fix) and 14 (Duke's reply). Gloam's code is read at `main` `0a0f27b9`.
+Status: **spec, nothing built. For later discussion; not for now.** Written Dec 7, 2026, from Bob's decisions in conversation. **What gets built now** is only the Gloam SDK 0.12 upgrade on today's wallet login: see [note 16](16-BUILD-BRIEF-SDK-0.12.md). Supersedes the options table in note 05. Related: note 10 (part 3 of the fix), note 14 (Duke's reply and Gloam's code).
 
-## 1. The decision in one paragraph
-One sign-in screen with **three buttons: Connect wallet, Continue with passkey, Continue with Google.** Behind them are only **two key models**:
-- **Derived:** every secret is made from one wallet signature (today's model).
-- **Stored:** every secret is random, kept encrypted in the browser and backed up to Cloak's server, which can't read it. This is Gloam's way, unlocked by a passkey.
+## 1. Decisions so far
+1. **Keep today's login now:** connect a wallet, and every private secret is derived from its signature. Upgrade it to Gloam SDK 0.12 (note 16).
+2. **Later, one sign-in screen with three doors:**
+   - **Connect wallet**: derived from the wallet. Not post-quantum. Only you.
+   - **Google / email**: for an easier start. Privy makes a wallet for the user, and the private account is derived from that wallet's signature, like "connect wallet" with Google on top. Not post-quantum. You and Privy.
+   - **Passkey**: **the post-quantum door.** Bob wants at least one post-quantum way in, and this is it.
+3. **Never say "Cloak is quantum-proof".** Passkey accounts are a "quantum-safe private account"; the vault proofs are still BN254 until the move (notes 08–10).
 
-Google sign-in (through Privy) is **only a door**: it recognises the person. It is never the source of any secret. **Only the stored model is genuinely post-quantum.**
+## 2. The three doors
 
-## 2. How Gloam does it (verified)
-- **Every secret is random, whatever the login.** Note secrets come from `randomSecretField` / `randomNoteSeed` (`packages/sdk/src/shortLink.ts:195`). Notes are kept in the browser (`LocalNote.source: "local" = browser secret`). Receive keys are random, and the ML-KEM half has a 64-byte random seed (note 14).
-- **The backup** (`app/src/lib/recovery.ts`): "This browser keeps an encrypted copy of its private balance (the notes it can spend, plus its receive keys) on Gloam's server." Its key comes from **a wallet signature or a passkey's PRF output**. HKDF turns it into the backup id, a write token and the AES-GCM key. "The server only ever sees the id, the token's hash and ciphertext."
-- **Embedded wallets** (`app/src/lib/embeddedRecovery.ts`): Turnkey keeps the signatures its wallets make, so "a key made from one could be rebuilt without the person". For those wallets Gloam uses a **passkey** for the backup, and offers a wallet-signature backup only with a warning.
-- **The backup is optional** (it needs the person's tap). Without it, losing the browser loses the money. **Cloak must not copy that**: see section 6.
-- Exception: on Starknet, Gloam makes the private account from the wallet signature.
-
-## 3. The three doors
-
-| | Connect wallet | Continue with passkey | Continue with Google |
+| | Connect wallet | Google / email | Passkey |
 |---|---|---|---|
-| **Key model** | Derived | Stored | Stored |
-| **How secrets are made** | HKDF of the wallet's signature on a fixed message (`gloamKeysFromSignature`, today) | Random on the device | Random on the device |
-| **Where they live** | Rebuilt on demand, nothing stored | Encrypted in the browser, plus an encrypted backup on Cloak's server | Same as passkey |
-| **What opens them on a new device** | The wallet | The passkey (PRF, after Face ID or a fingerprint) | Google sign-in through Privy finds the backup; **the passkey made at sign-up opens it**. Without a passkey: a key Privy holds, with a warning |
-| **Who can rebuild the account (custody line in the app)** | "Anyone with this wallet's key" | "Only you" | With a passkey: "Only you". Without one: "You and Privy" |
-| **Post-quantum** | **No.** A wallet that has sent a transaction exposes its key to a future quantum computer | **Yes.** Random secrets; the passkey's PRF secret comes from a hash | Yes with a passkey; without one, no better than Privy's keys |
-| **Public wallet** | The connected wallet | None needed: private-first (the relay pays fees). An optional public wallet can be linked | Same as passkey. **Privy's embedded wallet is not used for the private side**, so nothing needs hiding |
+| **Where secrets come from** | HKDF of the wallet's signature on a fixed message (`gloamKeysFromSignature`, today) | The same, but the wallet is Privy's embedded wallet | The passkey's PRF secret is the account seed (section 3) |
+| **Backup needed** | No: the wallet rebuilds it | No: Privy's wallet rebuilds it | Recovery words (mandatory). Later, a server copy for extra passkeys (section 4) |
+| **Post-quantum** | No (a wallet that has sent a transaction exposes its key) | No (and Google's and Privy's own keys are classical) | **Yes** for the account: no public key exists that could rebuild it |
+| **Who can open the account (shown under the button)** | "Only you" | "You and Privy. Your Google or email account protects it" | "Only you. Quantum-safe" |
+| **Main real-world risk** | A stolen wallet key | Privy, or a takeover of the Google or email account | A lost passkey without the recovery words |
+| **Public wallet** | The connected wallet | Privy's wallet (hiding it is optional: it barely changes the risk, since Privy can sign with it anyway) | None needed: private-first, the relay pays fees. A public wallet can be linked |
 
-**Why Privy is never the source of secrets:** an embedded wallet signs on the provider's infrastructure, so a private account made from its signature could be rebuilt by the provider, or by anyone who breaches it. That's the same reason Gloam avoids Turnkey signatures (section 2). **Confirm Privy's model** (where signatures are made and whether they're kept), but design as if it can.
+**Login is not what makes an account post-quantum.** Google sign-in, email codes and Privy all rest on classical cryptography. What matters is where the secrets come from. Only the passkey's PRF secret is made by a hash with no public key behind it.
 
-## 4. The stored model, in detail
+## 3. The passkey door, version 1: the passkey is the seed
+1. **Sign-up:** create a passkey with the WebAuthn **PRF** extension. Ask it for its PRF output with a fixed Cloak salt (e.g. `"cloak-account-seed-v1"`). That 32-byte output is the **account seed**.
+2. **Keys:**
+   - `gloamKeysFromBytes(seed)` gives the note seed and the P-256 receive key, with no new derivation code;
+   - HKDF of the seed with its own label gives the 64-byte ML-KEM seed for `gloamr2`, exactly as in note 16.
+3. **Every day:** Face ID → the same PRF output → the same account. Like "connect wallet", but nothing a quantum computer can attack.
+4. **New phone:** the passkey syncs through iCloud Keychain or Google Password Manager (end-to-end encrypted; they can't read it), and Face ID rebuilds the account.
+5. **Recovery words (mandatory):** right after sign-up, show the seed once as words (BIP-39 style, 24 words) and require the user to confirm they wrote them down. Entering the words later rebuilds the same account without the passkey.
+6. **No server and no stored secrets.**
 
-**First sign-in (passkey or Google):**
-1. The device makes a random **account seed** (32 bytes).
-2. All private keys come from the seed with the existing derivation:
-   - `gloamKeysFromBytes(seed)` gives the note seed and the P-256 receive key, with no new derivation code (note 05);
-   - plus the ML-KEM-768 seed for `gloamr2` (Gloam SDK 0.12).
-3. The passkey is created with the PRF extension. Its PRF output (with a fixed Cloak salt) goes through HKDF to make: the **backup id**, a **write token** and the **AES-GCM key** (Gloam's layout).
-4. The seed, plus any secrets not derivable from it (received notes, payment codes), is encrypted and uploaded. **The server stores only the id, the token's hash and the ciphertext.**
-5. The seed is also kept encrypted in the browser, so daily use needs one Face ID, not a download.
+**Why it's quantum-safe:** the PRF secret is an HMAC computed inside the authenticator. There's no public key to recover it from. The passkey's ordinary login signature uses P-256, but that's separate and never used to make keys.
 
-**Why a seed and not Gloam's "every note random":** with one seed, most keys can be rebuilt from the seed alone. The backup then mostly needs to hold the seed (plus received notes and codes), which is smaller and simpler to merge across devices. Every secret stays random from an attacker's point of view.
+## 4. The passkey door, version 2: more than one passkey
+In version 1, a second passkey (say, a laptop with its own) gives a different PRF output, so a different account. Version 2 fixes that **without moving anyone's money**:
+- keep the **version 1 seed** as the account's seed;
+- store it encrypted ("wrapped") under each additional passkey's PRF secret, Gloam's backup layout: HKDF of the PRF output gives a backup id, a write token and an AES-GCM key, and **the server sees only the id, the token's hash and ciphertext** (Gloam `app/src/lib/recovery.ts`);
+- a new passkey is added from a device that already has the seed.
 
-**New device:**
-- *Passkey:* Face ID → PRF → backup id → download → decrypt → seed → keys.
-- *Google:* sign in → Privy identifies the person → Cloak finds their backup id(s) → passkey PRF decrypts.
+## 5. Rules
+1. Recovery words are mandatory for passkey accounts; the account isn't funded until they're confirmed.
+2. One seed per account, so every device gives the same addresses. This avoids the "two devices, two `gloamr2` addresses" effect Duke described.
+3. Cloak never sees a secret. Any server only ever holds ciphertext, ids and token hashes.
+4. The custody line under every button, exactly as in the table.
+5. No more providers: Privy covers Google and email; the wallet connector covers wallets.
+6. **Upgrade button for wallet and Google/email users:** "Make my private account quantum-safe" creates a passkey account and moves the balance privately inside the vault (the move flow, note 10). Time it with the move off BN254, so users move once.
 
-**Daily use:** unlock the browser copy with Face ID. No wallet pop-ups, and no signature requests for the private side.
+## 6. The open problem: seeds
+Bob flagged it: a passkey account brings **a seed people must not lose.**
+- Recovery words are what crypto users know, but many will skip or lose them. Ways to soften it: show them again from Settings (after Face ID); a reminder until confirmed; an optional encrypted copy under a second passkey (version 2).
+- **A lost passkey and lost words means a lost account.** There's no "forgot password". Say so before sign-up.
+- Exporting the words is a phishing target. Show them only after Face ID, never on request from a link.
+- To decide later: whether the words are the seed itself or an encryption of it; whether to offer a printable backup sheet.
 
-## 5. Post-quantum status per door, and the upgrade
-- **Connect wallet** stays derived for now (Bob's call). With SDK 0.12, its ML-KEM seed is **also derived from the wallet signature** (a separate HKDF label). This gives it `gloamr2` addresses with no backup. Honest label: **"post-quantum sealing; full quantum safety with a passkey account"**. It's no weaker than the account itself, which is already wallet-derived (note 14).
-- **Passkey and Google-with-passkey:** genuinely post-quantum on the private side. Say "quantum-safe private account" only for these.
-- **Upgrade button for wallet users:** "Make my private account quantum-safe" creates a stored account and moves the balance privately inside the vault, the move flow from note 10. Done together with the move to new vaults when Gloam's hash-based vaults land, so users move once.
-
-## 6. Rules the stored model must follow
-1. **The backup is mandatory**, not optional (unlike Gloam). An account isn't usable until its first backup has uploaded.
-2. **A second way back**, offered right after the first deposit: a second passkey (another device), Google linked, or a printed recovery code (the seed shown as words). Losing one phone must not lose the money.
-3. **Several devices:** each device adds its received notes to the backup, and the backup merges by seed. All devices share the seed, so they share the same addresses, which avoids Gloam's "two devices, two `gloamr2` addresses" effect.
-4. **Export:** the user can download their encrypted backup and the recovery code at any time, so Cloak's server going down never locks anyone out.
-5. **Cloak never sees a secret:** the server holds only ciphertext, ids and token hashes. Write it down as a security property and test it.
-6. **No other wallet providers.** Privy already covers Google, email and more; the wallet connector covers wallets.
-
-## 7. The sign-in screen
-```
-   Sign in to Cloak
-   [ Continue with Google ]     Only you can open your account (with a passkey)
-   [ Continue with passkey ]    Only you can open your account
-   [ Connect wallet ]           Anyone with this wallet's key can open it
-```
-- One screen, three buttons; each shows its custody line.
-- Google users are asked for a passkey in the same step. If their device can't make one, they see the warning before continuing.
-- Wallet users see "Make it quantum-safe" in Settings.
-
-## 8. Before building
-1. **Privy:** where embedded-wallet signatures are made and whether they're stored; how to get a stable user id for finding backups without making a wallet at all.
-2. **PRF support:** which phones, browsers and security keys support it today (Gloam's `PasskeySupportLevel` of yes / maybe / no is a starting point), and the fallback for "no" (recovery code only, or the Privy-held key with a warning).
-3. **The server:** storage, rate limits, write tokens, and deleting a backup (Gloam's design: id + token hash + ciphertext).
-4. **Gloam's license**, before reusing `recovery.ts` and `embeddedRecovery.ts`.
-5. **Ties:** `docs/specs/BROWSER-RECOVERY.md`, the roadmap's "Sign in with Google" item (it currently derives from the Privy wallet's signature, and this spec replaces that), and note 05's options table (this spec supersedes it).
+## 7. Before building (later)
+1. **PRF support:** which phones, browsers and security keys support it today, and what non-PRF devices get (recovery words only, or "use wallet or Google instead"). Gloam's `PasskeySupportLevel` (yes / maybe / no) is a model.
+2. **Privy:** where its embedded-wallet signatures are made and kept (for the honest custody line), and its two-step verification for Google and email users.
+3. **The roadmap's "Sign in with Google" item** (`docs/ROADMAP.md:82`) already matches the Google / email door. Add the custody line and two-step verification to it.
+4. **Gloam's license**, before reusing `recovery.ts` for version 2.
+5. `docs/specs/BROWSER-RECOVERY.md`: fold these rules into it.
