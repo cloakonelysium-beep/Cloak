@@ -422,6 +422,14 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
                   {cur && have !== undefined && <span className="link" onClick={useMax}>max {amountOf(cur, have)}</span>}
                 </label>
                 <input className="input" value={amt} onChange={(e) => setAmt(e.target.value)} inputMode="decimal" placeholder="0.0" />
+                {/* the vault's caps on this token, read from the chain, shown before anyone tries more (Bob, Dec 6) */}
+                {kind === "shield" && cur && caps && (
+                  <p className="xs mute" style={{ margin: "8px 0 0" }}>
+                    {caps.left === 0n
+                      ? `The private vault for ${cur.symbol} is full right now. Its cap rises as Cloak and Gloam grow.`
+                      : `Vault cap ${amountOf(cur, caps.perDeposit)} ${cur.symbol} per deposit · room for ${amountOf(cur, caps.left)} ${cur.symbol} more`}
+                  </p>
+                )}
                 {kind === "shield" && cur?.key === "HYPE" && have === 0n && CHAIN_ID === 99801 && (
                   <p className="xs mute" style={{ margin: "8px 0 0" }}>This wallet has no HYPE yet. Get free testnet HYPE from the <a className="link" href="https://elysium.kinetiq.xyz/testnet-faucet" target="_blank" rel="noreferrer">Elysium faucet</a>.</p>
                 )}

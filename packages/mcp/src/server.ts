@@ -1028,7 +1028,7 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
   /** HYPE or USDC: the only tokens a payment link carries today. */
   async function linkAsset(asset: string): Promise<Asset> {
     const a = await resolve(asset);
-    if (a.kind === "token") throw new Error("Payment links carry HYPE or USDC.");
+    if (a.kind === "token") throw new Error("Payment links carry HYPE, USDC or $CLOAK (where a vault lists it).");
     return a;
   }
   /** A wallet-less client for the private account a claim link opens. */

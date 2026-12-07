@@ -3,7 +3,7 @@ import { normalizeLinkAmount, parseRequestLink, type LinkToken, type PaymentRequ
 import { erc20Abi, formatUnits, parseUnits, type Address, type Hex } from "viem";
 import { friendly, Hint, linkProblem, checked } from "../errors";
 import { tokenOf, TOKEN_DECIMALS } from "../links";
-import { ASSETS, txLink } from "../config";
+import { ASSETS, DEPLOYMENT, txLink } from "../config";
 import { Link } from "../router";
 import { useApp } from "../state";
 import { Icon } from "../ui";
@@ -119,9 +119,10 @@ export function Pay() {
       let tx: Hex;
       if (t === "HYPE") tx = await w.sendTransaction({ account: w.account!, chain: w.chain, to: req!.to as Address, value: units });
       else {
-        const usdc = ASSETS.find((x) => x.symbol.toUpperCase() === "USDC");
-        if (!usdc) throw new Hint("USDC isn't available here.");
-        tx = await w.writeContract({ account: w.account!, chain: w.chain, address: usdc.token, abi: erc20Abi, functionName: "transfer", args: [req!.to as Address, units] });
+        // a plain transfer from the wallet: $CLOAK needs no vault listing for this
+        const token = t === "CLOAK" ? DEPLOYMENT?.cloak?.token : ASSETS.find((x) => x.symbol.toUpperCase() === t)?.token;
+        if (!token) throw new Hint(`${t} isn't available here.`);
+        tx = await w.writeContract({ account: w.account!, chain: w.chain, address: token, abi: erc20Abi, functionName: "transfer", args: [req!.to as Address, units] });
       }
       setBusy("Waiting for it to land…");
       await publicClient.waitForTransactionReceipt({ hash: tx });

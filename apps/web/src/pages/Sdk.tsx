@@ -94,7 +94,7 @@ const API: [string, [string, string][]][] = [
     ["newLinkSecret() · gloamLinkKeys(secret, passcode?) · gloamLinkAddress(keys)", "A link's throwaway private account: send to its address, and whoever has the secret (and passcode) controls it."],
     ["buildClaimLink({ secret, block, token, amount, message, locked, hint, shares }) · parseClaimLink(url)", "The claim link and back. Everything sits after the #, so servers never see it."],
     ["priv.sweep(token, to, onStatus?, { one? })", "Empty a balance in one relayed call to a cloak: or 0x address (no gas needed). `one` takes a single share of a split link."],
-    ["buildRequestLink({ to, token, amount?, note?, name? }) · parseRequestLink(url)", "A link that asks to be paid HYPE or USDC, to a cloak: or 0x address."],
+    ["buildRequestLink({ to, token, amount?, note?, name? }) · parseRequestLink(url)", "A link that asks to be paid HYPE, USDC, $CLOAK or KNTQ, to a cloak: or 0x address."],
   ]],
   ["Helpers", [
     ["gloamProvers() · gloamHolderProver(\"funds\")", "Provers for Gloam's circuits (final keys, from jsDelivr at Gloam's pinned commit, hash-checked), running on the user's device."],

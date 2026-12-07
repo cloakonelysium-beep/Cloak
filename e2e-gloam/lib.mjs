@@ -99,6 +99,9 @@ export async function startAnvil({ port = 8547, blockTime, forkUrl, chainId = EL
   const args = ["--chain-id", String(chainId), "--port", String(port), "--balance", "1000000", "--silent"];
   if (blockTime) args.push("--block-time", String(blockTime));
   if (forkUrl) args.push("--fork-url", forkUrl);
+  // a fork left running by an earlier run would answer below and be taken for this one, with all its old state
+  const taken = await fetch(`http://127.0.0.1:${port}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_chainId", params: [] }) }).then(() => true, () => false);
+  if (taken) throw new Error(`port ${port} is already in use (an anvil left from an earlier run?): stop it first`);
   const proc = spawn("anvil", args, { env: toolEnv(), stdio: "ignore" });
   const rpcUrl = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 300; i++) {

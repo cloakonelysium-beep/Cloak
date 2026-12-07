@@ -29,9 +29,13 @@ export const LINK_NAME_MAX = 40;
 export const LINK_HINT_MAX = 120;
 /** Most shares one link can be split into. Each share is its own private send, so more means a longer wait to make it. */
 export const LINK_SHARES_MAX = 20;
-/** Tokens a link can carry today. */
-export const LINK_TOKENS = ["HYPE", "USDC"] as const;
+/**
+ * Tokens a link can carry: the big four in Gloam's vault. CLOAK is $CLOAK (test $CLOAK on testnet), wherever a vault
+ * lists it. The order is the v2 format's token index: new tokens are only ever appended.
+ */
+export const LINK_TOKENS = ["HYPE", "USDC", "CLOAK", "KNTQ"] as const;
 export type LinkToken = (typeof LINK_TOKENS)[number];
+export const LINK_TOKEN_DECIMALS: Record<LinkToken, number> = { HYPE: 18, USDC: 6, CLOAK: 18, KNTQ: 18 };
 
 const b64url = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64url = (s: string) => {
@@ -225,7 +229,7 @@ export function buildRequestLink(r: PaymentRequest, origin = LINK_ORIGIN): strin
   if (!(LINK_TOKENS as readonly string[]).includes(r.token)) throw new Error(`Requests take ${LINK_TOKENS.join(" or ")}.`);
   const p = new URLSearchParams();
   p.set("to", r.to.trim());
-  if (r.amount) p.set("amount", normalizeLinkAmount(r.amount, r.token === "USDC" ? 6 : 18));
+  if (r.amount) p.set("amount", normalizeLinkAmount(r.amount, LINK_TOKEN_DECIMALS[r.token]));
   p.set("token", r.token);
   const note = cleanLinkText(r.note, LINK_MESSAGE_MAX);
   if (note) p.set("note", note);
@@ -242,11 +246,14 @@ export function parseRequestLink(link: string): PaymentRequest {
   for (const [k, v] of new URLSearchParams(frag)) p.set(k, v);
   const to = (p.get("to") ?? "").trim();
   checkPayee(to);
-  const token = ((p.get("token") ?? "HYPE").toUpperCase() === "USDC" ? "USDC" : "HYPE") as LinkToken;
+  // an unknown token is refused, never read as HYPE: paying the right number in the wrong token is the worst outcome
+  const asked = (p.get("token") ?? "HYPE").toUpperCase();
+  if (!(LINK_TOKENS as readonly string[]).includes(asked)) throw new Error(`This request asks for ${asked.slice(0, 12)}, which this version can't pay. Update the app, or ask for ${LINK_TOKENS.join(" or ")}.`);
+  const token = asked as LinkToken;
   const raw = p.get("amount") ?? "";
   let amount: string | undefined;
   try {
-    amount = normalizeLinkAmount(raw, token === "USDC" ? 6 : 18) || undefined;
+    amount = normalizeLinkAmount(raw, LINK_TOKEN_DECIMALS[token]) || undefined;
   } catch {
     amount = undefined;
   }
