@@ -2,6 +2,8 @@
 
 Status: **research only.** Written Dec 5, 2026. Bob asked: how does post-quantum affect us, what is Gloam doing, which direction do we take.
 
+> **Update, Dec 7:** the Ethereum Foundation now says BN254, the curve under these proofs, should be treated as insecure **against ordinary (non-quantum) attackers too**. See [note 08](08-BN254-WARNING.md); the proof rows below are out of date until this note is revised.
+
 ## In one paragraph
 A large enough quantum computer (a "CRQC") breaks **elliptic-curve** cryptography: ECDSA, ECDH, pairings. It does **not** break hashes or AES-256 in any useful way. Nearly everything Cloak and Gloam do sits on elliptic curves, except the commitments. Nobody can say when a CRQC arrives. NIST's final transition report (IR 8547, Oct 2026) deprecates quantum-vulnerable public-key algorithms after **2030** and disallows them after **2035**; hybrid schemes are reportedly exempt. Ethereum's quantum-resistance plan targets about **2029** for core infrastructure, and moves user accounts to post-quantum signatures through account abstraction. **Two risks matter now, even with no quantum computer:** data recorded today and decrypted later ("harvest now, decrypt later"), and how Cloak derives private accounts from wallet signatures.
 
