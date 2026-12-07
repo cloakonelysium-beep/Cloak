@@ -52,6 +52,8 @@ A large enough quantum computer (a "CRQC") breaks **elliptic-curve** cryptograph
 
 ## Spec: the private account, and who holds it (Dec 7)
 
+> **Superseded by [note 15](15-PQ-LOGIN-SPEC.md)** (the login spec: three buttons, two key models, Privy for sign-in only). Kept for the reasoning.
+
 Bob's direction: **give users a choice of how their private account is unlocked, and be honest about who holds custody in each case.** This expands item 4 above. Research only; the code facts are from `origin/continuous-innovation`.
 
 ### How it works today
