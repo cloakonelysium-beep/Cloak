@@ -2,6 +2,8 @@
 
 *A plain explainer for Cloak's users and partners. Draft, Dec 5, 2026. The internal analysis behind it is `05-POST-QUANTUM.md`. Lines marked [to confirm] must be checked before this is published.*
 
+> **Update, Dec 7:** the Ethereum Foundation now says BN254, the curve under these proofs, should be treated as insecure **against ordinary (non-quantum) attackers too**. See [note 08](08-BN254-WARNING.md); the proof rows below are out of date until this note is revised.
+
 ---
 
 ## The short answer

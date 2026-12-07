@@ -12,3 +12,4 @@ Research notes on other products and technologies Cloak could take ideas from. *
 | 05 | [Post-quantum](05-POST-QUANTUM.md) | Now: hybrid TLS, Gloam's ML-KEM sealing. Next: a private account not derived from a wallet signature |
 | 06 | [Conclusions, Dec 5](06-CONCLUSIONS-DEC5.md) | Limit orders first (with Nillion Covenants compared), shield-and-buy next, private creators on the roadmap (through a seat), privacycash closed |
 | 07 | [Cloak and quantum computers](07-POST-QUANTUM-PAPER.md) | A public explainer, draft; confirm the marked lines first |
+| 08 | [The BN254 warning](08-BN254-WARNING.md) | Private balances exposed (Gloam BN254), launches not; a few hundred dollars at stake, bounded by caps. Hold caps, publish first, build the "move my balance" flow |
