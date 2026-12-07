@@ -63,3 +63,39 @@ Status: **research only, nothing built.** Duke answered the message in note 11 o
 1. For browser-wallet users, the recovery backup is keyed by a wallet signature, so their ML-KEM seed is only as safe as that wallet against a quantum attacker. Is a passkey backup planned for them too?
 2. Is an outside review of the post-quantum code scheduled? Cloak would cite it.
 3. When `IGloamVault` is settled, can Cloak see the draft interface early?
+
+## 4. Update: Gloam's stance on BN254 (Duke, later on Dec 7)
+
+**What changed since his first reply (section 2):**
+
+| | First reply | Update |
+|---|---|---|
+| Urgency | No written plan | "Not a someday problem": the EF says BN254 can't be trusted against ordinary computers |
+| Direction | Heading hash-based | **Hash-based proofs checked straight on chain**, zero-knowledge, **no curve wrapper** at the end |
+| Poseidon, notes, tree | "If we change field, Poseidon over BN254 and the depth-20 tree likely get replaced" | **Most likely stay the same** |
+| `IGloamVault` | Wants to keep it, can't promise | **Most likely stays the same** |
+| Proof size | — | **Tens of KB** (vs ~256 bytes today) |
+| Vaults | New vaults, notes move over | Same: **vault addresses change**, notes move |
+| Timeline | None | None. **Gas, proving time and an outside review come first** |
+| Cloak | Hold caps, no new BN254 vaults; move together; yes to the testbed | Same: "your notes sit in our Elysium vault, so we'd move together" |
+
+All of this is **his word**; none of it is in Gloam's repo yet (checked Dec 7, `main` `0a0f27b9`: no proof-system work).
+
+**Reading it technically:** keeping Poseidon over BN254's field means the hash-based proof would work over **BN254's scalar field**, not the small fields most STARKs use. That's sound: it uses the field, not the curve, so the curve's weakness doesn't apply. It's also less common, which is probably why gas, proving time and the review come first. Worth asking which stack and which hash the proof's Merkle commitments use.
+
+### What it changes for Cloak
+1. **Less contract work (note 10).** With `IGloamVault`, Poseidon and the note format the same, Cloak's private-side contracts are most likely a **redeploy with new vault addresses, not a rewrite**. The list in note 10 section 2 still has to be redeployed: every one holds a vault or verifier address fixed at deploy.
+2. **Users still move, but more simply.** Vault addresses change, so notes still move from the old vault to the new one (the "move my private balance" flow, note 10). Same note format means the same SDK code on both sides.
+3. **Bigger proofs.** Tens of KB per proof affects:
+   - relay calldata and gas on Elysium (cheap, but measure);
+   - **pre-made proofs for private limit orders** (note 03): the keeper stores tens of KB per order instead of ~256 bytes;
+   - batch rounds and anything that bundles several proofs in one transaction;
+   - proving time in the browser.
+4. **Cloaked Perps (note 13) may not need Starknet after all.** If Gloam's hash-based, on-chain-checked proofs work for Circom-style circuits with Poseidon over BN254's field, Cloaked Perps could use **the same stack** for its four circuits and stay on Elysium. It would keep private leverage, which the Starknet redesign loses, and skip its own ceremony. **Ask Duke whether the stack will be usable for other circuits.** Until he answers, the Starknet spike stays the fallback.
+5. **Nothing changes in what Cloak does now:** caps held, no new BN254 vaults, the SDK 0.12 upgrade goes ahead (note 16), and the testbed offer stands.
+
+### Questions back to Duke
+1. Which proving stack and field, and which hash commits the proof (Poseidon or keccak)?
+2. Will Cloak be able to use the same stack and on-chain checker for its own circuits (Cloaked Perps: four Circom circuits, Poseidon, depth-20 tree)?
+3. A rough on-chain check cost in gas, once measured, and browser proving time.
+4. Will the move include a shared "move my notes" flow in the SDK, so Cloak and Gloam users move the same way?

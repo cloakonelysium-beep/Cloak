@@ -20,6 +20,7 @@ Not on this list, because no app fixes it alone: **wallets and owner keys** (sec
 
 **It's a redeploy, not an upgrade.**
 - Gloam's `VaultOwnerGuard` never lets a vault's verifier be swapped, by design. `CloakLaunchVault` takes its verifier in its constructor.
+- *(Update Dec 7: Duke now says Poseidon, the notes, the tree and `IGloamVault` most likely stay the same, so this is most likely a redeploy, not a rewrite; vault addresses still change and notes still move. See note 14 section 4.)*
 - Hash-based proof systems work over different number fields (not BN254's), so the Poseidon commitments likely change too. That means **a new note tree**, so notes can't carry over. *(To confirm with Gloam.)*
 - So: **new vaults, and every user moves their balance across.**
 
