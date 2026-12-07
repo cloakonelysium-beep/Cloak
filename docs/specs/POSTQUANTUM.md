@@ -65,6 +65,23 @@ Status: **built and tested on branch `postquantum`** (Dec 7, 2026), from the bri
 - **Not done yet:** scanning the dense QR on real phones; Gloam's app paying a Cloak `gloamr2` live (the format is
   tested, the app isn't); the testnet run after the merge.
 
+## Rolling out: clear the build caches
+
+The SDK upgrade brings `@noble/hashes` 2.x into the tree next to 1.x. On testnet, both Vercel and Render reused their
+cached install ("Lockfile is up to date", done in 1.7 s), so the old layout stayed:
+
+- the site build failed on `@noble/hashes/sha256`;
+- the keeper built but crashed on start with the same error;
+- in both cases the previous version kept serving, so nothing went down.
+
+A clean install of the same commit builds and runs. The fix on testnet was one deploy of each without its cache:
+
+- Vercel: `VERCEL_FORCE_NO_BUILD_CACHE=1` on `cloak-testnet`;
+- Render: a deploy with `clearCache: "clear"`.
+
+**For mainnet, deploy `cloak` and `cloak-mainnet-keeper` the same way, without their caches.** Then
+`docs/PIPELINE.md` should gain a line saying a dependency change needs a cache-free deploy.
+
 ## Costs, measured (part 35)
 
 | Memo for one private send | Bytes | Gas |
