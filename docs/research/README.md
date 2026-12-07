@@ -13,3 +13,4 @@ Research notes on other products and technologies Cloak could take ideas from. *
 | 06 | [Conclusions, Dec 5](06-CONCLUSIONS-DEC5.md) | Limit orders first (with Nillion Covenants compared), shield-and-buy next, private creators on the roadmap (through a seat), privacycash closed |
 | 07 | [Cloak and quantum computers](07-POST-QUANTUM-PAPER.md) | A public explainer, draft; confirm the marked lines first |
 | 08 | [The BN254 warning](08-BN254-WARNING.md) | Private balances exposed (Gloam BN254), launches not; a few hundred dollars at stake, bounded by caps. Hold caps, publish first, build the "move my balance" flow |
+| 09 | [Attack surface if BN254 proofs are forged](09-ATTACK-SURFACE-BN254.md) | Contracts, not just circuits: vaults and escrows (bounded by caps), gates and receipts (not bounded); Gloam: post-quantum addresses shipped, no BN254 response yet; Cloak can't pay gloamr2 |
