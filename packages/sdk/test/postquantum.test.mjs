@@ -65,3 +65,15 @@ test("a locked v1 link's passcode check is unchanged (it hashes the classic addr
   assert.ok(keys.receiveTag.startsWith("gloamr1."), "a link account's address stays classic");
   assert.match(gloamLinkCheck(keys), /^[0-9a-f]{8}$/);
 });
+
+test("tickets that don't fit one memo go in several, each under the board's 8,192 bytes", async () => {
+  const { memoGroups, MEMO_MAX_BYTES } = await import("../dist/index.js");
+  const k = gloamKeysFromSignature(BEFORE.sig);
+  const t = await sealToReceiveTag("x".repeat(40), k.pqReceiveTag);
+  assert.ok(t.length > 2000, `a post-quantum ticket is ${t.length} bytes`);
+  const groups = memoGroups(Array(7).fill(t));
+  assert.equal(groups.flat().length, 7, "no ticket lost");
+  for (const g of groups) assert.ok(new TextEncoder().encode(g.join("\n")).length <= MEMO_MAX_BYTES);
+  assert.ok(groups.length >= 2);
+  assert.deepEqual(memoGroups([t]), [[t]], "one ticket, one memo");
+});

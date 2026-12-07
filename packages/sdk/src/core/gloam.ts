@@ -177,6 +177,28 @@ export function gloamKeysFromBytes(ikm: Uint8Array): GloamAccountKeys {
   };
 }
 
+/** The memo board's limit (GloamPayMemo.MAX_MEMO). */
+export const MEMO_MAX_BYTES = 8192;
+
+/** Tickets grouped so each group, joined by newlines, fits one memo. A ticket alone always fits (at most 3,155 bytes). */
+export function memoGroups(tickets: string[], max = MEMO_MAX_BYTES): string[][] {
+  const out: string[][] = [];
+  let cur: string[] = [];
+  let size = 0;
+  for (const t of tickets) {
+    const n = new TextEncoder().encode(t).length;
+    if (cur.length && size + 1 + n > max) {
+      out.push(cur);
+      cur = [];
+      size = 0;
+    }
+    size += (cur.length ? 1 : 0) + n;
+    cur.push(t);
+  }
+  if (cur.length) out.push(cur);
+  return out;
+}
+
 const noteOut = (n: OwnedGloamNote) => ({ asset: n.asset, amount: n.amount.toString(), secret: n.secret.toString(), commitment: n.commitment.toString(), nullifier: n.nullifier.toString(), own: n.own });
 const noteIn = (x: Record<string, unknown>): OwnedGloamNote => ({ asset: x.asset as Address, amount: BigInt(x.amount as string), secret: BigInt(x.secret as string), commitment: BigInt(x.commitment as string), nullifier: BigInt(x.nullifier as string), own: !!x.own });
 
@@ -318,11 +340,22 @@ export class GloamCore implements PrivateCore {
     return gloam.sealToReceiveTag(body, this.keys.pqReceiveTag);
   }
 
-  /** @internal */ async post(commitment: bigint, tickets: string[], onStatus: Status): Promise<Hex | null> {
+  /**
+   * @internal Posts `tickets` for `commitment`: in one memo when they fit the board's 8,192 bytes, else in as many as
+   * needed (the board takes any number per commitment, and the scan opens every ticket it finds). A post-quantum ticket
+   * is about 2.3 KB, so a bid or a governance release that returns many notes (split at a vault's per-deposit cap)
+   * would otherwise go over and be refused. Returns the first memo's transaction.
+   */
+  async post(commitment: bigint, tickets: string[], onStatus: Status): Promise<Hex | null> {
     if (!tickets.length) return null;
     onStatus("Posting the sealed note");
-    const memo = toHex(new TextEncoder().encode(tickets.join("\n")));
-    return this.cfg.submit({ kind: "memo", to: this.cfg.payMemo, data: encodeFunctionData({ abi: GLOAM_MEMO_ABI, functionName: "postMemo", args: [h32(commitment), memo] }) });
+    let first: Hex | null = null;
+    for (const group of memoGroups(tickets)) {
+      const memo = toHex(new TextEncoder().encode(group.join("\n")));
+      const h = await this.cfg.submit({ kind: "memo", to: this.cfg.payMemo, data: encodeFunctionData({ abi: GLOAM_MEMO_ABI, functionName: "postMemo", args: [h32(commitment), memo] }) });
+      first ??= h;
+    }
+    return first;
   }
 
   // ── sync ───────────────────────────────────────────────────────────────
