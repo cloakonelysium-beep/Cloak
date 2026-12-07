@@ -73,6 +73,8 @@ Starknet can't run our four circuits privately today, but most of them may not b
 
 **What it gains:** no BN254, no trusted setup, no ceremony, an audited privacy pool, and less custom cryptography of our own to audit.
 
+> **Update Dec 7:** Gloam is looking at hash-based proofs checked directly on chain, keeping Poseidon over BN254's field. If that stack can be used for other circuits, Cloaked Perps could use it and stay on Elysium with private leverage. Ask Duke first; the Starknet spike is the fallback. See note 14 section 4.
+
 ## 5. Recommendation
 
 1. **Keep building v0 on testnet as is.** The netting engine, custody, keeper, rules and simulations are the hard part, and they carry over whatever proof system wins.
