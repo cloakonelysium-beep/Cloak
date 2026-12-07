@@ -45,7 +45,7 @@ We won't call Cloak "quantum-proof". Wallets on every EVM chain still rely on to
 
 **Not in the public roadmap (parked):**
 - **Post-quantum TLS** on the site and relay (note 05, item 7): a hosting setting that protects the link between a user's IP address and their private activity. Unchecked; can ship quietly whenever.
-- **Owner keys** of Cloak's contracts (note 05, item 6): hash-based owner signatures are possible; wallets wait for Elysium.
+- **Owner keys** of Cloak's contracts (note 05, item 6). **Not the same as part 3:** part 3 protects *users'* private accounts; this is the *team's* admin wallet or Safe that owns Cloak's contracts (caps, guards, fees). A quantum attacker who cracked it could change contract settings, not open users' accounts. Fixes: fewer owner powers and timelocks, hash-based owner signatures checked in the contracts, or a post-quantum account when Elysium supports one. Years away; documented, not on the roadmap.
 - **Cloaked Perps** (notes 12, 13): a side project, not part of Cloak's roadmap (Bob, Dec 7).
 
 **Before publishing:**
