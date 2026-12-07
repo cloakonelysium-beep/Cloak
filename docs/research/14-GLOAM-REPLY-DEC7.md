@@ -99,3 +99,23 @@ All of this is **his word**; none of it is in Gloam's repo yet (checked Dec 7, `
 2. Will Cloak be able to use the same stack and on-chain checker for its own circuits (Cloaked Perps: four Circom circuits, Poseidon, depth-20 tree)?
 3. A rough on-chain check cost in gas, once measured, and browser proving time.
 4. Will the move include a shared "move my notes" flow in the SDK, so Cloak and Gloam users move the same way?
+
+## 5. Gloam's commits on Dec 7 (read at `c7fc3ef8`)
+
+| Commit | What it does |
+|---|---|
+| `c7fc3ef8` (17:02) | **Pauses new deposits into Gloam's EVM vaults**, in the app, the bring-in API and the hosted MCP (`app/src/lib/depositsPause.ts`). **Front end only:** "Nothing on chain changed: the limits are as they were." Private payments, swaps and cash out keep working for money already inside. Solana, Starknet and testnets stay open. Reopened with `NEXT_PUBLIC_DEPOSITS_OPEN=1` |
+| `2234cfa3` (14:59) | The Dec 3 post-quantum blog post now says BN254 is unsafe today, so "we're moving the vaults to hash-based proofs now", and "we'll publish the design, and how balances move to the new vaults, before it goes live" |
+| `ad90900b` | A **next vault** with the fixes from the Kann audit report (`ShieldPoolCore2`, `DualProofVerifier2`, …). Not deployed, not audited, and **not to be deployed as is**: "it checks the same BN254 Groth16 proofs… the next live vault has to use a hash-based proof system" |
+| `d197d7f3` | A crypto review. Two fixes matter to Cloak's SDK 0.12 work (note 16): **a broken memo posted to an address used to be able to stop payments landing** (now skipped); and **when a post-quantum read of a name fails, the payment stops instead of silently sealing to `gloamr1`** (no downgrade) |
+| `e0ca69a6` | Sign-in is **one button**, whose sheet offers email, Google, Apple, passkey and a browser wallet. A model for note 15's sign-in screen |
+
+### What the pause means for Cloak
+- **Cloak still sends new money into Gloam's Elysium vault and its own Gloam-engine vaults:** the Shield page, receive boxes (`CloakGloamReceive`), card payments landing in a receive address, and swaps and rounds whose output lands as new notes. **Gloam's own app has stopped doing that on mainnet.** Cloak's app continuing would put new money behind BN254 that Gloam itself is now keeping out, and it's Gloam's vault.
+- **Gloam's pause is front end only.** The vault still accepts deposits from any contract or app, Cloak's included. Only `lowerDepositLimit` on chain would really stop them.
+- **Recommendation (Bob's call):**
+  - mirror the pause in Cloak's app and relay on mainnet: no new shielding;
+  - private sends, swaps of money already inside, and cash out keep working;
+  - receive boxes hold incoming payments in the box (or let the owner take them out publicly) instead of shielding them;
+  - tell Duke, so the two apps say the same thing;
+  - for Cloak's own vaults, the owner wallet can lower deposit limits on chain (instant), which is a real stop rather than a front-end one.
