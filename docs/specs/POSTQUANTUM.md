@@ -1,0 +1,90 @@
+# Post-quantum addresses: Gloam SDK 0.12 on today's login
+
+Status: **built and tested on branch `postquantum`** (Dec 7, 2026), from the brief `docs/research/16-BUILD-BRIEF-SDK-0.12.md`
+(branch `claude/adoring-archimedes-nbnic0`). Next: `continuous-innovation` (testnet), then `main` with Bob's approval
+(`docs/PIPELINE.md`).
+
+## What changed
+
+- **Gloam SDK 0.7.0 → 0.12.0** (it brings `@noble/post-quantum` 0.7.1).
+  - 0.8 to 0.11 add Solana, Starknet and BNB Chain, which Cloak doesn't use.
+  - 0.7.1 makes `checkPaymentReceipt` refuse testnet receipts. Cloak doesn't call it.
+  - 0.11.1 strips invisible characters from notes.
+  - Nothing Cloak calls broke.
+- **Every account gets a post-quantum address from the same wallet signature.**
+  - The ML-KEM-768 seed is HKDF-SHA256 over the signature, under its own label (`cloak-mlkem-seed-v1`), 64 bytes.
+  - So it needs no backup, and every device shows the same `gloamr2.…` (1,674 characters).
+  - The note seed, the P-256 key and the `gloamr1.…` address are unchanged byte for byte. That's tested against main's
+    SDK. So balances, saved state and old links are untouched.
+- **What uses which address:**
+
+  | Use | Address |
+  |---|---|
+  | The address shown and shared (the app's "Copy cloak address", the MCP, request links) | `gloamr2` |
+  | "Copy classic address" (the same account, for apps before Gloam 0.12) | `gloamr1` |
+  | Saved state, and a v1 locked link's passcode check | `gloamr1`, as before, so nothing resets and no locked link breaks |
+  | Payment link accounts (v1) | stay classic. v2 links post no memos |
+
+- **Sealing:**
+  - A payment to a `gloamr2` is sealed with ML-KEM-768 and P-256 together.
+  - The sender's own copies (change, link packs) are always sealed post-quantum, because they carry a note's secret,
+    its spend authority.
+  - The scan and sweep open both formats with the whole key.
+- **Paying:** `cloak:gloamr2.…` and bare `gloamr2.…` are accepted wherever `gloamr1` was: send, request links, the pay
+  page, `checkPayee` and `tagOf`.
+- **Memos over the board's 8,192 bytes are split** across several for the same payment. This was already possible: a bid
+  or governance release returning 5 or more notes, split at a vault's per-deposit cap, overflowed even with classic
+  tickets.
+- **QR codes:** above 600 characters they use low error correction, at 2.5 px or more per module. A 1,760-character
+  `gloamr2` request link is a 141×141 code that decodes exactly at 2 and 3 px per module (jsQR). Request links were
+  already the long `#to=` form, so they needed no change.
+- **Copy:** the app says "post-quantum sealing", never "quantum-safe". The seed is only as strong as the wallet that
+  signs it.
+
+## Tests
+
+- **SDK:** 85 pass, 7 of them new:
+  - today's keys unchanged against main's SDK;
+  - the `gloamr2` is the same every time, and its classic form is today's `gloamr1`;
+  - the ML-KEM seed is separate from the other keys;
+  - tickets open both ways, and a post-quantum one refuses the P-256 key alone;
+  - `cloak:gloamr2` is a payee;
+  - locked link checks are unchanged;
+  - memo splitting.
+- **Other suites:** MCP 7, keeper 5, and the site builds.
+- **`e2e-gloam/part35-postquantum.mjs`** (anvil, Gloam's final keys, real proofs): 12 of 12.
+  - Gloam's SDK opens Cloak's payment to a Gloam `gloamr2`. It's the exact note in the vault, and the P-256 key alone
+    can't open it.
+  - Cloak finds and sweeps a payment that Gloam's own functions sealed to its `gloamr2`.
+  - Gloam SDK 0.7.0 opens what 0.12 sent to its `gloamr1`, and refuses a post-quantum ticket instead of misreading it.
+  - A sweep over a board of mixed and malformed tickets collects exactly 0.4 + 0.3 HYPE: someone else's post-quantum
+    ticket, a cut one, garbage and a bad package are all ignored.
+  - A second device restores the same balance.
+- **The end-to-end regression suite on the new SDK:** 15 of 15 parts pass (part 0, 1, 1-links, 3-funds, 3-relay,
+  4, 5, 6, 7-adapter, 9, 11, 15, 16-mcp, 17-sync-cache, 33-links-v2).
+- **Not done yet:** scanning the dense QR on real phones; Gloam's app paying a Cloak `gloamr2` live (the format is
+  tested, the app isn't); the testnet run after the merge.
+
+## Costs, measured (part 35)
+
+| Memo for one private send | Bytes | Gas |
+|---|---|---|
+| All classic (before 0.12) | about 1,700 | about 90k |
+| To a `gloamr1` (payee classic, own change post-quantum) | 3,121 | 148,160 |
+| To a `gloamr2` (both post-quantum) | 4,537 | 204,720 |
+
+Users pay no relay fee, because Cloak's relay pays the gas. The relay prices every memo by its real gas estimate, so
+nothing is under-charged. Its hourly memo budget simply runs out about twice as fast. When it's spent, the app posts
+the memo from the user's own wallet, as it does today.
+
+## Decisions for Bob
+
+1. **The sender's own copies sealed post-quantum: yes (as built), or classic to save gas?** They carry spend
+   authority, so this is where post-quantum sealing matters most. Going classic saves about 57k gas per send.
+2. **The relay's hourly memo budget:** it runs out about 2× faster now. Raise it, or let the app fall back to the
+   user's wallet more often?
+3. **Who can pay a Cloak user's default address:** only payers on Gloam's SDK 0.12 or later. That includes today's
+   live `oncloak.xyz` until this reaches mainnet. Everyone else uses "Copy classic address".
+4. **Gloam paused new deposits from its app on every EVM mainnet, Elysium included (Dec 7, `c7fc3ef`).** The reason is
+   the move off BN254, after the Ethereum Foundation warning. Nothing changed on chain, and money already inside keeps
+   working. Cloak's site still offers shielding into that vault on mainnet. Should Cloak pause shields there too?
