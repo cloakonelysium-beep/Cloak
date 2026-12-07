@@ -90,7 +90,7 @@ try {
   const other = await connect(ANVIL_KEYS[4]);
 
   const u = await agent("unlock");
-  assert(u.cloakAddress.startsWith("cloak:gloamr1."), `unlock gives the Gloam account's cloak: address (${u.cloakAddress.slice(0, 18)}…)`);
+  assert(u.cloakAddress.startsWith("cloak:gloamr2."), `unlock gives the Gloam account's cloak: address (${u.cloakAddress.slice(0, 18)}…)`);
 
   const dry = await agent("shield", { asset: "HYPE", amount: "3", dry_run: true });
   assert(dry.dryRun === true, "a dry run sends nothing");
@@ -155,7 +155,7 @@ try {
 
   // a payment request: the second agent asks, the first pays it privately
   const req = await other("request_payment_link", { asset: "HYPE", amount: "0.05", note: "coffee" });
-  assert(req.payTo.startsWith("cloak:gloamr1."), "a request link that pays the second agent's cloak: address");
+  assert(req.payTo.startsWith("cloak:gloamr2."), "a request link that pays the second agent's cloak: address");
   const b2 = Number((await other("private_balance")).balances.HYPE);
   await agent("pay_payment_request", { link: req.link });
   const a2 = Number((await other("private_balance")).balances.HYPE);

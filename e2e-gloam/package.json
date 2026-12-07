@@ -10,5 +10,8 @@
     "viem": "2.55.2",
     "@cloakely/sdk": "workspace:*"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "gloam-sdk-07": "npm:@gloamtrade/sdk@0.7.0"
+  }
 }
