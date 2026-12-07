@@ -8,5 +8,5 @@
   "defaultBaseURI": "https://oncloak.xyz/api/nft/",
   "_defaultBaseURI": "Metadata for drops that set none: the site's /api/nft route on the mainnet address.",
   "deployer": "0xBCB87773362387812532a1403d8F75D4E13F259d",
-  "_deployer": "The mainnet deployer (docs/WALLETS.md). It gets no role: none of the three contracts has an owner."
+  "_deployer": "The mainnet deployer (docs/WHITEPAPER.md, section 9). It gets no role: none of the three contracts has an owner."
 }
