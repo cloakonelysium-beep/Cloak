@@ -2,6 +2,8 @@
 
 Status: **research only, nothing built.** Written Dec 7, 2026. Bob asked: research circuitx.trade, and how Cloak can use it, and Gloam's Starknet launch, for Cloaked Perps on Elysium, ideally combining Starknet's post-quantum side with Hyperliquid's liquidity. Cloak's own perps plan is `docs/PRIVATE-HYPERLIQUID.md` (Nov 27, on `continuous-innovation`).
 
+> **Correction, Dec 7:** Cloaked Perps as actually built (`NECOKIZZ/CloakPerps`) is a private pool with its own BN254 circuits, not the seats design this note assumed. See [note 13](13-CLOAKPERPS-AND-BN254.md). Sections 1–3 here still stand.
+
 Marked **verified** (read from code, docs or the chain) or **claimed** (someone said it).
 
 ## 1. CircuitX, in one paragraph
