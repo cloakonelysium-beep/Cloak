@@ -108,3 +108,32 @@ test("classic addresses are retired: flagged with the app's warning, new ones ne
   // on-screen copy rules: no colons, semicolons or em dashes
   assert.ok(!/[:;—]/.test(RETIRED_ADDRESS_WARNING));
 });
+
+test("a memo split over several posts never drops tickets: a failure keeps only what's still to go, a repeat is skipped", async () => {
+  const { GloamCore } = await import("../dist/index.js");
+  const keys = gloamKeysFromSignature(BEFORE.sig);
+  // 5 post-quantum tickets: about 11.5 KB, so 2 memos
+  const tickets = [];
+  for (let i = 0; i < 5; i++) tickets.push(await sealToReceiveTag("x".repeat(300), keys.pqReceiveTag));
+  let saved = null;
+  const posted = [];
+  let failNext = 1; // the second memo fails once (the relay busy)
+  const relayed = new Set();
+  const submit = async ({ data }) => {
+    if (posted.length === 1 && failNext-- > 0) throw new Error("relay busy");
+    if (relayed.has(data)) throw new Error("a memo for this payment was already relayed");
+    relayed.add(data);
+    posted.push(data);
+    return "0x" + String(posted.length).padStart(64, "0");
+  };
+  const core = new GloamCore({ chainId: 99801, pool: "0x0000000000000000000000000000000000000001", payMemo: "0x0000000000000000000000000000000000000002", submit, pendingStore: { load: () => saved, save: (s) => (saved = s) } }, keys);
+  await core.postSafe(7n, tickets, () => {});
+  assert.equal(posted.length, 1, "the first memo went out");
+  const kept = JSON.parse(saved).memos;
+  assert.equal(kept.length, 1);
+  assert.ok(kept[0].tickets.length > 0 && kept[0].tickets.length < 5, `only the tickets still to go are kept (${kept[0].tickets.length} of 5)`);
+  assert.deepEqual(kept[0].tickets, tickets.slice(5 - kept[0].tickets.length), "and they're the last ones, in order");
+  // a retry of everything: the first memo is a repeat (skipped), the rest goes out
+  await core.post(7n, tickets, () => {});
+  assert.equal(posted.length, 2, "the retry posts only the missing memo");
+});

@@ -186,7 +186,7 @@ export async function gloamFinishBid(core: GloamCore, rec: GloamBidRecord, back:
   const out: Hex[] = [tx];
   for (const c of [...new Set(made.map((m) => m.core))]) {
     const mine = made.filter((m) => m.core === c);
-    const memo = await c.post(BigInt(mine[0].deposit.commitment), mine.map((m) => m.ticket), onStatus).catch(() => null);
+    const memo = await c.postSafe(BigInt(mine[0].deposit.commitment), mine.map((m) => m.ticket), onStatus); // a failed memo is kept and retried, never dropped
     if (memo) out.push(memo);
   }
   return out;

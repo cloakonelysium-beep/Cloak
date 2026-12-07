@@ -43,6 +43,9 @@ const VAULT_ABI = parseAbi([
 ]);
 const MEMO_ABI = parseAbi(["function postMemo(bytes32 paymentCommitment, bytes memo)"]);
 const MAX_MEMOS_REMEMBERED = 100_000;
+// memos one payment may have: tickets that don't fit the board's 8,192 bytes go in several (a bid or a governance
+// release returning many notes, each post-quantum ticket about 2.3 KB). 8 memos hold about 28 tickets.
+const MAX_MEMOS_PER_PAYMENT = 8;
 
 // Budget shares, in percent of the hour's budget (Gloam's relay uses the same split). Settable per relay (`shares`).
 const SHARES = { newSends: 80n, other: 92n, sender: 60n, back: 60n, memo: 8n, reverts: 10n };
@@ -122,7 +125,8 @@ export function createGloamRelay({
   // other jobs take turns with the relay too.
   const sendInTurn = makeQueue();
   let memoSpentWei = 0n; // the memo budget spent this hour
-  const memoed = new Set();
+  const memoed = new Set(); // commitment:hash of each memo relayed, so the same memo never goes twice
+  const memosPer = new Map(); // commitment -> memos relayed for it
   let windowStart = Date.now();
   let spentWei = 0n; // from the base budget this hour
   // calls checked but not yet paid for: held against the budgets at once, so calls arriving together can't all pass
@@ -192,6 +196,7 @@ export function createGloamRelay({
 
     let spendKey = null;
     let memoKey = null;
+    let memoCommit = null;
     let cloakCall = t.cloak;
     let decoded;
     if (t.role === "vault") {
@@ -219,8 +224,10 @@ export function createGloamRelay({
       }
       const [commitment, memo] = decoded.args;
       if (decoded.functionName !== "postMemo" || (memo.length - 2) / 2 > 8192) throw fail(400, "not a memo this relay serves");
-      memoKey = lc(commitment);
+      memoCommit = lc(commitment);
+      memoKey = `${memoCommit}:${keccak256(memo)}`;
       if (memoed.has(memoKey)) throw fail(409, "a memo for this payment was already relayed");
+      if ((memosPer.get(memoCommit) ?? 0) >= MAX_MEMOS_PER_PAYMENT) throw fail(409, "this payment has all the memos this relay posts for one payment");
       let seenIn = null;
       for (const v of vaults) if (!seenIn && (await read(v.address, "commitmentSeen", [commitment]))) seenIn = v;
       if (!seenIn) throw fail(400, "no payment with this commitment in the vaults this relay serves");
@@ -302,7 +309,10 @@ export function createGloamRelay({
       }
       reserved = null;
     };
-    if (memoKey) memoed.add(memoKey);
+    if (memoKey) {
+      memoed.add(memoKey);
+      memosPer.set(memoCommit, (memosPer.get(memoCommit) ?? 0) + 1);
+    }
     let sent = false;
     let reverted = false;
     try {
@@ -383,13 +393,19 @@ export function createGloamRelay({
       return hash;
     } catch (e) {
       // a memo that never went out may be tried again
-      if (memoKey && !sent) memoed.delete(memoKey);
+      if (memoKey && !sent) {
+        memoed.delete(memoKey);
+        memosPer.set(memoCommit, memosPer.get(memoCommit) - 1);
+      }
       throw e;
     } finally {
       release();
       // the lock goes only when nothing was sent, or the send provably reverted: never on a timeout or an unknown end
       if (spendKey && (!sent || reverted)) inflight.delete(spendKey);
-      if (memoed.size > MAX_MEMOS_REMEMBERED) memoed.clear();
+      if (memoed.size > MAX_MEMOS_REMEMBERED) {
+        memoed.clear();
+        memosPer.clear();
+      }
     }
   }
 
