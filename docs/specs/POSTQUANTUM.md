@@ -43,22 +43,27 @@ Status: **built and tested on branch `postquantum`** (Dec 7, 2026), from the bri
 
 ## Tests
 
-- **SDK:** 85 pass, 7 of them new:
+- **SDK:** 86 pass, 8 of them new:
   - today's keys unchanged against main's SDK;
   - the `gloamr2` is the same every time, and its classic form is today's `gloamr1`;
   - the ML-KEM seed is separate from the other keys;
   - tickets open both ways, and a post-quantum one refuses the P-256 key alone;
   - `cloak:gloamr2` is a payee;
   - locked link checks are unchanged;
-  - memo splitting.
+  - memo splitting;
+  - no silent downgrade: a `gloamr2` with a broken ML-KEM half is refused by `checkPayee` and sealing, and nothing in
+    the SDK turns a payee's `gloamr2` into its `gloamr1` (Gloam's review, `d197d7f3`).
 - **Other suites:** MCP 7, keeper 5, and the site builds.
-- **`e2e-gloam/part35-postquantum.mjs`** (anvil, Gloam's final keys, real proofs): 12 of 12.
+- **`e2e-gloam/part35-postquantum.mjs`** (anvil, Gloam's final keys, real proofs): 16 of 16.
   - Gloam's SDK opens Cloak's payment to a Gloam `gloamr2`. It's the exact note in the vault, and the P-256 key alone
     can't open it.
   - Cloak finds and sweeps a payment that Gloam's own functions sealed to its `gloamr2`.
   - Gloam SDK 0.7.0 opens what 0.12 sent to its `gloamr1`, and refuses a post-quantum ticket instead of misreading it.
-  - A sweep over a board of mixed and malformed tickets collects exactly 0.4 + 0.3 HYPE: someone else's post-quantum
+  - A sweep over a board of mixed and malformed tickets collects exactly 0.4 + 0.05 + 0.3 HYPE: someone else's post-quantum
     ticket, a cut one, garbage and a bad package are all ignored.
+  - Poison memos (Gloam's review, `d197d7f3`): bytes that aren't text and sealed-looking tickets that break the
+    opener are skipped. A payment posted after them still lands. The scan now skips any memo or ticket that throws.
+  - A send to a broken `gloamr2` stops with an error and posts nothing. It never falls back to classic sealing.
   - A second device restores the same balance.
 - **The end-to-end regression suite on the new SDK:** 15 of 15 parts pass (part 0, 1, 1-links, 3-funds, 3-relay,
   4, 5, 6, 7-adapter, 9, 11, 15, 16-mcp, 17-sync-cache, 33-links-v2).

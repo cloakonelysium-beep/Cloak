@@ -77,3 +77,22 @@ test("tickets that don't fit one memo go in several, each under the board's 8,19
   assert.ok(groups.length >= 2);
   assert.deepEqual(memoGroups([t]), [[t]], "one ticket, one memo");
 });
+
+test("no silent downgrade: a broken gloamr2 is refused everywhere, never paid as its classic form", async () => {
+  const k = gloamKeysFromSignature(BEFORE.sig);
+  // the same address with its ML-KEM key corrupted (every byte 0xff fails the FIPS 203 check); its P-256 half is fine
+  const bytes = Buffer.from(k.pqReceiveTag.slice("gloamr2.".length), "base64url");
+  bytes.fill(0xff, 65, 65 + 384);
+  const broken = "gloamr2." + bytes.toString("base64url");
+  assert.equal(broken.length, k.pqReceiveTag.length);
+  assert.equal(isReceiveTag(broken), false);
+  assert.throws(() => checkPayee(`cloak:${broken}`), /not a cloak: address/);
+  await assert.rejects(sealToReceiveTag("x", broken));
+  // GloamPrivate only strips cloak: and never rewrites a post-quantum address to its classic form
+  assert.equal(GloamPrivate.tagOf(`cloak:${broken}`), broken);
+  // and nothing in Cloak's SDK turns a payee's gloamr2 into a gloamr1 (classicReceiveTag is never called)
+  const { readdirSync, readFileSync } = await import("node:fs");
+  const dir = new URL("../dist/", import.meta.url);
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(new URL(e.name + "/", d)) : e.name.endsWith(".js") ? [new URL(e.name, d)] : []));
+  for (const f of walk(dir)) assert.ok(!readFileSync(f, "utf8").includes("classicReceiveTag"), `${f.pathname} calls classicReceiveTag`);
+});

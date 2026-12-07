@@ -458,8 +458,14 @@ export class GloamCore implements PrivateCore {
       const key = `${log.transactionHash}:${log.logIndex}`;
       if (this.seenMemo.has(key)) continue;
       this.seenMemo.add(key);
-      const text = new TextDecoder().decode(hexToBytes(log.args.memo as Hex));
-      for (const t of text.split("\n")) await this.tryTicket(t);
+      // anyone can post anything to the board: an unreadable memo or ticket is skipped, never stops the scan
+      let text: string;
+      try {
+        text = new TextDecoder().decode(hexToBytes(log.args.memo as Hex));
+      } catch {
+        continue;
+      }
+      for (const t of text.split("\n")) await this.tryTicket(t).catch(() => {});
     }
     if (head + 1n > this.memoFrom) this.memoFrom = head + 1n; // only forward (a lagging head never re-reads or skips)
     // Keep what is in the tree and unspent.

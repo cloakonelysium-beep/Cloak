@@ -57,6 +57,15 @@ try {
   assert(BigInt(pkg.amountWei) === parseEther("1") && seen, "it is a note of exactly 1 HYPE, in the vault");
   await rejects(g12.openSealedTicket(t1.find((t) => g12.isPostQuantumTicket(t)) ?? t1[0], gKey.privateJwk), "the P-256 key alone can't open it (post-quantum sealing needs both keys)");
 
+  // no silent downgrade (Gloam d197d7f3): a gloamr2 whose ML-KEM half is broken is refused, never paid as its gloamr1
+  {
+    const b = Buffer.from(gKey.tag.slice("gloamr2.".length), "base64url");
+    b.fill(0xff, 65, 65 + 384);
+    const n0 = (await memosFor()).length;
+    await rejects(A.send(zeroAddress, "gloamr2." + b.toString("base64url"), parseEther("0.1")), "a send to a broken gloamr2 stops with an error instead of falling back to classic sealing");
+    assert((await memosFor()).length === n0, "and nothing was posted");
+  }
+
   // ── 2. a Gloam-style payment to Cloak's gloamr2 ────────────────────────────────────────────────────────
   // Gloam's app: a note for the payee, its package sealed with Gloam's own function, posted on the board
   const B = await GloamCore.unlock(bob.wallet, cfg);
@@ -111,11 +120,19 @@ try {
   // each on its own memo (one with all of them would pass the board's 8,192 bytes), plus the small ones together
   for (const j of junk) await post(toHex(crypto.getRandomValues(new Uint8Array(32))), j);
   await post(toHex(crypto.getRandomValues(new Uint8Array(32))), junk.slice(4).concat(forC).join("\n"));
+  // poison memos (Gloam's fix d197d7f3): bytes that aren't text, and sealed-looking tickets that break the opener,
+  // posted ahead of real payments. The scan must skip them and still find what comes after.
+  const raw = (bytes) => sendAndLog(pub, "post raw bytes", carol.wallet.writeContract({ address: stack.payMemo, abi: GLOAM_MEMO_ABI, functionName: "postMemo", args: [toHex(crypto.getRandomValues(new Uint8Array(32))), toHex(bytes)] }));
+  await raw(new Uint8Array([0xff, 0xfe, 0xc0, 0x80, 0xed, 0xa0, 0x80, 0x0a, 0xf8, 0x88]));
+  await post(toHex(crypto.getRandomValues(new Uint8Array(32))), [someoneElses.slice(0, 12) + "\u0000" + someoneElses.slice(12), "gloam2t." + "_".repeat(1700), someoneElses.slice(0, 9)].join("\n"));
+  await A.send(zeroAddress, cPq, parseEther("0.05"));
   await C.sync();
-  assert(sum(await C.balances(), zeroAddress) === parseEther("0.7"), "C's sweep over the mixed board: exactly 0.4 (to gloamr2) + 0.3 (to gloamr1), nothing from the junk");
+  assert(sum(await C.balances(), zeroAddress) === parseEther("0.75"), "poison memos on the board are skipped: a payment posted after them still lands (0.75)");
+  await C.sync();
+  assert(sum(await C.balances(), zeroAddress) === parseEther("0.75"), "C's sweep over the mixed board: exactly 0.4 + 0.05 (to gloamr2) + 0.3 (to gloamr1), nothing from the junk");
   const C2 = await GloamCore.unlock(who(3).wallet, cfg);
   await C2.sync();
-  assert(sum(await C2.balances(), zeroAddress) === parseEther("0.7"), "a second device rebuilds the same 0.7 from the signature (own copies open post-quantum)");
+  assert(sum(await C2.balances(), zeroAddress) === parseEther("0.75"), "a second device rebuilds the same 0.75 from the signature (own copies open post-quantum)");
 
   // ── 5. what a post-quantum memo costs ─────────────────────────────────────────────────────────────────
   console.log(`  memo to a gloamr2 (payee + own change, both post-quantum): ${out.pqMemoBytes} bytes, ${out.pqMemoGas} gas`);
