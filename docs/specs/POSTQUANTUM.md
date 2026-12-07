@@ -51,7 +51,7 @@ Status: **built and tested on branch `postquantum`** (Dec 7, 2026), from the bri
 
 ## Tests
 
-- **SDK:** 86 pass, 8 of them new:
+- **SDK:** 87 pass, 9 of them new:
   - today's keys unchanged against main's SDK;
   - the `gloamr2` is the same every time, and its classic form is today's `gloamr1`;
   - the ML-KEM seed is separate from the other keys;
@@ -60,7 +60,8 @@ Status: **built and tested on branch `postquantum`** (Dec 7, 2026), from the bri
   - locked link checks are unchanged;
   - memo splitting;
   - no silent downgrade: a `gloamr2` with a broken ML-KEM half is refused by `checkPayee` and sealing, and nothing in
-    the SDK turns a payee's `gloamr2` into its `gloamr1` (Gloam's review, `d197d7f3`).
+    the SDK turns a payee's `gloamr2` into its `gloamr1` (Gloam's review, `d197d7f3`);
+  - retired addresses are flagged with the app's warning, and new ones never are.
 - **Other suites:** MCP 7, keeper 5, and the site builds.
 - **`e2e-gloam/part35-postquantum.mjs`** (anvil, Gloam's final keys, real proofs): 16 of 16.
   - Gloam's SDK opens Cloak's payment to a Gloam `gloamr2`. It's the exact note in the vault, and the P-256 key alone
@@ -73,7 +74,9 @@ Status: **built and tested on branch `postquantum`** (Dec 7, 2026), from the bri
     opener are skipped. A payment posted after them still lands. The scan now skips any memo or ticket that throws.
   - A send to a broken `gloamr2` stops with an error and posts nothing. It never falls back to classic sealing.
   - A second device restores the same balance.
-- **The end-to-end regression suite on the new SDK:** 15 of 15 parts pass (part 0, 1, 1-links, 3-funds, 3-relay,
+- **Retiring classic addresses:** part 16 (MCP) pays a `gloamr1` and gets the warning, and the 0.1 HYPE arrives. A
+  browser check of the built site shows the warning on an old request link, none on a new one, and no classic button.
+- **The end-to-end regression suite on the new SDK, run again after retiring classic addresses:** 15 of 15 parts pass, and part 16 passes on its own (part 0, 1, 1-links, 3-funds, 3-relay,
   4, 5, 6, 7-adapter, 9, 11, 15, 16-mcp, 17-sync-cache, 33-links-v2).
 - **Not done yet:** scanning the dense QR on real phones; Gloam's app paying a Cloak `gloamr2` live (the format is
   tested, the app isn't); the testnet run after the merge.
