@@ -1,0 +1,28 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:'Inter Tight';src:url('../../apps/web/public/brand/fonts/inter-tight-latin-wght-normal.woff2') format('woff2');font-weight:100 900}
+@font-face{font-family:'JetBrains Mono';src:url('../../apps/web/public/brand/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2');font-weight:100 900}
+html,body{margin:0}
+.card{position:relative;width:1200px;height:675px;overflow:hidden;background:#0b1013 url('../../apps/web/public/brand/kit/texture/cloak-fractal-glass.jpg') right center/cover no-repeat;font-family:'Inter Tight',sans-serif;color:#eef1f0}
+.card:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(11,16,19,.95) 0%,rgba(11,16,19,.8) 60%,rgba(11,16,19,.45) 100%)}
+.card>*{position:absolute}
+.logo{top:64px;right:72px;height:34px}
+.eyebrow{left:100px;top:150px;font-family:'JetBrains Mono',monospace;font-size:18px;letter-spacing:.16em;text-transform:uppercase;color:#e3a95a}
+h1{left:100px;top:184px;margin:0;font-size:88px;line-height:1;letter-spacing:-.04em;font-weight:500}
+h1 span{color:#6cb6cb}
+.rows{left:100px;top:330px;width:760px}
+.r{display:flex;align-items:center;gap:20px;padding:20px 0;border-top:1px solid rgba(238,241,240,.12);font-size:30px;letter-spacing:-.015em}
+.r:last-child{border-bottom:1px solid rgba(238,241,240,.12)}
+.r i{width:12px;height:12px;border-radius:50%;background:#6cb6cb;box-shadow:0 0 14px rgba(108,182,203,.8);flex:none}
+.r.next i{background:#e3a95a;box-shadow:0 0 14px rgba(227,169,90,.7)}
+.url{left:100px;bottom:56px;font-family:'JetBrains Mono',monospace;font-size:20px;letter-spacing:.04em;color:rgba(238,241,240,.7)}
+</style></head><body><div class="card">
+<img class="logo" src="../../apps/web/public/brand/kit/cloak-wordmark-white.svg">
+<div class="eyebrow">BN254 update</div>
+<h1>Where we <span>stand.</span></h1>
+<div class="rows">
+ <div class="r"><i></i>Your private history stays private</div>
+ <div class="r"><i></i>Sealed-bid launches are unaffected</div>
+ <div class="r next"><i></i>Moving to hash-based proofs</div>
+</div>
+<div class="url">oncloak.xyz</div>
+</div></body></html>
