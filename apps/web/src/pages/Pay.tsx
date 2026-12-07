@@ -8,6 +8,7 @@ import { Link } from "../router";
 import { useApp } from "../state";
 import { Icon } from "../ui";
 import { publicClient } from "../wallet";
+import { RetiredNote } from "../recipient";
 
 /** Paying a request link: privately to a cloak: address, or from the private balance to a wallet. */
 export function Pay() {
@@ -148,6 +149,7 @@ export function Pay() {
         <div className="claim-amount"><div>{req.amount ?? "Any amount"} <span>{t}</span></div></div>
         {req.note && <blockquote className="claim-msg">{req.note}</blockquote>}
         <p className="xs mute mono" style={{ wordBreak: "break-all" }}>to {toCloak ? `${req.to.slice(0, 22)}… (a private cloak address)` : req.to}</p>
+        <RetiredNote to={req.to} />
 
         {paid ? (
           <div className="claim-done">

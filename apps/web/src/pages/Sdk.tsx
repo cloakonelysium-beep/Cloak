@@ -43,7 +43,7 @@ await priv.loadMarkets();
 await priv.shieldHype(walletClient, parseEther("1"));      // the one public step
 await priv.buy(token, parseEther("0.25"));                 // instant, wallet never shows up
 await priv.batch(token, "buy", parseEther("0.37"));        // batch: size hidden too
-await priv.send(token, "cloak:gloamr2.…", parseEther("100")); // private transfer (gloamr1 works too)
+await priv.send(token, "cloak:gloamr2.…", parseEther("100")); // private transfer to a gloamr2 address (a retired gloamr1 still receives)
 await priv.unshieldHype(freshAddress, parseEther("0.5"));  // back to a wallet`,
   "Payment links": `import { GloamPrivate, buildClaimLink, gloamLinkAddress, gloamLinkKeys, newLinkSecret, openGloamLinkKeys, parseClaimLink } from "@cloakely/sdk";
 

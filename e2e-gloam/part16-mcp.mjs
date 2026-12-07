@@ -125,9 +125,16 @@ try {
 
   // pay a second agent privately
   const to = (await other("unlock")).cloakAddress;
-  await agent("private_send", { asset: "HYPE", to, amount: "0.4" });
+  const sent = await agent("private_send", { asset: "HYPE", to, amount: "0.4" });
+  assert(!sent.warning, "a send to a gloamr2 address carries no warning");
   const ob = await other("private_balance");
   assert(ob.balances.HYPE === "0.4", `the second agent got 0.4 HYPE privately (${ob.balances.HYPE})`);
+  // the same agent's retired classic address (gloamr1): still paid, and the result says to ask for the new one
+  const { classicReceiveTag } = await import("@gloamtrade/sdk");
+  const retired = await agent("private_send", { asset: "HYPE", to: `cloak:${classicReceiveTag(to.slice("cloak:".length))}`, amount: "0.1" });
+  assert(/retired address/.test(retired.warning ?? ""), `a send to a retired gloamr1 address goes through with a warning (${retired.warning})`);
+  const ob2 = await other("private_balance");
+  assert(ob2.balances.HYPE === "0.5", `and the 0.1 arrives (${ob2.balances.HYPE})`);
 
   // withdraw to a fresh address
   const dest = "0x000000000000000000000000000000000000c0de";

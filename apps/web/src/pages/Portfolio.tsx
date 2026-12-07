@@ -11,7 +11,7 @@ import { markDone } from "../guide";
 import { Link, navigate, useRoute } from "../router";
 import { Icon, TokenIcon } from "../ui";
 import { recipientNow } from "../names";
-import { RecipientNote } from "../recipient";
+import { RecipientNote, RetiredNote } from "../recipient";
 import { TokenPicker, type PickerOption } from "../tokenPicker";
 import { useFeePct, useMarkets, vaultOf, type Market } from "./markets";
 import { usePrivateBalances } from "../balances";
@@ -116,7 +116,7 @@ function Locked({ title, sub, back }: { title: string; sub?: string; back?: bool
 // ───────────── the portfolio ─────────────
 
 export function Portfolio() {
-  const { wallet, priv, privAddress, privClassicAddress, toast } = useApp();
+  const { wallet, priv, privAddress, toast } = useApp();
   const assets = useAssets();
   const { bals, refresh, loaded, synced } = usePrivateBalances();
   const px = useHypeUsd();
@@ -139,11 +139,6 @@ export function Portfolio() {
     navigator.clipboard?.writeText(privAddress).catch(() => {});
     toast("Cloak address copied. Payments to it use post-quantum sealing.");
   };
-  // the same account's gloamr1 form: for a payer whose app predates post-quantum addresses (Gloam's SDK before 0.12)
-  const copyClassic = () => {
-    navigator.clipboard?.writeText(privClassicAddress).catch(() => {});
-    toast("Classic cloak address copied. It reaches the same balance.");
-  };
 
   return (
     <>
@@ -161,7 +156,6 @@ export function Portfolio() {
           {GLOAM?.receive && <Link to="/app/deposit/receive" className="btn btn-ghost"><Icon.wallet size={16} />Receive</Link>}
           {GLOAM?.receive && <Link to="/app/deposit/bridge" className="btn btn-ghost"><Icon.bridge size={16} />Bridge</Link>}
           <button className="btn btn-ghost" onClick={copy} title="Your cloak address, with post-quantum sealing"><Icon.copy size={16} />Copy cloak address</button>
-          {privClassicAddress && <button className="btn btn-ghost" onClick={copyClassic} title="The short classic form of the same address, for apps that can't pay the new one yet"><Icon.copy size={16} />Copy classic address</button>}
         </div>
       </div>
 
@@ -445,6 +439,7 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
                   <label><span>{kind === "send" ? "Recipient cloak: address" : "To address"}</span><span>{kind === "send" ? "amount stays hidden" : "use a fresh one"}</span></label>
                   <input className="input" value={to} onChange={(e) => setTo(e.target.value.trim())} placeholder={kind === "send" ? "cloak:…" : "0x… or name.ely"} />
                   {kind === "withdraw" && <RecipientNote input={to} />}
+                  {kind === "send" && <RetiredNote to={to} />}
                 </div>
               )}
               {kind === "withdraw" && cur && (

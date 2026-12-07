@@ -381,13 +381,18 @@ export class GloamPrivate {
 
   /**
    * This account's private address in the site's format: `cloak:` then Gloam's post-quantum receive tag (`gloamr2.…`).
-   * Gloam apps from SDK 0.12 pay the part after `cloak:`; Cloak takes either form. Older payers use classicAddress().
+   * Gloam apps from SDK 0.12 pay the part after `cloak:`. The classic `gloamr1.` form is retired: still received on,
+   * never shown or shared.
    */
   async address(): Promise<string> {
     return `cloak:${await this.cores[0].address()}`;
   }
 
-  /** The same account's classic address (`cloak:gloamr1.…`): what old links, @names and pre-0.12 payers use. */
+  /**
+   * The same account's classic address (`cloak:gloamr1.…`).
+   * @deprecated Retired since post-quantum addresses (docs/specs/POSTQUANTUM.md): don't show or share it. The account
+   * keeps receiving on it, so anything already sent to it arrives. Share address() instead.
+   */
   async classicAddress(): Promise<string> {
     return `cloak:${await this.cores[0].address({ classic: true })}`;
   }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { RetiredNote } from "../recipient";
 import { GloamPrivate, buildClaimLinkV2, buildRequestLink, checkPayee, LINK_SHARES_MAX, LINK_TOKENS, linkV2Base, linkV2Check, linkV2Notes, newLinkSeed, normalizeLinkAmount, parseClaimLink, type LinkToken } from "@cloakely/sdk";
 import { formatUnits, parseUnits, type Hex } from "viem";
 import { friendly, Hint, checked } from "../errors";
@@ -287,6 +288,7 @@ export function Links() {
               ) : (
                 <div className="field">
                   <input className="input mono" value={rf.wallet} onChange={(e) => setR("wallet", e.target.value.trim())} placeholder="0x…" />
+                  <RetiredNote to={rf.wallet} />
                   <span className="field-help">They pay from their private balance, so their wallet never shows. The amount and your wallet are public, like any transfer.</span>
                 </div>
               )}

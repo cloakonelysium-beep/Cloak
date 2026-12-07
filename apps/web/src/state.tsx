@@ -22,8 +22,6 @@ interface AppState {
   switchNetwork: () => Promise<void>;
   priv: Priv | null;
   privAddress: string;
-  /** The same account's classic address (cloak:gloamr1.), for payers on Gloam's SDK before 0.12. */
-  privClassicAddress: string;
   /** `given`: a wallet that was just connected, before React state has caught up with it. */
   unlock: (given?: Wallet) => Promise<Priv | null>;
   unlocking: boolean;
@@ -46,7 +44,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [wallet, setWallet] = useState<Wallet | null>(null);
   const [priv, setPriv] = useState<Priv | null>(null);
   const [privAddress, setPrivAddress] = useState("");
-  const [privClassicAddress, setPrivClassicAddress] = useState("");
   const [unlocking, setUnlocking] = useState(false);
   const [error, setError] = useState("");
   const [toastMsg, setToast] = useState("");
@@ -219,7 +216,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await cloakAssetReady(); // $CLOAK joins the assets once a vault lists it
       ASSETS.forEach((a) => g.addAsset({ ...a, pool: a.hop }));
       setPrivAddress(await g.address());
-      setPrivClassicAddress(await g.classicAddress());
       setPriv(g);
       g.finishPending().catch(() => {}); // a swap's buffer, a bid, a batch payout: whatever can finish now
       collectOnUnlock(g).catch(() => {}); // payments waiting at this account's receive addresses
@@ -233,7 +229,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [priv, wallet, connect]);
 
   return (
-    <Ctx.Provider value={{ wallet, connect, disconnect, walletInfo, provider, wrongChain, switchNetwork, priv, privAddress, privClassicAddress, unlock, unlocking, error, setError, theme, setTheme, toast }}>
+    <Ctx.Provider value={{ wallet, connect, disconnect, walletInfo, provider, wrongChain, switchNetwork, priv, privAddress, unlock, unlocking, error, setError, theme, setTheme, toast }}>
       {children}
       {modal && <WalletModal onPick={pick} onClose={closeModal} />}
       {toastMsg && <div className="toast">{toastMsg}</div>}

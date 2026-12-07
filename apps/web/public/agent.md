@@ -84,7 +84,9 @@ Private trading always starts the same way:
 3. Then, all private and sent by the relayer:
    - `private_swap`: buy or sell a launch token (`side: "buy"` spends HYPE, `"sell"` sells tokens).
    - `batch_order`: trade in standard sizes inside a 30 second round, which also hides the size.
-   - `private_send`: pay a `cloak:` address. Sender, recipient and amount stay hidden.
+   - `private_send`: pay a `cloak:` address. Sender, recipient and amount stay hidden. Addresses start with
+     `cloak:gloamr2.` (post-quantum sealing). An older `cloak:gloamr1.` address is retired: it still receives, and the
+     result carries a `warning`, so ask the person for their new address.
    - `withdraw`: send to a normal `0x` address (ideally a brand new one) or a `.ely` name, looked up when sending.
    - `create_payment_link`: put HYPE or USDC in a link anyone can claim (into their private balance, or to any wallet
      with no gas). Optional message, passcode with a riddle, or `shares` for a red envelope that several people each

@@ -79,6 +79,8 @@ console.log(await priv.balance(priv.hypeMarket.pool));       // only this accoun
 
 The private account comes from one EIP-712 signature bound to the chain only, so it and the `cloak:` address never change. The same wallet always restores it, and nothing is stored on a server.
 
+**Addresses.** `address()` is `cloak:gloamr2.…`, with post-quantum sealing (ML-KEM-768 with P-256). The classic `cloak:gloamr1.…` form is **retired**: apps don't show or share it, but every account keeps receiving on it, so nothing sent to an old address is lost. A send to one still works and gets classic sealing only. `isRetiredAddress(to)` tells you when, and `RETIRED_ADDRESS_WARNING` is the wording Cloak's apps show. `classicAddress()` is deprecated. See `docs/specs/POSTQUANTUM.md`.
+
 **Receive addresses and bridging.** `receiveAddress(n)` gives a normal address anyone can pay, from a wallet or an exchange, and `collectReceived()` moves what arrived into the private balance. `relayQuote()` bridges from 20 chains into one through Relay, to an Elysium mainnet receive address.
 
 **Vault caps.** The vaults cap each deposit for now (Gloam's mainnet vault starts at 12 HYPE). The SDK splits anything bigger to fit, automatically:

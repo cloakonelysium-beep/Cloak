@@ -21,10 +21,18 @@ Status: **built and tested on branch `postquantum`** (Dec 7, 2026), from the bri
   | Use | Address |
   |---|---|
   | The address shown and shared (the app's "Copy cloak address", the MCP, request links) | `gloamr2` |
-  | "Copy classic address" (the same account, for apps before Gloam 0.12) | `gloamr1` |
+  | Nothing in the app. The classic address is **retired** (below) | `gloamr1` |
   | Saved state, and a v1 locked link's passcode check | `gloamr1`, as before, so nothing resets and no locked link breaks |
   | Payment link accounts (v1) | stay classic. v2 links post no memos |
 
+- **Classic addresses are retired** (Bob, Dec 7):
+  - The app shows and shares only `gloamr2`. There is no "Copy classic address".
+  - Every account keeps receiving on its `gloamr1` forever, so nothing already sent to one, or sent from an old link,
+    is lost.
+  - Paying a `gloamr1` still works, with a warning in the send bar, the pay page and the request form, and a `warning`
+    in the MCP's `private_send` result: "This is a retired address. The payment still arrives, but without
+    post-quantum sealing. Ask them for their new address."
+  - The SDK has `isRetiredAddress()` and `RETIRED_ADDRESS_WARNING`. `classicAddress()` is deprecated.
 - **Sealing:**
   - A payment to a `gloamr2` is sealed with ML-KEM-768 and P-256 together.
   - The sender's own copies (change, link packs) are always sealed post-quantum, because they carry a note's secret,
@@ -105,8 +113,8 @@ the memo from the user's own wallet, as it does today.
    authority, so this is where post-quantum sealing matters most. Going classic saves about 57k gas per send.
 2. **The relay's hourly memo budget:** it runs out about 2× faster now. Raise it, or let the app fall back to the
    user's wallet more often?
-3. **Who can pay a Cloak user's default address:** only payers on Gloam's SDK 0.12 or later. That includes today's
-   live `oncloak.xyz` until this reaches mainnet. Everyone else uses "Copy classic address".
+3. ~~Who can pay a Cloak user's default address~~ **Decided (Dec 7): classic addresses are retired** (above). Once
+   mainnet has this, every Cloak user is on it. Until then, today's live `oncloak.xyz` can't pay a `gloamr2`.
 4. **Gloam paused new deposits from its app on every EVM mainnet, Elysium included (Dec 7, `c7fc3ef`).** The reason is
    the move off BN254, after the Ethereum Foundation warning. Nothing changed on chain, and money already inside keeps
    working. Cloak's site still offers shielding into that vault on mainnet. Should Cloak pause shields there too?

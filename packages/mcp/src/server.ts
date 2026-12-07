@@ -39,6 +39,8 @@ import {
   resolveRecipient,
   GloamPrivate,
   checkPayee,
+  isRetiredAddress,
+  RETIRED_ADDRESS_WARNING,
   gloamProvers,
   gloamRelaySubmitter,
   GLOAM_CIRCUITS_CDN,
@@ -83,6 +85,8 @@ const LAUNCH_VAULT = parseAbi(["function isLaunchToken(address) view returns (bo
 
 const j = (x: unknown) => JSON.stringify(x, (_k, v) => (typeof v === "bigint" ? v.toString() : v), 2);
 const reply = (x: unknown) => ({ content: [{ type: "text" as const, text: j(x) }] });
+/** A payment to a retired classic (gloamr1) address still arrives; the result says so, so the agent can ask for the new one. */
+const retired = (to: string) => (isRetiredAddress(to) ? { warning: RETIRED_ADDRESS_WARNING } : {});
 const fail = (msg: string) => ({ isError: true, content: [{ type: "text" as const, text: msg }] });
 const iso = (t: number) => new Date(t * 1000).toISOString();
 const hype = (x: bigint) => `${formatEther(x)} HYPE`;
@@ -960,7 +964,7 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
     "private_send",
     {
       title: "Send privately",
-      description: "Pay someone's cloak: address from the private balance. The chain sees that a private transaction happened, but not who sent it, who got it or how much. For tokens in the shared launch-token vault it can't even tell which token (the relayer is paid from private HYPE, so keep a little private HYPE).",
+      description: "Pay someone's cloak: address from the private balance. The chain sees that a private transaction happened, but not who sent it, who got it or how much. A retired classic address (cloak:gloamr1.) still receives, and the result carries a warning to ask for the new one. For tokens in the shared launch-token vault it can't even tell which token (the relayer is paid from private HYPE, so keep a little private HYPE).",
       inputSchema: { asset: z.string().describe('"HYPE", "USDC" or a launch token'), to: z.string().describe("Recipient cloak: address"), amount: amt('Amount, or "max"'), dry_run: dry },
       annotations: WRITE,
     },
@@ -978,14 +982,14 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
       if (x <= 0n) throw new Error("Not enough private balance for this, counting the relayer's fee.");
       const c = await cost(a, x);
       spending.check(c.budget, c.value);
-      if (isDry(dry_run)) return { dryRun: true, wouldSend: fmtAmt(a, x), to };
+      if (isDry(dry_run)) return { dryRun: true, wouldSend: fmtAmt(a, x), to, ...retired(to) };
       return exclusive(async () => {
         // again inside the queue: parallel calls each passed the first check before any recorded (review O-09)
         spending.check(c.budget, c.value);
         const h = await p.send(a.kind === "hype" ? p.hypeMarket.token : a.token, to, x);
         await receipt(h);
         spending.record(c.budget, c.value);
-        return { sent: fmtAmt(a, x), to, privateBalance: fmtAmt(a, await p.balance(a.pool)), tx: link(h), visibleOnChain: "a private transaction happened; no sender, recipient or amount" };
+        return { sent: fmtAmt(a, x), to, privateBalance: fmtAmt(a, await p.balance(a.pool)), tx: link(h), visibleOnChain: "a private transaction happened; no sender, recipient or amount", ...retired(to) };
       });
     }),
   );

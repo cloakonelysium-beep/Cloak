@@ -424,6 +424,7 @@ select.input { font-family: var(--font-body); font-size: 14px; }
 .okmsg { color: var(--signal); font-size: 13px; margin-top: 10px; }
 .rcpt { margin: 6px 2px 0; }
 .rcpt-bad { color: var(--danger); }
+.rcpt-warn { color: var(--seal); }
 .okmsg a, .link { color: var(--signal); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .warn-t { color: var(--seal); }
 

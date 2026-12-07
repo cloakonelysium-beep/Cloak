@@ -344,6 +344,18 @@ export function normalizeLinkAmount(input: string, decimals: number): string {
   return frac ? `${int}.${frac}` : int;
 }
 
+/**
+ * True for a retired classic address (`gloamr1.`, with or without `cloak:`). Since post-quantum addresses, apps show
+ * and share only `gloamr2.`. A payment to a retired address still arrives (accounts keep receiving on it), but its
+ * memo has classic sealing only, so apps warn the payer to ask for the new address.
+ */
+export function isRetiredAddress(to: string): boolean {
+  return /^(cloak:)?gloamr1\./.test(to.trim());
+}
+
+/** What apps show next to a retired address. Plain words, no colons, semicolons or dashes. */
+export const RETIRED_ADDRESS_WARNING = "This is a retired address. The payment still arrives, but without post-quantum sealing. Ask them for their new address.";
+
 /** Throws unless `to` is a cloak: address or a 0x address. */
 export function checkPayee(to: string): "cloak" | "wallet" {
   const t = to.trim();

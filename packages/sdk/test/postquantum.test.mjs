@@ -96,3 +96,15 @@ test("no silent downgrade: a broken gloamr2 is refused everywhere, never paid as
   const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(new URL(e.name + "/", d)) : e.name.endsWith(".js") ? [new URL(e.name, d)] : []));
   for (const f of walk(dir)) assert.ok(!readFileSync(f, "utf8").includes("classicReceiveTag"), `${f.pathname} calls classicReceiveTag`);
 });
+
+test("classic addresses are retired: flagged with the app's warning, new ones never are", async () => {
+  const { isRetiredAddress, RETIRED_ADDRESS_WARNING } = await import("../dist/index.js");
+  const k = gloamKeysFromSignature(BEFORE.sig);
+  for (const t of [k.receiveTag, `cloak:${k.receiveTag}`, ` cloak:${k.receiveTag} `]) assert.equal(isRetiredAddress(t), true, t.slice(0, 16));
+  for (const t of [k.pqReceiveTag, `cloak:${k.pqReceiveTag}`, "0x0000000000000000000000000000000000000001", "bona.ely", ""]) assert.equal(isRetiredAddress(t), false, t.slice(0, 16));
+  // a retired address is still a payee: the payment goes through, with the warning
+  assert.equal(checkPayee(`cloak:${k.receiveTag}`), "cloak");
+  assert.ok(/retired address/.test(RETIRED_ADDRESS_WARNING) && /still arrives/.test(RETIRED_ADDRESS_WARNING));
+  // on-screen copy rules: no colons, semicolons or em dashes
+  assert.ok(!/[:;—]/.test(RETIRED_ADDRESS_WARNING));
+});
