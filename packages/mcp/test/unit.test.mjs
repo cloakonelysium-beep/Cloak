@@ -19,9 +19,9 @@ test("testnet by default, read only without a key, dry run off", () => {
   assert.equal(s.limits.hypePerDay, parseEther("10"));
 });
 
-test("mainnet needs an explicit opt-in, and isn't live yet", () => {
+test("mainnet needs an explicit opt-in, then loads", () => {
   assert.throws(() => loadSettings({ CLOAK_NETWORK: "mainnet" }), /CLOAK_ALLOW_MAINNET=1/);
-  assert.throws(() => loadSettings({ CLOAK_NETWORK: "mainnet", CLOAK_ALLOW_MAINNET: "1" }), /isn't live yet/);
+  assert.equal(loadSettings({ CLOAK_NETWORK: "mainnet", CLOAK_ALLOW_MAINNET: "1", CLOAK_PRIVATE_KEY: KEY }).network, "mainnet");
   assert.throws(() => loadSettings({ CLOAK_NETWORK: "moon" }), /unknown CLOAK_NETWORK/);
 });
 
