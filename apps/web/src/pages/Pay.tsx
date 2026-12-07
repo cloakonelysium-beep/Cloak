@@ -23,6 +23,13 @@ export function Pay() {
   const [err, setErr] = useState("");
   const [paid, setPaid] = useState<{ tx: Hex; how: string } | null>(null);
 
+  // a different link pasted into this tab changes only the part after # and doesn't reload the page: start over, so
+  // what's shown (and paid or claimed) is always the link in the address bar
+  useEffect(() => {
+    const again = () => location.reload();
+    window.addEventListener("hashchange", again);
+    return () => window.removeEventListener("hashchange", again);
+  }, []);
   useEffect(() => {
     document.title = "Cloak · Payment request";
     try {

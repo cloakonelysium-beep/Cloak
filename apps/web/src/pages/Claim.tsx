@@ -60,6 +60,13 @@ export function Claim() {
   /** a v2 link, opened: its shares' notes and the account that spends them (docs/specs/PAYMENT-LINKS-V2.md) */
   const v2 = useRef<LinkV2 | null>(null);
 
+  // a different link pasted into this tab changes only the part after # and doesn't reload the page: start over, so
+  // what's shown (and paid or claimed) is always the link in the address bar
+  useEffect(() => {
+    const again = () => location.reload();
+    window.addEventListener("hashchange", again);
+    return () => window.removeEventListener("hashchange", again);
+  }, []);
   useEffect(() => {
     document.title = "Cloak · You've been sent money";
     try {
