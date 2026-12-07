@@ -65,7 +65,7 @@ Every `.sol` in `contracts/src`, `contracts-gloam/src` and `contracts-v4/src` wa
     - `generateReceiveKey()` now makes **`gloamr2`** keys by default: P-256 plus ML-KEM-768, combined with HKDF-SHA256, using `@noble/post-quantum`.
     - Old `gloamr1` keys keep working and can be upgraded in place.
     - A post-quantum ticket "carries a marker an older reader refuses as corrupt".
-    - The app turns the addresses on behind `NEXT_PUBLIC_PQ_ADDRESSES`.
+    - The app turns the addresses on behind `NEXT_PUBLIC_PQ_ADDRESSES`. (Duke, Dec 7: it's on in production since Dec 3. See note 14.)
   - `e39eb0ac`: `GloamNamesPQ`, so @names can point to post-quantum addresses.
   - `0879ef37` (Dec 2): Elysium lists CLOAK in Gloam's vault (it opens once its queued deposit limit lands).
   - Their incident plan for a forgery (`DEPLOY.md`): close deposits asset by asset (`lowerDepositLimit(asset, 0, 0)`), waive the fee, deploy a new vault (a new trusted setup if the keys are at fault), and users cash out and move. There's no single switch, so they keep the asset list ready.
