@@ -9,7 +9,7 @@ Research notes on other products and technologies Cloak could take ideas from. *
 | 02 | [A creator's earnings into a private balance](02-PRIVATE-CREATOR-EARNINGS.md) | Small and high value; no new contract (creator = receive box) |
 | 03 | [Private limit orders](03-PRIVATE-LIMIT-ORDERS.md) | Doable on today's contracts (proofs made ahead, keeper-triggered); keeper state on disk first |
 | 04 | [Shield-and-buy](04-SHIELD-AND-BUY.md) | Build as a guided flow through batch rounds, not a one-click instant swap |
-| 05 | [Post-quantum](05-POST-QUANTUM.md) | Now: hybrid TLS, Gloam's ML-KEM sealing. Next: a private account not derived from a wallet signature |
+| 05 | [Post-quantum](05-POST-QUANTUM.md) | Now: hybrid TLS, Gloam's ML-KEM sealing. Next: a private account not derived from a wallet signature. Includes the account spec: passkey direct (default), Google via a never-on-chain wallet, wallet, 24 words, each with who holds custody |
 | 06 | [Conclusions, Dec 5](06-CONCLUSIONS-DEC5.md) | Limit orders first (with Nillion Covenants compared), shield-and-buy next, private creators on the roadmap (through a seat), privacycash closed |
 | 07 | [Cloak and quantum computers](07-POST-QUANTUM-PAPER.md) | A public explainer, draft; confirm the marked lines first |
 | 08 | [The BN254 warning](08-BN254-WARNING.md) | Private balances exposed (Gloam BN254), launches not; a few hundred dollars at stake, bounded by caps. Hold caps, publish first, build the "move my balance" flow |
