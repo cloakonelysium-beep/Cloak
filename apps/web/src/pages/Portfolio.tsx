@@ -353,9 +353,9 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
       } else {
         if (kind === "send") {
           // the address first, before anything is proved (review W-05)
-          if (!to.startsWith("cloak:") && !to.startsWith("gloamr1.")) throw new Hint("Paste the recipient's cloak: address. They can copy it from their Portfolio page.");
-          const t = to.startsWith("gloamr1.") ? `cloak:${to}` : to;
-          if (t.startsWith("cloak:") && !t.startsWith("cloak:gloamr1.")) throw new Hint("This is an address from Cloak's first version. Ask them for their new one, which starts with cloak:gloamr1.");
+          if (!to.startsWith("cloak:") && !/^gloamr[12]\./.test(to)) throw new Hint("Paste the recipient's cloak: address. They can copy it from their Portfolio page.");
+          const t = /^gloamr[12]\./.test(to) ? `cloak:${to}` : to;
+          if (t.startsWith("cloak:") && !/^cloak:gloamr[12]\./.test(t)) throw new Hint("This is an address from Cloak's first version. Ask them for their new one, which starts with cloak:gloamr.");
           try {
             checkPayee(t);
           } catch {

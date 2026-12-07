@@ -347,13 +347,13 @@ export function normalizeLinkAmount(input: string, decimals: number): string {
 /** Throws unless `to` is a cloak: address or a 0x address. */
 export function checkPayee(to: string): "cloak" | "wallet" {
   const t = to.trim();
-  if (t.startsWith("cloak:gloamr1.")) {
-    // Cloak v2 on Gloam: the cloak: form of a Gloam receive tag
+  if (/^cloak:gloamr[12]\./.test(t)) {
+    // Cloak v2 on Gloam: the cloak: form of a Gloam receive tag, classic (gloamr1.) or post-quantum (gloamr2.)
     if (!isReceiveTag(t.slice("cloak:".length))) throw new Error("not a cloak: address");
     return "cloak";
   }
   // a Cloak v1 address (cloak:<keys>) can't receive on v2
-  if (t.startsWith("cloak:")) throw new Error("That's a Cloak v1 address. Ask for their Cloak v2 address (it starts with cloak:gloamr1.).");
+  if (t.startsWith("cloak:")) throw new Error("That's a Cloak v1 address. Ask for their Cloak v2 address (it starts with cloak:gloamr2. or cloak:gloamr1.).");
   if (isAddress(t)) return "wallet";
   throw new Error("Pay to a cloak: address or a 0x wallet address.");
 }

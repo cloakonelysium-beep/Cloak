@@ -35,6 +35,8 @@ const LANDED_ABI = parseAbi(["function commitmentSeen(bytes32) view returns (boo
 
 export const FIELD = 21888242871839275222246405745257275088548364400416034343698204186575808495617n;
 const HKDF_INFO = "cloak-gloam-account-v1";
+/** A label of its own, so the ML-KEM seed shares no bytes with the note seed or the P-256 key (HKDF_INFO). */
+export const PQ_HKDF_INFO = "cloak-mlkem-seed-v1";
 const SELF_PREFIX = "cloakself1.";
 const LINK_PREFIX = "cloaklink1.";
 const P256_SPKI_HEADER = "3059301306072a8648ce3d020106082a8648ce3d03010703420004";
@@ -100,8 +102,20 @@ const PENDING_TTL_MS = 3 * 24 * 3600 * 1000;
 /** What this account derives from its one signature. */
 export interface GloamAccountKeys {
   noteSeed: bigint;
+  /**
+   * The classic address (gloamr1.): the P-256 key alone. Unchanged since the first version, and it keeps its jobs:
+   * old links and @names pay it, a v1 link's passcode check and the account's saved state are keyed by it.
+   */
   receiveTag: string;
   receiveJwk: { kty: "EC"; crv: "P-256"; x: string; y: string; d: string; ext: true; key_ops: ["deriveBits"] };
+  /**
+   * The post-quantum address (gloamr2.): the same P-256 key plus an ML-KEM-768 key whose seed comes from the same
+   * signature (PQ_HKDF_INFO), so nothing new needs a backup and every device shows the same address. Payments to it are
+   * sealed with both keys ("post-quantum sealing"; only as strong as the wallet that signs, docs/research note 14).
+   */
+  pqReceiveTag: string;
+  /** The whole receive key, ML-KEM seed included: opens tickets sealed to either address. */
+  receiveKey: gloam.ReceiveKey;
 }
 
 /** A payment this account sent: what a receipt for it needs. */
@@ -148,10 +162,18 @@ export function gloamKeysFromBytes(ikm: Uint8Array): GloamAccountKeys {
   const x = pub.slice(1, 33);
   const y = pub.slice(33, 65);
   const spki = new Uint8Array([...hexToBytes(`0x${P256_SPKI_HEADER}`), ...x, ...y]);
+  const receiveJwk: GloamAccountKeys["receiveJwk"] = { kty: "EC", crv: "P-256", x: b64url(x), y: b64url(y), d: b64url(dBytes), ext: true, key_ops: ["deriveBits"] };
+  const jwk = receiveJwk as unknown as gloam.ReceiveKeyJwk;
+  // the ML-KEM-768 half: 64 seed bytes from the same secret under its own label (not generateReceiveKey's random seed,
+  // which would need a backup)
+  const mlkemSeed = b64url(hkdf(sha256, ikm, new Uint8Array(0), PQ_HKDF_INFO, 64));
+  const pqReceiveTag = gloam.receiveKeyTag({ privateJwk: jwk, mlkemSeed });
   return {
     noteSeed,
     receiveTag: gloam.RECEIVE_TAG_PREFIX + b64url(spki),
-    receiveJwk: { kty: "EC", crv: "P-256", x: b64url(x), y: b64url(y), d: b64url(dBytes), ext: true, key_ops: ["deriveBits"] },
+    receiveJwk,
+    pqReceiveTag,
+    receiveKey: { tag: pqReceiveTag, privateJwk: jwk, mlkemSeed, createdAt: 0 },
   };
 }
 
@@ -184,8 +206,9 @@ export class GloamCore implements PrivateCore {
     return new GloamCore(cfg, gloamKeysFromSignature(sig));
   }
 
-  async address(): Promise<string> {
-    return this.keys.receiveTag;
+  /** This account's address: the post-quantum one (gloamr2.) unless `classic` asks for the gloamr1. form. */
+  async address(opts: { classic?: boolean } = {}): Promise<string> {
+    return opts.classic ? this.keys.receiveTag : this.keys.pqReceiveTag;
   }
 
   // ── notes ──────────────────────────────────────────────────────────────
@@ -291,7 +314,8 @@ export class GloamCore implements PrivateCore {
 
   /** @internal */ async selfTicket(n: { nonce: bigint; asset: Address; amount: bigint }): Promise<string> {
     const body = SELF_PREFIX + JSON.stringify({ v: 1, n: n.nonce.toString(), a: n.asset, w: n.amount.toString(), ch: this.cfg.chainId });
-    return gloam.sealToReceiveTag(body, this.keys.receiveTag);
+    // sealed post-quantum: an own copy carries a note's secret, its spend authority
+    return gloam.sealToReceiveTag(body, this.keys.pqReceiveTag);
   }
 
   /** @internal */ async post(commitment: bigint, tickets: string[], onStatus: Status): Promise<Hex | null> {
@@ -496,8 +520,7 @@ export class GloamCore implements PrivateCore {
     if (!gloam.isSealedTicket(t)) return;
     let plain: string;
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      plain = await gloam.openSealedTicket(t, this.keys.receiveJwk as any);
+      plain = await gloam.openSealedTicket(t, this.keys.receiveKey);
     } catch {
       return; // not ours
     }
@@ -610,7 +633,7 @@ export class GloamCore implements PrivateCore {
       paySecret = payTo.secret;
       payCommitment = await gloam.noteCommitmentPoseidon(paySecret, pay, n.asset);
       const pack = gloam.encodeNotePackage({ pool: this.cfg.pool, asset: n.asset, amountWei: pay.toString(), secret: h32(paySecret), commitment: h32(payCommitment), chainId: this.cfg.chainId });
-      payTicket = await gloam.sealToReceiveTag(LINK_PREFIX + pack, this.keys.receiveTag);
+      payTicket = await gloam.sealToReceiveTag(LINK_PREFIX + pack, this.keys.pqReceiveTag);
     } else if (payTo) {
       paySecret = await gloam.randomSecretField();
       payCommitment = await gloam.noteCommitmentPoseidon(paySecret, pay, n.asset);

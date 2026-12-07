@@ -1,0 +1,67 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { classicReceiveTag, isPostQuantumReceiveTag, isReceiveTag, openSealedTicket, sealToReceiveTag } from "@gloamtrade/sdk";
+import { gloamKeysFromSignature, gloamKeysFromBytes, gloamLinkKeys, gloamLinkCheck, newLinkSecret, checkPayee, GloamPrivate } from "../dist/index.js";
+
+// What the SDK on main (Gloam 0.7.0, before post-quantum addresses) derives from this made-up signature. The upgrade
+// must leave every one of these byte for byte: balances, gloamr1 addresses, saved state and locked links depend on them.
+const BEFORE = {"sig": "0xa5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a55a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a1b", "noteSeed": "845924434296179944133012777250104574851321877377132310884639384783665337742", "receiveTag": "gloamr1.MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEOKt-Q3BTPyIaXdkWvFAzftLqGzTqUYi6vA6SusX8CRojXZi77ELUAlz2Ia0z5qWsWMbGkHR5bQn6BM4L794xVQ", "d": "ZUTZnE_hZeIXNPUsTlN_Q_goCQeLXXDDXI3HFhKm5eE"};
+
+test("today's keys are unchanged: note seed, P-256 key and the gloamr1 address", () => {
+  const k = gloamKeysFromSignature(BEFORE.sig);
+  assert.equal(k.noteSeed.toString(), BEFORE.noteSeed);
+  assert.equal(k.receiveJwk.d, BEFORE.d);
+  assert.equal(k.receiveTag, BEFORE.receiveTag);
+  assert.ok(k.receiveTag.startsWith("gloamr1."));
+});
+
+test("the post-quantum address comes from the same signature: same every time, gloamr2, and its classic form is today's", () => {
+  const a = gloamKeysFromSignature(BEFORE.sig);
+  const b = gloamKeysFromSignature(BEFORE.sig);
+  assert.equal(a.pqReceiveTag, b.pqReceiveTag, "same signature, same gloamr2 on every device");
+  assert.ok(a.pqReceiveTag.startsWith("gloamr2.") && isPostQuantumReceiveTag(a.pqReceiveTag) && isReceiveTag(a.pqReceiveTag));
+  assert.equal(a.pqReceiveTag.length, 1674);
+  assert.equal(classicReceiveTag(a.pqReceiveTag), a.receiveTag, "the same P-256 key under it");
+  assert.equal(a.receiveKey.tag, a.pqReceiveTag);
+  const other = gloamKeysFromSignature("0x" + "11".repeat(64) + "1c");
+  assert.notEqual(other.pqReceiveTag, a.pqReceiveTag, "another signature, another address");
+});
+
+test("the ML-KEM seed is its own derivation, sharing nothing with the note seed or the P-256 key", () => {
+  const k = gloamKeysFromBytes(new Uint8Array(65).fill(7));
+  const seed = Buffer.from(k.receiveKey.mlkemSeed, "base64url");
+  assert.equal(seed.length, 64);
+  const d = Buffer.from(k.receiveJwk.d, "base64url").toString("hex");
+  const note = k.noteSeed.toString(16).padStart(64, "0");
+  for (let i = 0; i + 32 <= 64; i += 8) {
+    const part = seed.subarray(i, i + 32).toString("hex");
+    assert.ok(part !== d && part !== note && !d.includes(part.slice(0, 16)) && !note.includes(part.slice(0, 16)));
+  }
+});
+
+test("tickets open either way with the whole key; a post-quantum one refuses the P-256 key alone", async () => {
+  const k = gloamKeysFromSignature(BEFORE.sig);
+  const pq = await sealToReceiveTag("hello pq", k.pqReceiveTag);
+  const classic = await sealToReceiveTag("hello classic", k.receiveTag);
+  assert.equal(await openSealedTicket(pq, k.receiveKey), "hello pq");
+  assert.equal(await openSealedTicket(classic, k.receiveKey), "hello classic");
+  await assert.rejects(() => openSealedTicket(pq, k.receiveJwk));
+  const stranger = gloamKeysFromSignature("0x" + "22".repeat(64) + "1b");
+  await assert.rejects(() => openSealedTicket(pq, stranger.receiveKey));
+});
+
+test("cloak:gloamr2 is a payee everywhere cloak:gloamr1 is", () => {
+  const k = gloamKeysFromSignature(BEFORE.sig);
+  assert.equal(checkPayee(`cloak:${k.pqReceiveTag}`), "cloak");
+  assert.equal(checkPayee(`cloak:${k.receiveTag}`), "cloak");
+  assert.equal(GloamPrivate.tagOf(`cloak:${k.pqReceiveTag}`), k.pqReceiveTag);
+  assert.equal(GloamPrivate.tagOf(`cloak:${k.receiveTag}`), k.receiveTag);
+  assert.throws(() => checkPayee(`cloak:gloamr2.${"A".repeat(40)}`), /not a cloak: address/);
+});
+
+test("a locked v1 link's passcode check is unchanged (it hashes the classic address)", async () => {
+  const secret = newLinkSecret();
+  const keys = await gloamLinkKeys(secret);
+  assert.ok(keys.receiveTag.startsWith("gloamr1."), "a link account's address stays classic");
+  assert.match(gloamLinkCheck(keys), /^[0-9a-f]{8}$/);
+});

@@ -2,7 +2,7 @@
  * GloamPrivate: Cloak's private account on Gloam, with the same methods and return shapes the site's pages already call
  * on CloakPrivate, so the site keeps its pages and only its backend changes (one setting, `core: "gloam"`).
  *
- * Underneath are two GloamCores made from the same one wallet signature, so one private address (gloamr1.) receives in
+ * Underneath are two GloamCores made from the same one wallet signature, so one private address (gloamr2., or its classic gloamr1. form) receives in
  * both vaults:
  *   - Gloam's vault, the big shared crowd (HYPE, USDC and what Gloam lists);
  *   - Cloak's launch vault (CloakLaunchVault, Gloam's code and keys), where launch tokens trade from the moment their
@@ -380,16 +380,21 @@ export class GloamPrivate {
   // ── balances ───────────────────────────────────────────────────────────
 
   /**
-   * This account's private address in the site's format: `cloak:` then Gloam's receive tag (`gloamr1.…`). Any Gloam app
-   * pays the part after `cloak:`; Cloak takes either form.
+   * This account's private address in the site's format: `cloak:` then Gloam's post-quantum receive tag (`gloamr2.…`).
+   * Gloam apps from SDK 0.12 pay the part after `cloak:`; Cloak takes either form. Older payers use classicAddress().
    */
   async address(): Promise<string> {
     return `cloak:${await this.cores[0].address()}`;
   }
 
-  /** A recipient as GloamCore takes it: the gloamr1. tag, with or without Cloak's `cloak:` in front. */
+  /** The same account's classic address (`cloak:gloamr1.…`): what old links, @names and pre-0.12 payers use. */
+  async classicAddress(): Promise<string> {
+    return `cloak:${await this.cores[0].address({ classic: true })}`;
+  }
+
+  /** A recipient as GloamCore takes it: the gloamr1. or gloamr2. tag, with or without Cloak's `cloak:` in front. */
   static tagOf(to: string): string {
-    return to.startsWith("cloak:gloamr1.") ? to.slice("cloak:".length) : to;
+    return /^cloak:gloamr[12]\./.test(to) ? to.slice("cloak:".length) : to;
   }
 
   /** Reads both vaults; received payments are swept into own notes (GloamCore's autoSweep). */
@@ -579,7 +584,7 @@ export class GloamPrivate {
     return hs[token === zeroAddress ? 0 : 1] ?? hs[0];
   }
 
-  /** Private send to a gloamr1. address. Returns the first transaction. */
+  /** Private send to a gloamr1. or gloamr2. address. Returns the first transaction. */
   async send(token: Address, to: string, amount: bigint, onStatus: Status = () => {}): Promise<Hex> {
     const asset = this.assetOf(token);
     const c = await this.coreFor(asset, amount);
