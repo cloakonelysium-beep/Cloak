@@ -6,7 +6,7 @@ Status: **research only, nothing built.** Written Dec 7, 2026. Deez (Ramses) ans
 
 | Topic | Deez | Our spec / code | Status |
 |---|---|---|---|
-| Testnet | Mainnet only | Spec: no testnet; Ramses part tested on a mainnet fork (Bob, Dec 5) | Matches |
+| Testnet | Ramses is on mainnet only | Ramses' own contracts don't exist on Elysium testnet, so the Ramses part runs on a mainnet fork. **Cloak's side still follows D-21:** the `ramses` branch, then `continuous-innovation` (testnet). The roadmap's "(Bob, Dec 5)" tag on that line was added by an earlier session; Bob didn't decide to skip testnet | Matches; wording fixed here |
 | Licence (kBUSL) | "Totally fine to build on top as we're hosting the liquidity" | Spec: Cloak only calls their deployed contracts; get it in writing | **Answered informally.** Keep the message as the record; a line from `management@ramses.exchange` would be firmer before mainnet |
 | Gauges | Turned on pool by pool, usually when a partner co-bribes (Ramses matches). No vote direction on Elysium: they send RAM straight to the pool. Flipped around the epoch switch (Wed 7pm ET) | Spec: gauges only where Ramses' admin adds them | Matches |
 | Who earns what | Fee-only launches are fine. **LPs get RAM emissions on Elysium.** "xRAM voters receive fees only on HyperEVM" | Spec: in a gauged pool, voters take 100% of swap fees, LPs earn RAM | **Unclear.** On Elysium, does a gauged pool still pay swap fees to LPs, or do the fees go somewhere else? Read one of the 15 live Elysium gauges on chain, or ask |
@@ -31,7 +31,9 @@ So the options are:
 
 Recommendation: **A**, if Bob wants Ramses live before the move. Otherwise B. The `ramses` branch still goes through D-21 (CI branch, fork tests, security review) first.
 
-## 4. $CLOAK's own pool on Ramses (Deez's point 2)
+## 4. $CLOAK's own pool on Ramses (Deez's point 2): **open question, parked**
+
+Bob, Dec 7: Cloak has no liquidity to seed a $CLOAK pool yet, so this is an open question on the internal roadmap, not a plan. Deez's advice, for when it's picked up:
 - Two positions, as Deez says: a small full- or very-wide-range position, which never goes out of range, and a larger narrower one, which earns more but stops earning (and holds one side only) when the price leaves the range. The narrow one needs someone to watch and move it.
 - 1% tier (tick spacing 100) for a volatile token. Deez's advice; it matches the spec's fee table.
 - Gauges switch on around Wed 7pm ET. If Cloak co-bribes, Ramses matches. That's a cost decision for Bob, not a contract change.
@@ -41,3 +43,8 @@ Recommendation: **A**, if Bob wants Ramses live before the move. Otherwise B. Th
 1. On Elysium, do LPs in a gauged pool keep swap fees, or only get RAM?
 2. Licence: is the chat enough, or a line from their licence contact?
 3. Ramses launches: A (public-only now) or B (wait for the vault move)?
+4. **$CLOAK pool on Ramses:** where the seed liquidity comes from (treasury, buyback, a partner), and whether it leads or Montra's pool does. Parked until there's liquidity.
+
+## 6. Branches (checked Dec 7)
+- `main` (mainnet) is fully inside `continuous-innovation` (testnet): 0 commits missing.
+- `ramses` was 74 commits behind `continuous-innovation` and had nothing of its own left (its work was already merged into testnet). Fast-forwarded to `continuous-innovation` (`20d6c50`), so `ramses` now holds all of testnet. Nothing deployed.
