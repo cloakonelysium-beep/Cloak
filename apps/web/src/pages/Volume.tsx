@@ -37,6 +37,16 @@ interface Bridges { available: boolean; count?: number; usd?: number; atLeast?: 
 
 let cache: { at: number; data: Stats } | null = null;
 
+/**
+ * This browser's saved stats, if they have the shape this page draws. A copy saved by an older version of the page
+ * (drops as a number, no sends) would crash the render and leave the page blank, so it's dropped and fresh data loads.
+ */
+function savedStats(): Stats | null {
+  const s = saved<Stats>("stats");
+  const ok = s && typeof s.sends === "number" && typeof s.swaps === "number" && typeof s.privateTxs === "number" && typeof s.launches === "number" && Array.isArray(s.recent) && (s.drops === undefined || (typeof s.drops === "object" && typeof s.drops.count === "number"));
+  return ok ? s : null;
+}
+
 type Ev = { args: Record<string, unknown>; blockNumber: bigint; transactionHash: Hex };
 const VAULT_EVENTS = parseAbi([
   "event Shielded(bytes32 indexed commitment, address indexed asset, uint256 amount, uint256 leafIndex, address indexed from)",
@@ -151,7 +161,7 @@ function Card({ k, v, sub, unit = "HYPE" }: { k: string; v: string; sub?: string
 }
 
 export function Volume() {
-  const [s, setS] = useState<Stats | null>(cache?.data ?? saved<Stats>("stats") ?? null);
+  const [s, setS] = useState<Stats | null>(cache?.data ?? savedStats());
   const [err, setErr] = useState("");
   const [bridges, setBridges] = useState<Bridges | null>(null);
   useEffect(() => void loadBridges().then(setBridges).catch(() => setBridges({ available: false })), []);
