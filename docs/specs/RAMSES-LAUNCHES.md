@@ -157,19 +157,33 @@ Dec 5). Only if all four fail does it settle without a market. Ramses' admin can
   token and $CLOAK on Montra (two kinds, so two swaps, as the app does).
 - **End to end on the mainnet fork** (like `part30-mainnet-v5.mjs`): a premium launch into Ramses with a private holder
   bid, settled by the keeper, admitted to launch vault 2, traded privately through the router.
-- **Testnet:** Ramses' docs list no Elysium testnet deployment, and their licence rules out deploying their code
-  ourselves. **Bob, Dec 5:** until Ramses has one, the testnet step for Ramses launches runs on a fork of mainnet,
-  against Ramses' real mainnet contracts (`part32`, and the fork tests). The rest of the branch goes to testnet as
-  usual.
+- **Testnet:** Ramses' contracts exist only on Elysium mainnet (Ramses confirmed, Dec 7), and their licence rules out
+  deploying their code ourselves. So the parts that call Ramses run on a fork of mainnet, against Ramses' real
+  contracts (`part32`, and the fork tests). Cloak's own side follows the usual path: the `ramses` branch first, then
+  `continuous-innovation` (testnet).
+- **Mainnet:** waits for the post-quantum vaults (Bob, Dec 7). Nothing Ramses goes to mainnet until Gloam's new vaults
+  are live (`docs/specs/POSTQUANTUM-CONTRACTS.md`). Private trading needs router V5 and launch vault 2, and launch vault
+  2 would be a new BN254 vault.
 
 ## 6. Questions
 
-For Ramses:
-- Is there an Elysium testnet deployment? (Their docs list none.)
-- Written OK on the licence for an integration that only calls their contracts.
-- Elysium has gauges on some pools already. Will a Cloak launch pool get one, and can it stay fee-only? If it gets one,
-  who receives its RAM emissions and voter fees?
-- Will they list Cloak-launched pools on their site from launch, and how? Their docs say pre-launch teams can apply.
+For Ramses (answered by Deez, Dec 7):
+- Is there an Elysium testnet deployment? **No, Ramses is on mainnet only.**
+- Written OK on the licence for an integration that only calls their contracts. **"Totally fine to build on top as
+  we're hosting the liquidity."** That's informal. A line from management@ramses.exchange would be firmer before
+  mainnet. Bob's call.
+- Will a Cloak launch pool get a gauge, and can it stay fee-only? **Gauges are turned on pool by pool, usually when a
+  partner co-bribes and Ramses matches. Elysium has no vote direction, so RAM goes straight to the pool. Gauges are
+  flipped around the epoch switch (Wednesday 7pm ET). A launch can stay fee-only.** Who gets what: **"The LP receives
+  the RAM emissions on Elysium. (xRAM voters receive fees only HyperEVM)."**
+  - **Still unclear:** whether LPs in a gauged Elysium pool also keep the swap fees. Check one of the live Elysium
+    gauges on chain, or ask. `CloakRamsesSeeder` already has `collectFees` and `collectRewards`, both split 80 / 20, so
+    it's covered either way.
+- Will they list Cloak-launched pools? **For now, send the token address and a PNG logo, and Ramses activates the
+  pool.** They may automate it later. So each Ramses launch has a manual listing step.
+- Co-marketing: **through @danielpagan, per campaign and timing, alongside the launch announcement.**
+- A $CLOAK pool on Ramses: any seed works. **A small very wide position plus a bigger narrower one, and a 1% fee is fine
+  for a volatile token.** Parked in `docs/ROADMAP.md` until Cloak has liquidity to seed it.
 
 For Bob (answered Dec 5):
 - The 2% tier for every Ramses launch: **yes**.

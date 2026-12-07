@@ -105,9 +105,18 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
   - **Private trading included:** router V5's CL route, and launch vault 2 lists the Ramses factory.
   - **What's lost:** the anti-snipe fee, which needs a hook.
   - **Security review:** `docs/specs/RAMSES-SECURITY-REVIEW.md`, with two findings fixed.
-  - **Testnet:** Ramses has no testnet, so the Ramses part is tested on a mainnet fork (Bob, Dec 5). The rest goes to
-    testnet.
-  - **Still waiting on:** Ramses' answers (licence, gauges, listing), then merging into the CI branch and testnet.
+  - **Testnet:** Ramses' contracts exist only on Elysium mainnet, so the parts that call them run on a mainnet fork
+    (`part32` and the fork tests). Cloak's own side follows the usual path: the `ramses` branch, then
+    `continuous-innovation` (testnet).
+  - **Ramses answered (Deez, Dec 7, `docs/specs/RAMSES-LAUNCHES.md` section 6).** What's left:
+    - the licence OK in writing (they said "totally fine", informally), Bob's call;
+    - on Elysium, whether LPs in a gauged pool keep the swap fees as well as the RAM (the seeder collects and splits
+      both 80 / 20, so it's covered either way);
+    - listing is a manual step per launch: send Ramses the token address and a PNG logo.
+  - **Mainnet: waits for the post-quantum vaults (Bob, Dec 7).** Nothing Ramses goes to mainnet until Gloam's new
+    vaults are live (`docs/specs/POSTQUANTUM-CONTRACTS.md`). Private trading of Ramses launches needs router V5 and
+    launch vault 2, and launch vault 2 is a new BN254 vault. Everything Ramses is built and perfected on `ramses`
+    first, then goes to testnet.
   - **Audit:** the new contracts join the audit scope before mainnet.
 - [ ] **More swap pairs** without an aggregator: `CloakLaunchSwapV4` on Gloam's vault, after Gloam says yes.
 - [ ] **The Telegram helper bot** (`docs/specs/TELEGRAM-BOT.md`): the open decisions in its section 15.
@@ -132,6 +141,11 @@ Kept open on purpose (Dec 3, 2026); nothing is built for them until Bob decides.
 - [ ] **$CLOAK's holder fees in Gloam's vault.** The token pays its holders HYPE, and Gloam's vault (everyone's private
   $CLOAK) isn't excluded, so the HYPE lands in the vault where its owners and Cloak can't get it. With Bob and Gloam's
   founder (D-14 on `cloak-token`). **Bob, Gloam.**
+
+- [ ] **A $CLOAK pool on Ramses.** Parked (Bob, Dec 7): Cloak has no liquidity to seed it yet. Open: where the seed
+  comes from (treasury, buyback, a partner), and whether it or Montra's $CLOAK pool leads (Montra's already routes
+  through KyberSwap, and two pools split liquidity). Ramses' advice: any seed works, a small very wide position plus a
+  bigger narrower one, and a 1% fee is fine for a volatile token. Internal only, not on the public roadmap. **Bob.**
 
 ## Waiting on Gloam
 
