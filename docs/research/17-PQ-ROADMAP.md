@@ -45,7 +45,11 @@ We won't call Cloak "quantum-proof". Wallets on every EVM chain still rely on to
 
 **Not in the public roadmap (parked):**
 - **Post-quantum TLS** on the site and relay (note 05, item 7): a hosting setting that protects the link between a user's IP address and their private activity. Unchecked; can ship quietly whenever.
-- **Owner keys** of Cloak's contracts (note 05, item 6). **Not the same as part 3:** part 3 protects *users'* private accounts; this is the *team's* admin wallet or Safe that owns Cloak's contracts (caps, guards, fees). A quantum attacker who cracked it could change contract settings, not open users' accounts. Fixes: fewer owner powers and timelocks, hash-based owner signatures checked in the contracts, or a post-quantum account when Elysium supports one. Years away; documented, not on the roadmap.
+- **Owner keys** of Cloak's contracts (note 05, item 6). **Not the same as part 3:** part 3 protects *users'* private accounts; this is the *team's* admin wallet or Safe that owns Cloak's contracts. **Low risk, because owner keys can't move users' funds, and raising anything waits 3 days in public** (checked Dec 7 in Gloam `main` and Cloak `continuous-innovation`):
+  - **Gloam's vaults** (`VaultOwnerGuard`): the owner can only queue deposit-limit and withdraw-fee changes through a **3-day timelock** (`CHANGE_DELAY = 3 days`, fee capped at 1%), lower limits or the fee instantly, and sweep native coin that backs no note. It can never swap the proof checker, move ownership, or touch notes.
+  - **Cloak's contracts:** settings changes (fee recipients, factories, raising caps) go through `CloakDelayed` (`SETTING_DELAY = 3 days`). The launch and ecosystem vaults use the same 3-day timelock; lowering caps is instant. The governor's parameters also wait 3 days. No owner function that sends users' tokens was found (only `CloakTradeFee.transferOwnership`, which hands over ownership, not funds).
+  - **So a cracked owner key could:** queue a cap raise, a fee raise (up to 1%) or a new fee recipient, all public for 3 days and cancellable; lower caps (blocks deposits, takes nothing); sweep stray native coin. **It couldn't take anyone's private balance.**
+  - **Fixes, when the time comes:** a post-quantum account or hash-based owner signatures once Elysium supports them, and alerts on every queued change so 3 days is enough to react. Years away; documented, not on the roadmap.
 - **Cloaked Perps** (notes 12, 13): a side project, not part of Cloak's roadmap (Bob, Dec 7).
 
 **Before publishing:**
