@@ -9,7 +9,7 @@ Status: **spec, nothing built.** Written Dec 8, 2026, from Bob's decisions in co
 1. **Connect wallet stays the normal login, for new and existing users.** Nothing about it changes beyond SDK 0.12 (note 16).
 2. **Passkey is added to the login page as the only post-quantum way in.** The passkey's PRF secret makes the private account directly: passkey → private balance, no wallet in between.
 3. **Requirements for the passkey path:** post-quantum; recoverable on a new phone; custody with the user only; **no recovery phrase; no stored recovery keys or backups.**
-4. **Google / Apple sign-in stays, for newcomers.** It runs through a provider's hidden embedded wallet (Privy or Turnkey, to decide). Its custody risk is accepted. It's called "semi" quantum-safe internally and is never labelled "quantum-safe".
+4. **Google / Apple sign-in stays, for newcomers.** Two ways are on the table (section 6): **C1**, our way, where a provider's hidden embedded wallet makes the account (its custody risk accepted, "semi" quantum-safe, never labelled "quantum-safe"); and **C2**, Gloam's way, where Google / Apple only sign the user in and the private account comes from a passkey. Provider (Privy or Turnkey) and way to decide; with Turnkey only C2 works (6.5).
 5. **Anywhere the app needs a public wallet**, a passkey (or Google / Apple) user sees "Connect your preferred wallet". The public wallet is never used to make the private account.
 6. **Never say "Cloak is quantum-proof."** Only the passkey account is a "quantum-safe private account", and the vault proofs stay BN254 until the move (notes 08–10).
 
@@ -39,7 +39,7 @@ One screen, three sections, in this order:
 |---|---|---|
 | **Wallet** (default) | Connect wallet | "Only you. Your wallet makes this account." |
 | **Quantum-safe** | Sign in with passkey / Create a passkey account | "Only you. Quantum-safe. Your passkey is saved encrypted in your Google or Apple account." |
-| **Easy start** (on hold) | Continue with Google / Continue with Apple | "You and [provider] hold this account. Hidden from quantum attacks on the chain." |
+| **Easy start** (on hold) | Continue with Google / Continue with Apple | C1: "You and [provider] hold this account. Hidden from quantum attacks on the chain." C2: "Only you. Quantum-safe. Google / Apple sign you in; your passkey protects your private balance." (section 6) |
 
 A "What's the difference?" link opens the table in section 2 in plain words. Gloam's one-button sheet (`e0ca69a6`, note 14) is a model for the layout.
 
@@ -112,7 +112,7 @@ No stored copy, so the passkey can't be copied across. Two ways, both with nothi
 
 ### 5.10 Funding and spending without a wallet
 A passkey account needs no public wallet for the private side:
-- **Money in:** a receive address (send from an exchange or another chain through Relay), a card payment, a private payment to its `gloamr2` address, or a claim link.
+- **Money in:** a receive address (send from an exchange or another chain through Relay; the relay moves it into the private balance), a card payment, a private payment to its `gloamr2` address, or a claim link. **No public wallet is needed to shield.** Caveat: on a new device only receive address #1 is found again until `docs/BROWSER-RECOVERY-FOR-DEPOSITS.md` is fixed (5.9, rule 5).
 - **Money out and private actions:** private sends, swaps, rounds and private bids all go through the relay, which takes its fee from the amount moved. Private bids already use one-time wallets made from the private account (`gloamBids.ts`, `Docs.tsx:117`).
 - **Public actions** need a public wallet (section 7).
 
@@ -123,9 +123,11 @@ These keys are made from the note seed by a one-way hash (`gloam.ts:736`, `gloam
 
 Collecting promptly keeps this small. It's the same for wallet accounts.
 
-## 6. Path C: Google / Apple (on hold; provider to decide)
+## 6. Path C: Google / Apple (on hold; provider and way to decide)
 
-### 6.1 How it works (either provider)
+Two ways, C1 (ours: 6.1–6.4) and C2 (Gloam's: 6.6). Section 6.7 compares them.
+
+### 6.1 C1, our way: the hidden wallet makes the account (either provider)
 1. Sign in with Google or Apple at the provider.
 2. The provider makes an embedded wallet for the user. **This wallet is hidden**: it exists only to sign `ACCOUNT_TYPED_DATA(chainId)` once per session.
 3. `gloamKeysFromSignature(sig)` makes the private account, as for Connect wallet. The signature stays in the browser.
@@ -161,7 +163,6 @@ If requirement 3 can't be met, the path still works, but a stolen login token co
 | Recovery on a new device with only Google / Apple? | Automatic recovery: yes, the login token is the root of trust | To confirm (Turnkey sign-in is passkey, email or OAuth) |
 | Wallet scoped to Cloak only (not shared with other apps on the same login)? | Default per app; to confirm | To confirm |
 | Apple sign-in supported? | Yes | To confirm |
-
 | **Does it keep a record of signatures that the app's own account can read?** | To confirm | **Yes** (section 6.5) |
 
 Note: Privy is already a dependency of `apps/web` (`spicenet-flow.tsx`, `@privy-io/react-auth`). Gloam uses Turnkey for its embedded wallets and backs them up under a passkey, because Turnkey could otherwise rebuild a key made from those wallets' signatures (note 14).
@@ -170,6 +171,7 @@ Note: Privy is already a dependency of `apps/web` (`spicenet-flow.tsx`, `@privy-
 Read in Gloam's public code at `871f795` (Dec 8):
 - **Every Gloam sign-in is a Turnkey wallet.** The sheet offers email, Google, Apple and passkey (`app/src/lib/embeddedWallet.ts:255`, `signInSheet.ts`). Each opens the same Turnkey wallet, whose key Turnkey makes and keeps (`embeddedWallet.ts:1–5`). Gloam's passkey sign-in only proves who you are to Turnkey ("No Gloam account uses that passkey"); it makes no secret. The wallet is the account's id in the browser (`accountScope.ts:14–16`) and sends public transactions through Turnkey's gas station (`turnkeyBridge.ts`), so its public key does go on chain.
 - **Gloam's private balance is not made from that wallet.** Its secrets are random and live in the browser (`embeddedRecovery.ts:5`). A new device gets them from an encrypted backup on Gloam's server, locked by a **separate passkey's PRF secret** (salt `gloam/recovery/prf/v1`, `recovery.ts:343`), or by a wallet signature only where a passkey can't be made, with a warning.
+- **Gas, for the record:** Gloam runs its own relay (`app/src/lib/relay/`), which sends private actions and takes its fee from the amount moved, as Cloak's does. Turnkey's gas station pays only for the **Turnkey wallet's own public transactions** (shielding from it, for one) on chains where sponsorship is on, and only when the wallet lacks gas (`embeddedProvider.ts:136`, `pickGasRoute`). Browser-wallet users pay their own gas for public transactions, as on Cloak.
 - **Why they refuse signature-made keys for Turnkey wallets**, in their words: "Turnkey makes this wallet's signatures and keeps a record of them, so Turnkey, and anyone with access to Gloam's Turnkey account, could open a backup made with one" (`embeddedRecovery.ts:126`, and lines 10–12: activity results Gloam's Turnkey account can also read).
 
 **What it means for path C:** section 6.1 makes the private account from the hidden wallet's signature. With Turnkey, that signature sits in Turnkey's activity records, readable by Turnkey **and by anyone with access to Cloak's Turnkey account**. The custody line would be "You, Turnkey **and Cloak**", which makes Cloak able to open its users' private balances. Hiding the wallet doesn't help: the signature is recorded whatever the UI shows. Requirements 1–7 in 6.2 don't touch it.
@@ -180,6 +182,35 @@ Options if Turnkey is chosen:
 3. **Ask Turnkey** whether a secret can be made in the browser from the wallet without leaving a readable record (for example, signing that isn't stored as an activity result, or an export encrypted to a key only the browser holds). Not known to exist; if it does, check it doesn't break requirement 1 (export denied).
 
 Before choosing Privy, ask the same question: does Privy keep signatures anywhere Cloak's Privy account, or Privy staff, can read?
+
+### 6.6 C2, Gloam's way: Google / Apple sign you in; a passkey makes the private account
+The provider does the front door and (optionally) a public wallet. The private side is path B.
+1. **Sign in** with Google, Apple (or email) at the provider. The provider makes a wallet for the user, as Gloam's does.
+2. **The private account comes from a passkey**, never from that wallet: the first time, the app asks the user to make a passkey ("Protect your private balance with Face ID"), and its PRF output makes the account exactly as in section 5.
+3. **New phone:** sign in with Google / Apple, then Face ID on the synced passkey: the same account.
+4. **The provider's wallet is a normal public wallet.** No hiding rules (6.2 doesn't apply): it can be shown, funded and used for public actions (section 7), so a newcomer has a public wallet with no MetaMask. Its public key going on chain doesn't matter: nothing private is made from it. Optional: Cloak can also skip it and keep "Connect your preferred wallet".
+5. **Never** offer to make the private account from the provider wallet's signature, even where a passkey can't be made. Such a user gets the QR route (5.6) or is told this device can't hold a private account. (Gloam offers a signature-locked backup there, with a warning; with Turnkey that's openable by Cloak's Turnkey account, so Cloak doesn't.)
+
+Two sub-options for where the passkey's secret goes, the same choice as path B itself:
+- **C2a, nothing stored (path B as specified):** the passkey's PRF output *is* the seed. One passkey per account; switching between Apple and Google means a private move (5.6).
+- **C2b, Gloam's exact layout:** a random seed made on the device, stored on Cloak's server **encrypted under the passkey's PRF output** (an id, a token hash and ciphertext; Gloam's `recovery.ts` and `passkeyWrap.ts`, MIT-licensed, reusable with their notice). Several passkeys can lock the same seed, so iPhone ↔ Android needs no move. Costs: a stored (encrypted) copy, which decision 3 rules out for path B, and a backup service to run. Cloak backs up one seed once; Gloam backs up every note as it arrives, because its note secrets are each random.
+
+Custody line for C2: "Only you. Quantum-safe. Google / Apple sign you in; your passkey protects your private balance." The provider can't open the private account: it never sees the passkey's secret.
+
+### 6.7 C1 or C2
+
+| | C1: hidden wallet makes the account | C2: Gloam's way |
+|---|---|---|
+| New phone | **Google / Apple alone** | Google / Apple, **plus Face ID on the passkey** |
+| Who can open the private account | You and the provider; **with Turnkey also Cloak's Turnkey account** (6.5) | **Only you** |
+| Post-quantum | Against attackers who only see the chain | **Yes** |
+| With Turnkey | **No** (6.5) | Yes |
+| With Privy | Only if Privy keeps no readable record of signatures (to confirm) | Yes |
+| Provider wallet | Hidden for ever, 7 rules (6.2) | A normal public wallet, or none |
+| Extra build | The 6.2 locks, per provider | Reuses path B; the sign-in sheet only |
+| Label | "You and [provider]. Hidden from quantum attacks on the chain." | "Only you. Quantum-safe." |
+
+**Rule of thumb:** Turnkey → C2. Privy → C1 is possible if Privy answers the record question cleanly; C2 still works and is the stronger promise.
 
 ## 7. Where the app needs a public wallet
 
@@ -214,7 +245,7 @@ A passkey or Google / Apple user has no public wallet. These actions send transa
 |---|---|
 | Passkey: "quantum-safe private account" | "Cloak is quantum-proof", "quantum-safe" for anything else |
 | Wallet: "post-quantum sealing" for its `gloamr2` address | "quantum-safe" for wallet accounts |
-| Google / Apple: "hidden from quantum attacks on the chain" | "quantum-safe" for Google / Apple accounts |
+| Google / Apple: C1 "hidden from quantum attacks on the chain"; C2 "quantum-safe" (it's a passkey account) | "quantum-safe" for C1 accounts |
 | "Only you" (wallet, passkey) / "You and [provider]" (Google / Apple) | "Non-custodial" with no detail |
 
 ## 10. What this doesn't cover
@@ -248,7 +279,7 @@ Reported today (vendor blogs and community tests, not Apple, Google or Microsoft
 5. **Later:** Google / Apple once the provider is chosen (section 6); the upgrade (section 8) with the vault move.
 
 ## 13. Open questions
-1. **Provider for Google / Apple:** Privy or Turnkey (section 6.4).
+1. **Google / Apple:** C1 or C2, and Privy or Turnkey (sections 6.4–6.7). Ask Privy: "Does Privy store the results of a user's embedded-wallet signatures anywhere the app's Privy account (dashboard, API) or Privy staff can read? If so, for how long?"
 2. Whether `gloamr1` tickets carry spendable note secrets (5.9, rule 4).
 3. Whether to show the passkey path to every user or only where the support check says yes.
 4. Whether passkey users get @names once names support `gloamr2`.
