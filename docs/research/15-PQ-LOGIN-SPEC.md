@@ -1,5 +1,7 @@
 # Research 15: the login spec (three doors, one of them post-quantum)
 
+> **Superseded by [note 20](20-PQ-LOGIN-SPEC-V2.md)** (Dec 8): no recovery words, no stored backups, wallet stays the normal login, Google / Apple provider on hold. Kept for the reasoning.
+
 Status: **spec, nothing built. For later discussion; not for now.** Written Dec 7, 2026, from Bob's decisions in conversation. **What gets built now** is only the Gloam SDK 0.12 upgrade on today's wallet login: see [note 16](16-BUILD-BRIEF-SDK-0.12.md). Supersedes the options table in note 05. Related: note 10 (part 3 of the fix), note 14 (Duke's reply and Gloam's code).
 
 ## 1. Decisions so far
