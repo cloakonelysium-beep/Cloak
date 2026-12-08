@@ -16,14 +16,14 @@ const CX=750,CY=300;
 const defs=el(s,'defs',{});
 // glows
 const rg=el(defs,'radialGradient',{id:'core'});el(rg,'stop',{offset:0,'stop-color':T,'stop-opacity':.38});el(rg,'stop',{offset:.55,'stop-color':TD,'stop-opacity':.12});el(rg,'stop',{offset:1,'stop-color':TD,'stop-opacity':0});
-const vg=el(defs,'radialGradient',{id:'vig',cx:.5,cy:.5,r:.75});el(vg,'stop',{offset:.45,'stop-color':'#0b1013','stop-opacity':0});el(vg,'stop',{offset:1,'stop-color':'#0b1013','stop-opacity':.92});
+const vg=el(defs,'radialGradient',{id:'vig',cx:.5,cy:.5,r:.75});el(vg,'stop',{offset:.6,'stop-color':'#0b1013','stop-opacity':0});el(vg,'stop',{offset:1,'stop-color':'#0b1013','stop-opacity':.7});
 const fl=el(defs,'filter',{id:'blur',x:'-50%',y:'-50%',width:'200%',height:'200%'});el(fl,'feGaussianBlur',{stdDeviation:2.2});
 
 // ---------- the math layer ----------
 const M=el(defs,'g',{id:'math'});
-const line=(d,o=.55,w=1.1,c=T,extra={})=>el(M,'path',Object.assign({d,fill:'none',stroke:c,'stroke-opacity':o,'stroke-width':w,'stroke-linecap':'round'},extra));
+const line=(d,o=.55,w=1.1,c=T,extra={})=>el(M,'path',Object.assign({d,fill:'none',stroke:c,'stroke-opacity':Math.min(1,o*1.6+.05),'stroke-width':w*1.35,'stroke-linecap':'round'},extra));
 // polar grid
-for(const r of [180,260,340,430,540])el(M,'circle',{cx:CX,cy:CY,r,fill:'none',stroke:T,'stroke-opacity':.10,'stroke-width':1});
+for(const r of [180,260,340,430,540])el(M,'circle',{cx:CX,cy:CY,r,fill:'none',stroke:T,'stroke-opacity':.22,'stroke-width':1.2});
 for(let i=0;i<24;i++){const a=i/24*Math.PI*2;line(`M${CX+Math.cos(a)*150},${CY+Math.sin(a)*150}L${CX+Math.cos(a)*720},${CY+Math.sin(a)*720}`,.06,1)}
 // degree ticks on r=260
 for(let i=0;i<120;i++){const a=i/120*Math.PI*2,l=i%10?5:12;line(`M${CX+Math.cos(a)*262},${CY+Math.sin(a)*260}L${CX+Math.cos(a)*(260+l)},${CY+Math.sin(a)*(260+l)}`,.35,1)}
@@ -52,14 +52,14 @@ for(let i=0;i<120;i++){const a=i/120*Math.PI*2,l=i%10?5:12;line(`M${CX+Math.cos(
  let d='';for(let x=0;x<=380;x+=2){d+=(d?'L':'M')+(ox+70+x)+','+(oy-Math.sin(a+x/40)*r)}line(d,.55,1.2);
  line(`M${ox+Math.cos(a)*r},${oy-Math.sin(a)*r}H${ox+70}`,.35,1,T,{'stroke-dasharray':'2 4'})}
 // lattice (ML-KEM), upper right
-{const ox=1270,oy=70,b1=[34,8],b2=[12,30];for(let i=-1;i<7;i++)for(let j=-1;j<5;j++){const x=ox+i*b1[0]+j*b2[0],y=oy+i*b1[1]+j*b2[1];el(M,'circle',{cx:x,cy:y,r:2.2,fill:T,'fill-opacity':.7})}
+{const ox=1270,oy=70,b1=[34,8],b2=[12,30];for(let i=-1;i<7;i++)for(let j=-1;j<5;j++){const x=ox+i*b1[0]+j*b2[0],y=oy+i*b1[1]+j*b2[1];el(M,'circle',{cx:x,cy:y,r:2.8,fill:T,'fill-opacity':.95})}
  line(`M${ox},${oy}l${b1[0]},${b1[1]}`,.9,1.6,A);line(`M${ox},${oy}l${b2[0]},${b2[1]}`,.9,1.6,A)}
 // Merkle tree fragment, lower right
 {const ox=1330,oy=440;const lv=[[0],[-50,50],[-75,-25,25,75]];const pos=lv.map((r,i)=>r.map(x=>[ox+x,oy+i*42]));
  for(let i=0;i<2;i++)pos[i].forEach((p,k)=>{for(const c of [pos[i+1][k*2],pos[i+1][k*2+1]])line(`M${p[0]},${p[1]}L${c[0]},${c[1]}`,.4,1)});
- pos.flat().forEach(p=>el(M,'rect',{x:p[0]-9,y:p[1]-7,width:18,height:14,rx:3,fill:'none',stroke:T,'stroke-opacity':.75,'stroke-width':1.1}))}
+ pos.flat().forEach(p=>el(M,'rect',{x:p[0]-9,y:p[1]-7,width:18,height:14,rx:3,fill:'none',stroke:T,'stroke-opacity':1,'stroke-width':1.5}))}
 // equations
-const eq=(x,y,t,sz=17,o=.75,c=T)=>el(M,'text',{x,y,class:'m','font-size':sz,'fill-opacity':o,fill:c},t);
+const eq=(x,y,t,sz=17,o=.75,c=T)=>el(M,'text',{x,y,class:'m','font-size':sz*1.2,'font-weight':500,'fill-opacity':Math.min(1,o*1.3+.1),fill:c},t);
 eq(1010,560,'y² = x³ + 3',19,.9);
 eq(190,265,'r = aθ',17);
 eq(470,95,'Q = k·G',18,.85,A);
@@ -89,7 +89,7 @@ for(let ri=0;ri<rings.length-1;ri++){
   const cid='c'+(id++);const cp=el(defs,'clipPath',{id:cid});el(cp,'polygon',{points:pts.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ')});
   const mid=(a0+a1)/2,push=(ri+1)*7+rnd()*9,rot=(rnd()-.5)*(ri+1)*1.6;
   const dx=Math.cos(mid)*push,dy=Math.sin(mid)*push;
-  const g=el(s,'g',{transform:`translate(${dx.toFixed(1)},${dy.toFixed(1)}) rotate(${rot.toFixed(2)} ${CX+Math.cos(mid)*(r0+r1)/2} ${CY+Math.sin(mid)*(r0+r1)/2})`,opacity:(1-ri*0.12).toFixed(2)});
+  const g=el(s,'g',{transform:`translate(${dx.toFixed(1)},${dy.toFixed(1)}) rotate(${rot.toFixed(2)} ${CX+Math.cos(mid)*(r0+r1)/2} ${CY+Math.sin(mid)*(r0+r1)/2})`,opacity:(1-ri*0.06).toFixed(2)});
   el(g,'use',{href:'#math','clip-path':`url(#${cid})`});
   // a faint glass edge on the shard
   el(g,'polygon',{points:pts.map(p=>p.join(',')).join(' '),fill:'rgba(108,182,203,.025)',stroke:T,'stroke-opacity':.13,'stroke-width':.8});
