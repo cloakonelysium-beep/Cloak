@@ -1,4 +1,4 @@
-# Before the Curve Breaks
+# Before the Curve Breaks: Project Afterlight
 
 *Cloak's three-part plan to move off the old math, and exactly what each part covers.*
 
