@@ -116,21 +116,9 @@ Migrations are when scammers get busy.
 
 Cloak will never ask for your keys, your notes, your passkey or a "migration" signature in a DM. We'll never ask you to type in a recovery phrase either. Passkey accounts don't have one. Any move happens in the app at oncloak.xyz, and it's announced here first. If someone messages you about migrating your funds, it isn't us.
 
-## The timeline
+## What's next
 
-**Part one. Post-quantum sealing.** Live on testnet now. Mainnet [DATE].
-
-**Part two. Hash-based proofs.** Built and tested. Testnet [DATE], then mainnet after an outside review.
-
-**Part three. Passkey sign-in.** Date to follow.
-
-We'll mark each part here as it lands.
-
----
-
-Every secret onchain is a bet on math.
-
-We'd rather not wait to find out which bets lose.
+We're testing and refining all three parts now, and they'll ship gradually, one at a time, each announced here when it lands and not a day before. We won't rush cryptography to win a news cycle. Every secret onchain is a bet on math, and we'd rather move ours before the curve breaks.
 
 ---
 
