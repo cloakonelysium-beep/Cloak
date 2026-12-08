@@ -43,6 +43,7 @@ html,body{margin:0;background:#000}
  <img class="logo" src="../../apps/web/public/brand/kit/cloak-wordmark-white.svg">
  <div class="t"><div class="eyebrow">Part three · Sign in</div><h2>Your account,<br><em>not your wallet's.</em></h2><p>A passkey sign-in with nothing for a quantum computer to work back from.</p></div>
  <div class="pill amber">Planned</div>
+ <canvas id="fp" width="1000" height="880" style="right:70px;top:130px;width:500px;height:440px"></canvas>
  <svg class="art" viewBox="0 0 500 440" id="art3"></svg>
  <div class="url">oncloak.xyz</div>
 </div>
@@ -72,49 +73,87 @@ let seed=7;const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647);
  el(s,'text',{x:cx,y:428,'text-anchor':'middle',class:'cap'},'Curve seal  +  lattice seal');
 })();
 
-// ---- Art 2: old cracked curve vault -> even pieces -> new hash vault
-(()=>{const s=document.getElementById('art2');
- // old vault: a circle drawn as an elliptic-curve-like arc, cracked
- const ox=95,oy=200;
- el(s,'circle',{cx:ox,cy:oy,r:78,fill:'rgba(227,169,90,.05)',stroke:A,'stroke-width':2,'stroke-opacity':.7,'stroke-dasharray':'150 7 60 5 120 9 200'});
- // curve y^2=x^3-2x+2 style inside
- let dpath='';for(let i=0;i<=60;i++){const x=-1.75+i*(3.3/60);const y2=x*x*x-2*x+2;if(y2<0)continue;const y=Math.sqrt(y2);dpath+=(dpath?'L':'M')+(ox+x*30)+','+(oy-y*24)}
- let dpath2='';for(let i=0;i<=60;i++){const x=-1.75+i*(3.3/60);const y2=x*x*x-2*x+2;if(y2<0)continue;const y=Math.sqrt(y2);dpath2+=(dpath2?'L':'M')+(ox+x*30)+','+(oy+y*24)}
- el(s,'path',{d:dpath,fill:'none',stroke:A,'stroke-width':1.8,'stroke-opacity':.8});
- el(s,'path',{d:dpath2,fill:'none',stroke:A,'stroke-width':1.8,'stroke-opacity':.8});
- // cracks
- for(const c of ['M60,150 l12,14 l-6,10 l10,12','M128,232 l-10,8 l4,12 l-12,6','M100,128 l6,12 l-8,8'])el(s,'path',{d:c,fill:'none',stroke:I,'stroke-opacity':.55,'stroke-width':1.2});
- // new vault: grid of hashed blocks
- const nx=405,ny=200,sz=150;
- el(s,'rect',{x:nx-sz/2-8,y:ny-sz/2-8,width:sz+16,height:sz+16,rx:18,fill:'rgba(108,182,203,.07)',stroke:T,'stroke-width':2});
- const k=5,c=sz/k;seed=11;
- for(let i=0;i<k;i++)for(let j=0;j<k;j++){const o=.25+rnd()*.6;el(s,'rect',{x:nx-sz/2+i*c+3,y:ny-sz/2+j*c+3,width:c-6,height:c-6,rx:4,fill:T,'fill-opacity':o*.55})}
- // pieces moving, evenly spaced
- for(let i=0;i<6;i++){const x=190+i*24;el(s,'circle',{cx:x,cy:oy,r:6,fill:T,'fill-opacity':.35+i*.11})}
- el(s,'path',{d:`M330,${oy} l-10,-7 v14z`,fill:T});
- el(s,'text',{x:ox,y:330,'text-anchor':'middle',class:'cap'},'Old vault');
- el(s,'text',{x:ox,y:352,'text-anchor':'middle',class:'cap',style:'font-size:12px;opacity:.75'},'stays open');
- el(s,'text',{x:nx,y:330,'text-anchor':'middle',class:'cap'},'New vault');
- el(s,'text',{x:nx,y:352,'text-anchor':'middle',class:'cap',style:'font-size:12px;opacity:.75'},'hash-based');
+// ---- Art 2: a real elliptic curve, shattered, beside an intact Merkle tree
+(()=>{const s=document.getElementById('art2');const defs=el(s,'defs',{});
+ const ox=120,oy=200,sx=46,sy=40;
+ const g=el(defs,'g',{id:'curve2'});
+ const pl=(d,o,w,c)=>el(g,'path',{d,fill:'none',stroke:c||T,'stroke-opacity':o,'stroke-width':w,'stroke-linecap':'round'});
+ pl(`M${ox-110},${oy}H${ox+130}`,.25,1);pl(`M${ox},${oy-170}V${oy+170}`,.25,1);
+ for(let i=-4;i<=5;i++){pl(`M${ox+i*sx*0.5},${oy-3}v6`,.3,1)}
+ let up='',dn='';for(let x=-1.769;x<=2.6;x+=0.004){const y2=x*x*x-2*x+2;if(y2<0)continue;const y=Math.sqrt(y2);up+=(up?'L':'M')+(ox+x*sx).toFixed(1)+','+(oy-y*sy).toFixed(1);dn+=(dn?'L':'M')+(ox+x*sx).toFixed(1)+','+(oy+y*sy).toFixed(1)}
+ pl(up,.95,2.2);pl(dn,.95,2.2);
+ const f=x=>Math.sqrt(x*x*x-2*x+2),P=[-1.5,f(-1.5)],Q=[1,-f(1)],m=(Q[1]-P[1])/(Q[0]-P[0]),xr=m*m-P[0]-Q[0],yr=P[1]+m*(xr-P[0]);
+ const X=x=>ox+x*sx,Y=y=>oy-y*sy;
+ pl(`M${X(-1.75)},${Y(P[1]+m*(-1.75-P[0]))}L${X(xr+.3)},${Y(P[1]+m*(xr+.3-P[0]))}`,.75,1.3,A);
+ pl(`M${X(xr)},${Y(yr)}L${X(xr)},${Y(-yr)}`,.6,1.2,A).setAttribute('stroke-dasharray','3 5');
+ for(const [p,c] of [[P,T],[Q,T],[[xr,yr],T],[[xr,-yr],A]])el(g,'circle',{cx:X(p[0]),cy:Y(p[1]),r:4.5,fill:c});
+ // shatter: a few clean cracks through the curve, pieces nudged apart
+ seed=23;const C=[ox+8,oy-6];let id=0;
+ const cuts=[0.45,1.55,2.55,3.5,4.55,5.5];
+ for(let k=0;k<cuts.length;k++){const a0=cuts[k],a1=k+1<cuts.length?cuts[k+1]:cuts[0]+Math.PI*2;
+  const pts=[[C[0],C[1]]];const R=260;
+  // jagged crack edges
+  const edge=(a,dir)=>{const out=[];for(let i=1;i<=7;i++){const r=i/7*R,j=(rnd()-.5)*0.07;out.push([C[0]+Math.cos(a+j)*r,C[1]+Math.sin(a+j)*r])}return dir?out:out.reverse()};
+  pts.push(...edge(a0,true));for(let i=1;i<6;i++){const a=a0+(a1-a0)*i/6;pts.push([C[0]+Math.cos(a)*R,C[1]+Math.sin(a)*R])}pts.push(...edge(a1,false));
+  const cid='sh'+(id++);el(el(defs,'clipPath',{id:cid}),'polygon',{points:pts.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ')});
+  const mid=(a0+a1)/2,push=7+rnd()*7,rot=(rnd()-.5)*3;
+  const gg=el(s,'g',{transform:`translate(${(Math.cos(mid)*push).toFixed(1)},${(Math.sin(mid)*push).toFixed(1)}) rotate(${rot.toFixed(1)} ${C[0]} ${C[1]})`});
+  el(gg,'use',{href:'#curve2','clip-path':`url(#${cid})`});
+ }
+ // a few loose chips near the break point
+ for(let i=0;i<9;i++){const a=rnd()*Math.PI*2,r=10+rnd()*40,x=C[0]+Math.cos(a)*r,y=C[1]+Math.sin(a)*r,z=1.5+rnd()*2.5;el(s,'polygon',{points:`${x},${y-z} ${x+z},${y+z*.5} ${x-z*.6},${y+z}`,fill:T,'fill-opacity':(.3+rnd()*.4).toFixed(2)})}
+ // Merkle tree, intact
+ const tx=390,ty=70,lv=[[0],[-55,55],[-82,-28,28,82]];
+ const pos=lv.map((r,i)=>r.map(x=>[tx+x,ty+i*95]));
+ const glow=el(defs,'radialGradient',{id:'mg'});el(glow,'stop',{offset:0,'stop-color':T,'stop-opacity':.4});el(glow,'stop',{offset:1,'stop-color':T,'stop-opacity':0});
+ el(s,'circle',{cx:tx,cy:ty+95,r:150,fill:'url(#mg)'});
+ for(let i=0;i<2;i++)pos[i].forEach((p,k)=>{for(const c of [pos[i+1][k*2],pos[i+1][k*2+1]])el(s,'path',{d:`M${p[0]},${p[1]+13}C${p[0]},${p[1]+50} ${c[0]},${c[1]-50} ${c[0]},${c[1]-13}`,fill:'none',stroke:T,'stroke-opacity':.6,'stroke-width':1.4})});
+ const hx=['9f3a','c21e','07b4','e58d','4a90','b13c','6d2f'];let h=0;
+ pos.forEach((row,i)=>row.forEach(p=>{const w=i===0?64:46;el(s,'rect',{x:p[0]-w/2,y:p[1]-13,width:w,height:26,rx:6,fill:i===0?'rgba(108,182,203,.22)':'rgba(11,16,19,.85)',stroke:T,'stroke-opacity':.9,'stroke-width':i===0?2:1.3});
+  el(s,'text',{x:p[0],y:p[1]+5,'text-anchor':'middle',class:'cap',style:`font-size:${i===0?13:11}px;letter-spacing:.04em;fill:${i===0?I:T}`},hx[h++])}));
+ el(s,'text',{x:tx,y:ty-26,'text-anchor':'middle',class:'cap',style:'font-size:11px'},'root');
+ // labels
+ el(s,'text',{x:ox+10,y:420,'text-anchor':'middle',class:'cap'},'Curve proofs');
+ el(s,'text',{x:tx,y:420,'text-anchor':'middle',class:'cap'},'Hash proofs');
 })();
 
-// ---- Art 3: dim wallet key -> passkey fingerprint
-(()=>{const s=document.getElementById('art3'),cx=375,cy=200;
- const d=el(s,'defs',{});const g=el(d,'radialGradient',{id:'glow3'});el(g,'stop',{offset:'0','stop-color':T,'stop-opacity':.45});el(g,'stop',{offset:'1','stop-color':T,'stop-opacity':0});
- el(s,'circle',{cx,cy,r:135,fill:'url(#glow3)'});
- for(let i=0;i<8;i++){const r=14+i*12;const gap=0.5+((i*37)%5)*0.1;const a0=-Math.PI/2+gap,a1=Math.PI*1.5-gap*0.6;
-  const ry=r*1.2,x0=cx+Math.cos(a0)*r,y0=cy+Math.sin(a0)*ry,x1=cx+Math.cos(a1)*r,y1=cy+Math.sin(a1)*ry;
-  el(s,'path',{d:`M${x0},${y0} A${r},${ry} 0 1 1 ${x1},${y1}`,fill:'none',stroke:T,'stroke-width':3,'stroke-linecap':'round','stroke-opacity':.55+i*.05})}
- // wallet key, dim, cracked
- const kx=55,ky=cy;const k=el(s,'g',{opacity:.65});
- el(k,'circle',{cx:kx,cy:ky,r:20,fill:'none',stroke:A,'stroke-width':3});
- el(k,'path',{d:`M${kx+20},${ky} h66 m-16,0 v13 m-16,-13 v9`,fill:'none',stroke:A,'stroke-width':3,'stroke-linecap':'round'});
- el(k,'path',{d:`M${kx+44},${ky-13} l6,8 l-5,6 l6,10`,fill:'none',stroke:I,'stroke-width':1.4});
- // dashed arrow
- el(s,'path',{d:`M160,${cy} H245`,stroke:T,'stroke-width':2,'stroke-dasharray':'4 7','stroke-linecap':'round'});
- el(s,'path',{d:`M252,${cy} l-10,-7 v14z`,fill:T});
- el(s,'text',{x:kx+33,y:360,'text-anchor':'middle',class:'cap'},'Wallet key');
- el(s,'text',{x:cx,y:360,'text-anchor':'middle',class:'cap'},'Passkey');
+// ---- Art 3: a real fingerprint, ridge by ridge, drawn on canvas
+(()=>{const cv=document.getElementById('fp'),c=cv.getContext('2d'),W=cv.width,H=cv.height;
+ const img=c.createImageData(W,H),d=img.data;const cx=W*0.6,cy=H*0.48;
+ // smooth value noise
+ const hash=(x,y)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n)};
+ const noise=(x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
+  return (hash(xi,yi)*(1-u)+hash(xi+1,yi)*u)*(1-v)+(hash(xi,yi+1)*(1-u)+hash(xi+1,yi+1)*u)*v};
+ const rgb=[108,182,203];
+ for(let py=0;py<H;py++)for(let px=0;px<W;px++){
+  const x=(px-cx)/W,y=(py-cy)/H;
+  // fingertip mask: an oval, rounder on top, soft edge
+  const mx=x/0.20,my=(y+(y>0?0:0.0))/(y<0?0.40:0.44);const md=Math.sqrt(mx*mx+my*my);
+  if(md>1.08)continue;
+  // whorl/loop field: distance from a core that drifts, warped by noise and an angular term
+  const core=[0.0,-0.04];const dx=x-core[0],dy=(y-core[1])*0.82;
+  const ang=Math.atan2(dy,dx),r=Math.sqrt(dx*dx+dy*dy);
+  let f=r*58+1.4*Math.sin(ang*2+r*9)*Math.min(1,r*9)+ (noise(px/90,py/90)-.5)*2.2 + Math.max(0,y-0.12)*-22;
+  const ridge=0.5+0.5*Math.cos(f*Math.PI*2);
+  // ridge breaks and pores
+  const brk=noise(px/13,py/13);
+  let a=Math.pow(ridge,3.2)*(brk<0.12?0.15:1);
+  const edge=Math.min(1,(1.08-md)/0.18);a*=edge*(0.55+0.45*(1-md*0.6));
+  const i=(py*W+px)*4;d[i]=rgb[0];d[i+1]=rgb[1];d[i+2]=rgb[2];d[i+3]=Math.min(255,a*235);
+ }
+ // glow underlay
+ const g=c.createRadialGradient(cx,cy,10,cx,cy,W*0.42);g.addColorStop(0,'rgba(108,182,203,.28)');g.addColorStop(1,'rgba(108,182,203,0)');
+ c.fillStyle=g;c.fillRect(0,0,W,H);
+ const tmp=document.createElement('canvas');tmp.width=W;tmp.height=H;tmp.getContext('2d').putImageData(img,0,0);
+ c.drawImage(tmp,0,0);
+ // annotations
+ const s=document.getElementById('art3');const fx=300,fy=211;
+ const note=(y1,txt,sub,side)=>{const x2=side<0?40:470;el(s,'circle',{cx:fx+side*30,cy:y1,r:3.5,fill:T});
+  el(s,'path',{d:`M${fx+side*30},${y1}H${x2}`,stroke:T,'stroke-opacity':.5,'stroke-width':1});
+  el(s,'text',{x:x2,y:y1-12,'text-anchor':side<0?'start':'end',class:'cap',style:'fill:#eef1f0'},txt);
+  el(s,'text',{x:x2,y:y1+22,'text-anchor':side<0?'start':'end',class:'cap',style:'font-size:12px'},sub)};
+ note(120,'Made on your device','never leaves it',-1);
+ note(330,'No public key','nothing to reverse',-1);
 })();
 </script>
 </body></html>

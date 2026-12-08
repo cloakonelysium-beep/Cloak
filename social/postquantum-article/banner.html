@@ -1,0 +1,111 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:'JetBrains Mono';src:url('../../apps/web/public/brand/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2');font-weight:100 900}
+html,body{margin:0;background:#000}
+#banner{position:relative;width:1500px;height:600px;overflow:hidden;background:#0b1013}
+#banner .glass{position:absolute;inset:0;background:url('../../apps/web/public/brand/kit/texture/cloak-fractal-glass.jpg') center/cover;opacity:.22}
+#banner svg{position:absolute;inset:0}
+.m{font-family:'JetBrains Mono',monospace;fill:#6cb6cb}
+</style></head><body>
+<div id="banner"><div class="glass"></div><svg id="s" viewBox="0 0 1500 600" width="1500" height="600"></svg></div>
+<script>
+const NS='http://www.w3.org/2000/svg',T='#6cb6cb',TD='#2d7388',A='#e3a95a',I='#eef1f0';
+const s=document.getElementById('s');
+function el(p,tag,at,txt){const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);if(txt!=null)e.textContent=txt;p.appendChild(e);return e}
+let seed=42;const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647);
+const CX=750,CY=300;
+const defs=el(s,'defs',{});
+// glows
+const rg=el(defs,'radialGradient',{id:'core'});el(rg,'stop',{offset:0,'stop-color':T,'stop-opacity':.38});el(rg,'stop',{offset:.55,'stop-color':TD,'stop-opacity':.12});el(rg,'stop',{offset:1,'stop-color':TD,'stop-opacity':0});
+const vg=el(defs,'radialGradient',{id:'vig',cx:.5,cy:.5,r:.75});el(vg,'stop',{offset:.45,'stop-color':'#0b1013','stop-opacity':0});el(vg,'stop',{offset:1,'stop-color':'#0b1013','stop-opacity':.92});
+const fl=el(defs,'filter',{id:'blur',x:'-50%',y:'-50%',width:'200%',height:'200%'});el(fl,'feGaussianBlur',{stdDeviation:2.2});
+
+// ---------- the math layer ----------
+const M=el(defs,'g',{id:'math'});
+const line=(d,o=.55,w=1.1,c=T,extra={})=>el(M,'path',Object.assign({d,fill:'none',stroke:c,'stroke-opacity':o,'stroke-width':w,'stroke-linecap':'round'},extra));
+// polar grid
+for(const r of [180,260,340,430,540])el(M,'circle',{cx:CX,cy:CY,r,fill:'none',stroke:T,'stroke-opacity':.10,'stroke-width':1});
+for(let i=0;i<24;i++){const a=i/24*Math.PI*2;line(`M${CX+Math.cos(a)*150},${CY+Math.sin(a)*150}L${CX+Math.cos(a)*720},${CY+Math.sin(a)*720}`,.06,1)}
+// degree ticks on r=260
+for(let i=0;i<120;i++){const a=i/120*Math.PI*2,l=i%10?5:12;line(`M${CX+Math.cos(a)*262},${CY+Math.sin(a)*260}L${CX+Math.cos(a)*(260+l)},${CY+Math.sin(a)*(260+l)}`,.35,1)}
+// Archimedean spiral r = a*theta
+{let d='';for(let t=0;t<=Math.PI*2*6.2;t+=0.02){const r=21*t+150;if(r>820)break;d+=(d?'L':'M')+(CX+Math.cos(t)*r).toFixed(1)+','+(CY+Math.sin(t)*r).toFixed(1)}line(d,.7,1.6)}
+// golden spiral (logarithmic), offset left
+{let d='';const b=Math.log(1.618)/(Math.PI/2);for(let t=-6;t<=Math.PI*3.1;t+=0.02){const r=6*Math.exp(b*t);d+=(d?'L':'M')+(300+Math.cos(-t)*r).toFixed(1)+','+(330+Math.sin(-t)*r).toFixed(1)}line(d,.5,1.2)}
+// elliptic curve y^2 = x^3 - 2x + 2 on the right, with point addition chord
+{const ox=1130,oy=300,sx=80,sy=62;let up='',dn='';
+ for(let x=-1.769;x<=3.0;x+=0.004){const y2=x*x*x-2*x+2;if(y2<0)continue;const y=Math.sqrt(y2);up+=(up?'L':'M')+(ox+x*sx).toFixed(1)+','+(oy-y*sy).toFixed(1);dn+=(dn?'L':'M')+(ox+x*sx).toFixed(1)+','+(oy+y*sy).toFixed(1)}
+ line(up,.85,1.8);line(dn,.85,1.8);
+ // axes
+ line(`M${ox-200},${oy}H${ox+270}`,.25,1);line(`M${ox},${oy-260}V${oy+260}`,.25,1);
+ // P, Q, -R, R
+ const f=x=>Math.sqrt(x*x*x-2*x+2);const P=[-1.5,f(-1.5)],Q=[1.0,-f(1.0)];const m=(Q[1]-P[1])/(Q[0]-P[0]);const xr=m*m-P[0]-Q[0];const yr=P[1]+m*(xr-P[0]);
+ const X=x=>ox+x*sx,Y=y=>oy-y*sy;
+ line(`M${X(-1.75)},${Y(P[1]+m*(-1.75-P[0]))}L${X(xr+0.45)},${Y(P[1]+m*(xr+0.45-P[0]))}`,.7,1.2,A);
+ line(`M${X(xr)},${Y(yr)}L${X(xr)},${Y(-yr)}`,.6,1,A,{'stroke-dasharray':'3 5'});
+ for(const [p,n] of [[P,'P'],[Q,'Q'],[[xr,yr],'−R'],[[xr,-yr],'R']]){el(M,'circle',{cx:X(p[0]),cy:Y(p[1]),r:4.5,fill:n==='R'?A:T});el(M,'text',{x:X(p[0])+10,y:Y(p[1])-10,class:'m','font-size':15,'fill-opacity':.9},n)}
+}
+// second curve, a secp-style y^2 = x^3 + 7, small, upper left
+{const ox=150,oy=150,sx=26,sy=12;let up='',dn='';for(let x=-1.913;x<=4;x+=0.004){const y2=x*x*x+7;if(y2<0)continue;const y=Math.sqrt(y2);up+=(up?'L':'M')+(ox+x*sx)+','+(oy-y*sy);dn+=(dn?'L':'M')+(ox+x*sx)+','+(oy+y*sy)}line(up,.5,1.2);line(dn,.5,1.2)}
+// sine wave + unit circle projection, lower left
+{const ox=120,oy=500,r=46;el(M,'circle',{cx:ox,cy:oy,r,fill:'none',stroke:T,'stroke-opacity':.55,'stroke-width':1.2});
+ const a=0.9;line(`M${ox},${oy}L${ox+Math.cos(a)*r},${oy-Math.sin(a)*r}`,.6,1);
+ let d='';for(let x=0;x<=380;x+=2){d+=(d?'L':'M')+(ox+70+x)+','+(oy-Math.sin(a+x/40)*r)}line(d,.55,1.2);
+ line(`M${ox+Math.cos(a)*r},${oy-Math.sin(a)*r}H${ox+70}`,.35,1,T,{'stroke-dasharray':'2 4'})}
+// lattice (ML-KEM), upper right
+{const ox=1270,oy=70,b1=[34,8],b2=[12,30];for(let i=-1;i<7;i++)for(let j=-1;j<5;j++){const x=ox+i*b1[0]+j*b2[0],y=oy+i*b1[1]+j*b2[1];el(M,'circle',{cx:x,cy:y,r:2.2,fill:T,'fill-opacity':.7})}
+ line(`M${ox},${oy}l${b1[0]},${b1[1]}`,.9,1.6,A);line(`M${ox},${oy}l${b2[0]},${b2[1]}`,.9,1.6,A)}
+// Merkle tree fragment, lower right
+{const ox=1330,oy=440;const lv=[[0],[-50,50],[-75,-25,25,75]];const pos=lv.map((r,i)=>r.map(x=>[ox+x,oy+i*42]));
+ for(let i=0;i<2;i++)pos[i].forEach((p,k)=>{for(const c of [pos[i+1][k*2],pos[i+1][k*2+1]])line(`M${p[0]},${p[1]}L${c[0]},${c[1]}`,.4,1)});
+ pos.flat().forEach(p=>el(M,'rect',{x:p[0]-9,y:p[1]-7,width:18,height:14,rx:3,fill:'none',stroke:T,'stroke-opacity':.75,'stroke-width':1.1}))}
+// equations
+const eq=(x,y,t,sz=17,o=.75,c=T)=>el(M,'text',{x,y,class:'m','font-size':sz,'fill-opacity':o,fill:c},t);
+eq(1010,560,'y² = x³ + 3',19,.9);
+eq(190,265,'r = aθ',17);
+eq(470,95,'Q = k·G',18,.85,A);
+eq(930,75,'e(P, Q)ᵏ',16,.7);
+eq(1262,42,'ML-KEM-768',14,.7);
+eq(1290,590,'H(x)',15,.7);
+eq(60,55,'y² = x³ + 7',14,.6);
+eq(560,470,'φ = (1 + √5) / 2',14,.55);
+eq(880,500,'∮ ω',16,.5);
+eq(370,215,'π',22,.45);
+eq(1090,140,'P + Q = R',15,.75);
+
+// ---------- break it into shards ----------
+const angles=[];{let a=rnd()*0.4;while(a<Math.PI*2-0.25){angles.push(a);a+=0.32+rnd()*0.55}}
+const rings=[150,265,420,900];
+let id=0;
+for(let ri=0;ri<rings.length-1;ri++){
+ const r0=rings[ri],r1=rings[ri+1];
+ // per-ring rotated wedge set so cracks don't line up
+ const off=ri*0.21;
+ for(let k=0;k<angles.length;k++){
+  const a0=angles[k]+off,a1=(k+1<angles.length?angles[k+1]:angles[0]+Math.PI*2)+off;
+  const pts=[];const jr=()=> (rnd()-.5)*18;
+  const steps=10;
+  for(let i=0;i<=steps;i++){const a=a0+(a1-a0)*i/steps;pts.push([CX+Math.cos(a)*(r0+(i&&i<steps?jr()*.4:0)),CY+Math.sin(a)*(r0+(i&&i<steps?jr()*.4:0))])}
+  for(let i=steps;i>=0;i--){const a=a0+(a1-a0)*i/steps;pts.push([CX+Math.cos(a)*(r1+jr()),CY+Math.sin(a)*(r1+jr())])}
+  const cid='c'+(id++);const cp=el(defs,'clipPath',{id:cid});el(cp,'polygon',{points:pts.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ')});
+  const mid=(a0+a1)/2,push=(ri+1)*7+rnd()*9,rot=(rnd()-.5)*(ri+1)*1.6;
+  const dx=Math.cos(mid)*push,dy=Math.sin(mid)*push;
+  const g=el(s,'g',{transform:`translate(${dx.toFixed(1)},${dy.toFixed(1)}) rotate(${rot.toFixed(2)} ${CX+Math.cos(mid)*(r0+r1)/2} ${CY+Math.sin(mid)*(r0+r1)/2})`,opacity:(1-ri*0.12).toFixed(2)});
+  el(g,'use',{href:'#math','clip-path':`url(#${cid})`});
+  // a faint glass edge on the shard
+  el(g,'polygon',{points:pts.map(p=>p.join(',')).join(' '),fill:'rgba(108,182,203,.025)',stroke:T,'stroke-opacity':.13,'stroke-width':.8});
+ }
+}
+// small loose fragments drifting
+for(let i=0;i<26;i++){const a=rnd()*Math.PI*2,r=170+rnd()*520,x=CX+Math.cos(a)*r,y=CY+Math.sin(a)*r*0.8,z=2+rnd()*5;
+ el(s,'polygon',{points:`${x},${y-z} ${x+z*1.2},${y+z*.4} ${x-z*.5},${y+z}`,fill:T,'fill-opacity':(.15+rnd()*.35).toFixed(2)})}
+
+// ---------- the intact core ----------
+el(s,'rect',{x:0,y:0,width:1500,height:600,fill:'url(#vig)'});
+el(s,'circle',{cx:CX,cy:CY,r:230,fill:'url(#core)'});
+el(s,'circle',{cx:CX,cy:CY,r:128,fill:'#0b1013','fill-opacity':.55,stroke:T,'stroke-opacity':.55,'stroke-width':1.4});
+el(s,'circle',{cx:CX,cy:CY,r:136,fill:'none',stroke:T,'stroke-opacity':.18,'stroke-width':1});
+const mark='M149.671 0C119.989 12.7135 73.3456 40.2595 58.5046 74.1622C41.5434 118.659 37.3031 192.822 3.38073 266.984C-2.97971 279.697 -0.859564 288.173 13.9815 294.53C62.7449 317.838 117.869 326.314 160.272 319.957C209.035 315.719 247.198 298.768 279 275.459L232.357 209.773C213.275 230.962 187.834 243.676 160.272 245.795C117.869 250.032 86.0665 226.724 86.0665 186.465C86.0665 137.73 115.749 93.2324 149.671 69.9243C172.993 84.7568 194.194 108.065 206.915 133.492L257.799 103.827C234.477 57.2108 189.954 19.0703 149.671 0Z';
+const sc=0.42,mw=279*sc,mh=322*sc;
+const glow=el(s,'g',{transform:`translate(${CX-mw/2},${CY-mh/2}) scale(${sc})`,filter:'url(#blur)',opacity:.7});el(glow,'path',{d:mark,fill:T});
+const mg=el(s,'g',{transform:`translate(${CX-mw/2},${CY-mh/2}) scale(${sc})`});el(mg,'path',{d:mark,fill:I});
+</script></body></html>
