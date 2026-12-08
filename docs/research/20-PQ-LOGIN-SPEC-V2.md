@@ -2,7 +2,7 @@
 
 Status: **spec, nothing built.** Written Dec 8, 2026, from Bob's decisions in conversation. **Supersedes [note 15](15-PQ-LOGIN-SPEC.md)** (kept for the reasoning). Builds on note 05 (the first account spec), note 10 (part 3 of the three-part fix), note 14 (Gloam's code), note 16 (SDK 0.12, live on testnet) and note 18 (the vault move). Code facts are from `main` at `38f7bc9`.
 
-**The Google / Apple path (section 6) is on hold:** the provider may be Turnkey rather than Privy. Section 6 is written provider-neutral, with the questions each provider must answer.
+**The Google / Apple path (section 6) is on hold:** the provider may be Turnkey rather than Privy. Section 6 is written provider-neutral, with the questions each provider must answer. **Read 6.5 first:** with Turnkey, an account made from the wallet's signature could be opened by Cloak's own Turnkey account.
 
 ## 1. Decisions (Bob, Dec 7–8)
 
@@ -162,7 +162,24 @@ If requirement 3 can't be met, the path still works, but a stolen login token co
 | Wallet scoped to Cloak only (not shared with other apps on the same login)? | Default per app; to confirm | To confirm |
 | Apple sign-in supported? | Yes | To confirm |
 
+| **Does it keep a record of signatures that the app's own account can read?** | To confirm | **Yes** (section 6.5) |
+
 Note: Privy is already a dependency of `apps/web` (`spicenet-flow.tsx`, `@privy-io/react-auth`). Gloam uses Turnkey for its embedded wallets and backs them up under a passkey, because Turnkey could otherwise rebuild a key made from those wallets' signatures (note 14).
+
+### 6.5 Finding (Dec 8): Turnkey keeps every signature, so a signature-made account isn't "you and Turnkey"
+Read in Gloam's public code at `871f795` (Dec 8):
+- **Every Gloam sign-in is a Turnkey wallet.** The sheet offers email, Google, Apple and passkey (`app/src/lib/embeddedWallet.ts:255`, `signInSheet.ts`). Each opens the same Turnkey wallet, whose key Turnkey makes and keeps (`embeddedWallet.ts:1–5`). Gloam's passkey sign-in only proves who you are to Turnkey ("No Gloam account uses that passkey"); it makes no secret. The wallet is the account's id in the browser (`accountScope.ts:14–16`) and sends public transactions through Turnkey's gas station (`turnkeyBridge.ts`), so its public key does go on chain.
+- **Gloam's private balance is not made from that wallet.** Its secrets are random and live in the browser (`embeddedRecovery.ts:5`). A new device gets them from an encrypted backup on Gloam's server, locked by a **separate passkey's PRF secret** (salt `gloam/recovery/prf/v1`, `recovery.ts:343`), or by a wallet signature only where a passkey can't be made, with a warning.
+- **Why they refuse signature-made keys for Turnkey wallets**, in their words: "Turnkey makes this wallet's signatures and keeps a record of them, so Turnkey, and anyone with access to Gloam's Turnkey account, could open a backup made with one" (`embeddedRecovery.ts:126`, and lines 10–12: activity results Gloam's Turnkey account can also read).
+
+**What it means for path C:** section 6.1 makes the private account from the hidden wallet's signature. With Turnkey, that signature sits in Turnkey's activity records, readable by Turnkey **and by anyone with access to Cloak's Turnkey account**. The custody line would be "You, Turnkey **and Cloak**", which makes Cloak able to open its users' private balances. Hiding the wallet doesn't help: the signature is recorded whatever the UI shows. Requirements 1–7 in 6.2 don't touch it.
+
+Options if Turnkey is chosen:
+1. **Gloam's model:** Turnkey for sign-in and a public wallet only; the private account comes from a passkey's PRF output (path B). Google / Apple users then also make a passkey for the private side. Honest and post-quantum; one more step.
+2. **Say "You, Turnkey and Cloak" under the button.** Not advised.
+3. **Ask Turnkey** whether a secret can be made in the browser from the wallet without leaving a readable record (for example, signing that isn't stored as an activity result, or an export encrypted to a key only the browser holds). Not known to exist; if it does, check it doesn't break requirement 1 (export denied).
+
+Before choosing Privy, ask the same question: does Privy keep signatures anywhere Cloak's Privy account, or Privy staff, can read?
 
 ## 7. Where the app needs a public wallet
 
