@@ -68,11 +68,13 @@ Part one closes that door.
 
 ## Part two. Hash-based proofs
 
-**Status: in design.**
+**Status: built and tested. Not live yet.**
 
 This is the big one.
 
 The proofs that check private transactions move from BN254 to hash-based proofs. No curve and no trusted setup. Their security rests on hash functions, which hold up against ordinary and quantum computers alike.
+
+The new vaults are built and tested. They use the same notes, the same rules and the same deposit limits as today's vaults. Only the proof changes. They go live after testnet runs and an outside review. We'd rather be late than ship new cryptography nobody else has checked.
 
 Proofs can't be swapped inside a live vault. That's by design. Nobody, Cloak included, can change the proof checker of a vault once it's running, because a vault whose rules someone can change isn't private. So part two means new vaults.
 
@@ -80,7 +82,7 @@ Here's how the move will work.
 
 - **We publish the design first,** before anything goes live.
 - **New vaults open, old vaults stay open for withdrawals.** On the day of the switch, new deposits go to the new vaults only. Nothing is frozen and nobody is trapped. You can withdraw from the old vaults whenever you like, for as long as you like.
-- **You move your balance privately, in the app.** You won't have to withdraw to your own wallet and deposit again in public. The app moves your balance through Cloak's relay in standard-size pieces, spread over time, so the move can't be linked back to you.
+- **You move your balance in the app.** You won't have to withdraw to your own wallet and deposit again. Each move goes from the old vault to the new one in a single transaction, sent by Cloak's relay, so your wallet never appears. The amount of each move is visible, as with any cash out, so the app moves your balance in standard-size pieces spread over time.
 - **No rush.** There's no deadline to move, and no admin ever touches your funds.
 
 ## Part three. A quantum-safe way to sign in
@@ -89,13 +91,14 @@ Here's how the move will work.
 
 Today your private account is made from your wallet's signature. That's convenient. It also means a future quantum computer that can work out your wallet's private key could rebuild your private account too.
 
-Part three adds a new way in: **a passkey.** Sign in with Face ID or a fingerprint, and your account keys come from a secret made inside your device. There's no public key behind it for a quantum computer to work back from.
+Part three adds a new way in: **a passkey.** Sign in with Face ID or a fingerprint. Your private account is made from a secret held inside your passkey, with no wallet in between. There's no public key behind it for a quantum computer to work back from.
 
-- **Recovery words are required.** You'll write them down when you create the account. If you lose your passkey and your words, nobody can restore the account, Cloak included. We'll say that plainly before you sign up.
-- **Your passkey syncs** through your phone's password manager, so a new phone gets you back in with Face ID.
-- **One move, not two.** Wallet users will get a button to move their balance into a passkey account, privately. We'll time it with part two, so you only move once.
+- **No recovery phrase, and nothing stored by us.** There are no words to write down and no backup on our servers. Your passkey is your account.
+- **A new phone gets you straight back in.** Your passkey is saved, end-to-end encrypted, in Google Password Manager or iCloud Keychain. Sign in on your new phone and the same account is there.
+- **One honest warning.** There's no password reset. If you lose your Google or Apple account and every device with the passkey, the account is gone. We'll say that plainly before you sign up.
+- **One move, not two.** Wallet users will get a button, "Make my private account quantum-safe", that moves their balance into a passkey account. We'll time it with part two, so you only move once.
 
-Sign-in with Google or email is coming too, for an easier start. To be exact: that one is about convenience, not quantum safety. It's made from a wallet like today's sign-in. The passkey is the quantum-safe way in.
+Sign-in with Google or Apple is coming too, for an easier start. We'll say exactly what it covers when it ships. The passkey is the quantum-safe way in.
 
 Wallet sign-in stays exactly as it is for anyone who wants it.
 
@@ -116,13 +119,13 @@ Wallet sign-in stays exactly as it is for anyone who wants it.
 
 Migrations are when scammers get busy.
 
-Cloak will never ask for your keys, your notes, your recovery words or a "migration" signature in a DM. Any move happens in the app at oncloak.xyz, and it's announced here first. If someone messages you about migrating your funds, it isn't us.
+Cloak will never ask for your keys, your notes, your passkey or a "migration" signature in a DM. We'll never ask you to type in a recovery phrase either. Passkey accounts don't have one. Any move happens in the app at oncloak.xyz, and it's announced here first. If someone messages you about migrating your funds, it isn't us.
 
 ## The timeline
 
 **Part one. Post-quantum sealing.** Live on testnet now. Mainnet [DATE].
 
-**Part two. Hash-based proofs.** Design published [DATE]. Live date to follow.
+**Part two. Hash-based proofs.** Built and tested. Testnet [DATE], then mainnet after an outside review.
 
 **Part three. Passkey sign-in.** Date to follow.
 
