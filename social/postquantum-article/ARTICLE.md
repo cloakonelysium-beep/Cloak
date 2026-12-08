@@ -91,14 +91,9 @@ Here's how the move will work.
 
 Today your private account is made from your wallet's signature. That's convenient. It also means a future quantum computer that can work out your wallet's private key could rebuild your private account too.
 
-Part three adds a new way in: **a passkey.** Sign in with Face ID or a fingerprint. Your private account is made from a secret held inside your passkey, with no wallet in between. There's no public key behind it for a quantum computer to work back from.
+Part three fixes that with a new way in: a passkey. Sign in with Face ID or a fingerprint, and your private account comes from your passkey, not your wallet. There's nothing in it for a quantum computer to work back from.
 
-- **No recovery phrase, and nothing stored by us.** There are no words to write down and no backup on our servers. Your passkey is your account.
-- **A new phone gets you straight back in.** Your passkey is saved, end-to-end encrypted, in Google Password Manager or iCloud Keychain. Sign in on your new phone and the same account is there.
-- **One honest warning.** There's no password reset. If you lose your Google or Apple account and every device with the passkey, the account is gone. We'll say that plainly before you sign up.
-- **One move, not two.** Wallet users will get a button, "Make my private account quantum-safe", that moves their balance into a passkey account. We'll time it with part two, so you only move once.
-
-Sign-in with Google or Apple is coming too, for an easier start. We'll say exactly what it covers when it ships. The passkey is the quantum-safe way in.
+When it's ready, you'll be able to move your balance to a passkey account in the app. We'll time it with part two, so you only move once.
 
 Wallet sign-in stays exactly as it is for anyone who wants it.
 
