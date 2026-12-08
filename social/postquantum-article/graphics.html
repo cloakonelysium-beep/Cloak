@@ -1,0 +1,120 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:'Inter Tight';src:url('../../apps/web/public/brand/fonts/inter-tight-latin-wght-normal.woff2') format('woff2');font-weight:100 900}
+@font-face{font-family:'JetBrains Mono';src:url('../../apps/web/public/brand/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2');font-weight:100 900}
+:root{--bg:#0b1013;--ink:#eef1f0;--mute:rgba(238,241,240,.62);--teal:#6cb6cb;--amber:#e3a95a;--line:rgba(238,241,240,.12)}
+html,body{margin:0;background:#000}
+.card{position:relative;overflow:hidden;width:1200px;height:675px;background:var(--bg) url('../../apps/web/public/brand/kit/texture/cloak-fractal-glass.jpg') right center/cover no-repeat;font-family:'Inter Tight',sans-serif;color:var(--ink);margin-bottom:20px}
+.card:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(11,16,19,.96) 0%,rgba(11,16,19,.86) 50%,rgba(11,16,19,.6) 100%)}
+.card>*{position:absolute}
+.logo{top:56px;right:64px;height:34px}
+.url{left:80px;bottom:52px;font-family:'JetBrains Mono',monospace;font-size:20px;letter-spacing:.04em;color:var(--mute)}
+.eyebrow{font-family:'JetBrains Mono',monospace;font-size:18px;letter-spacing:.14em;text-transform:uppercase;color:var(--teal)}
+.t{left:80px;top:150px;width:520px}
+.t h2{margin:16px 0 0;font-size:54px;line-height:1.04;font-weight:500;letter-spacing:-.035em}
+.t h2 em{font-style:normal;color:var(--teal)}
+.t p{margin:22px 0 0;font-size:22px;line-height:1.4;color:var(--mute)}
+.pill{left:80px;top:470px;display:inline-flex;align-items:center;gap:10px;padding:8px 16px;border-radius:999px;font-family:'JetBrains Mono',monospace;font-size:15px;letter-spacing:.08em;text-transform:uppercase;background:rgba(108,182,203,.14);color:var(--teal)}
+.pill:before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.pill.amber{background:rgba(227,169,90,.14);color:var(--amber)}
+.art{right:70px;top:130px;width:500px;height:440px}
+.cap{font-family:'JetBrains Mono',monospace;font-size:14px;letter-spacing:.1em;text-transform:uppercase;fill:rgba(238,241,240,.62)}
+</style></head><body>
+
+<!-- Part one: sealed twice -->
+<div class="card" id="part-one">
+ <img class="logo" src="../../apps/web/public/brand/kit/cloak-wordmark-white.svg">
+ <div class="t"><div class="eyebrow">Part one · Sealing</div><h2>Every payment,<br><em>sealed twice.</em></h2><p>Today's encryption and ML-KEM-768 together. Breaking one isn't enough.</p></div>
+ <div class="pill">Live on testnet</div>
+ <svg class="art" viewBox="0 0 500 440" id="art1"></svg>
+ <div class="url">oncloak.xyz</div>
+</div>
+
+<!-- Part two: new vaults -->
+<div class="card" id="part-two">
+ <img class="logo" src="../../apps/web/public/brand/kit/cloak-wordmark-white.svg">
+ <div class="t"><div class="eyebrow">Part two · Proofs</div><h2>New vaults,<br><em>no curve.</em></h2><p>Hash-based proofs. Move your balance in the app, at your own pace.</p></div>
+ <div class="pill">Built and tested</div>
+ <svg class="art" viewBox="0 0 500 440" id="art2"></svg>
+ <div class="url">oncloak.xyz</div>
+</div>
+
+<!-- Part three: passkey -->
+<div class="card" id="part-three">
+ <img class="logo" src="../../apps/web/public/brand/kit/cloak-wordmark-white.svg">
+ <div class="t"><div class="eyebrow">Part three · Sign in</div><h2>Your account,<br><em>not your wallet's.</em></h2><p>A passkey sign-in with nothing for a quantum computer to work back from.</p></div>
+ <div class="pill amber">Planned</div>
+ <svg class="art" viewBox="0 0 500 440" id="art3"></svg>
+ <div class="url">oncloak.xyz</div>
+</div>
+
+<script>
+const NS='http://www.w3.org/2000/svg',T='#6cb6cb',A='#e3a95a',I='#eef1f0';
+function el(svg,tag,attrs,text){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text)e.textContent=text;svg.appendChild(e);return e}
+// deterministic pseudo-random
+let seed=7;const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647);
+
+// ---- Art 1: a note inside a smooth inner shell and an outer lattice shell
+(()=>{const s=document.getElementById('art1'),cx=250,cy=205;
+ const d=el(s,'defs',{});const g=el(d,'radialGradient',{id:'glow1'});el(g,'stop',{offset:'0','stop-color':T,'stop-opacity':.55});el(g,'stop',{offset:'1','stop-color':T,'stop-opacity':0});
+ el(s,'circle',{cx,cy,r:120,fill:'url(#glow1)'});
+ // outer lattice ring: points on two radii, joined
+ const pts=[];const n=28;
+ for(let i=0;i<n;i++){const a=i/n*Math.PI*2;for(const r of [168,192]){const j=r===192?Math.PI/n:0;pts.push([cx+Math.cos(a+j)*r,cy+Math.sin(a+j)*r,r,i])}}
+ for(let i=0;i<n;i++){const a=pts[i*2],b=pts[i*2+1],a2=pts[((i+1)%n)*2],b2=pts[((i+1)%n)*2+1];
+  for(const [p,q] of [[a,b],[b,a2],[a,a2],[b,b2]])el(s,'line',{x1:p[0],y1:p[1],x2:q[0],y2:q[1],stroke:T,'stroke-opacity':.35,'stroke-width':1})}
+ for(const p of pts)el(s,'circle',{cx:p[0],cy:p[1],r:p[2]===192?2.6:3.2,fill:T});
+ // inner smooth shell
+ el(s,'circle',{cx,cy,r:112,fill:'none',stroke:T,'stroke-width':2,'stroke-opacity':.85});
+ el(s,'circle',{cx,cy,r:112,fill:'rgba(108,182,203,.06)'});
+ // the note: Cloak mark
+ const m=el(s,'g',{transform:`translate(${cx-35},${cy-40}) scale(.25)`});
+ el(m,'path',{d:'M149.671 0C119.989 12.7135 73.3456 40.2595 58.5046 74.1622C41.5434 118.659 37.3031 192.822 3.38073 266.984C-2.97971 279.697 -0.859564 288.173 13.9815 294.53C62.7449 317.838 117.869 326.314 160.272 319.957C209.035 315.719 247.198 298.768 279 275.459L232.357 209.773C213.275 230.962 187.834 243.676 160.272 245.795C117.869 250.032 86.0665 226.724 86.0665 186.465C86.0665 137.73 115.749 93.2324 149.671 69.9243C172.993 84.7568 194.194 108.065 206.915 133.492L257.799 103.827C234.477 57.2108 189.954 19.0703 149.671 0Z',fill:I});
+ el(s,'text',{x:cx,y:428,'text-anchor':'middle',class:'cap'},'Curve seal  +  lattice seal');
+})();
+
+// ---- Art 2: old cracked curve vault -> even pieces -> new hash vault
+(()=>{const s=document.getElementById('art2');
+ // old vault: a circle drawn as an elliptic-curve-like arc, cracked
+ const ox=95,oy=200;
+ el(s,'circle',{cx:ox,cy:oy,r:78,fill:'rgba(227,169,90,.05)',stroke:A,'stroke-width':2,'stroke-opacity':.7,'stroke-dasharray':'150 7 60 5 120 9 200'});
+ // curve y^2=x^3-2x+2 style inside
+ let dpath='';for(let i=0;i<=60;i++){const x=-1.75+i*(3.3/60);const y2=x*x*x-2*x+2;if(y2<0)continue;const y=Math.sqrt(y2);dpath+=(dpath?'L':'M')+(ox+x*30)+','+(oy-y*24)}
+ let dpath2='';for(let i=0;i<=60;i++){const x=-1.75+i*(3.3/60);const y2=x*x*x-2*x+2;if(y2<0)continue;const y=Math.sqrt(y2);dpath2+=(dpath2?'L':'M')+(ox+x*30)+','+(oy+y*24)}
+ el(s,'path',{d:dpath,fill:'none',stroke:A,'stroke-width':1.8,'stroke-opacity':.8});
+ el(s,'path',{d:dpath2,fill:'none',stroke:A,'stroke-width':1.8,'stroke-opacity':.8});
+ // cracks
+ for(const c of ['M60,150 l12,14 l-6,10 l10,12','M128,232 l-10,8 l4,12 l-12,6','M100,128 l6,12 l-8,8'])el(s,'path',{d:c,fill:'none',stroke:I,'stroke-opacity':.55,'stroke-width':1.2});
+ // new vault: grid of hashed blocks
+ const nx=405,ny=200,sz=150;
+ el(s,'rect',{x:nx-sz/2-8,y:ny-sz/2-8,width:sz+16,height:sz+16,rx:18,fill:'rgba(108,182,203,.07)',stroke:T,'stroke-width':2});
+ const k=5,c=sz/k;seed=11;
+ for(let i=0;i<k;i++)for(let j=0;j<k;j++){const o=.25+rnd()*.6;el(s,'rect',{x:nx-sz/2+i*c+3,y:ny-sz/2+j*c+3,width:c-6,height:c-6,rx:4,fill:T,'fill-opacity':o*.55})}
+ // pieces moving, evenly spaced
+ for(let i=0;i<6;i++){const x=190+i*24;el(s,'circle',{cx:x,cy:oy,r:6,fill:T,'fill-opacity':.35+i*.11})}
+ el(s,'path',{d:`M330,${oy} l-10,-7 v14z`,fill:T});
+ el(s,'text',{x:ox,y:330,'text-anchor':'middle',class:'cap'},'Old vault');
+ el(s,'text',{x:ox,y:352,'text-anchor':'middle',class:'cap',style:'font-size:12px;opacity:.75'},'stays open');
+ el(s,'text',{x:nx,y:330,'text-anchor':'middle',class:'cap'},'New vault');
+ el(s,'text',{x:nx,y:352,'text-anchor':'middle',class:'cap',style:'font-size:12px;opacity:.75'},'hash-based');
+})();
+
+// ---- Art 3: dim wallet key -> passkey fingerprint
+(()=>{const s=document.getElementById('art3'),cx=375,cy=200;
+ const d=el(s,'defs',{});const g=el(d,'radialGradient',{id:'glow3'});el(g,'stop',{offset:'0','stop-color':T,'stop-opacity':.45});el(g,'stop',{offset:'1','stop-color':T,'stop-opacity':0});
+ el(s,'circle',{cx,cy,r:135,fill:'url(#glow3)'});
+ for(let i=0;i<8;i++){const r=14+i*12;const gap=0.5+((i*37)%5)*0.1;const a0=-Math.PI/2+gap,a1=Math.PI*1.5-gap*0.6;
+  const ry=r*1.2,x0=cx+Math.cos(a0)*r,y0=cy+Math.sin(a0)*ry,x1=cx+Math.cos(a1)*r,y1=cy+Math.sin(a1)*ry;
+  el(s,'path',{d:`M${x0},${y0} A${r},${ry} 0 1 1 ${x1},${y1}`,fill:'none',stroke:T,'stroke-width':3,'stroke-linecap':'round','stroke-opacity':.55+i*.05})}
+ // wallet key, dim, cracked
+ const kx=55,ky=cy;const k=el(s,'g',{opacity:.65});
+ el(k,'circle',{cx:kx,cy:ky,r:20,fill:'none',stroke:A,'stroke-width':3});
+ el(k,'path',{d:`M${kx+20},${ky} h66 m-16,0 v13 m-16,-13 v9`,fill:'none',stroke:A,'stroke-width':3,'stroke-linecap':'round'});
+ el(k,'path',{d:`M${kx+44},${ky-13} l6,8 l-5,6 l6,10`,fill:'none',stroke:I,'stroke-width':1.4});
+ // dashed arrow
+ el(s,'path',{d:`M160,${cy} H245`,stroke:T,'stroke-width':2,'stroke-dasharray':'4 7','stroke-linecap':'round'});
+ el(s,'path',{d:`M252,${cy} l-10,-7 v14z`,fill:T});
+ el(s,'text',{x:kx+33,y:360,'text-anchor':'middle',class:'cap'},'Wallet key');
+ el(s,'text',{x:cx,y:360,'text-anchor':'middle',class:'cap'},'Passkey');
+})();
+</script>
+</body></html>
