@@ -47,6 +47,7 @@ A "What's the difference?" link opens the table in section 2 in plain words. Glo
 
 - `wallet.signTypedData(ACCOUNT_TYPED_DATA(chainId))` → `gloamKeysFromSignature(sig)` (`packages/sdk/src/core/gloam.ts:133,180`; `gloamPrivate.ts:213`). With SDK 0.12, the ML-KEM seed is HKDF of the same signature (note 16).
 - New device: connect the same wallet, sign, same account. Nothing to back up.
+- **Check note 22 before building:** one wallet can produce more than one valid form of the account signature, and some wallets sign differently every time. Today's derivation uses the raw bytes, so a different form opens an empty account.
 - Label: "post-quantum sealing" for its `gloamr2` address, never "quantum-safe". The seed is only as strong as the wallet.
 - Wallet users get the upgrade in section 8.
 
