@@ -87,7 +87,7 @@ fresh wallet that holds nothing special.
       `release` before then is refused.
 - [ ] `release` back into the vault as new notes, and the owner spends them.
 - [x] Wrong role calls `cancel`, `kill`, `queueParams`, `lowerMaxLocked`, `offerGuardian`: refused.
-- [ ] `queueParams`, then `applyParams` before 3 days: refused; after: applied, and only new proposals use it.
+- [ ] `queueParams`, then `applyParams` before 3 days: refused; after: applied (Dec 9, tx `0xb754…064b`), and only new proposals use it (checked in part B).
 - [ ] Lower the cap; an action above it is refused; nothing held moves.
 - [x] Guardian handover to a second wallet and back.
 
@@ -177,6 +177,7 @@ router stays in the allowlist so swaps already started on it can finish.
 | Date | Check | Transaction | Result |
 |---|---|---|---|
 | Dec 6, 2026 | CloakRoutePools `0x3d204433…705a`, CloakRouterSettings `0xaaf2a382…cb96`, CloakRouterV5 `0x2b6603eb…2ed1` (block 34486332), every setting read back | deploy | passed |
+| Dec 9, 2026 | governor: the rules queued Dec 6 apply after 3 days, the same numbers | `0xb7546bce54d0400fa7e8d1007fe39174a01fa4cb150f9bec9a33241283ce064b` | passed |
 
 Dec 6, stress on a fork of live testnet (`e2e-gloam/stressB-*.mjs`; deployed contracts, real proofs, the keeper's
 relay run locally, nothing sent to the live chain): payment links v2 under load 12 of 12 (10 senders, 30 shares,
