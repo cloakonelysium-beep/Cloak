@@ -120,8 +120,10 @@ certainly Cloak's, and 192 HYPE withdrawn, of which 52.79 HYPE is certainly Cloa
 **Decision (Bob, Dec 9): every figure stays as it is. The numbers never go down.**
 
 - The page keeps counting the whole vault, as today. Nothing is relabelled or removed.
-- One figure is added under "Shielded (all time)": **through Cloak**, counted with the Plan 1 rule (keeper or Cloak
-  contracts), plus Cloak's own deposits once Plan 3 records them.
+- One figure is added, under the withdrawals line: **withdrawn through Cloak**, counted with the Plan 1 rule (keeper or
+  Cloak contracts), so it always equals the partner report. Under withdrawals, not deposits (Bob, Dec 9): a deposit
+  made from a person's own wallet in Cloak's app looks like anyone's on chain, a withdrawal through Cloak never does.
+  Built Dec 9: 52.79 HYPE of 191.73 HYPE withdrawn.
 
 **Across the post-quantum move:**
 
