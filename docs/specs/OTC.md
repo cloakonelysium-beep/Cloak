@@ -282,6 +282,10 @@ Two pages (decision 2). Both show the holder boost on every auction card and bid
 
 ## 9. Decisions for the team
 
+> **Bob's decisions, Dec 9:** fees as proposed in 5.4 (1% token blocks, 1.5% spots and drops, 0.5% deal links);
+> HYPE only in the first release, USDC in the next; only Cloak launches and tokens listed in Cloak's ecosystem vault
+> or Gloam's vault can be sold as blocks until the audit. Hidden reserve (6): explained, decision pending.
+
 1. Fees per sale type (section 5.4).
 2. USDC payment at launch, or HYPE only first?
 3. Which tokens can be listed: anything with a warning, or only Cloak launches and ecosystem-listed tokens at first? (Recommendation: Cloak launches and listed tokens only until the audit.)
