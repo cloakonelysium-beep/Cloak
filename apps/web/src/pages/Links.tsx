@@ -124,6 +124,9 @@ export function Links() {
       const whole = parseUnits(amtStr, dec);
       const share = whole / BigInt(n);
       if (share === 0n) throw new Hint("That's too little to split that many ways.");
+      // a share too small to be worth opening is refused (stress test W-12): at least 0.0001 of the token each
+      const minShare = 10n ** BigInt(Math.max(dec - 4, 0));
+      if (share < minShare) throw new Hint(`Each share would be under 0.0001 ${sf.token}. Send more, or split it fewer ways.`);
       let claimFee = 0n;
       if (sf.cover) {
         const [a, b] = await Promise.all([p.relayFee(), sf.token === "HYPE" ? p.relayFee() : Promise.resolve({ fee: 0n })]);

@@ -1,5 +1,6 @@
+import { toUnits } from "./format";
 import { useEffect, useMemo, useState } from "react";
-import { formatUnits, numberToHex, parseAbiItem, parseUnits, type Address, type Hex } from "viem";
+import { formatUnits, numberToHex, parseAbiItem, type Address, type Hex } from "viem";
 import { RELAY_DESTINATIONS, RELAY_SOURCES, relayQuote, relayServes, relayStatus, validRefundAddress, type RelayQuote, type RelayStage } from "@cloakely/sdk";
 import { ASSETS, CHAIN_ID, GLOAM, txLink } from "./config";
 import { ensureElysium, publicClient, type Eip1193 } from "./wallet";
@@ -147,7 +148,7 @@ export function BridgeIn({ recipient, onArrived }: { recipient: (avoid: string[]
   const refundTo = refund.trim() || (src.kind === "evm" && wallet?.account ? wallet.account.address : "");
   const amount = useMemo(() => {
     try {
-      return parseUnits(amt || "0", token.decimals);
+      return toUnits(amt, token.decimals);
     } catch {
       return 0n;
     }
@@ -388,7 +389,7 @@ export function RelayDepositAddress({ recipient, onArrived }: { recipient: (avoi
   }, [pending.map((p) => p.requestId).join()]);
   const amount = useMemo(() => {
     try {
-      return parseUnits(amt || "0", token.decimals);
+      return toUnits(amt, token.decimals);
     } catch {
       return 0n;
     }

@@ -73,14 +73,21 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
   before mainnet, so neither knows Cloak's mainnet contracts. Bump both (with the mainnet entry, the v2 READMEs and
   R-06) and publish. The MCP server's error for a missing mainnet entry already tells users to update.
 - [ ] **Run the routine checks** (the routine-checks list, in the archive). Last run Nov 20.
-- [ ] **Urgent, Bob: top up the mainnet keeper** `0x4039…5442`. It holds **0.018 HYPE** (Nov 29), under the 0.03
-  line, and at about 0.001 HYPE a relayed transaction it can stop relaying, revealing and settling soon. The treasury
-  holds only 0.0002 HYPE, so the top-up has to come from outside. The owner wallet holds 0.028 HYPE for its own calls.
-- [ ] **The keeper** keeps its state in memory on a free host that sleeps: budgets, locks, sends in flight and queued
-  withdrawal pieces are lost on a restart. A host that doesn't sleep and state on disk (G2), then a CDN in front (G1).
+- [x] **Mainnet keeper topped up**: `0x4039…5442` holds 1.07 HYPE (read Dec 9).
+- [ ] **The keeper's state in memory: not needed now** (Bob, Dec 9). Queued withdrawal pieces survive a restart because
+  the app keeps its own copy and hands back any the keeper forgot; a restart only resets the hourly gas counters and the
+  duplicate-send locks (worst case one send that fails on chain). Revisit if traffic grows (G2, then a CDN, G1).
 - [ ] **Alchemy's free plan** reads logs only 10 blocks at a time, so log reads rely on the main RPC.
-- [ ] **Recheck in a browser** the small site items from the stress test: W-10 (unlock after a reload mid-withdrawal),
-  W-12 (dust links are refused only when a share rounds to zero), and W-14 to W-19 (cosmetic).
+- [x] **Site items from the stress test** (Dec 9, on `continuous-innovation`): W-12 a link share under 0.0001 of its
+  token is refused; W-15 the bid card's default price has at most 6 significant digits; W-16 a launch pool too thin to
+  trade says why; W-18 one amount check on every page ("Use at most N decimal places", nothing rounded quietly); W-19 a
+  missing or damaged link logs nothing. W-14 no longer happens (the chart sits inside its card at 1280 px).
+- [ ] **Documented, not fixed:** W-10 (a reload while a withdrawal says "Proving…" sometimes didn't unlock within 90 s,
+  seen twice, never reproduced, no funds affected) and W-17 (the first unlock shows no sync progress). Recheck after
+  the post-quantum prover lands, since both are about proving and syncing.
+- [x] **The private account no longer depends on the signature's form** (Dec 9, research note 22): every form is
+  searched for an existing account, new accounts use the standard form, and a wallet that signs differently each time
+  is refused. The first sign-in on a device asks for the signature twice.
 
 ## Next: product
 

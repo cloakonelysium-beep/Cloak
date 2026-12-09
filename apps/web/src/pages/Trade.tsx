@@ -1,10 +1,10 @@
 import { markDone } from "../guide";
 import { useEffect, useMemo, useState } from "react";
-import { formatUnits, parseAbi, parseEventLogs, parseUnits, toHex, type Address, type Hex } from "viem";
+import { formatUnits, parseAbi, parseEventLogs, toHex, type Address, type Hex } from "viem";
 import { standardSizesFor } from "@cloakely/sdk";
 import { useGloak } from "../gloak";
 import { GLOAM, MAIN_VAULT_SHORT, txLink } from "../config";
-import { hype, tokens, usd } from "../format";
+import { toUnits, hype, tokens, usd } from "../format";
 import { Link, useRoute } from "../router";
 import { useApp } from "../state";
 import { friendly } from "../errors";
@@ -166,7 +166,7 @@ export function Trade() {
   const decIn = from?.decimals ?? 18;
   const amountIn = useMemo(() => {
     try {
-      return parseUnits(amt || "0", decIn);
+      return toUnits(amt, decIn);
     } catch {
       return 0n;
     }

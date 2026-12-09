@@ -227,6 +227,9 @@ function plain(e: unknown): string | null {
 
 /** A link that can't be read: the parser's own words say what's wrong with it, so show those. */
 export function linkProblem(e: unknown): string {
+  // a link that can't be read (none at all, or a damaged one) is the visitor's link, not a fault: the SDK's message is
+  // written for people, and nothing goes to the console (stress test W-19)
+  if (e instanceof Error && e.message && !/0x[0-9a-f]{6}|revert|fetch|undefined|null|TypeError/i.test(`${e.name} ${e.message}`)) return e.message;
   const f = friendly(e);
   return f.startsWith("Something went wrong") && e instanceof Error && e.message ? e.message : f;
 }

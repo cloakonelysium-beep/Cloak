@@ -1,5 +1,6 @@
+import { toUnits } from "../format";
 import { useEffect, useMemo, useState } from "react";
-import { formatUnits, parseUnits, type Address } from "viem";
+import { formatUnits, type Address } from "viem";
 import { decodeFundsProof, encodeFundsProof, gloamHolderProver, verifyFundsProof, type FundsCheck, type FundsProof, type HolderProver } from "@cloakely/sdk";
 import { ASSETS } from "../config";
 import { publicClient } from "../wallet";
@@ -46,9 +47,9 @@ export function ProveFunds() {
     setErr("");
     let threshold: bigint;
     try {
-      threshold = parseUnits(amt.trim() || "0", cur.decimals);
-    } catch {
-      return setErr("Enter an amount, like 100.");
+      threshold = toUnits(amt, cur.decimals);
+    } catch (e) {
+      return setErr((e as Error).message);
     }
     if (threshold <= 0n) return setErr("Enter an amount above zero.");
     if (threshold > (bals[cur.key] ?? 0n)) return setErr(`You hold less than that privately.`);

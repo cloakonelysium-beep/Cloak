@@ -88,13 +88,23 @@ export function DemandChart({ s, curve }: { s: AuctionState; curve: bigint[] }) 
 let fundsProver: HolderProver | null = null;
 const getFundsProver = async () => (fundsProver ??= gloamHolderProver("funds"));
 
+/** A HYPE amount in wei, rounded down to 6 significant digits, as a plain decimal string. */
+function shortPrice(wei: bigint): string {
+  if (wei <= 0n) return "0";
+  const digits = wei.toString().length;
+  const keep = 10n ** BigInt(Math.max(digits - 6, 0));
+  return formatEther((wei / keep) * keep);
+}
+
 export function BidCard({ s, wallet, onDone }: { s: AuctionState; wallet: Wallet | null; onDone: () => void }) {
   const { connect, priv, unlock, unlocking, toast } = useApp();
   const [from, setFrom] = useState<"wallet" | "private">("wallet");
   const [privBal, setPrivBal] = useState<bigint | null>(null);
   const [privNeed, setPrivNeed] = useState<bigint>(0n);
   const [status, setStatus] = useState("");
-  const defaultPrice = formatEther(s.minPrice + BigInt(Math.floor(s.numTicks / 4)) * s.tickSize);
+  // a quarter of the way up the range, shown with at most 6 significant digits (rounded down, so it still lands on or
+  // under that tick) instead of all 18 decimals when the tick size isn't round (stress test W-15)
+  const defaultPrice = shortPrice(s.minPrice + BigInt(Math.floor(s.numTicks / 4)) * s.tickSize);
   const [maxPrice, setMaxPrice] = useState(defaultPrice);
   const [qty, setQty] = useState("10000");
   const [bucket, setBucket] = useState<bigint | null>(null);
@@ -604,6 +614,10 @@ export function TradeCard({ s, wallet }: { s: AuctionState; wallet: Wallet | nul
       <button className="btn btn-primary btn-block" disabled={!!wallet && (busy || out === 0n)} onClick={wallet ? trade : () => connect()}>
         {!wallet ? "Connect a wallet" : busy ? "Swapping…" : side === "buy" ? `Buy ${s.tokenSymbol}` : `Sell ${s.tokenSymbol}`}
       </button>
+      {wallet && !busy && out === 0n && Number(amt) > 0 && (
+        // say why the button is off (stress test W-16): a launch that sold almost nothing leaves a pool too thin to quote
+        <div className="xs mute" style={{ marginTop: 8 }}>{side === "buy" ? "The pool can't fill this. Its launch sold too little to seed real liquidity, so there's almost nothing to buy." : "The pool can't take this sale. It holds too little HYPE to pay for it."} Try a smaller amount.</div>
+      )}
       {msg.err && <div className="err">{msg.err}</div>}
       {msg.ok && <div className="okmsg">Done. <Tx hash={msg.ok} /></div>}
     </div>

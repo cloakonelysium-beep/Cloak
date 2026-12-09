@@ -1,4 +1,4 @@
-import { formatEther, formatUnits } from "viem";
+import { formatEther, formatUnits, parseUnits } from "viem";
 
 /** Adaptive HYPE formatting: tiny launch prices stay readable. */
 export function hype(wei: bigint, max = 6): string {
@@ -55,4 +55,17 @@ export function pctChange(pct: number | null): { text: string; dir: "up" | "down
   if (Math.abs(pct) < 0.05) return { text: "0%", dir: "flat" };
   if (pct >= 1000) return { text: `${Math.round(pct / 100 + 1).toLocaleString()}×`, dir: "up" };
   return { text: `${pct > 0 ? "+" : ""}${pct.toFixed(Math.abs(pct) >= 10 ? 0 : 1)}%`, dir: pct > 0 ? "up" : "down" };
+}
+
+/**
+ * An amount typed by a person, in the token's smallest units. Refuses what parseUnits would quietly round (more
+ * decimals than the token has), so every page gives the same message (stress test W-18).
+ */
+export function toUnits(text: string, decimals: number): bigint {
+  const s = text.trim().replace(/,/g, "");
+  if (!s) return 0n;
+  if (!/^(\d+\.?\d*|\.\d+)$/.test(s)) throw new Error("Enter an amount, like 0.01.");
+  const frac = s.split(".")[1] ?? "";
+  if (frac.length > decimals) throw new Error(`Use at most ${decimals} decimal places.`);
+  return parseUnits(s, decimals);
 }

@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { every } from "../every";
-import { erc20Abi, formatEther, formatUnits, isAddress, parseUnits, type Address, type Hex } from "viem";
+import { erc20Abi, formatEther, formatUnits, isAddress, type Address, type Hex } from "viem";
 import { checkPayee } from "@cloakely/sdk";
 import { ASSETS, CHAIN_ID, GLOAM, txLink } from "../config";
 import { publicClient } from "../wallet";
-import { hype, tokens, usd } from "../format";
+import { toUnits, hype, tokens, usd } from "../format";
 import { useApp } from "../state";
 import { friendly, Hint } from "../errors";
 import { markDone } from "../guide";
@@ -333,9 +333,9 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
     setRes({});
     let a: bigint;
     try {
-      a = parseUnits(amt.trim() || "0", cur.decimals);
-    } catch {
-      return setRes({ err: "Enter an amount, like 0.01." });
+      a = toUnits(amt, cur.decimals);
+    } catch (e) {
+      return setRes({ err: (e as Error).message });
     }
     if (a <= 0n) return setRes({ err: "Enter an amount above zero." });
     const have = balOf(cur.key);
@@ -457,7 +457,7 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
                   )}
                 </div>
               )}
-              {kind === "withdraw" && cur && gloak.is(cur.key) && <GloakWithdrawNote amount={(() => { try { return parseUnits(amt.trim() || "0", cur.decimals); } catch { return 0n; } })()} info={gloak.info} />}
+              {kind === "withdraw" && cur && gloak.is(cur.key) && <GloakWithdrawNote amount={(() => { try { return toUnits(amt, cur.decimals); } catch { return 0n; } })()} info={gloak.info} />}
               <button className="btn btn-ink btn-lg btn-block" disabled={!!busy || !cur} onClick={act}>
                 {busy || (kind === "shield" ? `Shield ${cur?.symbol ?? ""}` : kind === "send" ? "Send privately" : "Withdraw privately")}
               </button>
