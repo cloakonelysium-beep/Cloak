@@ -106,6 +106,12 @@ export const SocialIcon = {
       <path d="M17.8 3h3.1l-6.8 7.7 8 10.3h-6.2l-4.9-6.3L5.4 21H2.3l7.2-8.3L1.8 3h6.4l4.4 5.8L17.8 3zm-1.1 16.2h1.7L7.4 4.7H5.6l11.1 14.5z" fill="currentColor" />
     </svg>
   ),
+  /** FOMO's mark: two rounded shapes, cut out so it shows the background in any theme. Traced from FOMO's logo. */
+  fomo: ({ size = 18 }: { size?: number }) => (
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden>
+      <path fillRule="evenodd" fill="currentColor" d="M7.68 5.15L9.09 5.12L10.41 5.46L11.72 6.29L12.38 7.02L12.69 7.54L14.42 6.15L16.01 5.39L17.26 5.12L19.06 5.19L19.61 5.32L20.51 5.74L21.41 6.43L22.2 7.43L22.69 8.47L22.97 9.65L22.97 11.45L22.69 12.76L22.34 13.73L21.79 14.84L20.89 16.08L19.89 17.08L18.85 17.85L17.95 18.33L16.98 18.68L15.87 18.88L14.77 18.88L14.01 18.75L12.69 18.19L12.03 17.67L11.55 17.19L11.03 16.39L9.72 17.57L8.96 18.05L8.06 18.47L6.4 18.88L4.81 18.81L3.84 18.54L2.59 17.78L1.8 16.91L1.1 15.6L1.07 15.29L5.84 15.29L6.08 15.04L7.81 8.82L7.64 8.64L2.35 8.61L2.97 7.78L3.77 6.98L4.67 6.29L6.12 5.53L6.95 5.25ZM11.83 8.68L17.67 8.64L17.85 8.75L17.78 9.37L16.12 15.04L15.94 15.29L10.62 15.29L10.51 15.18L10.31 14.14L10.31 12.69L10.51 11.52L11 10.13Z" />
+    </svg>
+  ),
   linkedin: ({ size = 17 }: { size?: number }) => (
     <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden>
       {/* the "in" is cut out of the rounded square, like Telegram's plane */}
@@ -303,16 +309,22 @@ export function Footer() {
               <a className="icon-btn" href={X_URL} target="_blank" rel="noreferrer" aria-label="Cloak on X"><SocialIcon.x /></a>
               <a className="icon-btn" href={TELEGRAM} target="_blank" rel="noreferrer" aria-label="Cloak's Telegram channel"><SocialIcon.telegram /></a>
               <a className="icon-btn" href={LINKEDIN} target="_blank" rel="noreferrer" aria-label="Cloak on LinkedIn"><SocialIcon.linkedin /></a>
+              <a className="icon-btn" href={FOMO} target="_blank" rel="noreferrer" aria-label="Cloak on FOMO"><SocialIcon.fomo size={20} /></a>
               <Link to="/app" className="btn btn-primary btn-sm">Open app</Link>
             </div>
           </div>
           <div>
             <h4>Product</h4>
             <ul>
-              <li><Link to="/app/launches">Launches</Link></li>
-              <li><Link to="/app/trade">Private trade</Link></li>
               <li><Link to="/app/portfolio">Portfolio</Link></li>
-              <li><Link to="/app/create">Create a launch</Link></li>
+              <li><Link to="/app/trade">Private trade</Link></li>
+              <li><Link to="/app/links">Payment links</Link></li>
+              <li><Link to="/app/launches">Launches</Link></li>
+              <li><Link to="/app/drops">NFT drops</Link></li>
+              <li><Link to="/app/otc">OTC</Link></li>
+              <li><Link to="/app/govern">Governance</Link></li>
+              <li><Link to="/token">$CLOAK</Link></li>
+              <li><Link to="/app/volume">Volume</Link></li>
             </ul>
           </div>
           <div>
@@ -321,6 +333,7 @@ export function Footer() {
               <li><Link to="/sdk">SDK</Link></li>
               <li><Link to="/docs">Docs</Link></li>
               <li><Link to="/docs#contracts">Contracts</Link></li>
+              <li><Link to="/agents">Agents</Link></li>
               <li><Link to="/security">Security</Link></li>
               <li><a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a></li>
               <li><a href={TELEGRAM} target="_blank" rel="noreferrer">Telegram</a></li>

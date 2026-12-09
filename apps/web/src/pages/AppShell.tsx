@@ -43,11 +43,10 @@ type Item = { to: string; label: string; I: (p: { size?: number }) => JSX.Elemen
 const GROUPS: [string, Item[]][] = [
   ["Private", [
     { to: "/app", label: "Portfolio", I: Icon.wallet, on: (p) => p === "/app" || (p.startsWith("/app/portfolio") && p !== "/app/portfolio/prove" && p !== "/app/portfolio/receive") },
-    { to: "/app/trade", label: "Trade", I: Icon.swap, on: (p) => p.startsWith("/app/trade") },
     { to: "/app/deposit", label: "Deposit", I: Icon.arrowDown, on: (p) => p.startsWith("/app/deposit") || p === "/app/bridge" || p === "/app/portfolio/receive" },
+    { to: "/app/trade", label: "Trade", I: Icon.swap, on: (p) => p.startsWith("/app/trade") },
     { to: "/app/links", label: "Payment links", I: Icon.link, on: (p) => p === "/app/links" || p === "/claim" || p === "/pay" },
     { to: "/app/portfolio/prove", label: "Prove funds", I: Icon.shield, on: (p) => p === "/app/portfolio/prove" || p === "/proof" },
-    { to: "/agents", label: "Agents", I: Icon.users, on: (p) => p === "/agents" },
   ]],
   ["Launch", [
     { to: "/app/launches", label: "Launches", I: Icon.launch, on: (p) => p.startsWith("/app/launch") },
@@ -57,11 +56,13 @@ const GROUPS: [string, Item[]][] = [
     { to: "/app/govern", label: "Governance", I: Icon.ballot, on: (p) => p.startsWith("/app/govern") },
   ]],
 ];
-// Security lives in the footer (Bob, Dec 9); Volume sits right after Getting started
+// Private is your money, Launch is selling and deciding, Learn is reading and building.
+// Security, Pitch, Roadmap and the brand kit live in the footer (Bob, Dec 9); Volume sits right after Getting started.
 const LEARN: Item[] = [
   { to: "/app/volume", label: "Volume", I: Icon.layers, on: (p) => p.startsWith("/app/volume") },
   { to: "/docs", label: "Docs", I: Icon.book, on: (p) => p === "/docs" },
   { to: "/sdk", label: "SDK", I: Icon.code, on: (p) => p === "/sdk" },
+  { to: "/agents", label: "Agents", I: Icon.users, on: (p) => p === "/agents" },
   { to: "/token", label: "$CLOAK", I: Icon.layers, on: (p) => p === "/token" },
 ];
 
@@ -293,11 +294,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Link to="/docs">Docs</Link>
             <a href="/docs#walkthrough">Walkthrough</a>
             <Link to="/security">Security</Link>
+            <a href="/roadmap">Roadmap</a>
+            <Link to="/pitch">Pitch</Link>
             <a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>
             <a href={X_URL} target="_blank" rel="noreferrer">X</a>
             <a href={TELEGRAM} target="_blank" rel="noreferrer" aria-label="Cloak's Telegram channel" className="row-flex" style={{ gap: 6 }}><SocialIcon.telegram size={14} />Telegram</a>
             <a href={LINKEDIN} target="_blank" rel="noreferrer" aria-label="Cloak on LinkedIn" className="row-flex" style={{ gap: 6 }}><SocialIcon.linkedin size={13} />LinkedIn</a>
-            <a href={FOMO} target="_blank" rel="noreferrer" aria-label="Cloak on FOMO">FOMO</a>
+            <a href={FOMO} target="_blank" rel="noreferrer" aria-label="Cloak on FOMO" className="row-flex" style={{ gap: 6 }}><SocialIcon.fomo size={16} />FOMO</a>
           </span>
         </footer>
       </main>

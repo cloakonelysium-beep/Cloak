@@ -2,6 +2,16 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://oncloak.xyz/</loc></url>
   <url><loc>https://oncloak.xyz/app</loc></url>
+  <url><loc>https://oncloak.xyz/app/deposit</loc></url>
+  <url><loc>https://oncloak.xyz/app/trade</loc></url>
+  <url><loc>https://oncloak.xyz/app/links</loc></url>
+  <url><loc>https://oncloak.xyz/app/portfolio/prove</loc></url>
+  <url><loc>https://oncloak.xyz/app/launches</loc></url>
+  <url><loc>https://oncloak.xyz/app/create</loc></url>
+  <url><loc>https://oncloak.xyz/app/drops</loc></url>
+  <url><loc>https://oncloak.xyz/app/otc</loc></url>
+  <url><loc>https://oncloak.xyz/app/govern</loc></url>
+  <url><loc>https://oncloak.xyz/app/volume</loc></url>
   <url><loc>https://oncloak.xyz/docs</loc></url>
   <url><loc>https://oncloak.xyz/token</loc></url>
   <url><loc>https://oncloak.xyz/sdk</loc></url>
