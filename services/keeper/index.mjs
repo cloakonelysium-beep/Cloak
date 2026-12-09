@@ -19,6 +19,7 @@ import { createServer } from "node:http";
 import { startLeaves } from "./leaves.mjs";
 import { startSchedule } from "./schedule.mjs";
 import { createGloamRelay } from "./gloam.mjs";
+import { createGloamPartner } from "./gloamPartner.mjs";
 import { createGloamLoop } from "./gloamLoop.mjs";
 import { createBuybackJob } from "./buyback.mjs";
 import { inTurn } from "./sendQueue.mjs";
@@ -105,6 +106,8 @@ const gloamRelay = process.env.GLOAM_MEMO && (process.env.GLOAM_VAULT || process
       memoBoard: process.env.GLOAM_MEMO,
       escrows: list(process.env.GLOAM_ESCROWS),
       gloamEscrows: list(process.env.GLOAM_ROUTERS),
+      // Gloam's partner relay for plain cash outs (docs/specs/GLOAM-PARTNER-FEES.md, Plan 2): off unless both are set
+      partner: createGloamPartner({ apiKey: process.env.GLOAM_API_KEY, vault: process.env.GLOAM_PARTNER_VAULT, chainId: CHAIN_ID, log: console.log }),
       log: console.log,
     })
   : null;
@@ -507,7 +510,7 @@ createServer((req, res) => {
   if (req.method === "GET" && path === "/gloam/relay/stats") {
     if (!gloamRelay) return send(req, res, 503, { error: "Gloam relay is off on this keeper" });
     const st = gloamRelay.stats();
-    return send(req, res, 200, Object.fromEntries(Object.entries(st).map(([k, v]) => [k, String(v)])));
+    return send(req, res, 200, Object.fromEntries(Object.entries(st).map(([k, v]) => [k, v && typeof v === "object" ? v : String(v)])));
   }
   if (req.method === "POST" && path === "/gloam/relay") {
     if (!gloamRelay) return send(req, res, 503, { error: "Gloam relay is off on this keeper" });

@@ -104,6 +104,8 @@ export function createGloamRelay({
   feeSpendPerHourWei = parseEther(process.env.GLOAM_RELAY_FEE_SPEND_PER_HOUR ?? "1"),
   shares = SHARES,
   lockTtlMs = DAY_MS,
+  /** Gloam's partner relay (gloamPartner.mjs): plain cash outs on the vault it serves go through it first */
+  partner = null,
   log = () => {},
 }) {
   const { newSends: NEW_SEND_PCT, sender: SENDER_PCT, back: BACK_PCT, memo: MEMO_PCT, reverts: REVERT_PCT } = { ...SHARES, ...shares };
@@ -255,6 +257,26 @@ export function createGloamRelay({
         }
         if (spendKey) inflight.delete(spendKey);
         return null;
+      }
+
+      // a plain cash out on the vault Gloam's partner relay serves goes through it first: counted to Cloak, gas paid
+      // by Gloam. A refusal falls through to the keeper's own send below. The lock stays held while it's out.
+      if (partner && t.role === "vault" && partner.takes(t.address, decoded.functionName)) {
+        let viaGloam = null;
+        try {
+          viaGloam = await partner.unshield(decoded.args);
+        } catch (e) {
+          throw fail(503, e.message);
+        }
+        if (viaGloam) {
+          sends.set(spendKey, { hash: viaGloam, nonce: undefined, at: Date.now() });
+          const r = await publicClient.waitForTransactionReceipt({ hash: viaGloam }).catch(() => null);
+          if (r && r.status !== "success") {
+            inflight.delete(spendKey);
+            throw fail(400, `reverted on chain (${viaGloam})`);
+          }
+          return viaGloam;
+        }
       }
 
       roll();
@@ -435,7 +457,7 @@ export function createGloamRelay({
   relay.collectLaunchFees = collectLaunchFees;
   relay.stats = () => {
     roll();
-    return { baseSpentWei: spentWei, baseBudgetWei: hourlySpendWei, memoSpentWei, feeCreditWei, feeSpentWei, feeIncomeWei, feeRoomWei: feeRoom() };
+    return { partner: partner?.stats() ?? null, baseSpentWei: spentWei, baseBudgetWei: hourlySpendWei, memoSpentWei, feeCreditWei, feeSpentWei, feeIncomeWei, feeRoomWei: feeRoom() };
   };
   return relay;
 }

@@ -78,7 +78,21 @@ block (6,038,202) to the day monthly reports start.
 HYPE to Cloak. $CLOAK, USDC and KNTQ come on top. The script replaces these estimates with the exact `WithdrawFee`
 figures.
 
-## Plan 2: send plain withdrawals through Gloam's relay (later, testnet first)
+## Plan 2: send plain withdrawals through Gloam's relay
+
+**Built Dec 9, off until the post-quantum move** (`services/keeper/gloamPartner.mjs`, tests in
+`gloamPartner.test.mjs`). It switches on when the keeper has both `GLOAM_API_KEY` (Render secret) and
+`GLOAM_PARTNER_VAULT`. Two facts from Gloam's code decide when it can do anything:
+
+- Gloam's partner relay (`/api/v1/relay`) serves only Gloam's **current** vault on each chain. On Elysium that is the
+  post-quantum vault (`0x10c4…87e1`). Cloak's users' notes are in the old vault, so their cash outs can't go through it
+  until Cloak moves. `GLOAM_PARTNER_VAULT` gets set with the move.
+- Gloam has **no vault on Elysium testnet** (its SDK's `ELYSIUM_TESTNET.pool` is empty), so its relay can't be tried
+  there. Cloak's testnet vault is Cloak's own copy. The first live check is a small mainnet cash out after the move.
+
+Each answer: Gloam sent it (the keeper returns Gloam's hash and pays no gas), Gloam refused it (the keeper sends it
+itself), or no answer (nothing is sent, the caller tries again, and finds the note spent if Gloam's send landed). Only
+`unshield` goes this way, never a partner fee.
 
 - The keeper sends Cloak's plain withdrawals through `POST https://gloam.trade/api/v1/relay` (action `unshield`) with
   Cloak's API key. **Gloam's relay pays the gas**, so the keeper no longer does. Each withdrawal shows on Gloam's

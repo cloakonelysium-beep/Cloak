@@ -1,0 +1,111 @@
+// node --test services/keeper/gloamPartner.test.mjs
+import assert from "node:assert/strict";
+import test from "node:test";
+import { encodeFunctionData, parseAbi } from "viem";
+import { createGloamPartner, GloamNoAnswer } from "./gloamPartner.mjs";
+import { createGloamRelay } from "./gloam.mjs";
+
+const KEY = "gloam_live_test0000000000000000";
+const PQ_VAULT = "0x10c4b04c78c9d4713877f36f0ded13ac61f487e1";
+const OLD_VAULT = "0x89d3042390204f57b8b4f8949d3c2203e4002164";
+const TO = "0x00000000000000000000000000000000000000aa";
+const ASSET = "0x0000000000000000000000000000000000000000";
+const HASH = `0x${"ab".repeat(32)}`;
+const OWN_HASH = `0x${"cd".repeat(32)}`;
+const args = ["0x" + "11".repeat(64), `0x${"22".repeat(32)}`, `0x${"33".repeat(32)}`, ASSET, TO, 5n * 10n ** 17n];
+
+const answer = (status, json) => async () => ({ ok: status >= 200 && status < 300, status, json: async () => json });
+
+test("off without a key or a vault", () => {
+  assert.equal(createGloamPartner({ apiKey: "", vault: PQ_VAULT, chainId: 99901 }), null);
+  assert.equal(createGloamPartner({ apiKey: KEY, vault: "", chainId: 99901 }), null);
+  assert.throws(() => createGloamPartner({ apiKey: "sk_wrong", vault: PQ_VAULT, chainId: 99901 }));
+});
+
+test("takes only an unshield on the vault Gloam serves", () => {
+  const p = createGloamPartner({ apiKey: KEY, vault: PQ_VAULT, chainId: 99901 });
+  assert.equal(p.takes(PQ_VAULT.toUpperCase().replace("0X", "0x"), "unshield"), true);
+  assert.equal(p.takes(PQ_VAULT, "transfer"), false);
+  assert.equal(p.takes(OLD_VAULT, "unshield"), false);
+});
+
+test("sends the key and the unshield, returns Gloam's hash", async () => {
+  let seen;
+  const fetchImpl = async (url, init) => {
+    seen = { url, init };
+    return { ok: true, status: 200, json: async () => ({ data: { hash: HASH, action: "unshield" } }) };
+  };
+  const p = createGloamPartner({ apiKey: KEY, vault: PQ_VAULT, chainId: 99901, fetchImpl });
+  assert.equal(await p.unshield(args), HASH);
+  assert.equal(seen.url, "https://gloam.trade/api/v1/relay");
+  assert.equal(seen.init.headers.authorization, `Bearer ${KEY}`);
+  const body = JSON.parse(seen.init.body);
+  assert.deepEqual(body, { chainId: 99901, action: "unshield", proof: args[0], root: args[1], nullifier: args[2], asset: ASSET, to: TO, amount: "500000000000000000" });
+  assert.equal(body.partnerFee, undefined); // no partner fee, ever
+});
+
+test("a refusal returns null, so the keeper sends it", async () => {
+  for (const [status, json] of [[429, { error: { code: "rate_limited" } }], [503, { error: { code: "relay_off" } }], [400, { error: { code: "network" } }], [500, null]]) {
+    const p = createGloamPartner({ apiKey: KEY, vault: PQ_VAULT, chainId: 99901, fetchImpl: answer(status, json) });
+    assert.equal(await p.unshield(args), null);
+  }
+});
+
+test("no answer, or a 2xx without a hash, throws: it may have sent", async () => {
+  const down = createGloamPartner({ apiKey: KEY, vault: PQ_VAULT, chainId: 99901, fetchImpl: async () => { throw new TypeError("fetch failed"); } });
+  await assert.rejects(down.unshield(args), GloamNoAnswer);
+  const odd = createGloamPartner({ apiKey: KEY, vault: PQ_VAULT, chainId: 99901, fetchImpl: answer(200, { data: {} }) });
+  await assert.rejects(odd.unshield(args), GloamNoAnswer);
+});
+
+// the keeper's relay with a fake chain: which path a cash out takes
+const VAULT_ABI = parseAbi(["function unshield(bytes proof, bytes32 root, bytes32 nullifier, address asset, address to, uint256 amount)"]);
+function keeper(partner) {
+  const sentByKeeper = [];
+  const publicClient = {
+    readContract: async ({ functionName }) => (functionName === "isKnownRoot" ? true : functionName === "isSpent" ? false : 0n),
+    estimateGas: async () => 100_000n,
+    getGasPrice: async () => 1n,
+    getTransaction: async () => ({ nonce: 0 }),
+    waitForTransactionReceipt: async () => ({ status: "success", gasUsed: 100_000n, effectiveGasPrice: 1n }),
+    getTransactionReceipt: async () => null,
+    getTransactionCount: async () => 1,
+  };
+  const walletClient = { account: { address: "0x00000000000000000000000000000000000000ee" }, chain: { id: 99901 }, sendTransaction: async (tx) => (sentByKeeper.push(tx), OWN_HASH) };
+  const relay = createGloamRelay({ publicClient, walletClient, vault: OLD_VAULT, extraVaults: [PQ_VAULT], partner });
+  return { relay, sentByKeeper };
+}
+const data = encodeFunctionData({ abi: VAULT_ABI, functionName: "unshield", args });
+
+test("keeper: a cash out on Gloam's vault goes through Gloam, the keeper sends nothing", async () => {
+  const p = createGloamPartner({ apiKey: KEY, vault: PQ_VAULT, chainId: 99901, fetchImpl: answer(200, { data: { hash: HASH } }) });
+  const { relay, sentByKeeper } = keeper(p);
+  assert.equal(await relay({ to: PQ_VAULT, data }), HASH);
+  assert.equal(sentByKeeper.length, 0);
+  assert.deepEqual(p.stats(), { vault: PQ_VAULT, sent: 1, refused: 0, noAnswer: 0 });
+  // the same spend again is refused while Gloam's send stands
+  await assert.rejects(relay({ to: PQ_VAULT, data }), /already being relayed/);
+});
+
+test("keeper: Gloam refuses, the keeper sends it itself", async () => {
+  const p = createGloamPartner({ apiKey: KEY, vault: PQ_VAULT, chainId: 99901, fetchImpl: answer(429, { error: { code: "rate_limited" } }) });
+  const { relay, sentByKeeper } = keeper(p);
+  assert.equal(await relay({ to: PQ_VAULT, data }), OWN_HASH);
+  assert.equal(sentByKeeper.length, 1);
+});
+
+test("keeper: Gloam doesn't answer, nothing is sent and the caller tries again", async () => {
+  const p = createGloamPartner({ apiKey: KEY, vault: PQ_VAULT, chainId: 99901, fetchImpl: async () => { throw new TypeError("fetch failed"); } });
+  const { relay, sentByKeeper } = keeper(p);
+  await assert.rejects(relay({ to: PQ_VAULT, data }), (e) => e.status === 503);
+  assert.equal(sentByKeeper.length, 0);
+});
+
+test("keeper: a cash out on the old vault stays on the keeper", async () => {
+  let asked = 0;
+  const p = createGloamPartner({ apiKey: KEY, vault: PQ_VAULT, chainId: 99901, fetchImpl: async () => (asked++, { ok: true, status: 200, json: async () => ({ data: { hash: HASH } }) }) });
+  const { relay, sentByKeeper } = keeper(p);
+  assert.equal(await relay({ to: OLD_VAULT, data }), OWN_HASH);
+  assert.equal(asked, 0);
+  assert.equal(sentByKeeper.length, 1);
+});
