@@ -307,6 +307,17 @@ Public floor first, hidden reserve later as an option (Bob, Dec 9).
 | `CloakOtcTokenSale` + factory | The sealed auction of a token block in lots, CloakEscrowDropPremium's auction line for line (sealed bids, WL boost, $CLOAK holders' 15% premium, one clearing price, fair tie draw, penalty for bids never opened). Escrows `lots × lotSize` at creation and refuses a token that arrives short. Up to 10,000 lots. HYPE only. Cancel only before the first bid. A token that refuses delivery refunds the winner and returns the lots to the seller. 1% fee. Same bid surface as drops, so private bids (`CloakGloamBids`) and the keeper work unchanged |
 | `CloakDealLink` | One buyer at an agreed price. A named wallet, or a code link: the code is a one-time key, and taking needs its signature over the deal and the taker's own address, so a `take` copied from the mempool is useless. Seller can take it back any time before it's taken, anyone after expiry (at most 30 days). 0.5% fee |
 
+**Bob's decisions, Dec 9 (later):**
+- **Gasless deposits stay on**, with limits so they can't be used to drain the keeper:
+  - a sale must be worth at least 1 HYPE at the pool price (lots × lot size × pool price), checked by the keeper
+    before it pays any gas;
+  - one gasless deposit per seller address per day, and an hourly gas budget shared with the relay's;
+  - the gas is taken back from the sale's proceeds when it settles (a sale that sells nothing costs the keeper one
+    deposit, which the minimum and the daily limit keep small);
+  - only tokens on `CloakOtcTokenList`, so nobody can list a worthless token to waste the keeper's gas.
+- **Private sellers use a one-time seller account**, the same pattern as private bids (`CloakGloamBids`' bid
+  accounts), not a new vault.
+
 Not built yet: wanted posts, gasless permit deposits through the relay, private (vault) sellers, USDC, the hidden
 reserve, the new spot book, and the keeper, SDK, MCP and page.
 
