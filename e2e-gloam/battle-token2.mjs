@@ -120,7 +120,8 @@ result(
   got > 0n && burned === (got * 7500n) / 10000n,
   buyTx
 );
-result("a second buy within the hour is refused (anyone)", await refused(buyback, BB, "buy", [], strangerAcct.address, "TooSoon"));
+// any buy restarts the 2-day clock, so the open door shuts again for everyone but the keeper
+result("after that buy, anyone else is refused again for 2 days (NotKeeper)", await refused(buyback, BB, "buy", [], strangerAcct.address, "NotKeeper"));
 
 // give the stranger's leftover gas back
 const left = await pub.getBalance({ address: strangerAcct.address });

@@ -68,10 +68,10 @@ fresh wallet that holds nothing special.
 - [x] Wrong role calls `setKeeper`: refused. The treasury changes the keeper and back.
 - [ ] `observe()` every 5 minutes for a day: one sample per gap, no more.
 - [x] Keeper buys: 75% burned in the same transaction, 25% at the treasury, the piece within every limit.
-- [ ] Wrong role calls `buy()` within 2 days of the last buy: refused (done). After 2 days of no buy: accepted.
+- [x] Wrong role calls `buy()` within 2 days of the last buy: refused (done). After 2 days of no buy: accepted (Dec 9, a fresh wallet bought 493.57 tCLOAK, 75% burned, tx `0xbccf…f4d5`). Any buy shuts the door again for 2 days.
 - [ ] A second buy within an hour: refused (done). The day's limit reached: refused until the next day.
-- [ ] Push the pool's price more than 1% and call `buy()`: refused. Bring it back: accepted.
-- [ ] One pushed sample among honest ones: the median doesn't move.
+- [x] Push the pool's price more than 1% and call `buy()`: refused. Bring it back: accepted (Dec 9: pushed 2.98% with `TestPriceMover`, `PriceOff`; brought back, then bought).
+- [x] One pushed sample among honest ones: the median doesn't move (Dec 9: 3 honest, 1 pushed 2.98%, median moved 0%).
 - [ ] A week of daily buys by the keeper at random times, with the books (`hypeIn`, `budget`, totals) matching the
       balances every day.
 

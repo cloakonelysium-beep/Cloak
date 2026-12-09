@@ -1,0 +1,54 @@
+{
+ "at": "2026-12-09T11:56:13.550Z",
+ "part": 2,
+ "priceMover": "0x7ac7c8a83eb88dc699bce9c0d34338e36ae5d28c",
+ "honest": [
+  "0xc14ae6c34fe19017b6da66106677c3c7b26c559c0f8e4f12bfda1394452f3300",
+  "0x36c06992dacd72210cfaef10af46616d5b35b6455176a3dffa87a6e245292521",
+  "0x8f6edeb645cd71dbdbf82a1d3b71a1d5057f5deec983399538ee8a035df8d7ca"
+ ],
+ "log": [
+  {
+   "check": "price pushed 2.9775% off",
+   "ok": true,
+   "tx": "0x34ada29bfdfe2e67b6066b980bdc516efaddca20e8a3b5e5464a53da2fec264f",
+   "note": ""
+  },
+  {
+   "check": "median of 4 samples (3 honest, 1 pushed) moved 0%, inside the 1% band",
+   "ok": true,
+   "tx": "0x52940f149e34b8178312947e0d398fabd35e7551ff2c507a10292b38aadb7d41",
+   "note": ""
+  },
+  {
+   "check": "buy() at a price pushed over 1% is refused (keeper)",
+   "ok": true,
+   "tx": "",
+   "note": ""
+  },
+  {
+   "check": "nextBuy() offers nothing at the pushed price",
+   "ok": true,
+   "tx": "",
+   "note": ""
+  },
+  {
+   "check": "price back within 0% of before",
+   "ok": true,
+   "tx": "0xa3b70decb7cd3c46803c6db3e0a2bb9cefdf7b51c52d52403511b8a6c3038122",
+   "note": ""
+  },
+  {
+   "check": "anyone can buy 6.0 days after the keeper's last buy: 493.566873028061938597 tCLOAK, 75% burned",
+   "ok": true,
+   "tx": "0xbccf758e2e855ae9f25815270bd7fa43677ad515411ca4b5768718282e47f4d5",
+   "note": ""
+  },
+  {
+   "check": "after that buy, anyone else is refused again for 2 days (NotKeeper)",
+   "ok": true,
+   "tx": "",
+   "note": "first run expected TooSoon; the contract checks the 2-day door first, which is right. Re-checked by simulation, Dec 9"
+  }
+ ]
+}
