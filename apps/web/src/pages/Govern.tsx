@@ -5,6 +5,7 @@ import { GOVERNOR, GOVERNOR_BLOCK, IS_MAINNET, MAIN_VAULT_SHORT, txLink } from "
 import { friendly } from "../errors";
 import { duration, short, tokens } from "../format";
 import { useApp } from "../state";
+import { Link, navigate } from "../router";
 import { publicClient } from "../wallet";
 
 /**
@@ -34,6 +35,47 @@ const pctOf = (a: bigint, b: bigint) => (b === 0n ? "0%" : `${(Number((a * 10_00
 export function Govern() {
   if (!GOVERNOR) return <ComingSoon />;
   return <Live governor={GOVERNOR} />;
+}
+
+/** /app/govern/new: the proposal form on its own page, with what to know beside it (like Create a launch). */
+export function GovernNew() {
+  const { priv, unlock } = useApp();
+  if (!GOVERNOR) return <ComingSoon />;
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>New proposal</h1>
+          <p>Proposed from your private $CLOAK and sent by the relay. Nobody sees which wallet proposed it.</p>
+        </div>
+        <Link to="/app/govern" className="btn btn-ghost">All proposals</Link>
+      </div>
+      <div className="grid">
+        <div className="col">
+          {priv ? (
+            <ProposeCard governor={GOVERNOR} onDone={() => navigate("/app/govern")} />
+          ) : (
+            <div className="card">
+              <p className="mute">Unlock your private account to propose.</p>
+              <button className="btn btn-ink" style={{ marginTop: 16 }} onClick={() => unlock()}>Unlock</button>
+            </div>
+          )}
+        </div>
+        <div className="col">
+          <div className="card">
+            <div className="card-head"><h3>How a proposal goes</h3></div>
+            <ol className="steps-list">
+              <li><b>Publish it first.</b> Put the full text somewhere lasting, then paste the exact same text here so anyone can check they match.</li>
+              <li><b>The submission deposit is burned</b> when the proposal opens. It keeps spam away.</li>
+              <li><b>A decision deposit starts the vote.</b> Anyone can place it. It comes back if the proposal passes or is cancelled.</li>
+              <li><b>Voting runs for a set time.</b> Holders vote Aye, Nay or Abstain, and lock longer to count more.</li>
+              <li><b>It passes</b> when enough Ayes hold through the confirm period.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </>
+  );
 }
 
 function ComingSoon() {
@@ -93,19 +135,16 @@ function Live({ governor }: { governor: Address }) {
     <div>
       <div className="page-head">
         <div>
-          <div className="eyebrow">$CLOAK{IS_MAINNET ? "" : " on testnet"}</div>
-          <h1>Private governance</h1>
+          <h1>Governance</h1>
+          <p>Every proposal, deposit and vote is paid from your private $CLOAK in {MAIN_VAULT_SHORT} and sent by the relay. The chain shows the vote and its size, never who cast it.{IS_MAINNET ? "" : " On testnet."}</p>
         </div>
-        <span className="pill"><span className="dot live" />Votes are private</span>
+        <Link to="/app/govern/new" className="btn btn-ink">New proposal</Link>
       </div>
-      <p className="mute" style={{ maxWidth: 680 }}>
-        Every proposal, deposit and vote is paid from your private $CLOAK in {MAIN_VAULT_SHORT} and sent by the relay. The chain shows the vote and its size, never who cast it.
-      </p>
       {err && <div className="err" style={{ margin: "16px 0" }}>{err}</div>}
       {!priv && (
         <div className="card" style={{ marginTop: 16 }}>
           <p className="mute">Unlock your private account to vote, propose or see your locks.</p>
-          <button className="btn btn-ink" onClick={() => unlock()}>Unlock</button>
+          <button className="btn btn-ink" style={{ marginTop: 16 }} onClick={() => unlock()}>Unlock</button>
         </div>
       )}
       {priv && mine.length > 0 && <MyLocks governor={governor} recs={mine} onDone={refresh} />}
@@ -117,7 +156,6 @@ function Live({ governor }: { governor: Address }) {
       ) : (
         list.map((p) => <ProposalCard key={p.id.toString()} p={p} governor={governor} onDone={() => { toast("Sent privately"); refresh(); }} />)
       )}
-      {priv && <ProposeCard governor={governor} onDone={refresh} />}
     </div>
   );
 }
@@ -315,14 +353,12 @@ function ProposeCard({ governor, onDone }: { governor: Address; onDone: () => vo
   };
 
   return (
-    <div className="card" style={{ marginTop: 28 }}>
-      <div className="card-head"><h3>Make a proposal</h3>{deposit !== null && <span className="xs mute">Deposit {formatEther(deposit)} $CLOAK</span>}</div>
-      <p className="small mute">
-        The deposit comes back if the proposal passes or is cancelled. It's burned if the proposal is rejected or expires. Publish the full text somewhere lasting first and paste the exact text here, so anyone can check they match.
-      </p>
-      <textarea className="input" rows={4} placeholder="The proposal's exact text" value={text} onChange={(e) => setText(e.target.value)} />
-      <input className="input" style={{ marginTop: 8 }} placeholder="Where it's published (a link)" value={uri} onChange={(e) => setUri(e.target.value)} />
-      <button className="btn btn-ink" style={{ marginTop: 10 }} disabled={!!busy || deposit === null} onClick={propose}>{busy || "Propose privately"}</button>
+    <div className="card">
+      <div className="card-head"><h3>The proposal</h3>{deposit !== null && <span className="xs mute">Deposit {formatEther(deposit)} $CLOAK</span>}</div>
+      <div className="field"><label><span>The proposal's exact text</span></label><textarea className="input" rows={6} value={text} onChange={(e) => setText(e.target.value)} /></div>
+      <div className="field"><label><span>Where it's published</span><span>a link</span></label><input className="input" placeholder="https://" value={uri} onChange={(e) => setUri(e.target.value)} /></div>
+      <p className="note">The submission deposit is burned when the proposal opens. It's paid from your private $CLOAK.</p>
+      <button className="btn btn-ink btn-lg btn-block" style={{ marginTop: 16 }} disabled={!!busy || deposit === null} onClick={propose}>{busy || "Propose privately"}</button>
       {err && <div className="err" style={{ marginTop: 10 }}>{err}</div>}
     </div>
   );

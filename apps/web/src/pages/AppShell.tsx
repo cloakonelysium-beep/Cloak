@@ -54,16 +54,14 @@ const GROUPS: [string, Item[]][] = [
     { to: "/app/create", label: "Create a launch", I: Icon.plus, on: (p) => p === "/app/create" },
     { to: "/app/drops", label: "NFT drops", I: Icon.rocket, on: (p) => p.startsWith("/app/drop") },
     { to: "/app/otc", label: "OTC", I: Icon.swap, on: (p) => p.startsWith("/app/otc") },
-    { to: "/app/volume", label: "Volume", I: Icon.layers, on: (p) => p.startsWith("/app/volume") },
-  ]],
-  ["$CLOAK", [
-    { to: "/app/govern", label: "Governance", I: Icon.users, on: (p) => p === "/app/govern" },
+    { to: "/app/govern", label: "Governance", I: Icon.users, on: (p) => p.startsWith("/app/govern") },
   ]],
 ];
+// Security lives in the footer (Bob, Dec 9); Volume sits right after Getting started
 const LEARN: Item[] = [
+  { to: "/app/volume", label: "Volume", I: Icon.layers, on: (p) => p.startsWith("/app/volume") },
   { to: "/docs", label: "Docs", I: Icon.book, on: (p) => p === "/docs" },
   { to: "/sdk", label: "SDK", I: Icon.code, on: (p) => p === "/sdk" },
-  { to: "/security", label: "Security", I: Icon.shield, on: (p) => p === "/security" },
   { to: "/token", label: "$CLOAK", I: Icon.layers, on: (p) => p === "/token" },
 ];
 

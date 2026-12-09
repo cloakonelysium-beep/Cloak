@@ -273,9 +273,7 @@ export function Volume() {
             <Card
               k="Shielded (all time)"
               v={hype(s.shielded, 4)}
-              sub={`${hype(s.withdrawn, 4)} HYPE withdrawn`}
-              extra={s.withdrawnViaCloak !== undefined ? `${hype(s.withdrawnViaCloak, 4)} HYPE withdrawn through Cloak` : undefined}
-              extraTitle="Out of Cloak's own vaults, or out of Gloam's vault through Cloak's keeper and contracts. Counted from the chain, the same way as Cloak's fee share with Gloam."
+              sub={`${hype(s.withdrawn, 2)} withdrawn${s.withdrawnViaCloak !== undefined ? `, ${hype(s.withdrawnViaCloak, 2)} via Cloak` : ""}`}
             />
             <Card k="Private swap volume" v={hype(s.swapVolume, 4)} sub={`${s.swaps.toLocaleString()} private swap${s.swaps === 1 ? "" : "s"}${s.tokenSwaps ? `, ${s.tokenSwaps} of them token to token` : ""}`} />
             <Card k="Sealed-bid deposits" v={hype(s.bidDeposits, 4)} sub={`${s.bids} sealed bid${s.bids === 1 ? "" : "s"} across ${s.launches} launch${s.launches === 1 ? "" : "es"}${s.drops?.count ? ` and ${s.drops.count} drop${s.drops.count === 1 ? "" : "s"}` : ""} · ${hype(s.raised, 4)} HYPE raised`} />

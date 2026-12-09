@@ -1192,3 +1192,51 @@ button.asset-row { cursor: pointer; }
 .input-suffix { position: relative; }
 .input-suffix .input { padding-right: 72px; }
 .input-suffix .suffix { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--mute); font-size: 13px; pointer-events: none; }
+
+/* the pitch's only control: a back button over the slides (Bob, Dec 9) */
+.pitch-back { position: fixed; top: 16px; left: 16px; z-index: 50; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(10, 12, 14, 0.55); color: #fff; font: inherit; font-size: 14px; cursor: pointer; backdrop-filter: blur(8px); }
+.pitch-back:hover { background: rgba(10, 12, 14, 0.75); }
+
+/* Dec 9: OTC, governance and create pages share one layout */
+.head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.otc-tabs { max-width: 320px; margin-bottom: 20px; }
+.steps-list { list-style: none; counter-reset: st; display: grid; gap: 14px; padding: 0; margin: 0; }
+.steps-list li { counter-increment: st; position: relative; padding-left: 36px; font-size: 14px; line-height: 1.55; color: var(--soft); }
+.steps-list li::before { content: counter(st); position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%; background: var(--raised); border: 1px solid var(--line); color: var(--text); font: 500 12px/22px var(--font-body); text-align: center; }
+.steps-list li b { color: var(--text); font-weight: 500; }
+.create-summary .steps-list + .summary { margin-top: 18px; }
+.ogrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.ocard { display: flex; flex-direction: column; gap: 18px; padding: 20px; border-radius: var(--r-md); background: var(--raised); border: 1px solid var(--line); color: inherit; transition: border-color 0.2s, transform 0.2s var(--ease); min-width: 0; }
+.ocard:hover { border-color: var(--line-strong); transform: translateY(-1px); }
+.ocard-top { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.ocard-top .token-icon { border-radius: 12px; }
+.ocard-id { display: flex; flex-direction: column; min-width: 0; }
+.ocard-id b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ocard-id .mute { font-size: 13px; }
+.ocard-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ocard-stats > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ocard-stats .mute { font-size: 12px; }
+.ocard-stats b { font-size: 16px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ocard-foot { padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; }
+.otag { padding: 4px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); font-size: 12px; color: var(--soft); white-space: nowrap; }
+.otag.live { color: var(--signal); border-color: color-mix(in srgb, var(--signal) 40%, transparent); background: var(--signal-soft); }
+.wlist { display: grid; gap: 8px; }
+.wrow { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 16px; border-radius: var(--r-sm, 12px); background: var(--raised); border: 1px solid var(--line); flex-wrap: wrap; }
+.wrow-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.wrow-main b { font-weight: 500; }
+.offer-form { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+.check-row { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
+.deal-url { word-break: break-all; padding: 12px 14px; border-radius: 12px; background: var(--raised); font-size: 13px; }
+.addr-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--raised); border: 1px solid var(--line); font-size: 12.5px; color: var(--text); white-space: nowrap; transition: border-color 0.15s; }
+.addr-pill:hover { border-color: var(--line-strong); }
+.addr-pill svg { opacity: 0.6; }
+@media (max-width: 640px) {
+  .head-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+  .head-actions .btn { justify-content: center; white-space: nowrap; }
+  .head-actions .btn-ink { grid-column: 1 / -1; order: -1; }
+  .ogrid { grid-template-columns: 1fr; }
+}
+/* A button right after a line of text never touches it */
+.card > p + .btn, .card > p + button, .card > .mute + .btn, .card > .small + .btn,
+.card > .summary + .btn, .card > .hint + .btn, .card > .err + .btn,
+.empty > .btn, .empty > a.btn, .card > div > p + .btn { margin-top: 16px; }

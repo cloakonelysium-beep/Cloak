@@ -6,7 +6,7 @@ import "./security.css";
 
 /**
  * /security: every contract Cloak uses on mainnet (Cloak's and Gloam's, circuits too), what each does, who controls it
- * and whether it's audited, then the review log, open findings and how to report a bug. Modelled on gloam.trade/security.
+ * and whether it's audited, then the review log and how to report a bug. Modelled on gloam.trade/security.
  * Addresses always point at mainnet (this page is about what holds real money); testnet contracts are listed apart.
  */
 
@@ -35,7 +35,6 @@ const NAV: [string, string][] = [
   ["contracts", "Contracts"],
   ["roles", "Who controls what"],
   ["reviews", "Reviews"],
-  ["known", "Known issues"],
   ["thanks", "Thanks"],
   ["report", "Report a bug"],
 ];
@@ -44,10 +43,20 @@ function Badge({ s }: { s: Status }) {
   return <span className={`sec-badge sec-${s}`}>{LABEL[s]}</span>;
 }
 
+/** The box-and-arrow mark: this opens another page. */
+function Ext() {
+  return (
+    <svg className="sec-ext" width="13" height="13" viewBox="0 0 16 16" aria-hidden>
+      <path d="M9 2.5h4.5V7M13.2 2.8 7.5 8.5M12 9.5V13a.5.5 0 0 1-.5.5h-8A.5.5 0 0 1 3 13V5a.5.5 0 0 1 .5-.5H7" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 function Addr({ a, testnet }: { a: string; testnet?: boolean }) {
   return (
-    <a className="sec-addr" href={`${testnet ? TESTNET_EXPLORER : MAINNET_EXPLORER}/address/${a}`} target="_blank" rel="noreferrer">
+    <a className="sec-addr" href={`${testnet ? TESTNET_EXPLORER : MAINNET_EXPLORER}/address/${a}`} target="_blank" rel="noreferrer" title={`Open ${a} in the explorer`}>
       <code>{a.slice(0, 6)}…{a.slice(-4)}</code>
+      <Ext />
     </a>
   );
 }
@@ -90,12 +99,6 @@ const REVIEWS: [string, string, string][] = [
   ["Nov 14, 2026", "Elysium chain review", "Our contracts checked against how Elysium differs from Ethereum, measured on chain. Two Low findings, listed below."],
 ];
 
-const KNOWN: [string, string, string, string][] = [
-  ["W-01", "High on paper", "Accepted for the beta", "One bidder with about 10,000 HYPE across many wallets can fill a launch's cap at the creator's minimum price. They still pay at least that price and get the rest of their deposit back. It goes away when the beta caps are lifted after the audit."],
-  ["W-03", "Low", "Mitigated", "A bidder can post a sealed bid that never opens and keep the choice to withhold it. Every unopened bid loses at least 20%, burned, which makes the trick cost more than it gains in almost every sale."],
-  ["E-1", "Low", "Mostly fixed", "Bidders can't steer the tie draw in NFT drops. Only Elysium's single block producer could, in theory."],
-  ["E-2", "Informational", "Harmless", "A block number check in the launch rules never fires. What it guards is empty on mainnet."],
-];
 
 export function Security() {
   const [on, setOn] = useState("overview");
@@ -152,13 +155,19 @@ export function Security() {
           Everything Cloak uses on Elysium mainnet, whoever wrote it. Addresses open in Elysium's explorer. "Pending audit"
           means no outside firm has audited it yet. Source and tests are on <a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>.
         </p>
-        {GROUPS.map(([g, title, blurb]) => {
+        {GROUPS.map(([g, title, blurb], gi) => {
           const rows = CONTRACTS.filter((c) => c.group === g);
           if (!rows.length) return null;
           return (
             <section key={g} className="sec-group">
-              <h3>{title}</h3>
-              <p className="mute">{blurb}</p>
+              <div className="sec-group-head">
+                <span className="sec-group-n">{String(gi + 1).padStart(2, "0")}</span>
+                <div>
+                  <h3>{title}</h3>
+                  <p className="mute">{blurb}</p>
+                </div>
+                <span className="sec-group-count">{rows.length} {rows.length === 1 ? "contract" : "contracts"}</span>
+              </div>
               {g === "gloam" && (
                 <p className="sec-note">
                   Audit by Kann Audits, Nov 1, 2026. <a href={KANN_PDF} target="_blank" rel="noreferrer">Read the report</a> or <a href={GLOAM_SECURITY} target="_blank" rel="noreferrer">Gloam's security page</a>.
@@ -184,22 +193,15 @@ export function Security() {
         </p>
 
         <h2 id="reviews">Reviews</h2>
-        <div className="sec-log">
+        <div className="sec-reviews">
           {REVIEWS.map(([d, who, what]) => (
-            <div key={d + who} className="sec-log-row"><span className="mute">{d}</span><div><b>{who}</b><p>{what}</p></div></div>
+            <div key={d + who} className="sec-review">
+              <div className="sec-review-top"><b>{who}</b><span className="mute xs">{d}</span></div>
+              <p>{what}</p>
+            </div>
           ))}
         </div>
         <p>Every finding and what was done about it is in <a href={SECURITY_MD} target="_blank" rel="noreferrer">SECURITY.md</a>. An outside audit of Cloak's own contracts is being arranged.</p>
-
-        <h2 id="known">Known issues</h2>
-        <p>Open findings we live with for now. None of them lets anyone take funds.</p>
-        <table className="sec-known">
-          <tbody>
-            {KNOWN.map(([id, sev, st, what]) => (
-              <tr key={id}><td><b>{id}</b><br /><span className="mute">{sev}</span><br /><span className="pill">{st}</span></td><td>{what}</td></tr>
-            ))}
-          </tbody>
-        </table>
 
         <h2 id="thanks">Thanks</h2>
         <p>To the people who reviewed Cloak's code on their own time and reported privately.</p>

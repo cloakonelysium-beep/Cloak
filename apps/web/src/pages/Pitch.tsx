@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { addrLink, FACTORY, GLOAM } from "../config";
 import { Link } from "../router";
-import { GITHUB, Icon, LINKEDIN, Logo, Nav, TELEGRAM } from "../ui";
+import { GITHUB, Icon, LINKEDIN, Logo, TELEGRAM } from "../ui";
 
 const SLIDES = ["Cloak", "Problem", "Insight", "Product", "Launch", "Different", "Live", "Distribution", "Model", "Roadmap", "Team", "Close"];
 
@@ -56,7 +56,8 @@ export function Pitch() {
 
   return (
     <>
-      <Nav />
+      {/* the pitch is full screen: no site nav, only a way back (Bob, Dec 9) */}
+      <button className="pitch-back" onClick={() => (history.length > 1 ? history.back() : (location.href = "/"))} aria-label="Back"><span aria-hidden>←</span> Back</button>
       <div className="pitch" ref={root}>
         <nav className="pitch-rail" aria-label="Slides">
           {SLIDES.map((s, i) => <a key={s} href={`#s${i + 1}`} className={i === cur ? "on" : ""} aria-label={s} title={s} onClick={(e) => { e.preventDefault(); document.getElementById(`s${i + 1}`)?.scrollIntoView({ behavior: "smooth" }); }} />)}

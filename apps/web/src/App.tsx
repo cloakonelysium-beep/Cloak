@@ -16,9 +16,13 @@ const Claim = lazy(() => import("./pages/Claim").then((m) => ({ default: m.Claim
 const Links = lazy(() => import("./pages/Links").then((m) => ({ default: m.Links })));
 const Drop = lazy(() => import("./pages/Drop").then((m) => ({ default: m.Drop })));
 const Drops = lazy(() => import("./pages/Drops").then((m) => ({ default: m.Drops })));
+const GovernNew = lazy(() => import("./pages/Govern").then((m) => ({ default: m.GovernNew })));
 const Otc = lazy(() => import("./pages/Otc").then((m) => ({ default: m.Otc })));
 const OtcSale = lazy(() => import("./pages/Otc").then((m) => ({ default: m.OtcSale })));
 const OtcDeal = lazy(() => import("./pages/Otc").then((m) => ({ default: m.OtcDeal })));
+const OtcSell = lazy(() => import("./pages/Otc").then((m) => ({ default: m.OtcSell })));
+const OtcDealNew = lazy(() => import("./pages/Otc").then((m) => ({ default: m.OtcDealNew })));
+const OtcWant = lazy(() => import("./pages/Otc").then((m) => ({ default: m.OtcWant })));
 const DropCreate = lazy(() => import("./pages/DropCreate").then((m) => ({ default: m.DropCreate })));
 const Pay = lazy(() => import("./pages/Pay").then((m) => ({ default: m.Pay })));
 const Launch = lazy(() => import("./pages/Launch").then((m) => ({ default: m.Launch })));
@@ -74,6 +78,10 @@ function Routes() {
       : om ? <OtcSale key={om[1]} sale={om[1] as Address} />
       : od ? <OtcDeal key={od[1]} id={BigInt(od[1])} />
       : path === "/app/otc" ? <Otc />
+      : path === "/app/otc/sell" ? <OtcSell />
+      : path === "/app/otc/deal/new" ? <OtcDealNew />
+      : path === "/app/otc/want" ? <OtcWant />
+      : path === "/app/govern/new" ? <GovernNew />
       : path === "/app/drops" ? <Drops />
       : path === "/app/drops/create" ? <DropCreate />
       : path === "/app/deposit" ? <Receive view="menu" />
