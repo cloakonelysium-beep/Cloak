@@ -110,7 +110,9 @@ them. Until then, label the vault-wide figures plainly as "Gloam's vault on Elys
 
 - The API key lives only in Render's secrets for the keeper. Never in the site, the repository or a chat.
 - Gloam shows the key once and keeps only a fingerprint. Rotate it in the dashboard if it is ever exposed.
-- The partner fee setting (an extra fee on Cloak's users, paid to Cloak) stays at 0 until Bob decides otherwise.
+- **No partner fee (Bob, Dec 9).** Gloam's program lets a partner add its own fee on top: 0 to 1% on deposits and
+  withdrawals, a flat $0 to $1 on USDC private payments, nothing on swaps. Cloak charges none: every setting stays at
+  0. Cloak's income from Gloam is only the half of Gloam's vault fee that was agreed.
 
 ## Order
 
