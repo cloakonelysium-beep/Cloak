@@ -58,6 +58,8 @@ export const RELAYER_URL: string | undefined = setting("RELAYER_URL") || KEEPER_
 /** Sealed NFT drops (CloakDropFactory). */
 export const DROP_FACTORY = (D?.dropFactory || undefined) as Address | undefined;
 export const DROP_FACTORY_BLOCK = D?.dropFactoryBlock ?? 0n;
+/** Cloak OTC (docs/specs/OTC.md): token blocks, deal links, wanted posts. Undefined where it isn't deployed. */
+export const OTC = D?.otc;
 /** WL spot sales (CloakSpotBook): drops that sell a partner collection's whitelist spots. */
 export const ESCROW_DROP_FACTORY = (D?.escrowDropFactory || undefined) as Address | undefined;
 export const PREMIUM_DROP_FACTORY = (D?.premiumDropFactory || undefined) as Address | undefined;

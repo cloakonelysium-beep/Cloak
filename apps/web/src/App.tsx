@@ -16,6 +16,9 @@ const Claim = lazy(() => import("./pages/Claim").then((m) => ({ default: m.Claim
 const Links = lazy(() => import("./pages/Links").then((m) => ({ default: m.Links })));
 const Drop = lazy(() => import("./pages/Drop").then((m) => ({ default: m.Drop })));
 const Drops = lazy(() => import("./pages/Drops").then((m) => ({ default: m.Drops })));
+const Otc = lazy(() => import("./pages/Otc").then((m) => ({ default: m.Otc })));
+const OtcSale = lazy(() => import("./pages/Otc").then((m) => ({ default: m.OtcSale })));
+const OtcDeal = lazy(() => import("./pages/Otc").then((m) => ({ default: m.OtcDeal })));
 const DropCreate = lazy(() => import("./pages/DropCreate").then((m) => ({ default: m.DropCreate })));
 const Pay = lazy(() => import("./pages/Pay").then((m) => ({ default: m.Pay })));
 const Launch = lazy(() => import("./pages/Launch").then((m) => ({ default: m.Launch })));
@@ -63,9 +66,14 @@ function Routes() {
   if (path.startsWith("/app")) {
     const m = path.match(/^\/app\/launch\/(0x[0-9a-fA-F]{40})$/);
     const dm = path.match(/^\/app\/drop\/(0x[0-9a-fA-F]{40})$/);
+    const om = path.match(/^\/app\/otc\/sale\/(0x[0-9a-fA-F]{40})$/);
+    const od = path.match(/^\/app\/otc\/deal\/(\d{1,12})$/);
     const act = path.match(/^\/app\/portfolio\/(shield|send|withdraw)$/);
     const page = m ? <Launch key={m[1]} auction={m[1] as Address} />
       : dm ? <Drop key={dm[1]} drop={dm[1] as Address} />
+      : om ? <OtcSale key={om[1]} sale={om[1] as Address} />
+      : od ? <OtcDeal key={od[1]} id={BigInt(od[1])} />
+      : path === "/app/otc" ? <Otc />
       : path === "/app/drops" ? <Drops />
       : path === "/app/drops/create" ? <DropCreate />
       : path === "/app/deposit" ? <Receive view="menu" />
