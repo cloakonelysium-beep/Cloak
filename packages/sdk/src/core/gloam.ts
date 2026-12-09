@@ -177,6 +177,12 @@ export function gloamKeysFromBytes(ikm: Uint8Array): GloamAccountKeys {
   };
 }
 
+/** The tickets a failed post() didn't get out (all of them when the error doesn't say). */
+const unpostedOf = (e: unknown, all: string[]): string[] => {
+  const rest = (e as { unpostedTickets?: unknown })?.unpostedTickets;
+  return Array.isArray(rest) && rest.every((t) => typeof t === "string") ? rest : all;
+};
+
 /** The memo board's limit (GloamPayMemo.MAX_MEMO). */
 export const MEMO_MAX_BYTES = 8192;
 
@@ -298,9 +304,9 @@ export class GloamCore implements PrivateCore {
       }
       return h;
     } catch (e) {
-      if (/already relayed/i.test(String((e as Error)?.message))) return null; // it went out before
       onStatus("It went through. Its sealed memo will be posted on the next open");
-      if (!this.unposted.some((m) => m.commitment === k)) this.unposted.push({ commitment: k, tickets, at: Date.now() });
+      const rest = unpostedOf(e, tickets);
+      this.unposted = this.unposted.filter((m) => m.commitment !== k).concat({ commitment: k, tickets: rest, at: Date.now() });
       this.savePending();
       return null;
     }
@@ -350,10 +356,18 @@ export class GloamCore implements PrivateCore {
     if (!tickets.length) return null;
     onStatus("Posting the sealed note");
     let first: Hex | null = null;
-    for (const group of memoGroups(tickets)) {
-      const memo = toHex(new TextEncoder().encode(group.join("\n")));
-      const h = await this.cfg.submit({ kind: "memo", to: this.cfg.payMemo, data: encodeFunctionData({ abi: GLOAM_MEMO_ABI, functionName: "postMemo", args: [h32(commitment), memo] }) });
-      first ??= h;
+    const groups = memoGroups(tickets);
+    for (let i = 0; i < groups.length; i++) {
+      const memo = toHex(new TextEncoder().encode(groups[i].join("\n")));
+      try {
+        const h = await this.cfg.submit({ kind: "memo", to: this.cfg.payMemo, data: encodeFunctionData({ abi: GLOAM_MEMO_ABI, functionName: "postMemo", args: [h32(commitment), memo] }) });
+        first ??= h;
+      } catch (e) {
+        // this exact memo went out before (a retry): on to the next. Anything else stops here, and the error carries
+        // the tickets still to post, so a retry posts only those and none is ever dropped
+        if (/already relayed/i.test(String((e as Error)?.message))) continue;
+        throw Object.assign(e instanceof Error ? e : new Error(String(e)), { unpostedTickets: groups.slice(i).flat() });
+      }
     }
     return first;
   }
@@ -500,7 +514,7 @@ export class GloamCore implements PrivateCore {
         try {
           await this.post(BigInt(m.commitment), m.tickets, onStatus);
         } catch (e) {
-          if (!/already relayed/i.test(String((e as Error)?.message))) keep.push(m);
+          keep.push({ ...m, tickets: unpostedOf(e, m.tickets) }); // only what's still to go
         }
       }
       if (keep.length !== this.unposted.length) changed = true;

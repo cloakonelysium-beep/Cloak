@@ -219,7 +219,7 @@ export async function govRelease(core: GloamCore, rec: GovRecord, onStatus: Stat
   onStatus("Bringing the $CLOAK back to the private balance");
   const tx = await core.config.submit({ kind: "escrow", to: rec.governor, data: encodeFunctionData({ abi: GOV, functionName: "release", args: [rec.key, ds, sig] }) });
   for (const m of made) core.track({ commitment: m.note.commitment, asset: m.note.asset, amount: m.note.amount, secret: m.note.secret });
-  const memo = await core.post(BigInt(made[0].deposit.commitment), made.map((m) => m.ticket), onStatus).catch(() => null);
+  const memo = await core.postSafe(BigInt(made[0].deposit.commitment), made.map((m) => m.ticket), onStatus); // a failed memo is kept and retried, never dropped
   return memo ? [tx, memo] : [tx];
 }
 

@@ -125,6 +125,9 @@ export async function gloamSwap(core: GloamCore, p: Parameters<typeof prepareGlo
       /* try the other note */
     }
   }
+  // neither went out (the relay busy, the note not seen yet): kept for both notes and retried on later syncs. Only one
+  // of them ever lands, and a memo waits for its note to be in the vault, so the other just expires. Never dropped.
+  if (!memo) for (const c of [x.d.commitment, x.r.commitment]) await core.postSafe(BigInt(c), x.tickets, onStatus);
   return { txHashes: memo ? [tx, memo] : [tx], prepared: x };
 }
 
