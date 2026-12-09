@@ -318,8 +318,14 @@ Public floor first, hidden reserve later as an option (Bob, Dec 9).
 - **Private sellers use a one-time seller account**, the same pattern as private bids (`CloakGloamBids`' bid
   accounts), not a new vault.
 
-Not built yet: wanted posts, gasless permit deposits through the relay, private (vault) sellers, USDC, the hidden
-reserve, the new spot book, and the keeper, SDK, MCP and page.
+**Built and on testnet (Dec 9):** token sales (from a wallet, or gasless with the limits above), deal links, wanted
+posts with sealed offers, private bids (through `CloakGloamBids`, unchanged), private seller accounts in the SDK, the
+keeper's jobs (OTC sales open, settle and deliver in its drop loop, `POST /otc/sale` for gasless sales), the SDK
+(`CloakOtc`), the MCP tools and the page (`/app/otc`). Addresses: `deployments/elysium-testnet-otc.json`. Live run:
+`e2e-gloam/otc-live.mjs`.
+
+Not built yet: USDC payment (next release), the hidden reserve (later, optional), the new WL/GTD spot book, and selling
+from a private balance in the page (the SDK has the seller account; the page lists from a wallet for now).
 
 ## 10. Order of work
 

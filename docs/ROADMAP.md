@@ -130,7 +130,8 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
     launch vault 2, and launch vault 2 is a new BN254 vault. Everything Ramses is built and perfected on `ramses`
     first, then goes to testnet.
   - **Audit:** the new contracts join the audit scope before mainnet.
-- [ ] **More swap pairs** without an aggregator: `CloakLaunchSwapV4` on Gloam's vault, after Gloam says yes.
+- [x] **More swap pairs**: covered by router V5 (every pool kind, all three vaults, private swaps between any listed tokens).
+- [x] **Cloak OTC on testnet** (Dec 9): token sales, deal links, wanted posts, gasless sales, page `/app/otc` (`docs/specs/OTC.md`).
 - [ ] **The Telegram helper bot** (`docs/specs/TELEGRAM-BOT.md`): the open decisions in its section 15.
 - [x] **Solana deposits** through Relay (Dec 9, on `continuous-innovation`): USDC, USDT and SOL from Solana to a
   one-time deposit address. The key stays on the server (`api/relay-quote.js`), and the bridge offers Solana only
