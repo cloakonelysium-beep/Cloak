@@ -295,6 +295,21 @@ Two pages (decision 2). Both show the holder boost on every auction card and bid
 
 ---
 
+## 9b. The contracts as designed (Dec 9, not deployed)
+
+Built on `continuous-innovation`, tested with forge (`contracts/test/CloakOtc.t.sol`, 14 tests), **nothing deployed**.
+Public floor first, hidden reserve later as an option (Bob, Dec 9).
+
+| Contract | What it does |
+|---|---|
+| `CloakOtcTokenList` | Which tokens OTC may sell. Adding a token waits 3 days in public, removing is instant. Starts with Cloak launches and listed tokens only (decision 3) |
+| `CloakOtcFees` (base) | One fee per factory: raising waits 3 days, lowering is instant, at most 3%. Each sale or deal keeps the fee it was born with |
+| `CloakOtcTokenSale` + factory | The sealed auction of a token block in lots, CloakEscrowDropPremium's auction line for line (sealed bids, WL boost, $CLOAK holders' 15% premium, one clearing price, fair tie draw, penalty for bids never opened). Escrows `lots × lotSize` at creation and refuses a token that arrives short. Up to 10,000 lots. HYPE only. Cancel only before the first bid. A token that refuses delivery refunds the winner and returns the lots to the seller. 1% fee. Same bid surface as drops, so private bids (`CloakGloamBids`) and the keeper work unchanged |
+| `CloakDealLink` | One buyer at an agreed price. A named wallet, or a code link: the code is a one-time key, and taking needs its signature over the deal and the taker's own address, so a `take` copied from the mempool is useless. Seller can take it back any time before it's taken, anyone after expiry (at most 30 days). 0.5% fee |
+
+Not built yet: wanted posts, gasless permit deposits through the relay, private (vault) sellers, USDC, the hidden
+reserve, the new spot book, and the keeper, SDK, MCP and page.
+
 ## 10. Order of work
 
 | Step | What ships |
