@@ -360,6 +360,9 @@ export class CloakDrops {
     readonly premiumFactory?: Address,
     /** CloakPremiumEscrowDropFactory: auctions of existing NFTs with the $CLOAK holder class (D-19), listed with the others. */
     readonly premiumEscrowFactory?: Address,
+    /** CloakOtcTokenSaleFactory: Cloak OTC's token-block auctions. Same bid surface, so they open, settle and deliver
+     *  like drops (CloakOtc in otc.ts adds what is OTC's own). */
+    readonly otcFactory?: Address,
   ) {}
 
   private premiumDrops = new Map<string, boolean>();
@@ -379,7 +382,9 @@ export class CloakDrops {
   }
 
   private get factories(): Address[] {
-    return [this.factory, this.escrowFactory, this.premiumFactory, this.premiumEscrowFactory].filter((f): f is Address => !!f);
+    const all = [this.factory, this.escrowFactory, this.premiumFactory, this.premiumEscrowFactory, this.otcFactory].filter((f): f is Address => !!f);
+    // a network with only OTC can pass the sale factory as `factory` too: list each factory once
+    return all.filter((f, i) => all.findIndex((g) => g.toLowerCase() === f.toLowerCase()) === i);
   }
 
   /** Many reads in one multicall where the chain has multicall3, else one by one (a local chain). */

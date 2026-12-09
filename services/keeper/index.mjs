@@ -20,6 +20,7 @@ import { startLeaves } from "./leaves.mjs";
 import { startSchedule } from "./schedule.mjs";
 import { createGloamRelay } from "./gloam.mjs";
 import { createGloamPartner } from "./gloamPartner.mjs";
+import { createOtcGasless } from "./otc.mjs";
 import { createGloamLoop } from "./gloamLoop.mjs";
 import { createBuybackJob } from "./buyback.mjs";
 import { inTurn } from "./sendQueue.mjs";
@@ -310,7 +311,11 @@ const DROP_FACTORY = DROPS_ON ? process.env.DROP_FACTORY || knownDeployment?.dro
 const ESCROW_DROP_FACTORY = DROPS_ON ? process.env.ESCROW_DROP_FACTORY || knownDeployment?.escrowDropFactory : undefined;
 const PREMIUM_DROP_FACTORY = DROPS_ON ? process.env.PREMIUM_DROP_FACTORY || knownDeployment?.premiumDropFactory : undefined;
 const PREMIUM_ESCROW_DROP_FACTORY = DROPS_ON ? process.env.PREMIUM_ESCROW_DROP_FACTORY || knownDeployment?.premiumEscrowDropFactory : undefined;
-const drops = DROP_FACTORY ? new CloakDrops(publicClient, walletClient, DROP_FACTORY, BigInt(process.env.DROP_FACTORY_BLOCK ?? knownDeployment?.dropFactoryBlock ?? 0), ESCROW_DROP_FACTORY, PREMIUM_DROP_FACTORY, PREMIUM_ESCROW_DROP_FACTORY) : null;
+// Cloak OTC token sales: the same bid surface as drops, so they open, settle and deliver in this same loop
+const OTC_FACTORY = DROPS_ON ? process.env.OTC_FACTORY || knownDeployment?.otc?.saleFactory : undefined;
+const drops = DROP_FACTORY ? new CloakDrops(publicClient, walletClient, DROP_FACTORY, BigInt(process.env.DROP_FACTORY_BLOCK ?? knownDeployment?.dropFactoryBlock ?? 0), ESCROW_DROP_FACTORY, PREMIUM_DROP_FACTORY, PREMIUM_ESCROW_DROP_FACTORY, OTC_FACTORY) : null;
+// gasless OTC sales: the keeper sends what a seller signed (otc.mjs). OTC_GASLESS=0 turns it off
+const otcGasless = OTC_FACTORY && process.env.OTC_GASLESS !== "0" ? createOtcGasless({ publicClient, walletClient, factory: OTC_FACTORY, log: console.log }) : null;
 const dropsDone = new Set();
 const dropWait = new Map();
 const dropSettledAt = new Map();
@@ -318,7 +323,7 @@ const dropSettledAt = new Map();
 const dropList = { key: "", at: 0, list: [] };
 async function tickDrops() {
   if (!drops) return;
-  const counts = await Promise.all([DROP_FACTORY, ESCROW_DROP_FACTORY, PREMIUM_DROP_FACTORY, PREMIUM_ESCROW_DROP_FACTORY].filter(Boolean).map((f) => publicClient.readContract({ address: f, abi: cloakDropFactoryAbi, functionName: "dropsCount" }).catch(() => `?${Date.now()}`)));
+  const counts = await Promise.all([DROP_FACTORY, ESCROW_DROP_FACTORY, PREMIUM_DROP_FACTORY, PREMIUM_ESCROW_DROP_FACTORY, OTC_FACTORY].filter(Boolean).map((f) => publicClient.readContract({ address: f, abi: cloakDropFactoryAbi, functionName: "dropsCount" }).catch(() => `?${Date.now()}`)));
   const key = counts.join(",");
   if (key !== dropList.key || Date.now() - dropList.at > 300_000) Object.assign(dropList, { list: await drops.list(), key, at: Date.now() });
   const list = dropList.list;
@@ -536,6 +541,25 @@ createServer((req, res) => {
         if (!e.status) console.error(`[gloam relay] ${e.shortMessage ?? e.message}`);
         else refused("gloam relay", e.status, e.message);
         send(req, res, e.status ?? 503, { error: e.status ? e.message : "the relay hit a problem sending this; check your balance before trying again" });
+      }
+    });
+    return;
+  }
+  if (req.method === "POST" && path === "/otc/sale") {
+    if (!otcGasless) return send(req, res, 503, { error: "gasless OTC sales are off on this keeper" });
+    if (limited(req)) return send(req, res, 429, { error: "too many requests, try again in a minute" });
+    let body = "";
+    req.on("data", (c) => {
+      body += c;
+      if (body.length > MAX_BODY) req.destroy();
+    });
+    req.on("end", async () => {
+      try {
+        const r = await otcGasless.send(JSON.parse(body));
+        send(req, res, 200, r);
+      } catch (e) {
+        if (!e.status) console.error(`[otc] ${e.shortMessage ?? e.message}`);
+        send(req, res, e.status ?? 503, { error: e.status ? e.message : "the keeper hit a problem sending this sale, try again" });
       }
     });
     return;

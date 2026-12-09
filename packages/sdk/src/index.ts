@@ -12,3 +12,4 @@ export * from "./bridge/relay.js";
 export * from "./bridge/spicenet.js";
 export * from "./head.js";
 export * from "./gloak.js";
+export * from "./otc.js";
