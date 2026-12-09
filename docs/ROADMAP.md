@@ -64,6 +64,11 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
 
 ## Now: operations
 
+- [ ] **Gloam partner fees** (`docs/specs/GLOAM-PARTNER-FEES.md`, the note to Gloam in
+  `docs/specs/GLOAM-PARTNER-NOTE.md`). Gloam owes half its vault fee on Cloak's activity and has paid nothing yet,
+  since its partner program can't see Cloak's flow. Bob is signing up and getting the keys (Dec 9). Then: agree the
+  counting rule with Gloam, the monthly report script and back pay, the Volume page counting Cloak only, and later
+  plain withdrawals through Gloam's relay. **Bob, Gloam.**
 - [ ] **Bob: publish the SDK and MCP server.** npm still has `@cloakely/sdk` and `@cloakely/mcp` 0.9.2 from Nov 8,
   before mainnet, so neither knows Cloak's mainnet contracts. Bump both (with the mainnet entry, the v2 READMEs and
   R-06) and publish. The MCP server's error for a missing mainnet entry already tells users to update.

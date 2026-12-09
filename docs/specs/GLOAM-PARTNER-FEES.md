@@ -1,0 +1,129 @@
+# Gloam partner fees: counting Cloak's activity and getting our half
+
+Status: spec, Dec 9, 2026. Nothing built. Bob is signing Cloak up on Gloam's partner dashboard and getting the keys.
+The note we send Gloam is `docs/specs/GLOAM-PARTNER-NOTE.md`.
+
+## The deal and the problem
+
+Gloam's vault keeps a fee on every withdrawal: 0.5% on Elysium (`withdrawFeeBps` 50). Cloak and Gloam agreed that
+Gloam pays Cloak **half of the fee on activity that comes through Cloak**.
+
+Nothing counts that activity today, so Gloam has paid nothing since Cloak went live in November. Gloam's partner
+program (gloam.trade/docs/partners) counts a partner's activity in three ways, and none of them sees most of Cloak's:
+
+| Gloam's way of counting | What it needs | Cloak today |
+|---|---|---|
+| API key | The partner sends users' proofs through **Gloam's relay** with its key | Cloak sends through its own keeper |
+| Link code (`p=`) | Users open Gloam's app from the partner's link | Cloak's users stay in Cloak |
+| Matched on chain | Past withdrawals **paid to** the partner's own proven addresses | Cloak's withdrawals pay the user's address, and its swaps pay a one-time escrow. Gloam's own code says swaps can't be matched |
+
+Gloam's matching also deliberately never stores who sent a transaction, so it won't credit "what Cloak's keeper sent"
+unless Gloam agrees to it.
+
+## Which activity carries a fee
+
+Gloam earns only when money leaves its vault. So only those count for money:
+
+| Activity | Gloam's fee | Half to Cloak |
+|---|---|---|
+| Withdrawal to a wallet, relayed by Cloak's keeper | 0.5% | Yes |
+| Swap, batch round, sealed bid or launch-vault trade through Cloak's contracts (each takes a note out of Gloam's vault into a Cloak escrow) | 0.5% | Yes |
+| Deposit into the vault | Free | Nothing to split (counts as volume only) |
+| Private send inside the vault | Free | Nothing to split |
+
+## Plan 1: one counting rule, settled monthly (covers everything, now)
+
+**The rule we propose to Gloam:**
+
+> A withdrawal from Gloam's vault is Cloak's when its transaction was **sent by Cloak's keeper**, or **called one of
+> Cloak's contracts**. Gloam pays Cloak half of the vault fee on each.
+
+Both facts are public on chain, so anyone can check the list. Nothing about the users is needed or kept.
+
+**What counts as Cloak's:**
+- **Keeper wallets:** the mainnet keeper `0x4039f9dd5198108e417a6e568d53b4a8fd0f5442`, and any keeper wallet Cloak
+  uses later, each listed in `deployments/` with the date it started.
+- **Cloak's contracts:** every Cloak contract that takes notes out of Gloam's vault, read from `deployments/*.json`
+  (the source of truth for addresses). On mainnet today: the router `0x13de…03b3`, launch swap `0xa0ae…7818`, batcher
+  `0xabc1…b16a`, bids `0x0334…1758`, receive `0xe2a8…ef9e`. After the post-quantum redeploy, the new ones are added
+  on the day they go live.
+- **Gloam's vaults:** the old Elysium vault `0x89d3…2164` and the post-quantum vault `0x10c4…87e1`, from each one's
+  deploy block.
+
+**What the fee is:** never estimated. Every withdrawal emits `WithdrawFee(nullifier, asset, fee)` from the vault, and
+the report uses that exact fee, in the asset it was taken in (HYPE, $CLOAK, USDC, KNTQ).
+
+**What isn't counted:** a Cloak user who builds and sends a withdrawal from their own wallet, outside the keeper and
+Cloak's contracts. It looks like anyone else's on chain. This is rare, and the report says so.
+
+### The report script
+
+`scripts/gloam-partner-report.mjs` (read-only, no key needed):
+
+1. Reads every `Unshielded` and `WithdrawFee` log from each Gloam vault on Elysium, for the period asked.
+2. Reads each log's transaction: its sender and the contract it called.
+3. Keeps those that match the rule, joins each withdrawal with its fee by nullifier and transaction.
+4. Writes a CSV and a short summary to `reports/gloam-partner/<period>.csv`:
+   - per row: date, block, transaction hash, why it's Cloak's (keeper or which contract), asset, amount, Gloam's fee,
+     Cloak's half;
+   - totals per asset, and the HYPE value of each at the period's end price (for reading only, payment is in the
+     asset).
+5. Prints how to check it: the same script, the same period, anyone's RPC.
+
+Run it on the 1st of each month for the month before. **Back pay** is the same script run once from Cloak's launch
+block (6,038,202) to the day monthly reports start.
+
+**First read (Dec 9, HYPE only, old vault, block 6,038,202 to 20,799,724):** 44 withdrawals relayed by the keeper,
+52.70 HYPE, plus 8 through Cloak's contracts, 0.09 HYPE. At 0.5% that is about 0.26 HYPE of Gloam fees, about 0.13
+HYPE to Cloak. $CLOAK, USDC and KNTQ come on top. The script replaces these estimates with the exact `WithdrawFee`
+figures.
+
+## Plan 2: send plain withdrawals through Gloam's relay (later, testnet first)
+
+- The keeper sends Cloak's plain withdrawals through `POST https://gloam.trade/api/v1/relay` (action `unshield`) with
+  Cloak's API key. **Gloam's relay pays the gas**, so the keeper no longer does. Each withdrawal shows on Gloam's
+  dashboard, credited to Cloak, with its vault fee: a second record beside the monthly report.
+- **Fallback:** if Gloam's relay refuses (limits, outage, `relay_off`, `spend_cap`), the keeper sends the withdrawal
+  itself, as today. A refusal never loses a withdrawal: Gloam's relay only sends or refuses, it can't redirect.
+- Gloam's limits to respect: 300 requests a minute per key, the relay's hourly gas cap per partner.
+- Swaps, batches, bids and receive stay on Cloak's keeper until Gloam's relay accepts Cloak's routers (asked in the
+  note to Gloam). Plan 1 covers them meanwhile.
+- **Built on the post-quantum baseline**, tested on testnet with a test key (`gloam_test_`) first, like everything in
+  that release.
+
+## Plan 3: report deposits (volume only, optional)
+
+- The site tells the keeper the transaction hash of each deposit made in Cloak, and the keeper reports it to
+  `POST /api/v1/deposits` within 24 hours. No fee, it only shows Gloam the money Cloak brings in.
+- The same record fixes Cloak's own Volume page (below).
+
+## Cloak's Volume page
+
+The live page counts **every** deposit and withdrawal in Gloam's vault since Cloak went live, Gloam's own users
+included. On Dec 9 that was about 196 HYPE shielded, of which only 49.95 HYPE (swap outputs and refunds) is
+certainly Cloak's, and 192 HYPE withdrawn, of which 52.79 HYPE is certainly Cloak's.
+
+The fix: count with the same rule as Plan 1 (keeper or Cloak contracts), plus Cloak's deposits once Plan 3 records
+them. Until then, label the vault-wide figures plainly as "Gloam's vault on Elysium", apart from Cloak's own.
+
+## Keys and safety
+
+- The API key lives only in Render's secrets for the keeper. Never in the site, the repository or a chat.
+- Gloam shows the key once and keeps only a fingerprint. Rotate it in the dashboard if it is ever exposed.
+- The partner fee setting (an extra fee on Cloak's users, paid to Cloak) stays at 0 until Bob decides otherwise.
+
+## Order
+
+1. Bob: partner account, approval of the name "Cloak", Cloak's Elysium Gloam address for fees, a live key and a test
+   key. (In progress.)
+2. Send Gloam the note (`GLOAM-PARTNER-NOTE.md`) and agree the rule.
+3. Build the report script, run back pay, send it with the first monthly report. Read-only, no key.
+4. The Volume page counts Cloak's own activity.
+5. Plans 2 and 3 with the post-quantum baseline, on testnet first.
+
+## Open questions
+
+1. Does Gloam accept the rule (keeper or Cloak's contracts) and the script as the record?
+2. How and where does Gloam pay: monthly, in each asset, to Cloak's Elysium Gloam address?
+3. Will Gloam's relay accept Cloak's routers after the post-quantum redeploy, so swaps also show on its dashboard?
+4. Back pay from Cloak's launch block on the same rule?
