@@ -195,6 +195,8 @@ export class Hint extends Error {}
 
 export function friendly(e: unknown): string {
   if (e instanceof Hint) return e.message;
+  // a wallet that signs differently each time: the SDK's message is written for a person (sigForms.ts)
+  if ((e as { name?: string })?.name === "UnstableSignatureError") return (e as Error).message;
   if (e) console.error(e);
   const text = collect(e).join(" \n ");
   for (const [name, msg] of Object.entries(CONTRACT)) if (new RegExp(`\\b${name}\\b`).test(text)) return msg;

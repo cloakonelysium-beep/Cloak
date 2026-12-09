@@ -1,11 +1,35 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { GloamPrivate, gloamRelaySubmitter, walletCoreSubmitter, type Wallet } from "@cloakely/sdk";
+import { GloamPrivate, gloamRelaySubmitter, walletCoreSubmitter, type SignatureForm, type SignatureFormStore, type Wallet } from "@cloakely/sdk";
 import { ASSETS, DEPLOYMENT, RELAYER_URL, chain, GLOAM } from "./config";
 import { cloakAssetReady } from "./cloakAsset";
 import { collectOnUnlock, gloamProvers, govRecords, launchRecords, gloamPending } from "./gloam";
 import { friendly, Hint } from "./errors";
 import { WalletModal } from "./walletModal";
 import { connectProvider, ensureElysium, installedWallets, publicClient, silentReconnect, walletConnectProvider, walletFor, type Eip1193, type WalletOption } from "./wallet";
+
+/**
+ * Which form of the wallet's signature opened its private account on this device (sigForms.ts in the SDK). Not a
+ * secret: it only spares a second signature and the search next time. Lost storage means asking twice again.
+ */
+function signatureFormStore(chainId: number, address: string): SignatureFormStore {
+  const key = `cloak.sigForm.${chainId}.${address.toLowerCase()}`;
+  return {
+    get: () => {
+      try {
+        return localStorage.getItem(key) as SignatureForm | null;
+      } catch {
+        return null;
+      }
+    },
+    set: (f) => {
+      try {
+        localStorage.setItem(key, f);
+      } catch {
+        /* blocked storage: ask again next time */
+      }
+    },
+  };
+}
 
 /** The private account the pages use: Cloak v2 on Gloam (one signature opens Gloam's vault and Cloak's launch vault). */
 export type Priv = GloamPrivate;
@@ -211,7 +235,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         govRecords: govRecords(w.account.address),
         pendingStore: gloamPending(w.account.address),
         logChunk: 1_000_000n, // the public RPCs cap logs per call, not ranges: 1M blocks answer in under a second
-      });
+      }, { forms: signatureFormStore(chain.id, w.account.address) });
       await g.loadMarkets();
       await cloakAssetReady(); // $CLOAK joins the assets once a vault lists it
       ASSETS.forEach((a) => g.addAsset({ ...a, pool: a.hop }));

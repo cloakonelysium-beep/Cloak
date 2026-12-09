@@ -22,6 +22,7 @@ import { encodeAbiParameters, encodeFunctionData, keccak256, parseAbi, toBytes, 
 import * as gloam from "@gloamtrade/sdk";
 import { privateKeyToAccount } from "viem/accounts";
 import { ACCOUNT_TYPED_DATA } from "../private/crypto.js";
+import { SIGNATURE_FORMS, UnstableSignatureError, canonicalSignature, sameSigner, signatureForms, signatureInForm, type SignatureForm, type SignatureFormStore } from "./sigForms.js";
 import { secureRandom, splitAmount, type ScheduledPiece, type Status } from "../private/common.js";
 import { GloamCore, gloamKeysFromSignature, type GloamAccountKeys, type GloamCoreConfig, type OwnedGloamNote } from "./gloam.js";
 import { announce, finishPending, hypeCoreOf, launchRoute, launchRouteV4, launchSwap, type LaunchRecord } from "./launchVault.js";
@@ -244,11 +245,65 @@ export class GloamPrivate {
     if (!this.cores.length) throw new Error("No vault configured.");
   }
 
-  /** One signature (the same request Cloak's own account uses), for both vaults. */
-  static async unlock(wallet: WalletClient, cfg: GloamPrivateConfig): Promise<GloamPrivate> {
+  /**
+   * Opens the account from the wallet's account signature (the same request Cloak's own account uses), on every vault.
+   *
+   * A wallet can write the same signature in more than one form, and each form would make a different account
+   * (`sigForms.ts`). So, the first time on a device (nothing in `opts.forms`):
+   *   1. it asks for the signature twice and refuses a wallet that signs differently each time
+   *      (`UnstableSignatureError`), before anything is made from it;
+   *   2. it opens the account under each form of the signature and keeps the first that has something in it, so an
+   *      existing account is found whatever form made it;
+   *   3. an account with nothing anywhere is made from the standard form (low s, v 27/28), so later sign-ins agree;
+   *   4. the form found is kept in `opts.forms`, and later sign-ins on the device ask once and use it directly.
+   * `opts.checkStable: false` skips step 1 (one prompt), `opts.search: false` skips step 2 (the signature as given).
+   */
+  static async unlock(wallet: WalletClient, cfg: GloamPrivateConfig, opts: { forms?: SignatureFormStore; checkStable?: boolean; search?: boolean; onStatus?: Status } = {}): Promise<GloamPrivate> {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const sig = (await wallet.signTypedData({ account: wallet.account!, ...ACCOUNT_TYPED_DATA(cfg.chainId) } as any)) as Hex;
-    return new GloamPrivate(cfg, sig);
+    const sign = async () => (await wallet.signTypedData({ account: wallet.account!, ...ACCOUNT_TYPED_DATA(cfg.chainId) } as any)) as Hex;
+    const sig = await sign();
+    let remembered: SignatureForm | null | undefined = null;
+    try {
+      remembered = opts.forms?.get();
+    } catch {
+      /* no storage: search again */
+    }
+    if (remembered && SIGNATURE_FORMS.includes(remembered)) return new GloamPrivate(cfg, signatureInForm(sig, remembered));
+    if (opts.checkStable !== false && !sameSigner(sig, await sign())) throw new UnstableSignatureError();
+    const found = opts.search === false ? { account: new GloamPrivate(cfg, sig), form: "as-signed" as SignatureForm } : await GloamPrivate.findAccount(cfg, sig, opts.onStatus);
+    try {
+      opts.forms?.set(found.form);
+    } catch {
+      /* no storage: search again next time */
+    }
+    return found.account;
+  }
+
+  /**
+   * The account a signature opens, whatever form made it: the first form whose account has something in a vault
+   * (notes, or payments waiting), else a new account from the standard form. The account returned is already synced.
+   */
+  static async findAccount(cfg: GloamPrivateConfig, sig: Hex, onStatus: Status = () => {}): Promise<{ account: GloamPrivate; form: SignatureForm }> {
+    const forms = signatureForms(sig);
+    const standard = canonicalSignature(sig).toLowerCase();
+    let fresh: { account: GloamPrivate; form: SignatureForm } | null = null;
+    for (const [i, f] of forms.entries()) {
+      onStatus(forms.length > 1 ? `Finding your account (${i + 1} of ${forms.length})` : "Reading your account");
+      const account = new GloamPrivate(cfg, f.sig);
+      if (await account.hasActivity()) return { account, form: f.form };
+      if (f.sig.toLowerCase() === standard) fresh = { account, form: f.form };
+    }
+    return fresh ?? { account: new GloamPrivate(cfg, canonicalSignature(sig)), form: "low-s/27" };
+  }
+
+  /** True when this account has anything in any vault: unspent notes, or payments waiting to be collected. */
+  async hasActivity(): Promise<boolean> {
+    await this.syncAll(() => {}, { sweep: false });
+    for (const c of this.cores) {
+      for (const v of (await c.balances()).values()) if (v > 0n) return true;
+      for (const v of (await c.pending()).values()) if (v > 0n) return true;
+    }
+    return false;
   }
 
   private get launchCore(): GloamCore | undefined {

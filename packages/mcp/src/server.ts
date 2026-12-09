@@ -171,6 +171,7 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
         },
       };
       const sources = settings.gloamCircuitsDir ? [`file://${settings.gloamCircuitsDir}`] : [GLOAM_CIRCUITS_CDN, GLOAM_CIRCUITS_CDN_OLD];
+      // a local key signs the standard form every time (RFC 6979, low s): one prompt, the signature as given
       const p = await GloamPrivate.unlock(wallet, {
         publicClient: pub,
         chainId: settings.chain.id,
@@ -210,7 +211,7 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
           };
         },
         logChunk: 1_000_000n,
-      });
+      }, { checkStable: false, search: false });
       for (const a of d.assets ?? []) p.addAsset(a);
       return p;
     })().catch((e) => {
