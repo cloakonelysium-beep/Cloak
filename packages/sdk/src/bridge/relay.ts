@@ -144,6 +144,11 @@ export interface RelayOptions {
    * can't sit in a browser, so the site sends its quotes through its own endpoint that adds the key (api/relay-quote.js).
    */
   quoteUrl?: string;
+  /**
+   * The `quoteUrl` endpoint adds the API key itself (the site's api/relay-quote.js with RELAY_API_KEY set), so chains
+   * whose deposit addresses need a key (Solana) can be quoted without the key ever reaching the browser.
+   */
+  keyOnServer?: boolean;
   fetch?: typeof fetch;
   api?: string;
 }
@@ -179,7 +184,7 @@ export async function relayQuote(r: RelayQuoteRequest, o: RelayOptions = {}): Pr
   if (r.amount <= 0n) throw new Error("Enter an amount.");
   const walletMode = !!r.wallet;
   if (walletMode && (src.kind !== "evm" || !isAddress(r.wallet!))) throw new Error("Paying from a connected wallet works from EVM chains only. Use a deposit address.");
-  if (!walletMode && src.needsKey && !o.apiKey) throw new Error(`Deposits from ${src.name} aren't switched on yet.`);
+  if (!walletMode && src.needsKey && !o.apiKey && !o.keyOnServer) throw new Error(`Deposits from ${src.name} aren't switched on yet.`);
 
   const f = o.fetch ?? fetch;
   let d: Json | null = null;

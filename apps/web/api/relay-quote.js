@@ -51,6 +51,12 @@ function tooMany(req, now = Date.now()) {
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
+/** Whether quotes here carry Cloak's key, so the bridge can offer chains that need one (Solana). Says nothing else. */
+export async function GET() {
+  const key = (typeof process !== "undefined" ? process.env.RELAY_API_KEY : "")?.trim();
+  return new Response(JSON.stringify({ keyed: !!key }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=300" } });
+}
+
 export async function POST(req) {
   const key = (typeof process !== "undefined" ? process.env.RELAY_API_KEY : "")?.trim();
   if (!fromSite(req)) return json({ message: "Quotes are for Cloak's bridge page." }, 403);

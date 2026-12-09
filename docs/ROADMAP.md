@@ -132,7 +132,9 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
   - **Audit:** the new contracts join the audit scope before mainnet.
 - [ ] **More swap pairs** without an aggregator: `CloakLaunchSwapV4` on Gloam's vault, after Gloam says yes.
 - [ ] **The Telegram helper bot** (`docs/specs/TELEGRAM-BOT.md`): the open decisions in its section 15.
-- [ ] **Solana deposits** through Relay (needs a Relay API key and a small server route).
+- [x] **Solana deposits** through Relay (Dec 9, on `continuous-innovation`): USDC, USDT and SOL from Solana to a
+  one-time deposit address. The key stays on the server (`api/relay-quote.js`), and the bridge offers Solana only
+  when that endpoint says it holds one. **Bob: `RELAY_API_KEY` must be set on Vercel** for it to appear.
 
 ## Later
 

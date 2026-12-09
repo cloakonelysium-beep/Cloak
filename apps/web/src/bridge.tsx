@@ -20,10 +20,29 @@ const LIVE = relayServes(CHAIN_ID);
 /** Tags Cloak's bridges at Relay so /volume can count them (api/bridges.js). Nothing about the person. */
 export const RELAY_REFERRER = "oncloak.xyz";
 
+/**
+ * Whether the site's quote endpoint carries Cloak's Relay key (api/relay-quote.js, RELAY_API_KEY): Solana deposit
+ * addresses need one, so Solana is offered only then. Asked once per visit.
+ */
+let keyedAsk: Promise<boolean> | null = null;
+function useKeyedQuotes(): boolean {
+  const [keyed, setKeyed] = useState(false);
+  useEffect(() => {
+    if (!LIVE) return;
+    keyedAsk ??= fetch("/api/relay-quote").then((r) => (r.ok ? r.json() : { keyed: false })).then((j) => j?.keyed === true).catch(() => false);
+    let live = true;
+    keyedAsk.then((k) => live && setKeyed(k));
+    return () => {
+      live = false;
+    };
+  }, []);
+  return keyed;
+}
+
 /** Network logos (Relay's chain icons, kept in /chains), and Elysium's own mark. */
 const CHAIN_LOGOS = new Set([42161, 8453, 1, 56, 10, 137, 43114, 143, 130, 59144, 480, 146, 5000, 80094, 324, 534352, 57073]);
 export const ELYSIUM_LOGO = "/brand/elysium.svg";
-export const chainLogo = (id: number): string | undefined => (id === 99901 || id === 99801 ? ELYSIUM_LOGO : id === 999 ? "/tokens/hype.svg" : CHAIN_LOGOS.has(id) ? `/chains/${id}.png` : undefined);
+export const chainLogo = (id: number): string | undefined => (id === 99901 || id === 99801 ? ELYSIUM_LOGO : id === 999 ? "/tokens/hype.svg" : id === 792703809 ? "/chains/792703809.svg" : CHAIN_LOGOS.has(id) ? `/chains/${id}.png` : undefined);
 
 /** A bridge on its way, kept on this device so a reload keeps following it. */
 interface Pending {
@@ -80,6 +99,7 @@ async function mined(eth: Eip1193, hash: string) {
  */
 export function BridgeIn({ recipient, onArrived }: { recipient: (avoid: string[]) => Promise<Address | undefined>; onArrived: () => void }) {
   const { wallet, provider } = useApp();
+  const keyed = useKeyedQuotes();
   const [chainId, setChainId] = useState(999);
   const src = RELAY_SOURCES.find((c) => c.id === chainId)!;
   const [symbol, setSymbol] = useState(src.tokens[0].symbol);
@@ -191,7 +211,7 @@ export function BridgeIn({ recipient, onArrived }: { recipient: (avoid: string[]
     try {
       const to = await recipient(pending.filter((p) => p.stage !== "failed" && p.stage !== "refunded").map((p) => p.to.toLowerCase()));
       if (!to) throw new Error("Couldn't make a receive address. Try again.");
-      const x = await relayQuote({ from: { chainId, symbol: token.symbol }, to: { chainId: DEST, symbol: dest }, amount, recipient: to, refundTo, wallet: fromWallet ? wallet?.account?.address : undefined }, { referrer: RELAY_REFERRER, quoteUrl: "/api/relay-quote" });
+      const x = await relayQuote({ from: { chainId, symbol: token.symbol }, to: { chainId: DEST, symbol: dest }, amount, recipient: to, refundTo, wallet: fromWallet ? wallet?.account?.address : undefined }, { referrer: RELAY_REFERRER, quoteUrl: "/api/relay-quote", keyOnServer: keyed });
       setQ(x);
       if (!fromWallet && LIVE) track(x);
       if (fromWallet) await pay(x);
@@ -244,7 +264,7 @@ export function BridgeIn({ recipient, onArrived }: { recipient: (avoid: string[]
   const canWallet = src.kind === "evm" && !!wallet?.account && !!provider;
   const ready = amount > 0n && refundOk && !busy;
   const srcKey = `${chainId}:${token.symbol}`;
-  const sources: SheetToken[] = RELAY_SOURCES.filter((c) => !c.needsKey).flatMap((c) => c.tokens.map((t) => ({ key: `${c.id}:${t.symbol}`, symbol: t.symbol, name: `on ${c.name}`, chain: chainLogo(c.id), bal: bals[`${c.id}:${t.symbol}`] })));
+  const sources: SheetToken[] = RELAY_SOURCES.filter((c) => !c.needsKey || keyed).flatMap((c) => c.tokens.map((t) => ({ key: `${c.id}:${t.symbol}`, symbol: t.symbol, name: `on ${c.name}`, chain: chainLogo(c.id), bal: bals[`${c.id}:${t.symbol}`] })));
   const needRefund = !(src.kind === "evm" && wallet?.account);
   const refundField = (
     <div className="field" style={{ margin: needRefund ? "10px 0 0" : 0 }}><label><span>Refund address on {src.name}{!needRefund ? ", your wallet unless you change it" : ""}</span></label>
@@ -253,7 +273,7 @@ export function BridgeIn({ recipient, onArrived }: { recipient: (avoid: string[]
   );
   return (
     <div className="swap bridge">
-      {sheet === "from" && <TokenSheet title="Send from" tokens={sources} value={srcKey} placeholder="Search a token or a network" filters={RELAY_SOURCES.filter((c) => !c.needsKey).slice(0, 6).map((c) => c.name)} onPick={(k) => { const [c, sym] = k.split(":"); setChainId(Number(c)); setSymbol(sym); }} onClose={() => setSheet(null)} />}
+      {sheet === "from" && <TokenSheet title="Send from" tokens={sources} value={srcKey} placeholder="Search a token or a network" filters={RELAY_SOURCES.filter((c) => !c.needsKey || keyed).slice(0, 6).map((c) => c.name)} onPick={(k) => { const [c, sym] = k.split(":"); setChainId(Number(c)); setSymbol(sym); }} onClose={() => setSheet(null)} />}
       {sheet === "to" && <TokenSheet title="Receive privately as" tokens={dests.map((t) => ({ key: t.symbol, symbol: t.symbol, name: "Private balance on Elysium", chain: ELYSIUM_LOGO }))} value={dest} onPick={setDest} onClose={() => setSheet(null)} />}
       {!LIVE && <div className="summary small" style={{ margin: "0 0 10px" }}>Preview. Quotes are live from Relay into Elysium mainnet, and nothing is sent from this network.</div>}
       <div className="swap-box">
