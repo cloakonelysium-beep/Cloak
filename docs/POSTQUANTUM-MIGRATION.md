@@ -188,6 +188,10 @@ gets raised to match proofs that cost about 20 times more.
 - No deposit path into an old vault.
 - New receive addresses, with a note that old ones still work only until the old receive contract is retired.
 - Volume page: old contracts stay in its lists, new ones added, moves left out (rule 6).
+- **Legacy or post-quantum, shown everywhere a balance is** (Bob, Dec 9). Under "HYPE in the vaults" on the Volume
+  page, one line per kind: "Post-quantum vaults: X HYPE" and "Legacy vaults: Y HYPE (moving to post-quantum)". The
+  same label on each vault in `/security`, and on each balance in the app ("Legacy vault, move it" with the move
+  button). Once a legacy vault is empty, its line says "Legacy vaults: empty" and stays, so the history reads right.
 - `/security` lists every baseline contract with its address, its explorer link and "source verified".
 - Docs, the whitepaper, `RULES.md`, `AUDIT-SCOPE.md` and the roadmap updated to the baseline names.
 
