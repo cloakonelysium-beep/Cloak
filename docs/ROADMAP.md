@@ -55,9 +55,9 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
 
 - [ ] **The outside audit of Cloak's own contracts.** A quote is being sourced. Higher caps, Ramses,
   a $CLOAK listing in Gloam's vault and partner launchpads all wait on it.
-  - `docs/AUDIT-SCOPE.md` is what the auditor gets: the launch side, about 2,720 lines, frozen at `3d5d4e2` (the code
-    on mainnet; moved there on Nov 29 from `e55dde9`, which predated the GLOAK audit fixes and is no longer on any
-    branch). `SECURITY.md` is the public picture of where Cloak stands on security, so it lists more.
+  - **Unfrozen (Bob, Dec 9).** No auditor yet, so `3d5d4e2` (the code on mainnet) is no longer frozen. The scope in
+    `docs/AUDIT-SCOPE.md` gets rewritten for the post-quantum baseline, and the audit freezes that commit instead.
+    `SECURITY.md` is the public picture of where Cloak stands on security, so it lists more.
 - [ ] **A 2-of-3 Safe for the owner wallet** (Safe 1.3.0, live on Elysium). Today one software wallet owns the rules,
   both vault guards, the trade fee and the pauser.
 - Open findings that can wait (W-01, W-03, E-1, E-2) are tracked in `SECURITY.md`, "Known issues", not here.

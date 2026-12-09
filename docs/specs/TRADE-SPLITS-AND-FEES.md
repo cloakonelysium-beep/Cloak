@@ -36,7 +36,7 @@ one. Each note is unshielded into the same one-time escrow, and the escrow swaps
 output note. That's one trade on the pool and one output, with several spend proofs on the device (about 4 s each).
 
 - It works within Gloam's fixed circuits: it only uses unshield and shield, as the router does today.
-- It's a new contract (`CloakRouterV4` is frozen at the audit commit), so: a new file, tests, a testnet deploy and a
+- It's a new contract (built into the router of the post-quantum baseline, since nothing is frozen now), so: tests, a testnet deploy and a
   battle test (D-05, D-08), then a mainnet deploy next to the current router, and the SDK and keeper relaying it.
 - Open design points: how many notes per swap (gas and the relay's revert cap), what happens if one unshield in the
   set fails (the escrow must refund the others, or the whole call reverts), and whether the relay takes a

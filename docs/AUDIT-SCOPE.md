@@ -1,5 +1,10 @@
 # Cloak v2: audit scope
 
+> **Unfrozen, Dec 9, 2026 (Bob).** There is no auditor yet, and Cloak is moving to a post-quantum baseline (new
+> vaults, renamed contracts, a full redeploy, tested on testnet first). The commit below is no longer frozen. This
+> scope gets rewritten for the baseline, and the audit freezes that commit instead. Kept below as the record of what
+> is on mainnet today.
+
 **Repository:** https://github.com/cloakonelysium-beep/Cloak
 **Commit:** `3d5d4e2f2966a4d9f9030cd9eb474d4a250e7917` (`main`, Nov 13, 2026). This is the code deployed on Elysium
 mainnet (the explorer's verified source matches it), and the code in scope is frozen at this commit until the audit is

@@ -44,8 +44,9 @@ Setup: Node 22, pnpm, Foundry. `pnpm install`, then `pnpm build` and `pnpm test`
   (`git config user.name` / `user.email` before the first commit), and add no `Co-Authored-By` or session lines.
 - **Never commit or paste a private key, seed phrase or `.env`.** Use testnet (chain `99801`) and a fresh key for
   anything you run; never real funds unless the owner asks.
-- **The code at the audit's frozen commit stays frozen** (`contracts/src`, `contracts-v4/src`). A contract fix means a
-  new deployment next to the old one and a note in `docs/ROADMAP.md`.
+- **No code is frozen right now** (Bob, Dec 9). There's no auditor yet and the post-quantum baseline is coming, so
+  `contracts/src` and `contracts-v4/src` can change, renames included. Mainnet stays as it is until the baseline is
+  tested on testnet. The audit will freeze the baseline's commit once an auditor is chosen.
 - **On-screen copy** (the site, posts): no em dashes, no colons, no semicolons. Plain words, facts only, never "audited"
   for Cloak's own contracts until the audit is done.
 - **Keep the docs in step:** a change to a rule or a number updates `docs/RULES.md`, and a finished or new to-do updates
