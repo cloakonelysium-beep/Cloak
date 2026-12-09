@@ -29,6 +29,7 @@ import {
   parseRequestLink,
   LINK_SHARES_MAX,
   CloakDrops,
+  CloakOtc,
   CloakSpots,
   checkFieldAnswers,
   spotKind,
@@ -501,7 +502,11 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
 
   const dropsFor = (w?: Wallet) => {
     if (!d.dropFactory) throw new Error("NFT drops aren't deployed on this network yet.");
-    return new CloakDrops(pub, w, d.dropFactory, d.dropFactoryBlock ?? 0n, d.escrowDropFactory, d.premiumDropFactory, d.premiumEscrowDropFactory);
+    return new CloakDrops(pub, w, d.dropFactory, d.dropFactoryBlock ?? 0n, d.escrowDropFactory, d.premiumDropFactory, d.premiumEscrowDropFactory, d.otc?.saleFactory);
+  };
+  const otcFor = (w?: Wallet) => {
+    if (!d.otc) throw new Error("Cloak OTC isn't deployed on this network yet.");
+    return new CloakOtc(pub, w, d.otc);
   };
   const spotsFor = (w?: Wallet) => (d.spotBook ? new CloakSpots(dropsFor(w), d.spotBook) : null);
   const dropPhase = (s: DropState) => (s.failed ? "ended with no sale (every bid refunded)" : s.phase === "gtd" ? "gtd (guaranteed list minting; bidding opens after)" : s.phase === "settle" || s.phase === "numbering" ? "settling" : s.phase);
@@ -1366,6 +1371,184 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
         for (const p of plan) txs.push(link(await sp.setWallets(s.address, BigInt(p.bid), p.wallets)));
         return { named: true, partner: sale.partner, wallets: plan, deadline: iso(sale.deadline), txs, note: "Change them any time before the deadline by calling this again." };
       });
+    }),
+  );
+
+  // ───────────── Cloak OTC (docs/specs/OTC.md): token blocks, deal links, wanted posts ─────────────
+  // A token sale is bid on, watched and claimed with the drop tools (place_drop_bid, my_drop_bids, claim_drop): same
+  // sealed auction, `quantity` counts lots.
+
+  server.registerTool(
+    "list_otc_sales",
+    { title: "OTC token sales", description: "Token blocks for sale in sealed auctions: token, lots and lot size, public floor per lot, phase and time left. Bid with place_drop_bid (quantity = lots).", inputSchema: {}, annotations: READ },
+    safe(async () => {
+      const o = otcFor();
+      const c = dropsFor();
+      const out = [];
+      for (const a of await c.list()) {
+        if (!(await o.isTokenSale(a))) continue;
+        const [s, i] = await Promise.all([c.get(a), o.saleInfo(a)]);
+        out.push({ sale: s.address, token: i.token, symbol: i.symbol, lots: s.supply, perLot: formatUnits(i.lotSize, i.decimals), floorPerLot: hype(s.floor), phase: dropPhase(s), biddingEnds: iso(s.commitEnd), holderBoost: s.holder ? `${s.holder.boostBps / 100}%` : undefined, cancelled: i.cancelled });
+      }
+      return { sales: out };
+    }),
+  );
+
+  server.registerTool(
+    "list_otc_sale",
+    {
+      title: "Sell a token block",
+      description: "List a block of tokens in a sealed auction from this wallet: lots of lot_size tokens each, a public floor in HYPE per lot. Only Cloak launches and listed tokens can be sold. The tokens move into the sale now; bidding opens in about 90 seconds.",
+      inputSchema: { token: addr, lots: z.number().int().min(1).max(10_000), lot_size: z.string().describe("Tokens per lot, in whole tokens"), floor_hype: z.string().describe("Lowest price per lot, in HYPE"), bidding_hours: z.number().min(0.05).max(168), name: z.string().max(64), symbol: z.string().max(16), dry_run: dry },
+      annotations: WRITE,
+    },
+    safe(async (a: { token: string; lots: number; lot_size: string; floor_hype: string; bidding_hours: number; name: string; symbol: string; dry_run?: boolean }) => {
+      const { wallet: w } = needWallet();
+      if (!isAddress(a.token)) throw new Error("That isn't a token address.");
+      const o = otcFor(w);
+      if (!(await o.isListed(a.token as Address))) throw new Error("This token can't be sold on OTC yet. Only Cloak launches and listed tokens can, until the audit.");
+      const dec = await decimalsOf(a.token as Address);
+      const plan = { token: a.token, symbol: await symbolOf(a.token as Address), lots: a.lots, perLot: a.lot_size, total: formatUnits(BigInt(a.lots) * parseUnits(a.lot_size, dec), dec), floorPerLot: `${a.floor_hype} HYPE`, biddingHours: a.bidding_hours, fee: "1% of proceeds" };
+      if (isDry(a.dry_run)) return { dryRun: true, wouldList: plan };
+      return exclusive(async () => {
+        const r = await o.createSale({ token: a.token as Address, lots: a.lots, lotSize: parseUnits(a.lot_size, dec), floor: parseEther(a.floor_hype), biddingSecs: Math.round(a.bidding_hours * 3600), name: a.name, symbol: a.symbol });
+        return { listed: true, sale: r.sale, ...plan, txs: [r.approvalTx, r.txHash].filter(Boolean).map((h) => link(h as Hex)) };
+      });
+    }),
+  );
+
+  server.registerTool(
+    "create_deal_link",
+    {
+      title: "Make a deal link",
+      description: "Escrow a block of tokens for one buyer at an agreed HYPE price. With buyer, only that wallet can take it. Without, it's a code link: the code returned is what lets someone buy it, so send it privately. You can take the tokens back any time before it's taken. Fee 0.5%.",
+      inputSchema: { token: addr, amount: z.string().describe("Whole tokens"), price_hype: z.string(), buyer: addr.optional(), days: z.number().min(0.01).max(30), dry_run: dry },
+      annotations: WRITE,
+    },
+    safe(async (a: { token: string; amount: string; price_hype: string; buyer?: string; days: number; dry_run?: boolean }) => {
+      const { wallet: w } = needWallet();
+      if (!isAddress(a.token) || (a.buyer && !isAddress(a.buyer))) throw new Error("Check the token and buyer addresses.");
+      const dec = await decimalsOf(a.token as Address);
+      const plan = { token: a.token, amount: a.amount, price: `${a.price_hype} HYPE`, buyer: a.buyer ?? "whoever holds the code", days: a.days };
+      if (isDry(a.dry_run)) return { dryRun: true, wouldCreate: plan };
+      return exclusive(async () => {
+        const r = await otcFor(w).createDeal({ token: a.token as Address, amount: parseUnits(a.amount, dec), price: parseEther(a.price_hype), buyer: a.buyer as Address | undefined, expirySecs: Math.round(a.days * 86400) });
+        return { created: true, deal: r.id.toString(), ...plan, ...(r.code ? { code: r.code, note: "Send the deal number and this code to the buyer privately. Whoever has both can buy it." } : {}), tx: link(r.txHash) };
+      });
+    }),
+  );
+
+  server.registerTool(
+    "take_deal",
+    {
+      title: "Take a deal",
+      description: "Buy a deal link's tokens: checks it's open, not expired and at the price you expect, then pays. A code link needs its code.",
+      inputSchema: { deal: z.string(), expect_price_hype: z.string().describe("The price you agreed, so a changed deal is refused"), code: z.string().optional(), dry_run: dry },
+      annotations: WRITE,
+    },
+    safe(async (a: { deal: string; expect_price_hype: string; code?: string; dry_run?: boolean }) => {
+      const { wallet: w, spending } = needWallet();
+      const o = otcFor(w);
+      const d = await o.getDeal(BigInt(a.deal));
+      const price = parseEther(a.expect_price_hype);
+      if (d.price !== price) throw new Error(`This deal costs ${hype(d.price)}, not ${a.expect_price_hype}. Check with the seller.`);
+      spending.check("hype", price);
+      const plan = { deal: a.deal, token: d.token, amount: formatUnits(d.amount, await decimalsOf(d.token)), price: `${hype(price)}`, state: d.state };
+      if (isDry(a.dry_run)) return { dryRun: true, wouldTake: plan };
+      return exclusive(async () => {
+        spending.check("hype", price);
+        const h = await o.takeDeal(BigInt(a.deal), { code: a.code as Hex | undefined, expectPrice: price });
+        spending.record("hype", price);
+        return { taken: true, ...plan, tx: link(h) };
+      });
+    }),
+  );
+
+  server.registerTool(
+    "post_wanted",
+    {
+      title: "Post a wanted",
+      description: "Ask for a block of tokens and lock the most you'll pay in HYPE. Holders send sealed offers only you can read. Returns offer_secret: keep it, it's the only way to open the offers.",
+      inputSchema: { token: addr, want_amount: z.string(), lock_hype: z.string(), days: z.number().min(0.01).max(30), dry_run: dry },
+      annotations: WRITE,
+    },
+    safe(async (a: { token: string; want_amount: string; lock_hype: string; days: number; dry_run?: boolean }) => {
+      const { wallet: w, spending } = needWallet();
+      if (!isAddress(a.token)) throw new Error("That isn't a token address.");
+      const lock = parseEther(a.lock_hype);
+      spending.check("hype", lock);
+      const plan = { token: a.token, want: a.want_amount, locked: `${a.lock_hype} HYPE`, days: a.days };
+      if (isDry(a.dry_run)) return { dryRun: true, wouldPost: plan };
+      return exclusive(async () => {
+        spending.check("hype", lock);
+        const r = await otcFor(w).postWanted({ token: a.token as Address, wantAmount: parseUnits(a.want_amount, await decimalsOf(a.token as Address)), lock, expirySecs: Math.round(a.days * 86400) });
+        spending.record("hype", lock);
+        return { posted: true, post: r.id.toString(), offerSecret: r.offerSecret, ...plan, tx: link(r.txHash) };
+      });
+    }),
+  );
+
+  server.registerTool(
+    "wanted_posts",
+    { title: "Wanted posts", description: "Open wanted posts: which token and how much buyers are asking for, and until when. Prices stay sealed.", inputSchema: {}, annotations: READ },
+    safe(async () => {
+      const posts = await otcFor().openPosts(50);
+      return { posts: await Promise.all(posts.map(async (p) => ({ post: p.id.toString(), token: p.token, symbol: await symbolOf(p.token), want: formatUnits(p.wantAmount, await decimalsOf(p.token)), state: p.state, until: iso(Number(p.expiry)) }))) };
+    }),
+  );
+
+  server.registerTool(
+    "offer_on_wanted",
+    {
+      title: "Offer on a wanted post",
+      description: "Send a sealed offer to a wanted post: how many tokens this wallet would sell and for how much HYPE. Only the buyer can read it. If accepted, fill it with fill_wanted.",
+      inputSchema: { post: z.string(), amount: z.string(), price_hype: z.string(), note: z.string().max(280).optional(), dry_run: dry },
+      annotations: WRITE,
+    },
+    safe(async (a: { post: string; amount: string; price_hype: string; note?: string; dry_run?: boolean }) => {
+      const { wallet: w, account } = needWallet();
+      const o = otcFor(w);
+      const p = await o.getPost(BigInt(a.post));
+      const offer = { seller: account.address, amount: parseUnits(a.amount, await decimalsOf(p.token)), price: parseEther(a.price_hype), note: a.note };
+      if (isDry(a.dry_run)) return { dryRun: true, wouldOffer: { post: a.post, amount: a.amount, price: `${a.price_hype} HYPE` } };
+      return exclusive(async () => ({ offered: true, tx: link(await o.offer(BigInt(a.post), offer)) }));
+    }),
+  );
+
+  server.registerTool(
+    "wanted_offers",
+    { title: "Offers on my wanted post", description: "Open the sealed offers on your wanted post with its offer_secret.", inputSchema: { post: z.string(), offer_secret: z.string() }, annotations: READ },
+    safe(async (a: { post: string; offer_secret: string }) => {
+      const o = otcFor();
+      const p = await o.getPost(BigInt(a.post));
+      const dec = await decimalsOf(p.token);
+      return { offers: (await o.offers(BigInt(a.post), a.offer_secret as Hex)).map((x) => ({ seller: x.seller, amount: formatUnits(x.amount, dec), price: `${hype(x.price)}`, note: x.note })) };
+    }),
+  );
+
+  server.registerTool(
+    "accept_wanted_offer",
+    { title: "Accept an offer", description: "Accept one offer on your wanted post. That seller gets an hour to fill it.", inputSchema: { post: z.string(), seller: addr, amount: z.string(), price_hype: z.string(), dry_run: dry }, annotations: WRITE },
+    safe(async (a: { post: string; seller: string; amount: string; price_hype: string; dry_run?: boolean }) => {
+      const { wallet: w } = needWallet();
+      const o = otcFor(w);
+      const p = await o.getPost(BigInt(a.post));
+      const offer = { seller: a.seller as Address, amount: parseUnits(a.amount, await decimalsOf(p.token)), price: parseEther(a.price_hype) };
+      if (isDry(a.dry_run)) return { dryRun: true, wouldAccept: a };
+      return exclusive(async () => ({ accepted: true, tx: link(await o.acceptOffer(BigInt(a.post), offer)) }));
+    }),
+  );
+
+  server.registerTool(
+    "fill_wanted",
+    { title: "Fill a wanted post", description: "As the accepted seller, deliver the tokens and get paid in one transaction.", inputSchema: { post: z.string(), dry_run: dry }, annotations: WRITE },
+    safe(async (a: { post: string; dry_run?: boolean }) => {
+      const { wallet: w } = needWallet();
+      const o = otcFor(w);
+      const p = await o.getPost(BigInt(a.post));
+      const plan = { post: a.post, deliver: formatUnits(p.amount, await decimalsOf(p.token)), get: `${hype(p.price)} less 0.5%` };
+      if (isDry(a.dry_run)) return { dryRun: true, wouldFill: plan };
+      return exclusive(async () => ({ filled: true, ...plan, tx: link(await o.fill(BigInt(a.post))) }));
     }),
   );
 
