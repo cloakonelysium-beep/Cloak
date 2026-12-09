@@ -11,10 +11,10 @@ what "done" means for each step. Everything else (`docs/specs/POSTQUANTUM-CONTRA
 
 1. **Mainnet stays exactly as it is** until the whole new system has passed on testnet and Bob signs off.
 2. **Testnet first, every time.** Nothing reaches mainnet that hasn't run on testnet with real proofs.
-3. **Testnet doesn't move to a post-quantum vault until Gloam approves it.** Gloam has no vault on Elysium testnet
-   (its SDK's `ELYSIUM_TESTNET.pool` is empty), so testnet means Cloak deploying its own copy of Gloam's new vault.
-   That waits for Gloam's yes. Until then, testnet stays on the old kind of vault, and Cloak's other work is tested
-   there.
+3. **Nothing post-quantum goes on testnet** (Bob, Dec 9). Gloam has no vault on Elysium testnet (its SDK's
+   `ELYSIUM_TESTNET.pool` is empty). Testnet stays on the old kind of vault and is used to test the features built
+   since mainnet launch (section 12). The post-quantum system is rehearsed on **mainnet forks** instead, against
+   Gloam's real post-quantum vault, with real proofs, writing nothing to the chain.
 4. **One baseline.** Every contract gets one plain name (no V2 to V5), is deployed once per network, and is
    source-verified on the explorer before it counts as live.
 5. **Users' money is never stuck.** The old vaults stay open for withdrawals and moves for as long as Gloam keeps its
@@ -103,7 +103,7 @@ names as keys, replacing the many `-gloam`, `-v2-factory`, `-router-v5`, `-premi
 | Where the money is | How it moves | Fee |
 |---|---|---|
 | Gloam's old vault (HYPE, USDC, $CLOAK, KNTQ) | Gloam's move router, sent by Cloak's keeper | Gloam's 0.5% on the way out (half of it is Cloak's under the partner deal) |
-| Cloak's old launch vault (launch tokens) | CloakVaultMove for the launch vault | The old launch vault's own fee, which is Cloak's. Decide: waive it for moves (set the old vault's fee to 0 first) |
+| Cloak's old launch vault (launch tokens) | CloakVaultMove for the launch vault | The old launch vault's own fee, which is Cloak's. Not waived for now: decided after seeing how Gloam handles its own (Bob, Dec 9) |
 | Cloak's old ecosystem vault | CloakVaultMove for the ecosystem vault | Same |
 
 The site's "Move to the new vault" flow:
@@ -128,8 +128,16 @@ quantum-unsafe. They need:
   and a vault spend together);
 - new tests matching the current ones, case for case.
 
-This is the largest piece of real engineering in the move. **Open decision:** build them on Gloam's `PQInputCheck`
-style, or ask Gloam whether its proof system can carry these statements.
+This is the largest piece of real engineering in the move. **Decided (Bob, Dec 9): Cloak builds its own two
+post-quantum circuits** (funds and receipt), in the style of Gloam's `PQInputCheck`, against Gloam's post-quantum note
+format, which stays fixed.
+
+| | Holder proof (`CloakFundsGate`) | Receipt (`CloakReceiptCheck`) |
+|---|---|---|
+| Proves | "I hold at least N of this asset in the vault", without saying which notes | "I paid this commitment", without revealing the payer |
+| Used by | Premium bids (+15% for 1M $CLOAK or more), gated launches and drops | Payment links and receipts |
+| Statements | Kept exactly as today's circuits | Kept exactly as today's circuits |
+| Done when | Same test cases pass, gas measured with the bid's spend in the same transaction, a review | Same |
 
 ## 5. Gas
 
@@ -156,8 +164,8 @@ gets raised to match proofs that cost about 20 times more.
   - the move flow;
   - old vaults readable for withdrawals and moves only;
   - no deposits to an old vault.
-- `@cloakely/sdk` and `@cloakely/mcp`: npm still has **0.9.2 from Nov 8**, the repo is at 0.10.0. The next publish
-  is **1.0.0**, the baseline, after mainnet is live, with the changelog. Nothing is published before then.
+- `@cloakely/sdk` and `@cloakely/mcp`: npm still has **0.9.2 from Nov 8**, the repo is at 0.10.0. **Decided (Bob,
+  Dec 9): 1.0.0 is published at mainnet launch**, the baseline, with the changelog. Nothing is published before then.
 - `vendor/gloam` pin moves to the Gloam commit the baseline is built against (never edited).
 
 ## 7. Keeper
@@ -183,7 +191,55 @@ gets raised to match proofs that cost about 20 times more.
 - `/security` lists every baseline contract with its address, its explorer link and "source verified".
 - Docs, the whitepaper, `RULES.md`, `AUDIT-SCOPE.md` and the roadmap updated to the baseline names.
 
-## 9. Verification
+## 9. The deploy plan
+
+One script per network deploys the whole baseline in a fixed order: `e2e-gloam/deploy-baseline.mjs`. It replaces the
+many `deploy-*.mjs` scripts (kept in `e2e-gloam/legacy/`). It runs in three modes, like today's scripts:
+
+```bash
+node e2e-gloam/deploy-baseline.mjs --rehearse    # a fork of the target network, as the owner wallet, writes nothing
+```
+```bash
+node e2e-gloam/deploy-baseline.mjs --plan        # prints every contract, constructor argument and setting it will use
+```
+```bash
+node e2e-gloam/deploy-baseline.mjs               # the real deploy, with Bob's key, only after a clean rehearsal
+```
+
+**Order** (each step reads back what it wrote, and stops on the first mismatch):
+
+1. **Inputs checked:** Gloam's post-quantum vault and its proof checks, the move router, Poseidon2, the memo board,
+   WHYPE, PoolManager, the kept launch side (factory, config, hook, drops), the $CLOAK token, the treasury and owner
+   wallets. Each address must have code, and the vault's code must match Gloam's published release.
+2. **Cloak's proof checks:** the post-quantum funds and receipt verifiers (section 4).
+3. **Vaults:** CloakLaunchVault (listing today's mainnet factory and CloakFactory), CloakEcosystemVault. Withdraw fee
+   and recipient set, then each handed to a new VaultOwnerGuard.
+4. **Moves:** CloakVaultMove for each Cloak vault (old → new), Gloam's `GloamVaultMigrate` code unchanged.
+5. **Launch side additions:** CloakFactory (premium), the premium drop contracts, admitted by the new launch vault.
+6. **Router:** CloakRoutePools library, CloakRouterSettings (approved hooks and pool kinds), CloakRouter,
+   CloakQuoter, CloakTradeFee (kept or new).
+7. **Escrows:** CloakBatcher, CloakReceive, CloakBids, CloakFundsGate, CloakReceiptCheck.
+8. **$CLOAK:** CloakBuyback and CloakGovernor (the burner is kept).
+9. **Roles:** owner, guardian, pauser and keeper roles to their wallets. Two-step ownerships accepted by the receiving
+   wallet. The deploy wallet ends with no power.
+10. **Record:** `deployments/elysium-mainnet.json` with baseline names, addresses, deploy blocks, compiler settings.
+11. **Verify:** `e2e-gloam/verify.mjs` on every contract (section 10). Nothing is pointed at until all say verified.
+12. **Old vaults:** deposit limits to zero on the old launch and ecosystem vaults. Done last, after the site switch,
+    so there's never a moment with nowhere to deposit.
+
+**The switch, on mainnet:**
+
+| Step | Who | Undo |
+|---|---|---|
+| Deploy, verify, record (steps 1 to 11) | Claude, Bob's key | Nothing points at it yet, so nothing to undo |
+| Keeper on the new addresses, partner relay on | Bob, in Render | Revert the Render settings |
+| Site on the new record, move flow on | Merge to main | Revert the merge |
+| Old Cloak vaults' deposits to zero | Bob's key | Can be raised again through the 3-day timelock |
+| npm 1.0.0 | Claude | A patch release, never an unpublish |
+
+Gas for the whole deploy is measured in the rehearsal and topped up on the deploy wallet before step 1.
+
+## 10. Verification
 
 Every contract is source-verified on the Elysium explorer as part of its deploy, not afterwards:
 - each deploy script writes the exact compiler settings (solc version, optimizer runs, via-IR, EVM version, linked
@@ -192,7 +248,7 @@ Every contract is source-verified on the Elysium explorer as part of its deploy,
   matches byte for byte;
 - a contract counts as live only when the record says `"verified": true`.
 
-## 10. The order of work
+## 11. The order of work
 
 **Phase 0, now (no Gloam approval needed)**
 - [x] Merge every branch's real work into `continuous-innovation` (Dec 9: `postquantum`, `Migration`, the Ramses
@@ -201,17 +257,17 @@ Every contract is source-verified on the Elysium explorer as part of its deploy,
 - [ ] Gloam partner report script and back pay (`GLOAM-PARTNER-FEES.md`, Plan 1)
 - [ ] Rename to the baseline names (section 1), old sources to `legacy/`, all tests passing
 - [ ] One deployment record per network, with the baseline keys
-- [ ] `e2e-gloam/verify.mjs` and compiler settings in every deploy script
+- [ ] `e2e-gloam/deploy-baseline.mjs` (section 9), `e2e-gloam/verify.mjs` and compiler settings in every deploy
 - [ ] Move `vendor/gloam` and `@gloamtrade/sdk` to 0.13.2 or later. Measure every flow's gas on a mainnet fork against
       Gloam's new vault (section 5)
 - [ ] Cloak's post-quantum funds and receipt circuits (section 4)
 - [ ] The move flow in the SDK and site, tested on a fork
 
-**Phase 1, testnet (after Gloam approves)**
-- [ ] Deploy Cloak's copy of Gloam's post-quantum vault on testnet
-- [ ] Deploy the whole baseline on testnet, verified
-- [ ] Move testnet balances from the old test vaults, stop deposits there
-- [ ] Battle test: every flow with real proofs, the $CLOAK stack (buyback, governor), premium bids, the move
+**Phase 1, rehearsal on mainnet forks (no testnet, rule 3)**
+- [ ] `deploy-baseline.mjs --rehearse` on a mainnet fork, clean
+- [ ] Every flow on the fork with real post-quantum proofs: shield, send, cash out, swap, batch, bid (premium), receive,
+      governance, buyback, and the move from each old vault
+- [ ] Gas of every flow recorded (section 5)
 - [ ] Security review of everything changed, findings fixed
 
 **Phase 2, mainnet (Bob's sign-off)**
@@ -227,11 +283,31 @@ Every contract is source-verified on the Elysium explorer as part of its deploy,
 - [ ] The audit, on the baseline's commit
 - [ ] Retire the old receive contract once old receive addresses go quiet
 
-## 11. Decisions for Bob
+## 12. Testnet meanwhile: the features built since mainnet launch
 
-1. Testnet: deploy Cloak's own copy of Gloam's post-quantum vault once Gloam approves (rule 3)?
-2. Waive the old Cloak vaults' fee for moves?
-3. Cloak's own proofs (section 4): own circuits, or ask Gloam?
-4. Until the move, pause shields into Gloam's old vault on Cloak's site, as Gloam did? (Someone still deposited about
-   0.077 HYPE there on Dec 9.)
-5. The npm 1.0.0 publish at mainnet launch: agreed?
+Testnet keeps the old kind of vault. These are on `continuous-innovation`, built and not on mainnet, and are tested
+there now. They ship to mainnet inside the baseline.
+
+| Feature | Testnet state | What's left to test |
+|---|---|---|
+| CloakBuyback | Deployed, partly battle-tested | The timed checks (a day of price samples, a week of buys) and the instant refusals |
+| CloakGovernor and `/app/govern` | Deployed, part A passed | Apply step (Dec 9), part B: propose, deposit, vote, revote, release, exit from private tCLOAK |
+| Premium bids (launches and drops) | Factories deployed | Bids end to end in the app and keeper |
+| CloakRouterV5 with Ramses and V2 pools | Deployed | Swaps through each pool kind from the app |
+| CloakLaunchVault2 and CloakEcosystemVault2 | Deployed | Listing a token, the 3-day wait, trading |
+| Payment links v2 | Site and SDK | Create, open, claim, the claimed state |
+| Create page: Uniswap v4 or Ramses pool | Site | A launch on each |
+| Volume page (every router, bridges, drops, sends) | Site | Figures against the chain |
+| Bridge on Relay's quote v3 | Site | A bridge in and out |
+| `/security` page | Site | Every address and link |
+
+## 13. Decisions
+
+Made (Bob, Dec 9):
+1. Nothing post-quantum on testnet. Rehearsals run on mainnet forks.
+2. No fee waiver for moves yet. Wait and see how Gloam handles its own.
+3. Cloak builds its own two post-quantum circuits (section 4).
+4. Pausing deposits into Gloam's old vault on Cloak's site: wait for now.
+5. npm 1.0.0 at mainnet launch.
+
+Open: none yet.
