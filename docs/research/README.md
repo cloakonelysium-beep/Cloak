@@ -1,5 +1,7 @@
 # Cloak research
 
+> **Research only. This branch (`research`) must never be merged into `main`.** See [RESEARCH-BRANCH.md](../../RESEARCH-BRANCH.md).
+
 Research notes on other products and technologies Cloak could take ideas from. **Nothing here is built.** Each note says what's worth doing, at what size, and what to check first.
 
 | # | Note | Verdict |
