@@ -14,6 +14,7 @@ mainnet with beta caps, and Cloak's own contracts aren't externally audited yet.
 | `SECURITY.md` | What nobody can do, the review log, known issues, how to report a vulnerability |
 | `docs/AUDIT-SCOPE.md` | What the outside audit covers, at which frozen commit |
 | `docs/ROADMAP.md` | What's done, what's open, who it waits on |
+| `docs/POSTQUANTUM-MIGRATION.md` | The move to Gloam's post-quantum vaults: baseline names, what redeploys, the order of work |
 
 Specs for work not built yet are in `docs/specs/`. `docs/token/README.md` indexes $CLOAK, Cloak's token (live on mainnet,
 page at `/token`): specs, decisions, deployments and the testnet runbook. GLOAK never launched and is hidden from the site. `docs/GLOAK-EXPERIMENT.md` is kept as history.
