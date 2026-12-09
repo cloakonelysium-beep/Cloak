@@ -53,7 +53,8 @@ const keeper = new CloakDrops(pub, seller, D.saleFactory, BigInt(D.block), undef
 await sleep(Math.max(0, s.commitEnd - Math.floor(Date.now() / 1000)) + 5);
 while (Date.now() / 1000 < drandRoundTime(s.tlockRound) + 5) await sleep(5);
 const rev = await keeper.revealAll(sale, { log: (m) => console.log("  ", m) });
-ok("the sealed bid opened after drand's round", rev.revealed === 1);
+// the testnet keeper runs this same loop and may open it first: check the chain, not who opened it
+ok("the sealed bid opened after drand's round (by the keeper or this script)", rev.revealed === 1 || (await keeper.get(sale)).reveals === 1);
 for (const h of await keeper.settle(sale)) console.log("   settle", h);
 s = await keeper.get(sale);
 ok("settled: 4 lots sold at the bid level, undersubscribed so everyone pays the floor", s.settled && !s.failed && s.sold === 4 && s.publicPrice === parseEther("0.0001"));

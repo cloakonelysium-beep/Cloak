@@ -1,0 +1,51 @@
+{
+ "at": "2026-12-09T15:57:51.111Z",
+ "sale": "0x44A583Afc7B4663b122Dd2eB9Ed341e103194E73",
+ "log": [
+  {
+   "check": "sale created, 10 lots of 100,000 tCLOAK escrowed",
+   "ok": true,
+   "tx": "0x2c30c127d05596b9de1e1bf74a1d929317e5152aa7292d2bd1f3258eaf3821da"
+  },
+  {
+   "check": "a fresh wallet sealed a bid for 4 lots",
+   "ok": true,
+   "tx": "0xab73b17fba537bf188711dae1c77a92a05118456912b5d2b3434b5f5318d43cf"
+  },
+  {
+   "check": "the sealed bid opened after drand's round (by the testnet keeper, first)",
+   "ok": true,
+   "tx": ""
+  },
+  {
+   "check": "settled: 4 lots sold at the bid level, undersubscribed so everyone pays the floor",
+   "ok": true,
+   "tx": ""
+  },
+  {
+   "check": "delivered: 400,000 tCLOAK to the winner",
+   "ok": true,
+   "tx": ""
+  },
+  {
+   "check": "the 6 unsold lots came back to the seller",
+   "ok": true,
+   "tx": "0xaa762bdf61960a1fc4fd5a989ed1f134706a40cefca6da468a01683d1ca817b4"
+  },
+  {
+   "check": "a code deal taken: 50,000 tCLOAK for 0.001 HYPE",
+   "ok": true,
+   "tx": "0xa85868e4f5bbd1553b30188f0e7f9189e5a46f39f387cfe7a7c3751ac3b3792a"
+  },
+  {
+   "check": "the buyer opened the sealed offer",
+   "ok": true,
+   "tx": ""
+  },
+  {
+   "check": "filled: 20,000 more tCLOAK to the buyer, the unused HYPE back",
+   "ok": true,
+   "tx": "0x25ccde7503e0cdd7b053aef37d8934cf721c59d52192f888d5019ef7e81997c2"
+  }
+ ]
+}
