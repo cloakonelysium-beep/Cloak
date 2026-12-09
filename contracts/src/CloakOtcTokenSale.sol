@@ -70,6 +70,9 @@ contract CloakOtcTokenSale {
     uint256 public immutable lotSize;
     uint16 public immutable feeBps;
     address public immutable feeRecipient;
+    /// @notice Gasless sales: who paid the seller's deposit gas (the relay) and how much, repaid first from proceeds.
+    address public immutable gasPayee;
+    uint256 public immutable gasOwed;
     uint256 public immutable bidCap;
     uint256 public immutable depositCap;
     uint16 public immutable holderBoostBps;
@@ -148,7 +151,9 @@ contract CloakOtcTokenSale {
         CloakConfig config_,
         CloakPremiumConfig premium_,
         uint16 feeBps_,
-        address feeRecipient_
+        address feeRecipient_,
+        address gasPayee_,
+        uint256 gasOwed_
     ) {
         require(p.creator != address(0), "creator");
         require(address(token_).code.length > 0, "token");
@@ -177,6 +182,9 @@ contract CloakOtcTokenSale {
         symbol = symbol_;
         feeBps = feeBps_;
         feeRecipient = feeRecipient_;
+        require(gasOwed_ == 0 || gasPayee_ != address(0), "gas payee");
+        gasPayee = gasPayee_;
+        gasOwed = gasOwed_;
         (uint128 perBid, uint128 total) = config_.auctionLimit();
         bool capped = config_.depositLimitsOn();
         bidCap = capped ? perBid : 0;
@@ -590,9 +598,19 @@ contract CloakOtcTokenSale {
         uint256 amount = creatorOwed;
         require(amount > 0, "nothing");
         creatorOwed = 0;
+        // a gasless sale repays the relay's deposit gas first, once, never more than the proceeds
+        uint256 gas = gasOwed - gasRepaid;
+        if (gas > amount) gas = amount;
+        if (gas > 0) {
+            gasRepaid += gas;
+            amount -= gas;
+            if (!_trySendHype(gasPayee, gas)) amount += gas; // a payee that refuses forfeits it to the seller
+        }
         _sendHype(_p.creator, amount);
         emit ProceedsWithdrawn(_p.creator, amount);
     }
+
+    uint256 public gasRepaid;
 
     function collectFees() external nonReentrant {
         uint256 amount = feesOwed;
@@ -686,15 +704,92 @@ contract CloakOtcTokenSaleFactory is CloakOtcFees {
         require(bytes(details).length <= MAX_DETAILS, "details");
         require(tokens.allowed(address(token)), "token not listed");
         p.creator = msg.sender;
-        s = CloakOtcTokenSale(payable(CodeStore.create(_code, abi.encode(p, token, lotSize, name, symbol, config, premium, feeBps, feeRecipient))));
+        s = _create(p, token, lotSize, name, symbol, details, msg.sender, address(0), 0);
+    }
+
+    // ───────────────────────────── gasless ─────────────────────────────
+
+    /// @notice What a seller signs for a gasless sale (EIP-712): the relay sends it and pays the deposit's gas, and can
+    ///         change nothing. `gasOwed` (at most MAX_GAS_OWED) is repaid to the relay from the proceeds, if any.
+    bytes32 public constant SALE_TYPEHASH = keccak256(
+        "CreateSale(address seller,address token,uint256 lotSize,bytes32 params,bytes32 names,uint256 gasOwed,uint256 nonce,uint256 deadline)"
+    );
+    uint256 public constant MAX_GAS_OWED = 0.01 ether;
+    mapping(address => uint256) public nonces;
+
+    struct Gasless {
+        address seller;
+        uint256 gasOwed;
+        uint256 deadline;
+        bytes sig; // the seller's EIP-712 signature over CreateSale
+        // EIP-2612 permit for the token, when it has one (deadline 0: the seller approved this factory already)
+        uint256 permitDeadline;
+        uint8 v;
+        bytes32 r;
+        bytes32 s;
+    }
+
+    function domainSeparator() public view returns (bytes32) {
+        return keccak256(abi.encode(
+            keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"),
+            keccak256("CloakOtcTokenSaleFactory"),
+            keccak256("1"),
+            block.chainid,
+            address(this)
+        ));
+    }
+
+    function saleDigest(CloakDrop.Params memory p, address token, uint256 lotSize, string calldata name, string calldata symbol, string calldata details, address seller, uint256 gasOwed, uint256 nonce, uint256 deadline) public view returns (bytes32) {
+        p.creator = seller;
+        bytes32 h = keccak256(abi.encode(SALE_TYPEHASH, seller, token, lotSize, keccak256(abi.encode(p)), keccak256(abi.encode(name, symbol, details)), gasOwed, nonce, deadline));
+        return keccak256(abi.encodePacked("\x19\x01", domainSeparator(), h));
+    }
+
+    /// @notice A sale the seller signed, sent by anyone (Cloak's keeper): the seller needs no gas.
+    function createSaleFor(
+        CloakDrop.Params memory p,
+        IERC20Otc token,
+        uint256 lotSize,
+        string calldata name,
+        string calldata symbol,
+        string calldata details,
+        Gasless calldata g
+    ) external returns (CloakOtcTokenSale s) {
+        require(block.timestamp <= g.deadline, "expired");
+        require(g.gasOwed <= MAX_GAS_OWED, "gas");
+        bytes32 digest = saleDigest(p, address(token), lotSize, name, symbol, details, g.seller, g.gasOwed, nonces[g.seller], g.deadline);
+        require(g.seller != address(0) && _recover(digest, g.sig) == g.seller, "signature");
+        ++nonces[g.seller];
+        if (g.permitDeadline != 0) {
+            // a permit sent ahead by someone else is fine: the allowance is what matters
+            try IERC20Permit(address(token)).permit(g.seller, address(this), uint256(p.supply) * lotSize, g.permitDeadline, g.v, g.r, g.s) {} catch {}
+        }
+        s = _create(p, token, lotSize, name, symbol, details, g.seller, msg.sender, g.gasOwed);
+    }
+
+    function _create(
+        CloakDrop.Params memory p,
+        IERC20Otc token,
+        uint256 lotSize,
+        string calldata name,
+        string calldata symbol,
+        string calldata details,
+        address seller,
+        address gasPayee,
+        uint256 gasOwed
+    ) internal returns (CloakOtcTokenSale s) {
+        require(bytes(details).length <= MAX_DETAILS, "details");
+        require(tokens.allowed(address(token)), "token not listed");
+        p.creator = seller;
+        s = CloakOtcTokenSale(payable(CodeStore.create(_code, abi.encode(p, token, lotSize, name, symbol, config, premium, feeBps, feeRecipient, gasPayee, gasOwed))));
         uint256 amount = uint256(p.supply) * lotSize;
         uint256 before = token.balanceOf(address(s));
-        require(token.transferFrom(msg.sender, address(s), amount), "transfer");
+        require(token.transferFrom(seller, address(s), amount), "transfer");
         // a token that takes a fee on transfer (or moves a different amount) is refused
         require(token.balanceOf(address(s)) - before == amount, "short transfer");
         s.activate();
         drops.push(address(s));
-        emit DropCreated(drops.length - 1, address(s), msg.sender, name, symbol);
+        emit DropCreated(drops.length - 1, address(s), seller, name, symbol);
         emit DropDetails(address(s), details);
         emit TokensEscrowed(address(s), address(token), p.supply, lotSize);
     }
@@ -706,4 +801,18 @@ contract CloakOtcTokenSaleFactory is CloakOtcFees {
     function codeChunks() external view returns (address[] memory) {
         return _code;
     }
+
+    function _recover(bytes32 digest, bytes calldata sig) internal pure returns (address) {
+        if (sig.length != 65) return address(0);
+        bytes32 r = bytes32(sig[0:32]);
+        bytes32 s = bytes32(sig[32:64]);
+        uint8 v = uint8(sig[64]);
+        if (v < 27) v += 27;
+        if (uint256(s) > 0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF5D576E7357A4501DDFE92F46681B20A0) return address(0);
+        return ecrecover(digest, v, r, s);
+    }
+}
+
+interface IERC20Permit {
+    function permit(address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
 }
