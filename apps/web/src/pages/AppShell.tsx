@@ -2,7 +2,7 @@ import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useRoute } from "../router";
 import { every } from "../every";
 import { useApp } from "../state";
-import { GITHUB, Icon, LINKEDIN, Logo, MenuButton, Sheet, SocialIcon, TELEGRAM, ThemeSeg, ThemeToggle, WalletButton, X_URL, useSheet } from "../ui";
+import { FOMO, GITHUB, Icon, LINKEDIN, Logo, MenuButton, Sheet, SocialIcon, TELEGRAM, ThemeSeg, ThemeToggle, WalletButton, X_URL, useSheet } from "../ui";
 import { STEPS, guideShown, hideGuide, markDone, useGuide, type Step } from "../guide";
 import { navigate } from "../router";
 import { CHAIN_ID, IS_MAINNET, KEEPER_URL, SITE, chain } from "../config";
@@ -54,7 +54,7 @@ const GROUPS: [string, Item[]][] = [
     { to: "/app/create", label: "Create a launch", I: Icon.plus, on: (p) => p === "/app/create" },
     { to: "/app/drops", label: "NFT drops", I: Icon.rocket, on: (p) => p.startsWith("/app/drop") },
     { to: "/app/otc", label: "OTC", I: Icon.swap, on: (p) => p.startsWith("/app/otc") },
-    { to: "/app/govern", label: "Governance", I: Icon.users, on: (p) => p.startsWith("/app/govern") },
+    { to: "/app/govern", label: "Governance", I: Icon.ballot, on: (p) => p.startsWith("/app/govern") },
   ]],
 ];
 // Security lives in the footer (Bob, Dec 9); Volume sits right after Getting started
@@ -292,10 +292,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           <span className="row-flex" style={{ gap: 16 }}>
             <Link to="/docs">Docs</Link>
             <a href="/docs#walkthrough">Walkthrough</a>
+            <Link to="/security">Security</Link>
             <a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>
             <a href={X_URL} target="_blank" rel="noreferrer">X</a>
             <a href={TELEGRAM} target="_blank" rel="noreferrer" aria-label="Cloak's Telegram channel" className="row-flex" style={{ gap: 6 }}><SocialIcon.telegram size={14} />Telegram</a>
             <a href={LINKEDIN} target="_blank" rel="noreferrer" aria-label="Cloak on LinkedIn" className="row-flex" style={{ gap: 6 }}><SocialIcon.linkedin size={13} />LinkedIn</a>
+            <a href={FOMO} target="_blank" rel="noreferrer" aria-label="Cloak on FOMO">FOMO</a>
           </span>
         </footer>
       </main>
