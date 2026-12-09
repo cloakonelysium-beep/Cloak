@@ -9,6 +9,8 @@ overrides:
   underscore@<1.13.8: ^1.13.8
   '@solana/kit': 8.6.0
 
+packageExtensionsChecksum: sha256-CP68QWrPnY8omMiDTKTW29PMe1poW2Di0wNcsNIlFz4=
+
 importers:
 
   .: {}
@@ -9654,6 +9656,7 @@ snapshots:
     dependencies:
       '@babel/traverse': 7.29.10
       '@noble/curves': 1.6.0
+      '@noble/hashes': 1.5.0
       buffer: 6.0.3
     transitivePeerDependencies:
       - supports-color
