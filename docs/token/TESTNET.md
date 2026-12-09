@@ -87,7 +87,7 @@ fresh wallet that holds nothing special.
       `release` before then is refused.
 - [ ] `release` back into the vault as new notes, and the owner spends them.
 - [x] Wrong role calls `cancel`, `kill`, `queueParams`, `lowerMaxLocked`, `offerGuardian`: refused.
-- [ ] `queueParams`, then `applyParams` before 3 days: refused; after: applied, and only new proposals use it.
+- [ ] `queueParams`, then `applyParams` before 3 days: refused; after: applied (Dec 9, tx `0xb754…064b`), and only new proposals use it (checked in part B).
 - [ ] Lower the cap; an action above it is refused; nothing held moves.
 - [x] Guardian handover to a second wallet and back.
 
@@ -167,3 +167,4 @@ private tCLOAK and real proofs. Lowering the cap comes last, so it doesn't limit
 | Dec 6, 2026 | governor: applying them before 3 days is refused | simulated from a stranger | passed |
 | Dec 6, 2026 | governor: the role goes to a fresh wallet, the old guardian loses every power | `0x19215f9c53…` | passed |
 | Dec 6, 2026 | governor: and back to the main wallet | `0x4586e42535…` | passed |
+| Dec 9, 2026 | governor: the rules queued Dec 6 apply after 3 days, the same numbers | `0xb7546bce54d0400fa7e8d1007fe39174a01fa4cb150f9bec9a33241283ce064b` | passed |
