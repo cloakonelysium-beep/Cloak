@@ -65,7 +65,8 @@ const KEYS = process.env.GOV_B_KEYS ?? "/tmp/cloak-gov-b-keys.json";
 const keys = existsSync(KEYS) ? JSON.parse(readFileSync(KEYS, "utf8")) : [generatePrivateKey(), generatePrivateKey(), generatePrivateKey()];
 writeFileSync(KEYS, JSON.stringify(keys), { mode: 0o600 });
 const people = keys.map((k) => clients(RPC, k, ELYSIUM_TESTNET_ID));
-const START = [parseEther("6100000"), parseEther("350000"), parseEther("320000")];
+// the test vault takes at most 2.5M tCLOAK per deposit, so person 0 holds notes of 2.5M and votes with three of them
+const START = [parseEther("8100000"), parseEther("350000"), parseEther("320000")];
 
 async function appFor(w) {
   let saved = [];
@@ -121,24 +122,26 @@ try {
 
   // 3. a decision deposit: A starts deciding
   const DEC = parseEther("503000");
-  keep(0, await govDecide(core(0), { ...base, amount: DEC, id: A }), DEC);
+  keep(0, await (await core(0).sync(), govDecide)(core(0), { ...base, amount: DEC, id: A }), DEC);
   check("A is deciding after its decision deposit; B waits for one", (await st(A)) === "Deciding" && (await st(B)) === "Submitted");
 
   // 4. votes at conviction 1 and 0, Aye and Nay
-  const BIG = parseEther("5500000");
+  const BIG = parseEther("2400000");
   const SMALL = parseEther("300000");
-  const v0 = keep(0, await govVote(core(0), { ...base, amount: BIG, id: A, choice: GovChoice.Aye, conviction: 1 }), BIG);
-  const v1 = keep(1, await govVote(core(1), { ...base, amount: SMALL, id: A, choice: GovChoice.Aye, conviction: 0 }), SMALL);
-  const v2 = keep(2, await govVote(core(2), { ...base, amount: SMALL, id: A, choice: GovChoice.Nay, conviction: 0 }), SMALL);
+  const big = [];
+  for (let k = 0; k < 3; k++) big.push(keep(0, await (await core(0).sync(), govVote)(core(0), { ...base, amount: BIG, id: A, choice: GovChoice.Aye, conviction: 1 }), BIG));
+  const v0 = big[0];
+  const v1 = keep(1, await (await core(1).sync(), govVote)(core(1), { ...base, amount: SMALL, id: A, choice: GovChoice.Aye, conviction: 0 }), SMALL);
+  const v2 = keep(2, await (await core(2).sync(), govVote)(core(2), { ...base, amount: SMALL, id: A, choice: GovChoice.Nay, conviction: 0 }), SMALL);
   const arrived = (x) => x - fee(x);
   let pA = await rd("proposal", [A]);
-  check("3 votes tallied at their weights (conviction 0 counts a tenth)", pA.ayes === arrived(BIG) + arrived(SMALL) / 10n && pA.nays === arrived(SMALL) / 10n, `ayes ${formatEther(pA.ayes)}, nays ${formatEther(pA.nays)}`);
+  check("5 votes tallied at their weights (conviction 0 counts a tenth)", pA.ayes === 3n * arrived(BIG) + arrived(SMALL) / 10n && pA.nays === arrived(SMALL) / 10n, `ayes ${formatEther(pA.ayes)}, nays ${formatEther(pA.nays)}`);
 
   // 5. a revote and a removal, signed by the owner keys; bad signatures refused
-  await govRevote(core(2), v2, GovChoice.Abstain, 0);
-  await govRemoveVote(core(1), v1);
+  await (await core(2).sync(), govRevote)(core(2), v2, GovChoice.Abstain, 0);
+  await (await core(1).sync(), govRemoveVote)(core(1), v1);
   pA = await rd("proposal", [A]);
-  check("revote Nay to Abstain and a removal both counted", pA.nays === 0n && pA.ayes === arrived(BIG), `ayes ${formatEther(pA.ayes)}, nays ${formatEther(pA.nays)}`);
+  check("revote Nay to Abstain and a removal both counted", pA.nays === 0n && pA.ayes === 3n * arrived(BIG), `ayes ${formatEther(pA.ayes)}, nays ${formatEther(pA.nays)}`);
   const refused = async (sig) => {
     try {
       await pub.simulateContract({ address: GOVERNOR, abi: [...GOV, ...X], functionName: "revote", args: [v2.key, GovChoice.Nay, 0, sig], account: OWNER });
@@ -171,9 +174,9 @@ try {
   check("A was opened under the rules applied Dec 9 (the same numbers)", true, "queueParams then applyParams kept every number, so nothing to tell apart");
 
   // 8. locks: the winning conviction-1 vote locked one period, the rest free; release refused early
-  check("the conviction-1 Aye is locked one period after A finished", (await govPosition(pub, v0)).freeAt === finA + BigInt(P.lockPeriod));
+  check("the conviction-1 Ayes are locked one period after A finished", (await Promise.all(big.map((v) => govPosition(pub, v)))).every((x) => x.freeAt === finA + BigInt(P.lockPeriod)));
   check("the removed vote and the abstain are free", (await govPosition(pub, v1)).freeAt !== null && (await govPosition(pub, v2)).freeAt <= BigInt(await chainNow()));
-  const early = await govRelease(core(0), v0).then(() => false, (e) => /still locked/i.test(String(e?.message)));
+  const early = await (await core(0).sync(), govRelease)(core(0), v0).then(() => false, (e) => /still locked/i.test(String(e?.message)));
   check("releasing the locked vote early is refused", early);
 
   // 9. release everything back into the vault as notes, the locked one after its period
@@ -182,7 +185,7 @@ try {
       if (x.done) continue;
       const pos = await govPosition(pub, x.r);
       if (pos.freeAt === null || pos.freeAt > BigInt(await chainNow())) continue;
-      if (pos.amount > 0n) await govRelease(core(x.i), x.r);
+      if (pos.amount > 0n) await (await core(x.i).sync(), govRelease)(core(x.i), x.r);
       x.done = true;
     }
   };

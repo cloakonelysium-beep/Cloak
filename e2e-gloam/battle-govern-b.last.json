@@ -1,0 +1,12 @@
+{
+ "at": "2026-12-09T16:19:58.819Z",
+ "governor": "0x31ffd5cce54aaa6d4c2d2c17cd2214d9e3851478",
+ "log": [
+  {
+   "name": "run finished",
+   "ok": false,
+   "detail": "RPC Request failed.",
+   "at": "2026-12-09T16:19:58.818Z"
+  }
+ ]
+}
