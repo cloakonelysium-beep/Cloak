@@ -877,15 +877,26 @@ export class CloakDrops {
   async settle(drop: Address, opts: { tieBatch?: number } = {}): Promise<Hex[]> {
     const c = { address: drop, abi: cloakDropAbi } as const;
     const txs: Hex[] = [];
+    // anyone may settle and number (the keeper, the site, a bidder): another caller doing a step first is not an error
+    const done = (e: unknown) => /nothing to number|"settled"|reason: settled|settled$/i.test(String((e as { shortMessage?: string; message?: string })?.shortMessage ?? (e as Error)?.message ?? e));
     if (!(await this.publicClient.readContract({ ...c, functionName: "settled" }))) {
-      const h = await this.wallet().writeContract({ ...c, functionName: "settle" });
-      await this.send(h);
-      txs.push(h);
+      try {
+        const h = await this.wallet().writeContract({ ...c, functionName: "settle" });
+        await this.send(h);
+        txs.push(h);
+      } catch (e) {
+        if (!done(e)) throw e;
+      }
     }
     while ((await this.get(drop)).phase === "numbering") {
-      const h = await this.wallet().writeContract({ ...c, functionName: "numberTies", args: [BigInt(opts.tieBatch ?? 400)] });
-      await this.send(h);
-      txs.push(h);
+      try {
+        const h = await this.wallet().writeContract({ ...c, functionName: "numberTies", args: [BigInt(opts.tieBatch ?? 400)] });
+        await this.send(h);
+        txs.push(h);
+      } catch (e) {
+        if (!done(e)) throw e;
+        break;
+      }
     }
     return txs;
   }
