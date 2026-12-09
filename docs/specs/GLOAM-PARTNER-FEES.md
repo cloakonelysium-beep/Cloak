@@ -103,8 +103,21 @@ The live page counts **every** deposit and withdrawal in Gloam's vault since Clo
 included. On Dec 9 that was about 196 HYPE shielded, of which only 49.95 HYPE (swap outputs and refunds) is
 certainly Cloak's, and 192 HYPE withdrawn, of which 52.79 HYPE is certainly Cloak's.
 
-The fix: count with the same rule as Plan 1 (keeper or Cloak contracts), plus Cloak's deposits once Plan 3 records
-them. Until then, label the vault-wide figures plainly as "Gloam's vault on Elysium", apart from Cloak's own.
+**Decision (Bob, Dec 9): every figure stays as it is. The numbers never go down.**
+
+- The page keeps counting the whole vault, as today. Nothing is relabelled or removed.
+- One figure is added under "Shielded (all time)": **through Cloak**, counted with the Plan 1 rule (keeper or Cloak
+  contracts), plus Cloak's own deposits once Plan 3 records them.
+
+**Across the post-quantum move:**
+
+- The page sums events over a list of contracts, each from its own deploy block. The move only **adds** the new
+  vaults, routers and escrows to that list. The old ones stay in it for good, so their history keeps counting.
+- Moving a balance from an old vault to a new one is not new volume. Moves through Gloam's move router (and Cloak's
+  own move flow) are left out of "shielded" and "withdrawn", so they don't count twice.
+- "HYPE in the vaults" is a balance, not an all-time total. It adds the old and new vaults, so a move doesn't change
+  it.
+- The page's saved snapshot keeps the last numbers on screen while new ones load, so a slow read never shows 0.
 
 ## Keys and safety
 
@@ -120,7 +133,8 @@ them. Until then, label the vault-wide figures plainly as "Gloam's vault on Elys
    key. (In progress.)
 2. Send Gloam the note (`GLOAM-PARTNER-NOTE.md`) and agree the rule.
 3. Build the report script, run back pay, send it with the first monthly report. Read-only, no key.
-4. The Volume page counts Cloak's own activity.
+4. The Volume page adds a "through Cloak" figure. Every existing figure stays, and keeps counting after the
+   post-quantum move.
 5. Plans 2 and 3 with the post-quantum baseline, on testnet first.
 
 ## Open questions
