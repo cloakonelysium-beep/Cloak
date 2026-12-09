@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { parseAbi, zeroAddress, type Address, type Hex } from "viem";
-import { GLOAM, txLink } from "../config";
+import { GLOAM, IS_MAINNET, txLink } from "../config";
 import { friendly } from "../errors";
 import { hype, usd } from "../format";
 import { readCloak, publicClient } from "../wallet";
@@ -15,6 +15,8 @@ interface Stats {
   vault: bigint;
   vaultHype: bigint;
   shielded: bigint;
+  /** HYPE shielded through Cloak: into Cloak's own vaults, or into Gloam's vault by Cloak's keeper or contracts */
+  shieldedViaCloak?: bigint;
   withdrawn: bigint;
   swapVolume: bigint;
   swaps: number;
@@ -47,7 +49,48 @@ function savedStats(): Stats | null {
   return ok ? s : null;
 }
 
-type Ev = { args: Record<string, unknown>; blockNumber: bigint; transactionHash: Hex };
+type Ev = { args: Record<string, unknown>; blockNumber: bigint; transactionHash: Hex; address: Address };
+
+/** Cloak's keeper wallets (deployments/elysium-mainnet-partner.json): a deposit they sent went through Cloak. */
+const KEEPER_WALLETS = IS_MAINNET ? ["0x4039f9dd5198108e417a6e568d53b4a8fd0f5442"] : [];
+
+/**
+ * Who sent each transaction and what it called, kept in this browser: a transaction never changes, so each is read
+ * once. Lost storage only means reading them again.
+ */
+const PARTY_KEY = "cloak.txParty.v1";
+function loadParties(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(PARTY_KEY) ?? "{}") ?? {};
+  } catch {
+    return {};
+  }
+}
+async function txParties(hashes: Hex[]): Promise<Map<Hex, { from: string; to: string }>> {
+  const known = loadParties();
+  const todo = hashes.filter((h) => !known[h]);
+  for (let i = 0; i < todo.length; i += 20) {
+    await Promise.all(
+      todo.slice(i, i + 20).map((h) =>
+        publicClient
+          .getTransaction({ hash: h })
+          .then((t) => (known[h] = `${t.from.toLowerCase()}|${(t.to ?? "").toLowerCase()}`))
+          .catch(() => {}),
+      ),
+    );
+  }
+  try {
+    localStorage.setItem(PARTY_KEY, JSON.stringify(known));
+  } catch {
+    /* storage full or blocked: read again next time */
+  }
+  const out = new Map<Hex, { from: string; to: string }>();
+  for (const h of hashes) if (known[h]) {
+    const [from, to] = known[h].split("|");
+    out.set(h, { from, to });
+  }
+  return out;
+}
 const VAULT_EVENTS = parseAbi([
   "event Shielded(bytes32 indexed commitment, address indexed asset, uint256 amount, uint256 leafIndex, address indexed from)",
   "event Unshielded(bytes32 indexed nullifier, address indexed asset, address indexed to, uint256 amount)",
@@ -98,6 +141,20 @@ async function loadStats(): Promise<Stats> {
   const hypeUnshields = unshields.filter((e) => isHype(e.args.asset));
   const shielded = sum(hypeShields.map((e) => e.args.amount as bigint));
   const withdrawn = sum(hypeUnshields.map((e) => e.args.amount as bigint));
+  // through Cloak: every deposit into Cloak's own vaults, and deposits into Gloam's vault sent by Cloak's keeper or
+  // made by Cloak's contracts (swap outputs, refunds, bids returning). The same rule as the Gloam partner report.
+  const lower = (xs: (string | undefined)[]) => new Set(xs.filter(Boolean).map((x) => String(x).toLowerCase()));
+  const gloamVault = String(g.gloamVault).toLowerCase();
+  const cloakTo = lower([g.router, g.launchSwap, g.launchSwapV4, g.batcher, g.batcherV4, g.receive, g.bids, v5?.router]);
+  const keepers = lower(KEEPER_WALLETS);
+  const inGloam = hypeShields.filter((e) => String(e.address).toLowerCase() === gloamVault);
+  const parties = await txParties([...new Set(inGloam.map((e) => e.transactionHash))]).catch(() => new Map());
+  const viaCloak = (e: Ev) => {
+    if (String(e.address).toLowerCase() !== gloamVault) return true;
+    const p = parties.get(e.transactionHash);
+    return !!p && (keepers.has(p.from) || cloakTo.has(p.to));
+  };
+  const shieldedViaCloak = sum(hypeShields.filter(viaCloak).map((e) => e.args.amount as bigint));
   // the HYPE side of each private swap: amount in for buys, amount out for sells
   const hypeSwaps = swaps.filter((e) => isHype(e.args.assetIn) || isHype(e.args.assetOut));
   const swapHype = hypeSwaps.map((e) => (isHype(e.args.assetIn) ? (e.args.amountIn as bigint) : (e.args.amountOut as bigint)));
@@ -113,6 +170,7 @@ async function loadStats(): Promise<Stats> {
     vault: vaultHype,
     vaultHype,
     shielded,
+    shieldedViaCloak,
     withdrawn,
     swapVolume,
     swaps: swaps.length,
@@ -154,11 +212,12 @@ async function loadBridges(): Promise<Bridges> {
   return (await r.json()) as Bridges;
 }
 
-function Card({ k, v, sub, unit = "HYPE" }: { k: string; v: string; sub?: string; unit?: string }) {
+function Card({ k, v, sub, unit = "HYPE", extra, extraTitle }: { k: string; v: string; sub?: string; unit?: string; extra?: string; extraTitle?: string }) {
   return (
     <div className="stat">
       <div className="k">{k}</div>
       <div className="v">{v} {unit && <span className="small mute">{unit}</span>}</div>
+      {extra && <div className="small" style={{ marginTop: 6 }} title={extraTitle}>{extra}</div>}
       {sub && <div className="xs mute" style={{ marginTop: 6 }}>{sub}</div>}
     </div>
   );
@@ -210,7 +269,13 @@ export function Volume() {
             </div>
           </div>
           <div className="stats" style={{ marginTop: 18 }}>
-            <Card k="Shielded (all time)" v={hype(s.shielded, 4)} sub={`${hype(s.withdrawn, 4)} HYPE withdrawn`} />
+            <Card
+              k="Shielded (all time)"
+              v={hype(s.shielded, 4)}
+              sub={`${hype(s.withdrawn, 4)} HYPE withdrawn`}
+              extra={s.shieldedViaCloak !== undefined ? `${hype(s.shieldedViaCloak, 4)} HYPE through Cloak` : undefined}
+              extraTitle="Into Cloak's own vaults, or into Gloam's vault through Cloak's keeper and contracts. A deposit made from your own wallet looks like anyone's on chain, so it isn't in this figure yet."
+            />
             <Card k="Private swap volume" v={hype(s.swapVolume, 4)} sub={`${s.swaps.toLocaleString()} private swap${s.swaps === 1 ? "" : "s"}${s.tokenSwaps ? `, ${s.tokenSwaps} of them token to token` : ""}`} />
             <Card k="Sealed-bid deposits" v={hype(s.bidDeposits, 4)} sub={`${s.bids} sealed bid${s.bids === 1 ? "" : "s"} across ${s.launches} launch${s.launches === 1 ? "" : "es"}${s.drops?.count ? ` and ${s.drops.count} drop${s.drops.count === 1 ? "" : "s"}` : ""} · ${hype(s.raised, 4)} HYPE raised`} />
             {bridges?.available ? (
