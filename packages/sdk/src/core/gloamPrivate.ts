@@ -284,19 +284,21 @@ export class GloamPrivate {
    * vault doesn't list stay where they are (`unlisted`), and can still be cashed out of the old vault.
    */
   async moveToPostQuantum(onStatus: Status = () => {}, opts: { vault?: Address } = {}): Promise<{ moved: { vault: Address; asset: Address; amountIn: bigint; amountOut: bigint; txHash: Hex }[]; unlisted: { vault: Address; asset: Address; amount: bigint }[] }> {
-    const target = this.cores.find((c) => c.isPq());
-    if (!target) throw new Error("No post-quantum vault configured.");
+    if (!this.cores.some((c) => c.isPq())) throw new Error("No post-quantum vault configured.");
     const pub = this.cfg.publicClient;
     const ROUTER = gloam.VAULT_MOVE_ROUTER_ABI;
     const LIMIT = parseAbi(["function depositLimit(address) view returns (uint128 perDeposit, uint128 total)", "function withdrawFeeBps() view returns (uint16)"]);
     const moved: { vault: Address; asset: Address; amountIn: bigint; amountOut: bigint; txHash: Hex }[] = [];
     const unlisted: { vault: Address; asset: Address; amount: bigint }[] = [];
-    await target.sync(onStatus);
     for (const { core, router } of this.legacy) {
       if (opts.vault && core.config.pool.toLowerCase() !== opts.vault.toLowerCase()) continue;
       const to = (await pub.readContract({ address: router, abi: ROUTER, functionName: "to" })) as Address;
       const from = (await pub.readContract({ address: router, abi: ROUTER, functionName: "from" })) as Address;
-      if (to.toLowerCase() !== target.config.pool.toLowerCase() || from.toLowerCase() !== core.config.pool.toLowerCase()) throw new Error(`The move router ${router} doesn't go from ${core.config.pool} to the post-quantum vault.`);
+      // each old vault moves into its own new vault (Gloam's old vault into Gloam's post-quantum vault, Cloak's old
+      // launch vault into the new launch vault): the router names it, and it must be one of this account's post-quantum vaults
+      const target = this.cores.find((c) => c.isPq() && c.config.pool.toLowerCase() === to.toLowerCase());
+      if (!target || from.toLowerCase() !== core.config.pool.toLowerCase()) throw new Error(`The move router ${router} doesn't go from ${core.config.pool} to one of this account's post-quantum vaults.`);
+      await target.sync(onStatus);
       await core.sync(onStatus);
       const feeBps = Number(await pub.readContract({ address: core.config.pool, abi: LIMIT, functionName: "withdrawFeeBps" }));
       const per = new Map<string, bigint>();

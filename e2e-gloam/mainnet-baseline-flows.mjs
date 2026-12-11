@@ -1,0 +1,208 @@
+// The post-quantum baseline on a fork of Elysium MAINNET, every flow with real post-quantum proofs, against Gloam's live
+// post-quantum vault (docs/POSTQUANTUM-MIGRATION.md, Phase 1). deploy-baseline-mainnet.mjs deploys the baseline into
+// the fork as mainnet will have it; the SDK runs on a mainnet record in the baseline layout built from its output; the
+// keeper's relay (in process, with the fork's keeper key) sends every private action. Gas of every flow is recorded.
+//   1. shield HYPE into Gloam's post-quantum vault; a private send; a cash out to a fresh wallet (staged);
+//   2. a private $CLOAK buy and sell through CloakRouter on $CLOAK's Montra pool (0.25% to CloakBuyback);
+//   3. a receive address paid publicly, collected into the private balance;
+//   4. the move out of Gloam's old vault (a note made there with Groth16, moved through Gloam's move router);
+//   5. governance: propose, the decision deposit, a 10M vote; voting ends, the proposal passes, everything released
+//      with its HYPE (the chain clock moved forward, as only a fork can);
+//   6. the buyback: price observations, a buy from the keeper, the split (75% to the burner).
+//
+//   NODE_USE_ENV_PROXY=1 node e2e-gloam/mainnet-baseline-flows.mjs
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { createWalletClient, formatEther, http, parseAbi, parseEther, zeroAddress } from "viem";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { GloamPrivate, GovChoice, deployments, gloamPqProvers, govRewards, privateConfigFor } from "@cloakely/sdk";
+import { createGloamRelay } from "../services/keeper/gloam.mjs";
+import { ANVIL_KEYS, GLOAM, REPO, assert, chainFor, clients, finalProver, rpc, sendAndLog, startAnvil } from "./lib.mjs";
+
+const CHAIN = 99901;
+const t0 = performance.now();
+const anvil = await startAnvil({ port: 8631, forkUrl: process.env.MAINNET_RPC_URL ?? "https://rpc.elysium.kinetiq.xyz", chainId: CHAIN });
+const rpcUrl = anvil.rpcUrl;
+const S = process.env.SCRATCH ?? "/tmp";
+const OUTF = join(S, "mainnet-baseline-flows.deploy.json");
+const gas = {};
+const gasOf = async (label, hashes) => {
+  const hs = Array.isArray(hashes) ? hashes : [hashes];
+  let g = 0n;
+  for (const h of hs) g += (await pub.getTransactionReceipt({ hash: h })).gasUsed;
+  gas[label] = { gas: Number(g), txs: hs.length };
+  return g;
+};
+let pub;
+try {
+  console.log("The baseline on a fork of Elysium mainnet, every flow with real post-quantum proofs");
+  // ── 0. deploy, as mainnet will have it ─────────────────────────────────────────────────────────────────
+  execFileSync("node", [join(REPO, "e2e-gloam/deploy-baseline-mainnet.mjs"), "--rehearse"], { env: { ...process.env, FORK_RPC: rpcUrl, REHEARSAL_OUT: OUTF }, stdio: ["ignore", "ignore", "inherit"], maxBuffer: 64 << 20 });
+  const R = JSON.parse(readFileSync(OUTF, "utf8"));
+  console.log(`  deployed: CloakRouter ${R.CloakRouter}, launch vault ${R.CloakLaunchVault}, governor ${R.CloakGovernor}`);
+  const M = deployments[CHAIN];
+  const GM = JSON.parse(readFileSync(join(REPO, "deployments/elysium-mainnet-gloam.json"), "utf8"));
+  // the mainnet record in the baseline layout, from the deploy's output (what deployments.ts will say after the switch)
+  const D = {
+    ...M,
+    layout: "baseline",
+    factory: R.CloakFactoryPremium,
+    factoryBlock: BigInt(R.CloakFactoryPremiumBlock),
+    token: { governor: R.CloakGovernor, governorBlock: BigInt(R.CloakGovernorBlock), buyback: R.CloakBuyback, burner: R.CloakBurner },
+    gloam: {
+      gloamVault: R.gloamVault, memoBoard: M.gloam.memoBoard, block: BigInt(R.gloamVaultBlock),
+      launchVault: R.CloakLaunchVault, launchVaultBlock: BigInt(R.CloakLaunchVaultBlock), ecosystemVault: R.CloakEcosystemVault, ecosystemVaultBlock: BigInt(R.CloakEcosystemVaultBlock),
+      batcherV4: R.CloakBatcher, receive: R.CloakReceive, bids: R.CloakBids, fundsGate: R.CloakFundsGate, receiptCheck: R.CloakReceiptCheck, whype: M.whype,
+      baseline: {
+        router: R.CloakRouter, routerBlock: BigInt(R.CloakRouterBlock), settings: R.CloakRouterSettings, tradeFee: R.CloakTradeFee, quoter: R.CloakQuoter,
+        launchHook: R.CloakV4HookPremium, proofStage: R.proofStage, moveRouter: R.moveRouter,
+        legacyVaults: [
+          { pool: M.gloam.gloamVault, poolBlock: M.gloam.block, label: "Gloam's old vault", moveRouter: R.moveRouter },
+          { pool: R.legacy.launchVault, poolBlock: M.gloam.launchVaultBlock, label: "Cloak's old launch vault", moveRouter: R.CloakVaultMove.launchVault },
+          { pool: R.legacy.ecosystemVault, poolBlock: M.gloam.ecosystemVaultBlock, label: "Cloak's old ecosystem vault", moveRouter: R.CloakVaultMove.ecosystemVault },
+        ],
+      },
+    },
+  };
+  const who = (i) => clients(rpcUrl, ANVIL_KEYS[i], CHAIN);
+  const [alice, bob, keeper] = [who(1), who(2), who(8)];
+  pub = alice.pub;
+  const relay = createGloamRelay({
+    publicClient: pub, walletClient: keeper.wallet, vault: R.gloamVault, launchVault: R.CloakLaunchVault, ecosystemVault: R.CloakEcosystemVault,
+    extraVaults: [M.gloam.gloamVault, R.legacy.launchVault, R.legacy.ecosystemVault], memoBoard: M.gloam.memoBoard,
+    escrows: [R.CloakRouter, R.CloakBatcher, R.CloakBids, R.CloakReceive, R.CloakFundsGate, R.CloakGovernor],
+    gloamEscrows: [R.moveRouter, R.CloakVaultMove.launchVault, R.CloakVaultMove.ecosystemVault, R.proofStage], hourlySpendWei: parseEther("50"),
+  });
+  const legacyProvers = { shield: await finalProver("shield"), transfer: await finalProver("transfer"), unshield: await finalProver("unshield") };
+  const cfgFor = () => ({ ...privateConfigFor(D, { legacyProvers }), publicClient: pub, chainId: CHAIN, provers: gloamPqProvers([`file://${GLOAM}/app/public/circuits`]), submit: (c) => relay({ kind: c.kind, to: c.to, data: c.data }), logChunk: 5_000_000n });
+  let govSaved = [];
+  const A = await GloamPrivate.unlock(alice.wallet, { ...cfgFor(), govRecords: { load: () => govSaved, save: (x) => (govSaved = x) } }, { checkStable: false, search: false });
+  const B = await GloamPrivate.unlock(bob.wallet, cfgFor(), { checkStable: false, search: false });
+  await A.loadMarkets();
+  A.addAsset({ symbol: "CLOAK", token: M.cloak.token, decimals: 18, pool: { fee: M.cloak.pool.fee, tickSpacing: M.cloak.pool.tickSpacing, hooks: M.cloak.pool.hooks } });
+  const core = (P, v) => P.cores.find((c) => c.config.pool.toLowerCase() === v.toLowerCase());
+  const held = async (P, asset) => {
+    const c = core(P, R.gloamVault);
+    await c.sync();
+    return c.ownNotes(asset).reduce((a, n) => a + n.amount, 0n);
+  };
+  const notUs = [alice, bob].map((c) => c.account.address.toLowerCase());
+  const byRelay = async (h) => !notUs.includes((await pub.getTransaction({ hash: h })).from.toLowerCase());
+  assert(A.cores.length === 3 && A.legacy.length === 3, "the private account opens Gloam's post-quantum vault and Cloak's two new vaults, and the three old vaults for moves");
+
+  // ── 1. shield, send, cash out ──────────────────────────────────────────────────────────────────────────
+  const sh = await A.shieldHype(alice.wallet, parseEther("3"));
+  await gasOf("shield HYPE (post-quantum)", sh);
+  assert((await held(A, zeroAddress)) === parseEther("3"), "Alice shields 3 HYPE into Gloam's post-quantum vault");
+  const sendH = await A.send(zeroAddress, await B.address(), parseEther("0.4"));
+  await gasOf("private send", sendH);
+  assert((await held(B, zeroAddress)) === parseEther("0.4") && (await byRelay(sendH)), "a private send of 0.4 HYPE to Bob, sent by the relay");
+  const fresh = privateKeyToAccount(generatePrivateKey()).address;
+  const outH = await A.unshieldHype(fresh, parseEther("0.5"));
+  await gasOf("cash out (staged)", outH);
+  assert((await pub.getBalance({ address: fresh })) === parseEther("0.4975") && (await byRelay(outH)), "a cash out of 0.5 HYPE to a fresh wallet: 0.4975 arrives (Gloam's 0.5%), sent by the relay");
+
+  // ── 2. $CLOAK through CloakRouter on Montra's pool ─────────────────────────────────────────────────────
+  const fee0 = await pub.getBalance({ address: R.CloakBuyback });
+  const buy = await A.trade(M.whype, M.cloak.token, parseEther("0.5"), { slippageBps: 300 });
+  await gasOf("private buy of $CLOAK (Montra pool)", buy.txHash);
+  const got = await held(A, M.cloak.token);
+  assert(got >= buy.minOut && got > 0n && (await byRelay(buy.txHash)), `bought ${formatEther(got)} $CLOAK privately through CloakRouter on Montra's pool`);
+  const sell = await A.trade(M.cloak.token, M.whype, got / 2n, { slippageBps: 300 });
+  await gasOf("private sell of $CLOAK", sell.txHash);
+  assert(sell.amountOut > 0n, `sold half back for ${formatEther(sell.amountOut)} HYPE`);
+  assert((await pub.getBalance({ address: R.CloakBuyback })) > fee0, "the 0.25% trade fee reached CloakBuyback");
+
+  // ── 3. a receive address ───────────────────────────────────────────────────────────────────────────────
+  const rAddr = await B.receiveAddress(0);
+  await sendAndLog(pub, "someone pays Bob's receive address", alice.wallet.sendTransaction({ to: rAddr, value: parseEther("0.2") }));
+  const before = await held(B, zeroAddress);
+  const col = await B.collectReceived(0);
+  await gasOf("receive address collected", col.map((x) => x.txHash));
+  assert((await held(B, zeroAddress)) - before === parseEther("0.2"), "Bob's receive address collected 0.2 HYPE into his private balance, sent by the relay");
+
+  // ── 4. the move out of Gloam's old vault ───────────────────────────────────────────────────────────────
+  const old = A.legacy.find((l) => l.core.config.pool.toLowerCase() === M.gloam.gloamVault.toLowerCase()).core;
+  await old.shield(alice.wallet, zeroAddress, parseEther("0.3"));
+  const lb = await A.legacyBalances();
+  assert(lb.some((x) => x.vault.toLowerCase() === M.gloam.gloamVault.toLowerCase() && x.amount === parseEther("0.3")), "0.3 HYPE in Gloam's old vault (a Groth16 note), shown as a legacy balance");
+  const h0 = await held(A, zeroAddress);
+  const mv = await A.moveToPostQuantum(() => {}, { vault: M.gloam.gloamVault });
+  await gasOf("move from Gloam's old vault", mv.moved.map((x) => x.txHash));
+  assert(mv.moved.length === 1 && (await held(A, zeroAddress)) - h0 === mv.moved[0].amountOut, `moved into Gloam's post-quantum vault through Gloam's move router: ${formatEther(mv.moved[0].amountOut)} HYPE arrived`);
+
+  // ── 5. governance, the whole life of a proposal ─────────────────────────────────────────────────────────
+  const ONE = 10n ** 18n;
+  await rpc(rpcUrl, "anvil_impersonateAccount", [M.poolManager]);
+  await rpc(rpcUrl, "anvil_setBalance", [M.poolManager, "0x" + parseEther("10").toString(16)]);
+  const pm = createWalletClient({ chain: chainFor(rpcUrl, CHAIN), account: M.poolManager, transport: http(rpcUrl) });
+  await sendAndLog(pub, "$CLOAK to Alice (fork only)", pm.writeContract({ address: M.cloak.token, abi: parseAbi(["function transfer(address,uint256) returns (bool)"]), functionName: "transfer", args: [alice.account.address, 10_600_000n * ONE] }));
+  for (const amt of [10_100n * ONE, 503_000n * ONE, 10_000_000n * ONE]) await A.shieldToken(alice.wallet, M.cloak.token, amt);
+  const GOVR = R.CloakGovernor;
+  const GA = parseAbi(["function proposalCount() view returns (uint256)", "function finish(uint256)", "function proposal(uint256) view returns ((uint8 state, uint64 submittedAt, uint64 decidingAt, uint64 endsAt, uint64 confirmingSince, uint64 finishedAt, uint64 enactAt, address proposer, uint256 seeded, uint256 seeders, bytes32 content, uint256 ayes, uint256 nays, uint256 support, (uint128,uint128,uint32,uint32,uint32,uint32,uint32,uint16,uint16,uint16) p))", "function collectHolderRewards()"]);
+  const prop = await A.govPropose(GOVR, "Mainnet fork: the baseline's first proposal", "", 10_100n * ONE);
+  const id = (await pub.readContract({ address: GOVR, abi: GA, functionName: "proposalCount" })) - 1n;
+  const seed = await A.govDecide(GOVR, id, 503_000n * ONE);
+  const vote = await A.govVote(GOVR, id, GovChoice.Aye, 1, 10_000_000n * ONE);
+  await gasOf("governor: propose, deposit, vote", [prop.txHash, seed.txHash, vote.txHash]);
+  assert(Number((await pub.readContract({ address: GOVR, abi: GA, functionName: "proposal", args: [id] })).state) === 3, "a proposal, its 500,000 decision deposit and a 10M aye (1x, a 7-day lock): deciding");
+  // HYPE reaches the governor while it's locked, as $CLOAK's holder rewards do
+  await sendAndLog(pub, "HYPE to the governor", alice.wallet.sendTransaction({ to: GOVR, value: parseEther("1") }));
+  // voting ends after 7 days: the chain clock moves forward (and the SDK's clock with it)
+  const p = await pub.readContract({ address: GOVR, abi: GA, functionName: "proposal", args: [id] });
+  const jump = async (t) => {
+    await rpc(rpcUrl, "evm_setNextBlockTimestamp", [t]);
+    await rpc(rpcUrl, "evm_mine");
+    const off = t * 1000 - Date.now();
+    const real = Date.now.bind(Date);
+    Date.now = () => real() + off;
+  };
+  await jump(Number(p.endsAt) + 1);
+  await sendAndLog(pub, "finish", keeper.wallet.writeContract({ address: GOVR, abi: GA, functionName: "finish", args: [id] }));
+  const st = Number((await pub.readContract({ address: GOVR, abi: GA, functionName: "proposal", args: [id] })).state);
+  assert(st === 4, `the proposal passed: over 50% aye, and the 10M aye is over 1% of $CLOAK in circulation (state ${st})`);
+  const c0 = await held(A, M.cloak.token);
+  const hy0 = await held(A, zeroAddress);
+  const owedSeed = await govRewards(pub, seed);
+  await A.govRelease(seed);
+  await A.govRelease(prop).catch(() => {}); // the proposer's part is under its deposit: only HYPE, if any, comes back
+  const seedBack = (await held(A, M.cloak.token)) - c0;
+  assert(seedBack > 500_000n * ONE, `the passed proposal's decision deposit is back: ${formatEther(seedBack)} $CLOAK, and ${formatEther(owedSeed)} HYPE earned while locked`);
+  const voteFree = Number((await pub.readContract({ address: GOVR, abi: GA, functionName: "proposal", args: [id] })).finishedAt) + 7 * 86400 + 1;
+  await jump(voteFree);
+  const owedVote = await govRewards(pub, vote);
+  const c1 = await held(A, M.cloak.token);
+  const relH = await A.govRelease(vote);
+  await gasOf("governor: release with HYPE", relH);
+  assert((await held(A, M.cloak.token)) - c1 > 9_900_000n * ONE && (await held(A, zeroAddress)) > hy0, `the winning vote, locked 7 days after the end, is back: its $CLOAK and ${formatEther(owedVote)} HYPE`);
+
+  // ── 6. the buyback ──────────────────────────────────────────────────────────────────────────────────────
+  const BB = parseAbi(["function observe() returns (bool)", "function buy() returns (uint256, uint256)", "function split() returns (uint256)", "function nextBuy() view returns (uint256, uint256)", "function median() view returns (uint160, uint256)"]);
+  await rpc(rpcUrl, "anvil_impersonateAccount", [R.keeper]);
+  await rpc(rpcUrl, "anvil_setBalance", [R.keeper, "0x" + parseEther("10").toString(16)]);
+  const kw = createWalletClient({ chain: chainFor(rpcUrl, CHAIN), account: R.keeper, transport: http(rpcUrl) });
+  let now = Number((await pub.getBlock()).timestamp);
+  for (let i = 0; i < 5; i++) {
+    await sendAndLog(pub, "observe", kw.writeContract({ address: R.CloakBuyback, abi: BB, functionName: "observe" }));
+    now += 301;
+    await jump(now);
+  }
+  const [amt] = await pub.readContract({ address: R.CloakBuyback, abi: BB, functionName: "nextBuy" });
+  const burn0 = await pub.readContract({ address: M.cloak.token, abi: parseAbi(["function balanceOf(address) view returns (uint256)"]), functionName: "balanceOf", args: [R.CloakBurner] });
+  const bh = await sendAndLog(pub, "buy", kw.writeContract({ address: R.CloakBuyback, abi: BB, functionName: "buy" }));
+  gas["buyback buy"] = { gas: Number(bh.gasUsed), txs: 1 };
+  await sendAndLog(pub, "split", kw.writeContract({ address: R.CloakBuyback, abi: BB, functionName: "split" }));
+  const burn1 = await pub.readContract({ address: M.cloak.token, abi: parseAbi(["function balanceOf(address) view returns (uint256)"]), functionName: "balanceOf", args: [R.CloakBurner] });
+  assert(amt > 0n && burn1 > burn0, `the keeper's buy spent ${formatEther(amt)} HYPE of fees on $CLOAK and the split sent ${formatEther(burn1 - burn0)} $CLOAK to the burner`);
+
+  // ── gas ─────────────────────────────────────────────────────────────────────────────────────────────────
+  const base = (await pub.getBlock()).baseFeePerGas ?? 500_000_000n;
+  console.log("\nGas on mainnet (at the fork's base fee):");
+  for (const [k, v] of Object.entries(gas)) console.log(`  ${k}: ${v.gas.toLocaleString()} gas in ${v.txs} tx, about ${formatEther(BigInt(v.gas) * base)} HYPE`);
+  writeFileSync(join(REPO, "e2e-gloam/mainnet-baseline-flows.last.json"), JSON.stringify({ at: new Date().toISOString(), baseFeeGwei: Number(base) / 1e9, gas, seconds: Math.round((performance.now() - t0) / 1000) }, null, 1) + "\n");
+  console.log(`\nMainnet-fork flows passed in ${Math.round((performance.now() - t0) / 1000)} s`);
+} finally {
+  anvil.stop();
+}
+process.exit(0);

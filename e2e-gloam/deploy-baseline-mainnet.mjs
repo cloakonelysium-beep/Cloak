@@ -42,7 +42,7 @@ const V2 = rd("deployments/elysium-mainnet-v2-factory.json");
 const BURNER = rd("deployments/elysium-mainnet-burner.json");
 const DROPS_URI = rd("deployments/elysium-mainnet-drops.input.json").defaultBaseURI;
 const PQP = rd("vendor/gloam/contracts/deployments/pq-plan.json").networks["elysium-mainnet"];
-const OUT = join(REPO, REHEARSE ? "deployments/elysium-mainnet-baseline.rehearsal.json" : "deployments/elysium-mainnet.json");
+const OUT = process.env.REHEARSAL_OUT ?? join(REPO, REHEARSE ? "deployments/elysium-mainnet-baseline.rehearsal.json" : "deployments/elysium-mainnet.json");
 
 const DEPLOYER = V2.hookAdmin; // 0xBCB8, the mainnet deploy wallet
 const OWNER = V2.owner; // 0x430c, the owner wallet
@@ -110,8 +110,12 @@ let anvil;
 let dep;
 let own;
 if (REHEARSE) {
-  anvil = await startAnvil({ port: 8621, forkUrl: rpcUrl, chainId: CHAIN_ID });
-  rpcUrl = anvil.rpcUrl;
+  // FORK_RPC: deploy into a fork a flow test already started (mainnet-baseline-flows.mjs), and leave it running
+  if (process.env.FORK_RPC) rpcUrl = process.env.FORK_RPC;
+  else {
+    anvil = await startAnvil({ port: 8621, forkUrl: rpcUrl, chainId: CHAIN_ID });
+    rpcUrl = anvil.rpcUrl;
+  }
   const as = async (a) => {
     await rpc(rpcUrl, "anvil_impersonateAccount", [a]);
     await rpc(rpcUrl, "anvil_setBalance", [a, "0x" + parseEther("1000").toString(16)]);

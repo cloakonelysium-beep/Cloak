@@ -82,7 +82,7 @@ export function privateConfigFor(d: CloakDeployment, o: { legacyProvers?: GloamC
       launchVault2: launchVault,
       launchHooks: [B.launchHook],
       premiumBids: g.bids,
-      legacyVaults: B.legacyVaults.map((v) => ({ pool: v.pool, poolBlock: v.poolBlock, router: B.moveRouter, provers: legacyProvers })),
+      legacyVaults: B.legacyVaults.map((v) => ({ pool: v.pool, poolBlock: v.poolBlock, router: v.moveRouter ?? B.moveRouter, provers: legacyProvers })),
     };
   }
   const v5 = g.v5;

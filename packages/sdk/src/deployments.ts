@@ -154,7 +154,8 @@ export interface GloamDeployment {
     launchHook: Address;
     proofStage: Address;
     moveRouter: Address;
-    legacyVaults: { pool: Address; poolBlock: bigint; label: string }[];
+    /** Old vaults, for moving out only. `moveRouter`: the move router for this vault (default: `moveRouter`). */
+    legacyVaults: { pool: Address; poolBlock: bigint; label: string; moveRouter?: Address }[];
   };
   /** The WHYPE the launch swap trades through. */
   whype: Address;
