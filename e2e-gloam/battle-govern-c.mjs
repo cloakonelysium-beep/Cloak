@@ -79,7 +79,7 @@ const wouldRevert = async (functionName, args) => {
     await pub.simulateContract({ address: GOVERNOR, abi: GOV, functionName, args, account: OWNER });
     return null;
   } catch (e) {
-    const s = String(e?.message ?? e) + JSON.stringify(e?.cause?.data ?? "");
+    const s = String(e?.message ?? e) + JSON.stringify(e?.cause?.data ?? "", (_k, v) => (typeof v === "bigint" ? v.toString() : v));
     return s.match(/(BadSignature|OverCap|Locked|BadState|BadKey|Short|TooEarly|TooLate)/)?.[1] ?? s.slice(0, 120);
   }
 };
@@ -113,7 +113,8 @@ const keys = existsSync(KEYS) ? JSON.parse(readFileSync(KEYS, "utf8")) : Array.f
 writeFileSync(KEYS, JSON.stringify(keys), { mode: 0o600 });
 const people = keys.slice(0, N).map((k) => clients(RPC, k, ELYSIUM_TESTNET_ID));
 const exitTo = privateKeyToAccount(keys[N]).address;
-const PHASE = process.env.PHASE === "2" ? 2 : 1;
+// PHASE=resume finishes phase 1 from where a crash left it (GOV_C_STATE.crash), from the lock checks on
+const PHASE = process.env.PHASE === "2" ? 2 : process.env.PHASE === "resume" ? "resume" : 1;
 const STATE = process.env.GOV_C_STATE ?? "/tmp/cloak-gov-c-state.json";
 const big2s = (_k, v) => (typeof v === "bigint" ? { __b: v.toString() } : v);
 const s2big = (_k, v) => (v && typeof v === "object" && "__b" in v ? BigInt(v.__b) : v);
@@ -149,9 +150,10 @@ try {
   const P = await rd("params");
   for (const p of people) apps.push(await appFor(p.wallet));
   if (PHASE === 2) await phaseTwo(P);
+  else if (PHASE === "resume") await resumeOne(P);
   else await phaseOne(P);
 } catch (e) {
-  if (PHASE === 1 && saveOnCrash.recs?.length) writeFileSync(`${STATE}.crash`, JSON.stringify(saveOnCrash, big2s), { mode: 0o600 });
+  if (PHASE !== 2 && saveOnCrash.recs?.length) writeFileSync(`${STATE}.crash`, JSON.stringify(saveOnCrash, big2s), { mode: 0o600 });
   check("run finished", false, String(e?.shortMessage ?? e?.message ?? e).slice(0, 400));
 } finally {
   console.log(`\nGovernor part C live, phase ${PHASE}: ${log.length - failed} of ${log.length} passed in ${Math.round((Date.now() - t0) / 60000)} min`);
@@ -322,6 +324,43 @@ async function phaseOne(P) {
   const got = await Promise.all(want.map(async ([t]) => (await govPosition(pub, v(t))).freeAt));
   check("winning votes locked 2, 4, 8, 16 and 32 periods (convictions 2 to 6); the losing vote and the seed free", got.every((g, k) => g === want[k][1]), want.map(([t], k) => `${t}: ${got[k] === 0n ? "free" : new Date(Number(got[k]) * 1000).toISOString().slice(5, 16)}`).join(", "));
   check("releasing the conviction-6 vote now is refused by the SDK", await (await core(5).sync(), govRelease)(core(5), v("P1 aye c6")).then(() => false, (e) => /still locked/i.test(String(e?.message))));
+  Object.assign(saveOnCrash, { fromBlock, s0, xAmt, F1, F2, P1, P2, P3, P4, exitTo });
+  await finishOne(P, saveOnCrash);
+}
+
+/** Phase 1 from a crash: what the run had saved, then the lock checks on. */
+async function resumeOne(P) {
+  const ctx = JSON.parse(readFileSync(`${STATE}.crash`, "utf8"), s2big);
+  saveOnCrash.recs = ctx.recs;
+  const rcpt = await pub.getTransactionReceipt({ hash: ctx.recs[0].r.txHash });
+  const ids = [...new Set(ctx.recs.map((x) => x.r.proposalId).filter((x) => x !== undefined))].sort((a, b) => (a < b ? -1 : 1));
+  const [P1, P2, P3, P4] = ids;
+  const fin = async (id) => (await rd("proposal", [id])).finishedAt;
+  const ex = (await pub.getContractEvents({ address: GOVERNOR, abi: EXTRA, eventName: "Exited", fromBlock: rcpt.blockNumber })).find((e) => same(e.args.to, exitTo));
+  Object.assign(ctx, { fromBlock: rcpt.blockNumber - 1n, s0: 0n, xAmt: ex.args.amount, F1: await fin(P1), F2: await fin(P2), P1, P2, P3, P4, exitTo });
+  console.log(`  resumed: proposals ${ids.join(", ")}, ${ctx.recs.filter((x) => !x.done).length} positions still held`);
+  await finishOne(P, ctx);
+}
+
+/** The end of phase 1: the governor refuses the early release, the cap is lowered, the free positions come back. */
+async function finishOne(P, ctx) {
+  const { recs, F1, P1 } = ctx;
+  const base = { governor: GOVERNOR, fallbackTo: zeroAddress, exitAfter: 0n };
+  const v = (tag) => recs.find((x) => x.tag === tag).r;
+  const L = BigInt(P.lockPeriod);
+  const releaseFree = async () => {
+    let k = 0;
+    for (const x of recs) {
+      if (x.done) continue;
+      const pos = await govPosition(pub, x.r);
+      if (pos.freeAt === null || pos.freeAt > BigInt(await chainNow())) continue;
+      if (pos.kind === 2 && !pos.removed && [5, 8].includes((await rd("proposal", [pos.proposalId])).state)) await relay({ kind: "escrow", to: GOVERNOR, data: govCalls.burnForfeited(x.r.account) });
+      if ((await govPosition(pub, x.r)).amount > 0n) await (await core(x.i).sync(), govRelease)(core(x.i), x.r);
+      x.done = true;
+      k++;
+    }
+    return k;
+  };
   check("and by the governor", (await wouldRevert("release", [v("P1 aye c6").key, [], await signerOf(5, v("P1 aye c6")).sign({ hash: await rd("finishDigest", [v("P1 aye c6").account, []]) })])) === "Locked");
 
   // 12. lower the cap below what one more action needs: refused; nothing held moves
@@ -334,7 +373,22 @@ async function phaseOne(P) {
   check("cap lowered; nothing held moved (total, the governor's balance, every position)", (await rd("maxLocked")) === newCap && after.total === before.total && after.bal === before.bal && after.pos.every((x, k) => x === before.pos[k]), `cap ${formatEther(newCap)}, held ${formatEther(after.total)}`);
   await core(0).sync();
   const largest = core(0).ownNotes(TCLOAK).reduce((a, x) => (x.amount > a ? x.amount : a), 0n); // a whole note: no split needed
-  const capTry = await govPropose(core(0), { ...base, amount: largest, text: "Live part C: over the cap", uri: "" }).then(() => "went through", errorOf);
+  // sent as an eth_call, not through the relay: the node's gas estimate hides custom errors ("unknown reason")
+  const c0 = core(0);
+  const sendIt = c0.config.submit;
+  let capTry = "not tried";
+  c0.config.submit = async (call) => {
+    try {
+      await pub.call({ account: OWNER, to: call.to, data: call.data });
+      capTry = "went through";
+    } catch (e) {
+      const d = e?.cause?.data ?? e?.data ?? e?.walk?.((x) => x?.data)?.data;
+      try { capTry = decodeErrorResult({ abi: EXTRA, data: d }).errorName; } catch { capTry = errorOf(e); }
+    }
+    throw new Error("checked only");
+  };
+  await govPropose(c0, { ...base, amount: largest, text: "Live part C: over the cap", uri: "" }).catch(() => {});
+  c0.config.submit = sendIt;
   check(`an action of ${formatEther(largest)}, above the lowered cap, is refused (OverCap)`, largest > parseEther("1000000") && capTry === "OverCap" && (await rd("totalLocked")) === before.total, capTry);
   check("raising the cap at once is refused", (await wouldRevert("lowerMaxLocked", [oldCap])) !== null);
   await guardian("queue the old cap back (applies after 3 days)", "queueParams", [P, oldCap]);
@@ -342,7 +396,7 @@ async function phaseOne(P) {
 
   // 13. release what's free now, save the rest for phase 2
   console.log(`  released ${await releaseFree()} more free positions`);
-  writeFileSync(STATE, JSON.stringify({ recs, fromBlock, s0, xAmt, F1, F2, P1, P2, P3, P4, exitTo }, big2s), { mode: 0o600 });
+  writeFileSync(STATE, JSON.stringify(ctx, big2s), { mode: 0o600 });
   const left = recs.filter((x) => !x.done);
   console.log(`  phase 1 done. ${left.length} locked: ${left.map((x) => x.tag).join(", ")}. Last free ${new Date(Number(F1 + 32n * L) * 1000).toISOString()}`);
 }
