@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
+/// @dev Cloak's post-quantum holder-proof verifier (PQFundsVerifier, Gloam's PQVerifier interface), or its PQInputCheck.
 interface IFundsVerifierG {
-    function verifyProof(uint256[2] calldata a, uint256[2][2] calldata b, uint256[2] calldata c, uint256[8] calldata pub) external view returns (bool);
+    function verify(bytes calldata proof, uint256[] calldata publicInputs) external view returns (bool);
 }
 
 interface IVaultG {
@@ -13,23 +14,23 @@ interface IVaultG {
 /**
  * @title CloakFundsGate
  * @notice Allocation gates for Cloak launches and drops: "only wallets that privately hold at least X of an asset may
- *         join", proved with Gloam's funds circuit (final keys) on Gloam's vault or Cloak's launch vault, without the
- *         wallet showing its balance or the vault notes it owns.
+ *         join", proved with Cloak's post-quantum holder proof (PQFundsVerifier, pq-prover-cloak) on Gloam's vault or Cloak's
+ *         launch vault, without the wallet showing its balance or the note it owns.
  *
  * Making a gate. Anyone creates one: an asset, a threshold and a closing time. The creator (a launch's creator) reads the
  * confirmed wallets once it closes, for the launch's allowlist.
  *
- * Entering. A proof that up to four unspent notes hold at least the threshold, bound by its context to this gate, this
+ * Entering. A proof that one unspent note holds at least the threshold (about 152 KB, so a relay sends it in parts
+ * through GloamProofStage; this contract never checks who calls it), bound by its context to this gate, this
  * vault and one wallet (Gloam's proofContext, kind "funds", expiring at the gate's close, computed here on chain, so a
  * proof made for one wallet or gate can't be used for another). Anyone may send it (a relayer), since it names the
- * wallet. The proof's note nullifiers are recorded: the same notes can't qualify a second wallet in this gate.
+ * wallet. The proof's note nullifier is recorded: the same note can't qualify a second wallet in this gate.
  *
- * Staying in. Moving the notes (to prove again for another wallet) spends them, and a wallet whose notes are spent
- * before the gate closes drops out. After the close, anyone (the keeper) confirms each wallet whose notes are still
- * unspent; a confirmed wallet stays eligible for good, and its owner is free to spend.
+ * Staying in. Moving the note (to prove again for another wallet) spends it, and a wallet whose note is spent before
+ * the gate closes drops out. After the close, anyone (the keeper) confirms each wallet whose note is still unspent; a confirmed wallet stays eligible for good, and its owner is free to spend.
  *
- * What it shows: that the wallet holds at least the threshold (not how much), and, like every funds proof, the notes'
- * nullifiers, so whoever watches sees when those notes are later spent. No owner, nothing to pay, no funds held.
+ * What it shows: that the wallet holds at least the threshold (not how much), and, like every funds proof, the note's
+ * nullifier, so whoever watches sees when that note is later spent. No owner, nothing to pay, no funds held.
  */
 contract CloakFundsGate {
     struct Gate {
@@ -44,7 +45,7 @@ contract CloakFundsGate {
     struct Entry {
         address vault;
         bool confirmed;
-        bytes32[4] nullifiers;
+        bytes32 nullifier;
     }
 
     uint256 internal constant FIELD = 21888242871839275222246405745257275088548364400416034343698204186575808495617;
@@ -104,16 +105,8 @@ contract CloakFundsGate {
         return uint256(keccak256(enc)) % FIELD;
     }
 
-    /// @notice Enter `wallet` with a funds proof. Public signals: [root, asset, threshold, context, nullifier0..3].
-    function enter(
-        uint256 gateId,
-        address vault,
-        address wallet,
-        uint256[2] calldata a,
-        uint256[2][2] calldata b,
-        uint256[2] calldata c,
-        uint256[8] calldata pub
-    ) external {
+    /// @notice Enter `wallet` with a holder proof. Public inputs: [root, asset, threshold, context, nullifier].
+    function enter(uint256 gateId, address vault, address wallet, bytes calldata proof, uint256[5] calldata pub) external {
         if (gateId >= gates.length) revert BadGate();
         Gate storage g = gates[gateId];
         if (block.timestamp > g.closesAt) revert Closed();
@@ -123,33 +116,30 @@ contract CloakFundsGate {
         if (e.vault != address(0)) revert AlreadyIn();
         if (pub[1] != uint256(uint160(g.asset)) || pub[2] < g.threshold || pub[3] != contextFor(gateId, vault, wallet)) revert BadProof();
         if (!IVaultG(vault).isKnownRoot(bytes32(pub[0]))) revert BadProof();
-        for (uint256 i = 4; i < 8; i++) {
-            bytes32 n = bytes32(pub[i]);
-            if (n == 0) continue;
-            if (IVaultG(vault).isSpent(n)) revert NotesSpent();
-            if (nullifierUsed[gateId][vault][n]) revert NotesUsed();
-            nullifierUsed[gateId][vault][n] = true;
-            e.nullifiers[i - 4] = n;
-        }
-        if (!verifier.verifyProof(a, b, c, pub)) revert BadProof();
+        bytes32 n = bytes32(pub[4]);
+        if (n == 0) revert BadProof();
+        if (IVaultG(vault).isSpent(n)) revert NotesSpent();
+        if (nullifierUsed[gateId][vault][n]) revert NotesUsed();
+        nullifierUsed[gateId][vault][n] = true;
+        e.nullifier = n;
+        uint256[] memory inputs = new uint256[](5);
+        for (uint256 i = 0; i < 5; i++) inputs[i] = pub[i];
+        if (!verifier.verify(proof, inputs)) revert BadProof();
         e.vault = vault;
         g.entered += 1;
         _wallets[gateId].push(wallet);
         emit Entered(gateId, wallet, vault);
     }
 
-    /// @notice True while the wallet's entry stands: entered and none of its notes spent, or confirmed after the close.
+    /// @notice True while the wallet's entry stands: entered and its note unspent, or confirmed after the close.
     function isEligible(uint256 gateId, address wallet) public view returns (bool) {
         Entry storage e = _entries[gateId][wallet];
         if (e.vault == address(0)) return false;
         if (e.confirmed) return true;
-        for (uint256 i = 0; i < 4; i++) {
-            if (e.nullifiers[i] != 0 && IVaultG(e.vault).isSpent(e.nullifiers[i])) return false;
-        }
-        return true;
+        return !IVaultG(e.vault).isSpent(e.nullifier);
     }
 
-    /// @notice After the close, fix a wallet whose notes are still unspent as eligible for good. Anyone may call it.
+    /// @notice After the close, fix a wallet whose note is still unspent as eligible for good. Anyone may call it.
     function confirm(uint256 gateId, address wallet) external {
         Gate storage g = gates[gateId];
         if (block.timestamp <= g.closesAt) revert NotClosed();
@@ -175,9 +165,9 @@ contract CloakFundsGate {
         for (uint256 i = start; i < end; i++) out[i - start] = w[i];
     }
 
-    function entryOf(uint256 gateId, address wallet) external view returns (address vault, bool confirmed, bytes32[4] memory nullifiers) {
+    function entryOf(uint256 gateId, address wallet) external view returns (address vault, bool confirmed, bytes32 nullifier) {
         Entry storage e = _entries[gateId][wallet];
-        return (e.vault, e.confirmed, e.nullifiers);
+        return (e.vault, e.confirmed, e.nullifier);
     }
 
     // ── strings, as viem prints them (lowercase hex, plain decimal) ──
