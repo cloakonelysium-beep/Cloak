@@ -38,7 +38,57 @@ what "done" means for each step. Everything else (`docs/specs/POSTQUANTUM-CONTRA
 | Reviewed | Kann audit | Gloam's own threat model: the post-quantum verifiers and move routers **aren't reviewed yet** |
 
 What it means for Cloak's contracts: their logic doesn't change. They're redeployed pointing at the new vault, except
-Cloak's own two proof checks, which need new circuits (section 4).
+Cloak's own two proof checks, which need new circuits (section 4), and every note spend now goes in parts (section 2b).
+
+### What Gloam changed after that (Dec 10 and 11), read from Gloam's repository
+
+| | What changed | What it means for Cloak |
+|---|---|---|
+| Proof size | A post-quantum cash-out or private-send proof is about **152 KB** (a deposit's about 61 KB) | Every Cloak action that spends a note carries one |
+| Transaction size | Elysium's nodes take at most **95,000 bytes** per transaction (Arbitrum's sequencer default, written in Gloam's SDK) | A note spend no longer fits one transaction. Section 2b |
+| `GloamProofStage` (Dec 10, SDK 0.14.0) | `0x2c00706190Ea23f8c56Fe6f8706e83b5F9D177d2`, the same address on every chain, no owner, holds nothing. Part of the call is written on chain first as data contracts, then `forward(target, data, at, parts)` rebuilds the call and sends it to **any target** | Cloak's contracts can take staged calls as they are. Section 2b |
+| Private swaps on the new vault (Dec 11, SDK 0.15.0) | `GloamVaultSwapV4c` on Elysium at `0x1983Ae1eF9310C0E75E75f6cDcaEd68AC286189c` (owned by Gloam's owner wallet). Same design as before (escrow key, refund, exit, pools behind a 3-day queue), tied to the new vault. Old-vault routers take no new swaps. Internal review only | Cloak's router keeps its design and is redeployed against the new vault. **Gloam will add Cloak's new routers to what its relay accepts** once they're on the new vault (Gloam, Dec 11) |
+| Elysium assets (SDK 0.14.1) | The SDK lists HYPE and KNTQ next to USDC on Elysium, with native deposits on | Cloak already lists them; nothing to do beyond moving to 0.14.1 or later |
+| New vault's deposit limits (read Dec 10) | Per deposit / in total: USDC 500 / 25,000, HYPE 12 / 600, KNTQ 1,400 / 70,000, $CLOAK 10,000,000 / 100,000,000 | Cloak's site shows these caps, not the old vault's |
+| Proof checks on Elysium | shield `0x3bf9bd34f90c0387176a258039bbeb917b502b4c`, unshield `0x35c0f48c13ff8a1d02ccbaac6db20a256fa31f05`, transfer `0xe5449fdd96072c44fca678bcc5cc3733ba4a8e7c`. Guard `0xc476553ed6d41ceff5c298aa70a66573077ddac3` | Cloak's new launch and ecosystem vaults point at these same deployed checks (they hold no state), so Cloak deploys no verifier of its own for the vaults |
+| Partner counting (Dec 10) | Gloam's dashboard counts withdrawals from **both** vaults, and has Elysium payout addresses | The monthly report reads both vaults (`GLOAM-PARTNER-FEES.md`) |
+| A live post-quantum test vault | **Base Sepolia** (84532): vault `0xe5449fdd96072c44fca678bcc5cc3733ba4a8e7c`, move router `0x0d717ffed340fec88c3db612c49c830ae9c974ab`, old vault `0x39E28Cde55CAB798874746ac52cb4B5Cc99a0194`. There's still no Elysium testnet vault | An option for a real-chain rehearsal (decision 6 in section 13) |
+| Gas, measured by Gloam on an Elysium fork | Move 6.15M, deposit 5.63M, cash out 8.90M, private send 10.20M. Gloam's relay sends at most 25M per transaction | Section 5 |
+
+## 2b. Staged proofs: every note spend goes in parts
+
+A Cloak action that spends a private note (a swap, a batch order, a bid, a vote, a deposit seed, a payment) carries a
+152 KB proof inside a call to a Cloak contract. Putting money back into a vault (a release, a refund, a swap's output)
+carries a 61 KB deposit proof, which fits one transaction. That's over
+Elysium's 95,000 bytes, so it goes through `GloamProofStage` in two steps:
+
+1. **Write the parts:** `stageMany` writes the proof bytes that don't fit as data contracts, 3 parts per transaction
+   on Elysium (about 5.3M gas a part, so about 16M for one proof). The parts' addresses follow from their bytes, so a
+   retry writes only what's missing.
+2. **Send the action:** `GloamProofStage.forward(target, data, at, parts)` with the Cloak contract as `target`. It
+   rebuilds the full call and makes it. The Cloak contract and the vault see exactly the call they'd have seen in one
+   piece.
+
+**Cloak's contracts need no change for this** (checked Dec 11): the contracts that spend notes (`CloakRouterV5`,
+`CloakGloamBatcher`, `CloakGloamBids`, `CloakGovernor`, `CloakLaunchSwap`, the vaults' own escrows) never check who
+calls the function that carries the proof. The proof binds where the money goes, so a staged call does what a direct
+one does. The few `msg.sender` checks they have are on other paths (factory set-up, the guardian, WETH and pool
+manager callbacks, a venue paying the batcher). Each one is checked again on the fork with a staged call (Phase 1).
+
+What changes:
+- **Keeper relay:** sends each note spend in two steps through `GloamProofStage`, using `@gloamtrade/sdk`'s
+  `proofStage` module (`stagePlan(chainId, target, call)`, `writeStagedParts`, `proofStageReady`). Its gas budget
+  counts the writes too. A send whose final call fails after the parts were written has still cost the writes, as
+  Gloam's relay records (#549).
+- **SDK:** every escrow call path (`act` in `gloamGovern.ts`, the router, batcher, bids, receive) builds a stage
+  plan when the call is over 95,000 bytes, and the browser waits for both steps. Sends from the user's own wallet,
+  not the relay, ask for one signature per write transaction plus one for the action.
+- **Two-note actions** (a swap or batch that spends two notes, a premium bid with its holder proof) carry two or
+  more large proofs, so more parts to write. Measured per flow in section 5.
+- **Simulation:** `GloamProofStage.join` returns the rebuilt call, so the SDK can simulate it against the target
+  before writing anything.
+
+Gloam's own relay already does all of this for its vault, its move router and its swap routers.
 
 ## 1. The baseline names
 
@@ -155,10 +205,28 @@ Every flow is measured on a fork before testnet, with real post-quantum proofs:
 Anything over the limit is split into steps before it ships. The keeper's hourly gas budget (`GLOAM_RELAY_HOURLY_SPEND`)
 gets raised to match proofs that cost about 20 times more.
 
+What Gloam measured on an Elysium fork (pq-core's verifiers at 242c9133), as a floor for Cloak's flows: a move
+6.15M, a deposit 5.63M, a cash out 8.90M, a private send 10.20M. Writing a 152 KB proof's parts adds about 16M, in its
+own transaction (section 2b). So one Cloak action that spends one note is about 16M to write plus about 9M and the
+action's own work to send, and Gloam's relay sends at most 25M in one transaction. A flow over 25M in its final step
+is split or redesigned before it ships.
+
 ## 6. SDK, MCP and npm
 
-- `@gloamtrade/sdk` 0.12.0 → **0.13.2 or later** (the post-quantum prover). Check proving time in the browser on a
-  phone. Gloam's prover is the only one used.
+- `@gloamtrade/sdk` 0.12.0 → **0.15.0 or later** (0.14.0 at the very least, for staged sends). Check proving time in
+  the browser on a phone. Gloam's prover is the only one used. What changed in every version since Cloak's 0.12.0,
+  and what Cloak does about each:
+
+| Version | What changed in Gloam's SDK | What Cloak changes |
+|---|---|---|
+| 0.12.0 (Dec 3, Cloak's today) | Post-quantum receive keys (`gloamr2.…`, ML-KEM-768 and P-256). Payers need 0.12.0 or later to pay a `gloamr2` address | Already in: Cloak's receive page shows `gloamr2` with a copyable old-style address |
+| 0.13.0 (Dec 9) | `PQ_VAULTS`, `pqVaultFor`, `networkVaults` and `pqNetwork` (new vault with the old one as `legacyPool`). `pqProver` and `pqWasmBackend` (the real prover, about 61 KB and 152 KB proofs). `planVaultMove`, `buildVaultMove`, `buildVaultMoveFinish` (move a note; a move whose unshield landed alone is finished by anyone). `relayVaultMove`. `cashOutTargetProblem` refuses a cash out to a new vault or its move router. Relay sends name their vault | Cloak's prover config switches to `pqProver` for the new vault and keeps Groth16 for old-vault spends. The move flow uses `planVaultMove` and `buildVaultMove`, and offers `buildVaultMoveFinish` for a stuck move. Every escrow call names which vault the note is in |
+| 0.13.1 (Dec 9) | The new vaults on every EVM mainnet, Elysium included. **Its agent signing allowlist named only the old vault (fixed in 0.13.2)** | Never use 0.13.1 |
+| 0.13.2 (Dec 9) | Allowlists point at the new vault, plus `gloam.move.migrate` and `gloam.vault.legacy.unshield` for old-vault money | Cloak's MCP spending rules follow the same split: old vault for moves and cash outs only |
+| 0.14.0 (Dec 10) | `proofStage`: `stagePlan`, `writeStagedParts`, `writtenParts`, `remainingWrites`, `proofStageReady`, `proofPartAddress`, `txMaxBytes`, `fitsOneTx`, `PROOF_STAGE_ADDRESS` | Section 2b: every Cloak note spend goes through it |
+| 0.14.1 (Dec 10) | Elysium lists HYPE and KNTQ with native deposits on. A native deposit's plan names HYPE, not ETH | Nothing beyond moving to it |
+| 0.15.0 (Dec 11) | Swaps on the post-quantum routers (`GloamVaultSwapV4c` on Elysium), sent in parts. Old-vault routers take no new swaps (`takesNewSwaps`, `SWAP_ROUTER_OLD_MESSAGE`). `vaultSwapRouter` gives only the new router | Cloak's trade page never offers a new swap through an old router, Gloam's or Cloak's. Refunds and exits through old routers still work |
+
 - `@cloakely/sdk`:
   - the baseline addresses;
   - the move flow;
@@ -166,7 +234,8 @@ gets raised to match proofs that cost about 20 times more.
   - no deposits to an old vault.
 - `@cloakely/sdk` and `@cloakely/mcp`: npm still has **0.9.2 from Nov 8**, the repo is at 0.10.0. **Decided (Bob,
   Dec 9): 1.0.0 is published at mainnet launch**, the baseline, with the changelog. Nothing is published before then.
-- `vendor/gloam` pin moves to the Gloam commit the baseline is built against (never edited).
+- `vendor/gloam` pin moves to the Gloam commit the baseline is built against (never edited). Today it's `32ad11ed`
+  (Nov 12). Gloam's `main` was at `5e82e3cc` on Dec 11 (SDK 0.15.0).
 
 ## 7. Keeper
 
@@ -174,7 +243,9 @@ gets raised to match proofs that cost about 20 times more.
   - `GLOAM_VAULT` = Gloam's new vault;
   - the new Cloak vaults;
   - `GLOAM_ESCROWS` = CloakRouter, CloakBatcher, CloakReceive, CloakBids, CloakFundsGate;
-  - `GLOAM_ROUTERS` = Gloam's move router.
+  - `GLOAM_ROUTERS` = Gloam's move router and `GloamProofStage` (`0x2c00706190Ea23f8c56Fe6f8706e83b5F9D177d2`);
+  - staged sends: the relay writes a note spend's parts, then sends `forward` (section 2b). Its hourly gas budget and
+    its gas cap per transaction (25M, as Gloam's) count both.
 - The old vaults stay in its list for withdrawals and moves.
 - **Gloam partner relay:** set `GLOAM_PARTNER_VAULT` to Gloam's new vault, `GLOAM_API_KEY` in Render's secrets. Built
   and tested Dec 9 (`services/keeper/gloamPartner.mjs`). The first live check is one small mainnet cash out after the
@@ -269,8 +340,10 @@ Every contract is source-verified on the Elysium explorer as part of its deploy,
 - [ ] Rename to the baseline names (section 1), old sources to `legacy/`, all tests passing
 - [ ] One deployment record per network, with the baseline keys
 - [ ] `e2e-gloam/deploy-baseline.mjs` (section 9), `e2e-gloam/verify.mjs` and compiler settings in every deploy
-- [ ] Move `vendor/gloam` and `@gloamtrade/sdk` to 0.13.2 or later. Measure every flow's gas on a mainnet fork against
-      Gloam's new vault (section 5)
+- [ ] Move `vendor/gloam` and `@gloamtrade/sdk` to 0.15.0 or later (section 6). Measure every flow's gas on a mainnet
+      fork against Gloam's new vault, staged parts included (sections 2b and 5)
+- [ ] Staged sends in the keeper relay and the SDK, through `GloamProofStage` (section 2b), tested on a fork with
+      every Cloak contract as the target
 - [ ] Cloak's post-quantum funds and receipt circuits (section 4)
 - [ ] The move flow in the SDK and site, tested on a fork
 
@@ -337,6 +410,14 @@ Gas for each of these is part of the Phase 1 measurements, so none of them meets
 time on mainnet.
 
 ## 13. Decisions
+
+To decide (Dec 11):
+6. **Base Sepolia for a real-chain rehearsal?** Gloam now has a live post-quantum test vault there (section "What
+   Gloam changed after that"). Cloak could deploy the baseline on Base Sepolia and run every flow on a real chain with
+   real waiting, before mainnet. It isn't Elysium: Base's transaction limit is 131,072 bytes (2 parts per write, not
+   3), it has no Montra or Ramses, and gas differs. Suggested: the mainnet-fork rehearsals stay the main test, and
+   Base Sepolia runs the staged sends, the moves and governance for real.
+
 
 Made (Bob, Dec 9):
 1. Nothing post-quantum on testnet. Rehearsals run on mainnet forks.
