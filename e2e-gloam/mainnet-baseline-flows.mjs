@@ -16,9 +16,14 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createPublicClient, createWalletClient, formatEther, http, parseAbi, parseEther, zeroAddress } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { GloamPrivate, GovChoice, deployments, gloamPqProvers, govRewards, privateConfigFor } from "@cloakely/sdk";
+import { Cloak, GloamPrivate, GovChoice, deployments, drandRoundTime, gloamPqProvers, govRewards, privateConfigFor } from "@cloakely/sdk";
+import { createGloamLoop } from "../services/keeper/gloamLoop.mjs";
 import { createGloamRelay } from "../services/keeper/gloam.mjs";
-import { ANVIL_KEYS, GLOAM, REPO, assert, chainFor, clients, finalProver, rpc, sendAndLog, startAnvil } from "./lib.mjs";
+import { ANVIL_KEYS, CIRCUITS, GLOAM, REPO, assert, chainFor, clients, finalProver, rpc, sendAndLog, startAnvil } from "./lib.mjs";
+
+const snarkjs = await import("snarkjs");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const fundsProver = (input) => snarkjs.groth16.fullProve(input, join(CIRCUITS, "funds.wasm"), join(CIRCUITS, "final/funds_final.zkey"));
 
 const CHAIN = 99901;
 const t0 = performance.now();
@@ -77,7 +82,8 @@ try {
   const legacyProvers = { shield: await finalProver("shield"), transfer: await finalProver("transfer"), unshield: await finalProver("unshield") };
   const cfgFor = () => ({ ...privateConfigFor(D, { legacyProvers }), publicClient: pub, chainId: CHAIN, provers: gloamPqProvers([`file://${GLOAM}/app/public/circuits`]), submit: (c) => relay({ kind: c.kind, to: c.to, data: c.data }), logChunk: 5_000_000n });
   let govSaved = [];
-  const A = await GloamPrivate.unlock(alice.wallet, { ...cfgFor(), govRecords: { load: () => govSaved, save: (x) => (govSaved = x) } }, { checkStable: false, search: false });
+  let saved = []; // the app's records (a bid's one-time account, a batch order), kept on the device
+  const A = await GloamPrivate.unlock(alice.wallet, { ...cfgFor(), records: { load: () => saved, save: (x) => (saved = x) }, govRecords: { load: () => govSaved, save: (x) => (govSaved = x) } }, { checkStable: false, search: false });
   const B = await GloamPrivate.unlock(bob.wallet, cfgFor(), { checkStable: false, search: false });
   await A.loadMarkets();
   A.addAsset({ symbol: "CLOAK", token: M.cloak.token, decimals: 18, pool: { fee: M.cloak.pool.fee, tickSpacing: M.cloak.pool.tickSpacing, hooks: M.cloak.pool.hooks } });
@@ -163,6 +169,60 @@ try {
     assert(mv2.moved.length === 1 && inNew === parseEther("5"), `moved into the new launch vault through CloakVaultMove: ${formatEther(inNew)} ECASH (the old vault's fee is 0)`);
   }
 
+  // ── 4c. a premium launch with a private holder bid, then batch rounds on it ─────────────────────────────
+  {
+    const creatorW = who(4);
+    const creator = Cloak.forNetwork(pub, creatorW.wallet, D);
+    const loop = createGloamLoop({ publicClient: pub, account: keeper.account, send: async (c) => (await sendAndLog(pub, c.functionName, keeper.wallet.writeContract(c))).transactionHash, launchVault2: R.CloakLaunchVault, launchVault2Factories: [R.CloakFactoryPremium], batcherV4: R.CloakBatcher, batcherV4Block: BigInt(R.CloakBatcherBlock) });
+    const mine = () => rpc(rpcUrl, "evm_mine");
+    const waitChain = async (t) => {
+      while (Number((await pub.getBlock()).timestamp) < t) (await mine(), await sleep(1000));
+    };
+    assert((await held(A, M.cloak.token)) >= 10n ** 24n, "Alice holds over 1M $CLOAK privately (from her buy): a holder");
+    const now = Number((await pub.getBlock()).timestamp);
+    const unit = 10n ** 9n;
+    const l = await creator.createLaunch({ premium: true, name: "Fork Premium", symbol: "FPRM", saleSupply: 1_000_000n * 10n ** 18n, minPrice: unit, tickSize: unit, numTicks: 50, commitEnd: now + 150, revealEnd: now + 460, lpBps: 8000 });
+    const terms = await creator.holderTerms(l.auction);
+    assert(terms && terms.gate.toLowerCase() === R.CloakFundsGate.toLowerCase(), "a premium launch on the new premium factory, on the new holder gate");
+    const r = await A.bidPrivately(l.auction, { maxPrice: unit * 10n, quantity: 600_000n * 10n ** 18n, holder: true, prover: fundsProver });
+    await gasOf("premium holder bid (gate proof + bid)", r.fundTx);
+    assert((await creator.readBid(l.auction, 0n)).holder && (await byRelay(r.fundTx)), "Alice's holder bid, from a one-time bid account, sent by the relay");
+    await new Cloak(pub, bob.wallet).bid(l.auction, { maxPrice: unit * 11n, quantity: 600_000n * 10n ** 18n });
+    const s0 = await creator.getAuction(l.auction);
+    await waitChain(s0.commitEnd);
+    while (Date.now() / 1000 < drandRoundTime(s0.tlockRound) + 1) await sleep(500);
+    await creator.revealAll(l.auction, { fromBlock: l.block });
+    assert((await creator.readBid(l.auction, 0n)).revealed && (await creator.readBid(l.auction, 0n)).holder, "the bids opened from drand; Alice's stayed a holder bid");
+    await rpc(rpcUrl, "evm_setNextBlockTimestamp", [s0.revealEnd + 1]);
+    await mine();
+    await creator.settle(l.auction);
+    const t1 = await loop.tick();
+    assert(t1.admitted?.some((x) => x.token.toLowerCase() === l.token.toLowerCase()), "the keeper's loop admitted the launch to the new launch vault");
+    await A.loadMarkets();
+    const fin = await A.finishPending();
+    const lvCore = core(A, R.CloakLaunchVault);
+    await lvCore.sync();
+    const won = lvCore.ownNotes(l.token).reduce((a, x) => a + x.amount, 0n);
+    assert(fin.errors.length === 0 && won === 600_000n * 10n ** 18n, `the holder bid (10 units, ranked as 11.5) won all 600,000 FPRM ahead of Bob's 11: back as a private note in the new launch vault`);
+    // batch rounds on it: the keeper's loop registers the market, an order goes in, the round settles
+    await loop.tick();
+    const BA = parseAbi(["function marketOf(address) view returns (address)", "function roundSecs() view returns (uint256)", "function currentRound() view returns (uint64)"]);
+    assert((await pub.readContract({ address: R.CloakBatcher, abi: BA, functionName: "marketOf", args: [l.token] })) !== zeroAddress, "the keeper's loop registered FPRM's market with CloakBatcher");
+    const room = await A.batchRoom(l.token, "sell");
+    const b = await A.batch(l.token, "sell", room < won / 10n ? room : won / 10n);
+    await gasOf("batch order", b.orders.map((x) => x.txHash).filter((h) => h && h !== "0x"));
+    assert(b.orders.length >= 1, `${b.orders.length} standard-size sell order(s) in round ${b.orders[0]?.round}`);
+    const secs = Number(await pub.readContract({ address: R.CloakBatcher, abi: BA, functionName: "roundSecs" }));
+    const hb = await held(A, zeroAddress);
+    for (let i = 0; i < 3; i++) {
+      await rpc(rpcUrl, "evm_increaseTime", [secs + 5]);
+      await mine();
+      await loop.tick();
+    }
+    await A.finishPending();
+    assert((await held(A, zeroAddress)) > hb, "the round settled (the keeper's loop) and the payout came back into Alice's private HYPE");
+  }
+
   // ── 5. governance, the whole life of a proposal ─────────────────────────────────────────────────────────
   const ONE = 10n ** 18n;
   await rpc(rpcUrl, "anvil_impersonateAccount", [M.poolManager]);
@@ -215,9 +275,12 @@ try {
   const kw = createWalletClient({ chain: chainFor(rpcUrl, CHAIN), account: R.keeper, transport: http(rpcUrl) });
   await sendAndLog(pub, "fee income reaches the buyback (stand-in)", alice.wallet.sendTransaction({ to: R.CloakBuyback, value: parseEther("0.3") }));
   // income is split first: 40% to the treasury, 60% to the buying budget
+  // (the batch round's sale paid Cloak's 0.25% fee in too: the split is 40% of whatever arrived)
   const tre0 = await pub.getBalance({ address: R.treasury });
+  const inBb = await pub.getBalance({ address: R.CloakBuyback });
   await sendAndLog(pub, "split", kw.writeContract({ address: R.CloakBuyback, abi: BB, functionName: "split" }));
-  assert((await pub.getBalance({ address: R.treasury })) - tre0 === parseEther("0.12"), "the buyback's split: 40% of the 0.3 HYPE to the treasury, 60% to the budget");
+  const toTre = (await pub.getBalance({ address: R.treasury })) - tre0;
+  assert(inBb > parseEther("0.3") && toTre === (inBb * 4000n) / 10_000n, `the buyback's split: ${formatEther(toTre)} of ${formatEther(inBb)} HYPE (40%) to the treasury, 60% to the budget; ${formatEther(inBb - parseEther("0.3"))} of it was the batch sale's trade fee`);
   let now = Number((await pub.getBlock()).timestamp);
   for (let i = 0; i < 5; i++) {
     await sendAndLog(pub, "observe", kw.writeContract({ address: R.CloakBuyback, abi: BB, functionName: "observe" }));

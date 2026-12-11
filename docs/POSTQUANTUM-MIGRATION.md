@@ -389,12 +389,13 @@ Every contract is source-verified on the Elysium explorer as part of its deploy,
       holder bids, governance with HYPE rewards, the move from the old test vault, the post-quantum stress run. Still:
       batch, receive addresses, buyback, OTC
 - [x] `deploy-baseline.mjs --rehearse` on a mainnet fork, clean. Dec 11: `e2e-gloam/deploy-baseline-mainnet.mjs --rehearse`, against Gloam's live post-quantum vault with mainnet's roles, 16 of 16 checks, 0.0046 HYPE
-- [ ] Every flow on the fork with real post-quantum proofs: shield, send, cash out, swap, batch, bid (premium), receive,
-      governance, buyback, and the move from each old vault. Dec 11 (`e2e-gloam/mainnet-baseline-flows.mjs`, 220 s): shield,
-      send, cash out, a $CLOAK buy and sell through Montra's pool, a receive address, the move from Gloam's old vault, a
-      proposal's whole life (passed, deposits and the winning vote released with their HYPE), the buyback's split and buy
-      with its burn, and the move out of Cloak's old launch vault (ECASH, the only token users hold there; the old ecosystem vault is empty). Still: batch and a premium bid on the fork
-- [x] Gas of every flow recorded (section 5). Dec 11, mainnet fork at 0.5 gwei: shield 5.7M gas (0.0028 HYPE), send 9.7M (0.0049), cash out 8.3M (0.0042), $CLOAK buy or sell 13.7M (0.0069), receive 6.0M (0.0030), move from Gloam's old vault 6.0M (0.0030), propose + deposit + vote 26.5M in 3 txs (0.0133), release 11.2M in 2 (0.0056), buyback buy 0.4M (0.0002). In `e2e-gloam/mainnet-baseline-flows.last.json`
+- [x] Every flow on the fork with real post-quantum proofs: shield, send, cash out, swap, batch, bid (premium), receive,
+      governance, buyback, and the move from each old vault. Dec 11 (`e2e-gloam/mainnet-baseline-flows.mjs`, 29 checks,
+      507 s, on Gloam's live post-quantum vault): shield, send, cash out, a $CLOAK buy and sell on Montra's pool, a
+      receive address, the moves out of Gloam's old vault and Cloak's old launch vault (ECASH, the only token users hold
+      there; the old ecosystem vault is empty), a premium launch with a private holder bid admitted and finished by the
+      keeper's loop, a batch round on it, a proposal's whole life with HYPE rewards, the buyback's split, buy and burn
+- [x] Gas of every flow recorded (section 5). Dec 11, mainnet fork at 0.5 gwei: shield 5.7M gas (0.0028 HYPE), send 9.7M (0.0049), cash out 8.3M (0.0042), $CLOAK buy or sell 13.7M (0.0069), receive 6.0M (0.0030), move from Gloam's old vault 6.0M (0.0030), propose + deposit + vote 26.5M in 3 txs (0.0133), release 11.2M in 2 (0.0056), buyback buy 0.4M (0.0002), premium holder bid 8.8M (0.0044), a batch sale of 6 standard-size orders 51.3M (0.0257), move from Cloak's old launch vault 6.1M (0.0031). In `e2e-gloam/mainnet-baseline-flows.last.json`
 - [ ] Security review of everything changed, findings fixed
 
 **Phase 2, mainnet (Bob's sign-off)**
