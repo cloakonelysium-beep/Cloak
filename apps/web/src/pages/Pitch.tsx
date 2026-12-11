@@ -6,6 +6,7 @@ import { GITHUB, Icon, Logo } from "../ui";
 import { publicClient } from "../wallet";
 import { readToken, type TokenData } from "./token/chain";
 import { loadStats, type Stats } from "./Volume";
+import "./token/token.css";
 
 /**
  * The investor deck (Bob, Dec 11): ten slides, one point each, big numbers. Traction and $CLOAK read live from the
@@ -89,9 +90,10 @@ export function Pitch() {
         <nav className="pitch-rail" aria-label="Slides">
           {SLIDES.map((s, i) => <a key={s} href={`#s${i + 1}`} className={i === cur ? "on" : ""} aria-label={s} title={s} onClick={(e) => { e.preventDefault(); document.getElementById(`s${i + 1}`)?.scrollIntoView({ behavior: "smooth" }); }} />)}
         </nav>
+        {/* the token page's stage behind every slide: a teal aura with our fluted glass in front (Bob, Dec 11) */}
+        <div className="tk-aura pk-aura" aria-hidden><span className="tk-flute" /><i /></div>
 
-        <Slide i={0} dark className="pk-cover">
-          <div className="pk-glass" aria-hidden />
+        <Slide i={0} className="pk-cover">
           <div className="pk-cover-in">
             <Logo size={44} inverse />
             <h1 className="p-title">Private launches and trading for Elysium</h1>
@@ -112,21 +114,26 @@ export function Pitch() {
 
         <Slide i={2}>
           <h2 className="p-h">The private layer for Elysium</h2>
-          <div className="pk-three">
-            <div className="pk-item"><Icon.lock /><h3>Launch sealed</h3><p>Bids stay hidden until the sale closes. Everyone pays one price, so speed buys nothing.</p></div>
-            <div className="pk-item"><Icon.shield /><h3>Trade private</h3><p>Swap, hold and send from a private balance on Gloam's vault.</p></div>
-            <div className="pk-item"><Icon.link /><h3>Pay private</h3><p>Payment links and private sends. Nobody sees who paid whom.</p></div>
+          <p className="p-lede pk-lede">One app to launch, trade, sell in size and decide, without anyone seeing who did what.</p>
+          <div className="pk-four">
+            <div className="pk-item"><Icon.launch /><h3>Launch sealed</h3><p>Tokens and NFT collections sell by sealed bid. Everyone pays one price, so speed buys nothing.</p></div>
+            <div className="pk-item"><Icon.shield /><h3>Trade private</h3><p>Swap, hold, send and pay by link from a private balance on Gloam's vault.</p></div>
+            <div className="pk-item"><Icon.layers /><h3>Sell in size</h3><p>OTC block sales and deal links, so a big seller never moves the chart.</p></div>
+            <div className="pk-item"><Icon.ballot /><h3>Decide privately</h3><p>$CLOAK holders propose and vote from private balances. The chain sees the vote, never the voter.</p></div>
           </div>
         </Slide>
 
         <Slide i={3}>
-          <h2 className="p-h">Live on mainnet today</h2>
-          <div className="pk-shots">
-            <figure><img src="/pitch/launch.webp" alt="Cloak launches page" loading="lazy" /><figcaption>Bid without being sniped</figcaption></figure>
-            <figure><img src="/pitch/trade.webp" alt="Cloak private swap page" loading="lazy" /><figcaption>Swap from a balance nobody can see</figcaption></figure>
-            <figure><img src="/pitch/portfolio.webp" alt="Cloak portfolio page" loading="lazy" /><figcaption>Hold and send privately</figcaption></figure>
+          <h2 className="p-h">One app, six products</h2>
+          <div className="pk-shots pk-shots-6">
+            <figure><img src="/pitch/create.webp" alt="Create a token launch" loading="lazy" /><figcaption>Token launches</figcaption></figure>
+            <figure><img src="/pitch/dropcreate.webp" alt="Create an NFT drop" loading="lazy" /><figcaption>NFT drops</figcaption></figure>
+            <figure><img src="/pitch/trade.webp" alt="Private swap" loading="lazy" /><figcaption>Private trading</figcaption></figure>
+            <figure><img src="/pitch/otc.webp" alt="OTC block sales" loading="lazy" /><figcaption>OTC <span className="pk-chip">Testnet</span></figcaption></figure>
+            <figure><img src="/pitch/govern.webp" alt="Governance proposals" loading="lazy" /><figcaption>Governance <span className="pk-chip">Testnet</span></figcaption></figure>
+            <figure><img src="/pitch/token.webp" alt="The $CLOAK token page" loading="lazy" /><figcaption>$CLOAK</figcaption></figure>
           </div>
-          <p className="pk-more">Also live · NFT drops · batch trading · payment links · an SDK and an MCP server for AI agents</p>
+          <p className="pk-more">Also live · payment links · batch trading · bridging in from other chains · an SDK and an MCP server for AI agents</p>
         </Slide>
 
         <Slide i={4}>
@@ -152,26 +159,31 @@ export function Pitch() {
         </Slide>
 
         <Slide i={6}>
-          <h2 className="p-h">Revenue that feeds the token</h2>
-          <div className="pk-flow">
-            <div className="pk-src">
-              <div><b>1.5%</b><span>of every launch raise</span></div>
-              <div><b>20%</b><span>of pool trading fees</span></div>
-              <div><b>0.25%</b><span>on private sales</span></div>
-              <div><b>50%</b><span>of Gloam's vault fee on Cloak's flow</span></div>
+          <h2 className="p-h">Every product earns, and the token gets the upside</h2>
+          <div className="pk-model">
+            <div className="pk-streams">
+              <div className="pk-stream"><h3>Launches</h3><div><b>1.5%</b><span>of every token raise, only if it fills</span></div><div><b>20%</b><span>of the launch pool's trading fees, forever</span></div></div>
+              <div className="pk-stream"><h3>NFT drops</h3><div><b>1.5%</b><span>of every sale</span></div></div>
+              <div className="pk-stream"><h3>Private trading</h3><div><b>0.25%</b><span>on sales out of Cloak's vaults</span></div><div><b>50%</b><span>of Gloam's 0.5% exit fee on Cloak's flow</span></div></div>
+              <div className="pk-stream"><h3>OTC <span className="pk-chip">Testnet</span></h3><div><b>1%</b><span>of block sales</span></div><div><b>0.5%</b><span>of deal links</span></div></div>
             </div>
-            <div className="pk-arrow" aria-hidden>→</div>
-            <div className="pk-mid"><span>Cloak's revenue</span></div>
-            <div className="pk-arrow" aria-hidden>→</div>
-            <div className="pk-out">
-              <div><b>60%</b><span>buys $CLOAK</span></div>
-              <div className="burn"><b>75%</b><span>of what it buys is burned</span></div>
+            <div className="pk-split">
+              <p className="pk-split-k">All revenue goes to the buyback</p>
+              <div className="pk-bars">
+                <div className="ops"><b>40%</b><span>runs Cloak</span></div>
+                <div className="buy"><b>60%</b><span>buys $CLOAK in its own pool</span></div>
+                <div className="pk-bars-sub"><div className="burn"><b>75%</b><span>burned</span></div><div className="tre"><b>25%</b><span>treasury</span></div></div>
+              </div>
+              <div className="pk-sinks">
+                <h3>Burned without revenue</h3>
+                <p>Bid penalties on bids never opened · 10,000 $CLOAK on every proposal · decision deposits on rejected proposals</p>
+              </div>
             </div>
           </div>
-          <p className="pk-note">Fees are capped in the contracts. Raising one waits a public 3 day delay.</p>
+          <p className="pk-note">Every fee is capped in the contracts. Raising one waits a public 3 day delay.</p>
         </Slide>
 
-        <Slide i={7} dark>
+        <Slide i={7} >
           <h2 className="p-h">The more Cloak is used, the less $CLOAK there is</h2>
           <div className="pk-stats pk-stats-3">
             <Stat v="1,000,001,010" k="total supply" />
@@ -181,21 +193,21 @@ export function Pitch() {
           <div className="pk-three pk-three-tight">
             <div className="pk-item"><h3>Buyback and burn</h3><p>Paid for by revenue</p></div>
             <div className="pk-item"><h3>Private governance</h3><p>Lockers earn the HYPE their $CLOAK pays</p></div>
-            <div className="pk-item"><h3>Ranked bids</h3><p>Holders get a higher place in sealed launches</p></div>
+            <div className="pk-item"><h3>Ranked bids</h3><p>Holders bid 15% higher in sealed launches, drops and OTC</p></div>
           </div>
         </Slide>
 
         <Slide i={8}>
           <h2 className="p-h">What comes next</h2>
           <ol className="pk-road">
-            <li className="on"><span>01</span><h3>Post-quantum</h3><p>Every vault and proof moves to Gloam's post-quantum vaults</p></li>
-            <li><span>02</span><h3>OTC</h3><p>Private block sales and deal links</p></li>
-            <li><span>03</span><h3>Governance on mainnet</h3><p>Proposals and votes from private balances</p></li>
+            <li className="on"><span>01 · Now</span><h3>Post-quantum</h3><p>Every vault and proof moves to Gloam's post-quantum vaults</p></li>
+            <li><span>02</span><h3>OTC and governance on mainnet</h3><p>Block sales, deal links, proposals and votes, all from private balances</p></li>
+            <li><span>03</span><h3>Audit, higher caps</h3><p>An outside audit of Cloak's contracts, then bigger launches and deposits</p></li>
             <li><span>04</span><h3>Grow</h3><p>Names, more pools and more chains on one site</p></li>
           </ol>
         </Slide>
 
-        <Slide i={9} dark className="pk-team">
+        <Slide i={9} className="pk-team">
           <h2 className="p-h">The team</h2>
           <div className="pk-person">
             <div className="pk-avatar" aria-hidden>B</div>
