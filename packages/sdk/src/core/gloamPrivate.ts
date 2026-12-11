@@ -35,7 +35,9 @@ export interface GloamPrivateConfig {
   publicClient: PublicClient;
   chainId: number;
   /** Gloam's vault (or omit it until Gloam's vault is live on this chain). */
-  gloamVault?: { pool: Address; poolBlock: bigint };
+  /** Gloam's vault. `pq` and `provers` for a post-quantum vault (its own provers; the base `provers` stay Groth16
+   *  for the old vaults). */
+  gloamVault?: { pool: Address; poolBlock: bigint; pq?: boolean; provers?: GloamCoreConfig["provers"] };
   /** Cloak's launch vault. */
   launchVault?: { pool: Address; poolBlock: bigint };
   /** Cloak's ecosystem vault (CloakEcosystemVault): admitted outside tokens such as KNTQ, traded through `router`. */
@@ -241,7 +243,7 @@ export class GloamPrivate {
     const encPriv = toBytes(keccak256(encodeAbiParameters([{ type: "string" }, { type: "uint256" }], ["cloak-gloam-device-v1", keys.noteSeed])));
     this.keys = { encPriv, encPub: toBytes(keccak256(encPriv)) };
     const base = { publicClient: cfg.publicClient, chainId: cfg.chainId, payMemo: cfg.payMemo, provers: cfg.provers, submit: cfg.submit, logChunk: cfg.logChunk, spendReceived: cfg.spendReceived, autoSweep: cfg.autoSweep };
-    this.cores = [cfg.gloamVault, cfg.launchVault, cfg.ecosystemVault, cfg.launchVault2, cfg.ecosystemVault2].filter((v): v is { pool: Address; poolBlock: bigint } => !!v).map((v) => new GloamCore({ ...base, pool: v.pool, poolBlock: v.poolBlock, pendingStore: cfg.pendingStore?.(v.pool) }, keys));
+    this.cores = [cfg.gloamVault, cfg.launchVault, cfg.ecosystemVault, cfg.launchVault2, cfg.ecosystemVault2].filter((v): v is { pool: Address; poolBlock: bigint; pq?: boolean; provers?: GloamCoreConfig["provers"] } => !!v).map((v) => new GloamCore({ ...base, pool: v.pool, poolBlock: v.poolBlock, pq: v.pq, provers: v.provers ?? base.provers, pendingStore: cfg.pendingStore?.(v.pool) }, keys));
     if (!this.cores.length) throw new Error("No vault configured.");
   }
 

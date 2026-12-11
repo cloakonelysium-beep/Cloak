@@ -28,6 +28,16 @@ export {
   type StagePlan,
 } from "@gloamtrade/sdk";
 
+/**
+ * The largest signed transaction Cloak sends, per chain. Gloam's SDK has 95,000 bytes for Elysium; Elysium testnet's
+ * nodes refuse anything over 85,000 ("oversized data", measured Dec 11 with transactions that could not execute: 85,000
+ * bytes taken, 85,118 refused). Elysium mainnet's limit couldn't be read the same way (its nodes check the sender's
+ * balance first) and no staged send has landed there yet, so mainnet uses the measured testnet limit too: a smaller
+ * limit only means one more part.
+ */
+export const CLOAK_TX_MAX_BYTES: Record<number, number> = { 99801: 85_000, 99901: 85_000 };
+export const cloakTxMaxBytes = (chainId: number): number => CLOAK_TX_MAX_BYTES[chainId] ?? txMaxBytes(chainId);
+
 /** Parts per stageMany by the chain's gas cap, as Gloam's SDK has it (about 5.3M gas a full part). */
 const PARTS_PER_TX: Record<number, number> = { 4217: 1, 42431: 1, 4663: 3, 46630: 3, 99901: 3, 99801: 3 };
 const pad32 = (n: number) => Math.ceil(n / 32) * 32;
@@ -37,7 +47,7 @@ const pad32 = (n: number) => Math.ceil(n / 32) * 32;
  * `forward()` that sends the rest. Works for any call: the cut starts right after the selector.
  */
 export function cloakStagePlan(chainId: number, target: Address, call: Hex, opts: { stage?: Address; maxTxBytes?: number; partsPerTx?: number } = {}): StagePlan | null {
-  const maxTx = opts.maxTxBytes ?? txMaxBytes(chainId);
+  const maxTx = opts.maxTxBytes ?? cloakTxMaxBytes(chainId);
   const total = size(call);
   if (total + TX_ENVELOPE_BYTES <= maxTx) return null;
   if (total < 5) throw new Error("This call is too short to cut.");

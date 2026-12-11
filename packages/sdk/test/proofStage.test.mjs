@@ -4,14 +4,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { decodeFunctionData, size, toHex } from "viem";
-import { cloakStagePlan, joinPlan, PROOF_STAGE_ABI, txMaxBytes } from "../dist/index.js";
+import { cloakStagePlan, cloakTxMaxBytes, joinPlan, PROOF_STAGE_ABI } from "../dist/index.js";
 
 const TARGET = "0x00000000000000000000000000000000000c10a0";
 const call = (n) => toHex(randomBytes(n));
 
 test("a call that fits one transaction is sent as it is", () => {
   assert.equal(cloakStagePlan(99801, TARGET, call(20_000)), null);
-  assert.equal(cloakStagePlan(99801, TARGET, call(94_000)), null);
+  assert.equal(cloakStagePlan(99801, TARGET, call(84_000)), null);
+  assert.ok(cloakStagePlan(99801, TARGET, call(90_000)), "over Elysium testnet's 85,000 bytes: staged");
 });
 
 for (const [what, n] of [["one 152 KB proof", 156_000], ["a swap (unshield and shield proofs)", 215_000], ["two notes", 312_000], ["three proofs", 380_000]]) {
@@ -21,7 +22,8 @@ for (const [what, n] of [["one 152 KB proof", 156_000], ["a swap (unshield and s
       const p = cloakStagePlan(chain, TARGET, c);
       assert.ok(p, "staged");
       assert.equal(joinPlan(p), c);
-      const max = txMaxBytes(chain);
+      const max = cloakTxMaxBytes(chain);
+      assert.equal(max, 85_000); // Elysium testnet refuses more (measured Dec 11)
       assert.ok(size(p.forward) + 512 <= max, `forward ${size(p.forward)}`);
       for (const w of p.writes) assert.ok(size(w.data) + 512 <= max, `write ${size(w.data)}`);
       for (const part of p.parts) assert.ok(size(part) <= 24_575);
