@@ -18,3 +18,4 @@ apps/web/public/circuits/gloam/
 # test output, kept out of the repository
 measurements/
 docs/stress/
+.pq-build/
