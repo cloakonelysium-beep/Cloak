@@ -2,7 +2,7 @@
 pragma solidity ^0.8.26;
 
 import {CloakTradeFee} from "cloak-gloam/CloakTradeFee.sol";
-import {CloakBatcherBase} from "cloak-gloam-test/harness/CloakGloamBatcher.sol";
+import {CloakBatcherBase} from "cloak-gloam/CloakBatcherBase.sol";
 import {CloakBatcher} from "cloak-gloam/CloakBatcher.sol";
 import {ShieldPoolPayments} from "gloam/ShieldPoolPayments.sol";
 import {CloakLaunchSwapV4Test, ToV, YesV} from "./CloakLaunchSwapV4.t.sol";

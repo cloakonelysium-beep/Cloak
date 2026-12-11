@@ -4,7 +4,7 @@ pragma solidity ^0.8.24;
 import {Test} from "forge-std/Test.sol";
 import {ShieldPoolCore} from "gloam/ShieldPoolCore.sol";
 import {CloakRouter} from "../src/CloakRouter.sol";
-import {CloakSwapBase} from "./harness/CloakLaunchSwap.sol";
+import {CloakSwapBase} from "../src/CloakSwapBase.sol";
 import {TestToken} from "../src/TestToken.sol";
 import {CloakRouterV5Test} from "./CloakRouter.t.sol";
 

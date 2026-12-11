@@ -2,7 +2,7 @@
 pragma solidity ^0.8.26;
 
 import {console2} from "forge-std/Test.sol";
-import {CloakBatcherBase} from "cloak-gloam-test/harness/CloakGloamBatcher.sol";
+import {CloakBatcherBase} from "cloak-gloam/CloakBatcherBase.sol";
 import {CloakGloamBatcherV4Test} from "../CloakBatcher.t.sol";
 
 /**

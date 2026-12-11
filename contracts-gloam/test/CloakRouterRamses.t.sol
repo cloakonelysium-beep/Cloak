@@ -5,7 +5,7 @@ import {CloakRouterV5Test} from "./CloakRouter.t.sol";
 import {CloakRouter} from "../src/CloakRouter.sol";
 import {CloakRouterSettings} from "../src/CloakRouterSettings.sol";
 import {CloakDelayed} from "../src/CloakDelayed.sol";
-import {CloakSwapBase} from "./harness/CloakLaunchSwap.sol";
+import {CloakSwapBase} from "../src/CloakSwapBase.sol";
 import {CloakRoutePools} from "../src/CloakRoutePools.sol";
 import {CloakTradeFee} from "../src/CloakTradeFee.sol";
 import {TestToken} from "../src/TestToken.sol";

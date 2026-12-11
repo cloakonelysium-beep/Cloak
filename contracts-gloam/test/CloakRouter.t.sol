@@ -5,13 +5,12 @@ import {Test, stdJson} from "forge-std/Test.sol";
 import {ShieldPoolCore} from "gloam/ShieldPoolCore.sol";
 import {ShieldPoolPayments} from "gloam/ShieldPoolPayments.sol";
 import {ChangeTimelock} from "gloam/lib/ChangeTimelock.sol";
-import {CloakLaunchVaultV1} from "./harness/CloakLaunchVaultV1.sol";
 import {CloakLaunchVault} from "../src/CloakLaunchVault.sol";
 import {CloakEcosystemVault} from "../src/CloakEcosystemVault.sol";
 import {CloakRouter} from "../src/CloakRouter.sol";
 import {CloakRouterSettings} from "../src/CloakRouterSettings.sol";
 import {CloakDelayed} from "../src/CloakDelayed.sol";
-import {CloakSwapBase} from "./harness/CloakLaunchSwap.sol";
+import {CloakSwapBase} from "../src/CloakSwapBase.sol";
 import {CloakTradeFee} from "../src/CloakTradeFee.sol";
 import {TestToken} from "../src/TestToken.sol";
 import {YesVerifier, ToVerifier, FakeAuction, FakeFactory} from "./helpers/Mocks.sol";
@@ -100,7 +99,7 @@ contract CloakRouterV5Test is Test {
     using stdJson for string;
 
     ShieldPoolPayments gv; // Gloam's vault
-    CloakLaunchVaultV1 lv; // Cloak's first launch vault
+    CloakLaunchVault lv; // a second launch vault (the router's first slot), listing f1
     CloakLaunchVault lv2;
     CloakEcosystemVault ev2;
     CloakRouter rv;
@@ -144,9 +143,11 @@ contract CloakRouterV5Test is Test {
         FakeAuction a1 = new FakeAuction();
         f1.add(address(a1), address(t1));
         a1.settle();
-        lv = new CloakLaunchVaultV1(pos, address(new ToVerifier()), address(f1), 1_000_000e18, 50_000_000e18, address(0));
+        address[] memory f1s = new address[](1);
+        f1s[0] = address(f1);
+        lv = new CloakLaunchVault(pos, address(new ToVerifier()), admin, pauser, f1s, 1_000_000e18, 50_000_000e18, 5_000_000e18, 500_000_000e18);
         _wire(lv);
-        lv.admitLaunch(0);
+        lv.admitLaunch(address(f1), 0);
 
         f2 = new FakeFactory();
         FakeAuction a2 = new FakeAuction();
