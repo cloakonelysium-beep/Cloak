@@ -14,7 +14,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createWalletClient, formatEther, http, parseAbi, parseEther, zeroAddress } from "viem";
+import { createPublicClient, createWalletClient, formatEther, http, parseAbi, parseEther, zeroAddress } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { GloamPrivate, GovChoice, deployments, gloamPqProvers, govRewards, privateConfigFor } from "@cloakely/sdk";
 import { createGloamRelay } from "../services/keeper/gloam.mjs";
@@ -112,7 +112,9 @@ try {
   const sell = await A.trade(M.cloak.token, M.whype, got / 2n, { slippageBps: 300 });
   await gasOf("private sell of $CLOAK", sell.txHash);
   assert(sell.amountOut > 0n, `sold half back for ${formatEther(sell.amountOut)} HYPE`);
-  assert((await pub.getBalance({ address: R.CloakBuyback })) > fee0, "the 0.25% trade fee reached CloakBuyback");
+  // the 0.25% trade fee is only on sales out of Cloak's own vaults (launch and ecosystem tokens) into Gloam's: $CLOAK
+  // lives in Gloam's vault, so its trades pay none
+  assert((await pub.getBalance({ address: R.CloakBuyback })) === fee0, "no Cloak trade fee on $CLOAK, which lives in Gloam's vault (the fee is on sales of Cloak's launch and ecosystem tokens)");
 
   // ── 3. a receive address ───────────────────────────────────────────────────────────────────────────────
   const rAddr = await B.receiveAddress(0);
@@ -182,6 +184,11 @@ try {
   await rpc(rpcUrl, "anvil_impersonateAccount", [R.keeper]);
   await rpc(rpcUrl, "anvil_setBalance", [R.keeper, "0x" + parseEther("10").toString(16)]);
   const kw = createWalletClient({ chain: chainFor(rpcUrl, CHAIN), account: R.keeper, transport: http(rpcUrl) });
+  await sendAndLog(pub, "fee income reaches the buyback (stand-in)", alice.wallet.sendTransaction({ to: R.CloakBuyback, value: parseEther("0.3") }));
+  // income is split first: 40% to the treasury, 60% to the buying budget
+  const tre0 = await pub.getBalance({ address: R.treasury });
+  await sendAndLog(pub, "split", kw.writeContract({ address: R.CloakBuyback, abi: BB, functionName: "split" }));
+  assert((await pub.getBalance({ address: R.treasury })) - tre0 === parseEther("0.12"), "the buyback's split: 40% of the 0.3 HYPE to the treasury, 60% to the budget");
   let now = Number((await pub.getBlock()).timestamp);
   for (let i = 0; i < 5; i++) {
     await sendAndLog(pub, "observe", kw.writeContract({ address: R.CloakBuyback, abi: BB, functionName: "observe" }));
@@ -189,16 +196,20 @@ try {
     await jump(now);
   }
   const [amt] = await pub.readContract({ address: R.CloakBuyback, abi: BB, functionName: "nextBuy" });
-  const burn0 = await pub.readContract({ address: M.cloak.token, abi: parseAbi(["function balanceOf(address) view returns (uint256)"]), functionName: "balanceOf", args: [R.CloakBurner] });
-  const bh = await sendAndLog(pub, "buy", kw.writeContract({ address: R.CloakBuyback, abi: BB, functionName: "buy" }));
+  const SUP = parseAbi(["function totalSupply() view returns (uint256)"]);
+  const sup0 = await pub.readContract({ address: M.cloak.token, abi: SUP, functionName: "totalSupply" });
+  await rpc(rpcUrl, "anvil_setBalance", [R.keeper, "0x" + parseEther("10").toString(16)]);
+  const sim = await pub.simulateContract({ address: R.CloakBuyback, abi: BB, functionName: "buy", account: R.keeper }).catch((e) => e);
+  if (sim instanceof Error) throw new Error(`buy() would fail: ${sim.shortMessage ?? sim.message}`);
+  const bh = await sendAndLog(pub, "buy", kw.writeContract({ address: R.CloakBuyback, abi: BB, functionName: "buy", gas: 3_000_000n }));
   gas["buyback buy"] = { gas: Number(bh.gasUsed), txs: 1 };
-  await sendAndLog(pub, "split", kw.writeContract({ address: R.CloakBuyback, abi: BB, functionName: "split" }));
-  const burn1 = await pub.readContract({ address: M.cloak.token, abi: parseAbi(["function balanceOf(address) view returns (uint256)"]), functionName: "balanceOf", args: [R.CloakBurner] });
-  assert(amt > 0n && burn1 > burn0, `the keeper's buy spent ${formatEther(amt)} HYPE of fees on $CLOAK and the split sent ${formatEther(burn1 - burn0)} $CLOAK to the burner`);
+  const sup1 = await pub.readContract({ address: M.cloak.token, abi: SUP, functionName: "totalSupply" });
+  assert(amt > 0n && sup1 < sup0, `the keeper's buy spent ${formatEther(amt)} HYPE on $CLOAK through Montra's pool and burned ${formatEther(sup0 - sup1)} $CLOAK at once (75% of what it bought)`);
 
   // ── gas ─────────────────────────────────────────────────────────────────────────────────────────────────
-  const base = (await pub.getBlock()).baseFeePerGas ?? 500_000_000n;
-  console.log("\nGas on mainnet (at the fork's base fee):");
+  // the fork's base fee falls to nothing once its clock is moved: costs at mainnet's real base fee
+  const base = (await createPublicClient({ transport: http(process.env.MAINNET_RPC_URL ?? "https://rpc.elysium.kinetiq.xyz") }).getBlock()).baseFeePerGas;
+  console.log(`\nGas on mainnet (at mainnet's base fee now, ${Number(base) / 1e9} gwei):`);
   for (const [k, v] of Object.entries(gas)) console.log(`  ${k}: ${v.gas.toLocaleString()} gas in ${v.txs} tx, about ${formatEther(BigInt(v.gas) * base)} HYPE`);
   writeFileSync(join(REPO, "e2e-gloam/mainnet-baseline-flows.last.json"), JSON.stringify({ at: new Date().toISOString(), baseFeeGwei: Number(base) / 1e9, gas, seconds: Math.round((performance.now() - t0) / 1000) }, null, 1) + "\n");
   console.log(`\nMainnet-fork flows passed in ${Math.round((performance.now() - t0) / 1000)} s`);
