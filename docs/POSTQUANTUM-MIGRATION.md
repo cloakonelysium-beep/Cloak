@@ -193,6 +193,12 @@ gets raised to match proofs that cost about 20 times more.
   same label on each vault in `/security`, and on each balance in the app ("Legacy vault, move it" with the move
   button). Once a legacy vault is empty, its line says "Legacy vaults: empty" and stays, so the history reads right.
 - `/security` lists every baseline contract with its address, its explorer link and "source verified".
+- **Proposal comments switched on** (D-16, Bob Dec 9). `/api/comments` keeps them in a Redis store and is off until
+  the store exists. On the mainnet Vercel project (`cloak`): add the Upstash Redis integration from Storage, which sets
+  `KV_REST_API_URL` and `KV_REST_API_TOKEN`, and set `GOVERNORS_99901` to the baseline CloakGovernor's address, so
+  comments are only taken for Cloak's own governor. The testnet project (`cloak-testnet`) gets its own store, so
+  testnet comments never mix with mainnet ones. Check by posting one comment on a mainnet proposal and reading it
+  back on another device.
 - Docs, the whitepaper, `RULES.md`, `AUDIT-SCOPE.md` and the roadmap updated to the baseline names.
 
 ## 9. The deploy plan
@@ -239,6 +245,7 @@ node e2e-gloam/deploy-baseline.mjs               # the real deploy, with Bob's k
 | Keeper on the new addresses, partner relay on | Bob, in Render | Revert the Render settings |
 | Site on the new record, move flow on | Merge to main | Revert the merge |
 | Old Cloak vaults' deposits to zero | Bob's key | Can be raised again through the 3-day timelock |
+| Comments store and `GOVERNORS_99901` on the mainnet Vercel project | Bob, in Vercel | Remove the variables: comments switch off, nothing else changes |
 | npm 1.0.0 | Claude | A patch release, never an unpublish |
 
 Gas for the whole deploy is measured in the rehearsal and topped up on the deploy wallet before step 1.
@@ -280,6 +287,8 @@ Every contract is source-verified on the Elysium explorer as part of its deploy,
 - [ ] Old Cloak vaults' deposit limits to zero
 - [ ] Site live with the move flow
 - [ ] One small cash out through Gloam's partner relay, seen on Gloam's dashboard
+- [ ] Comments switched on (section 8): store connected, `GOVERNORS_99901` set, one comment posted and read back
+- [ ] Every mainnet-only check in section 12b, in its order, with small amounts
 - [ ] Publish `@cloakely/sdk` and `@cloakely/mcp` 1.0.0
 - [ ] Announce
 
@@ -304,6 +313,28 @@ there now. They ship to mainnet inside the baseline.
 | Volume page (every router, bridges, drops, sends) | Site | Figures against the chain |
 | Bridge on Relay's quote v3 | Site | A bridge in and out |
 | `/security` page | Site | Every address and link |
+
+## 12b. Only on mainnet: what testnet can't test
+
+Some of what ships in the baseline can't run on Elysium testnet at all, because the contracts it talks to only exist
+on mainnet. These were tested on mainnet forks only. On launch day each gets a first real run on mainnet, with small
+amounts, in this order, right after the switch and before anything is announced. A failure stops the list, and the
+feature stays switched off on the site until it's fixed.
+
+| Feature | Why not on testnet | Tested so far | First real run on mainnet |
+|---|---|---|---|
+| Gloam's post-quantum vault and the moves out of the old vaults | Nothing post-quantum on testnet (rule 3), and Gloam has no testnet vault | Mainnet forks with real post-quantum proofs (Phase 1) | Shield, send and cash out 1 HYPE each. Move a small balance out of each old vault, Gloam's and Cloak's |
+| Gloam partner relay (cash outs credited to Cloak) | It only serves Gloam's post-quantum vault | The keeper code, against a stand-in | One small cash out, seen on Gloam's partner dashboard (Phase 2) |
+| Ramses pools and launches into Ramses | Ramses is only on mainnet, with no testnet factory | `part32-ramses-launch.mjs` and the router runs on a mainnet fork | A small private buy and sell through a Ramses pool, then one small launch into Ramses. Ramses reaches mainnet only with the baseline (Bob, Dec 7) |
+| Private $CLOAK trading through Montra's hook | Montra and $CLOAK's real pool are only on mainnet | Router runs on a mainnet fork through Montra's real hook | A private buy and sell of a little $CLOAK |
+| CloakBuyback against $CLOAK's real pool | The real pool, its price history and Montra's fee only exist on mainnet. Testnet has no USDC pool, so the USDC sweep was never run | The instant checks on testnet, the USDC sweep and real pool on a mainnet fork | One small buy from the keeper's weekly round, the 75% burn seen on chain, then a small USDC sweep |
+| $CLOAK holder rewards forwarded by the governor | Only the real $CLOAK pays holder rewards | A stand-in token in the unit tests | `forwardHolderRewards` once the governor holds locked $CLOAK, HYPE seen arriving at the buyback |
+| Solana deposits and the bridge (Relay) | Relay only routes to Elysium mainnet | Quotes only, the key on the server | One small USDC deposit from Solana, one small bridge in and out |
+| Gloam back pay and the monthly partner report | It reads mainnet history | Read-only runs against mainnet | Run it for the first month after the switch and send it to Gloam |
+| Comments | Each network has its own store | The API against a stand-in store (8 of 8) | One comment posted and read back (section 8) |
+
+Gas for each of these is part of the Phase 1 measurements, so none of them meets Elysium's 32M limit for the first
+time on mainnet.
 
 ## 13. Decisions
 
