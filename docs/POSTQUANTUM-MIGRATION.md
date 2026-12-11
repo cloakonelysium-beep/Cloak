@@ -11,10 +11,11 @@ what "done" means for each step. Everything else (`docs/specs/POSTQUANTUM-CONTRA
 
 1. **Mainnet stays exactly as it is** until the whole new system has passed on testnet and Bob signs off.
 2. **Testnet first, every time.** Nothing reaches mainnet that hasn't run on testnet with real proofs.
-3. **Nothing post-quantum goes on testnet** (Bob, Dec 9). Gloam has no vault on Elysium testnet (its SDK's
-   `ELYSIUM_TESTNET.pool` is empty). Testnet stays on the old kind of vault and is used to test the features built
-   since mainnet launch (section 12). The post-quantum system is rehearsed on **mainnet forks** instead, against
-   Gloam's real post-quantum vault, with real proofs, writing nothing to the chain.
+3. **Post-quantum on testnet through Cloak's own copy of Gloam's contracts** (Bob, Dec 11, replacing his Dec 9 "nothing
+   post-quantum on testnet"). Gloam has no vault on Elysium testnet, so Cloak deploys Gloam's post-quantum stack there
+   itself, byte for byte as Gloam has it on mainnet, the way Cloak copied Gloam's old vault for testnet before
+   (section 12c). Everything post-quantum then runs on testnet with real waiting before mainnet. Mainnet forks are
+   still used too, for what only exists on mainnet (section 12b) and to measure gas against Gloam's real vault.
 4. **One baseline.** Every contract gets one plain name (no V2 to V5), is deployed once per network, and is
    source-verified on the explorer before it counts as live.
 5. **Users' money is never stuck.** The old vaults stay open for withdrawals and moves for as long as Gloam keeps its
@@ -347,7 +348,11 @@ Every contract is source-verified on the Elysium explorer as part of its deploy,
 - [ ] Cloak's post-quantum funds and receipt circuits (section 4)
 - [ ] The move flow in the SDK and site, tested on a fork
 
-**Phase 1, rehearsal on mainnet forks (no testnet, rule 3)**
+**Phase 1, testnet (Cloak's copy of Gloam's stack, section 12c) and mainnet forks**
+- [ ] Deploy the copy of Gloam's post-quantum stack on Elysium testnet (section 12c), every step read back
+- [ ] Deploy the baseline on testnet against it, verified, and point testnet.oncloak.xyz and the testnet keeper at it
+- [ ] Every flow on testnet with real waiting: shield, send, cash out (staged), swap, batch, bid (premium), receive,
+      governance, buyback, OTC, and the move out of each old test vault
 - [ ] `deploy-baseline.mjs --rehearse` on a mainnet fork, clean
 - [ ] Every flow on the fork with real post-quantum proofs: shield, send, cash out, swap, batch, bid (premium), receive,
       governance, buyback, and the move from each old vault
@@ -396,7 +401,7 @@ feature stays switched off on the site until it's fixed.
 
 | Feature | Why not on testnet | Tested so far | First real run on mainnet |
 |---|---|---|---|
-| Gloam's post-quantum vault and the moves out of the old vaults | Nothing post-quantum on testnet (rule 3), and Gloam has no testnet vault | Mainnet forks with real post-quantum proofs (Phase 1) | Shield, send and cash out 1 HYPE each. Move a small balance out of each old vault, Gloam's and Cloak's |
+| Gloam's own post-quantum vault and the moves out of its old vault | Testnet runs Cloak's copy of the stack (section 12c), not Gloam's real vault and its real old-vault money | Cloak's testnet copy and mainnet forks with real post-quantum proofs (Phase 1) | Shield, send and cash out 1 HYPE each. Move a small balance out of each old vault, Gloam's and Cloak's |
 | Gloam partner relay (cash outs credited to Cloak) | It only serves Gloam's post-quantum vault | The keeper code, against a stand-in | One small cash out, seen on Gloam's partner dashboard (Phase 2) |
 | Ramses pools and launches into Ramses | Ramses is only on mainnet, with no testnet factory | `part32-ramses-launch.mjs` and the router runs on a mainnet fork | A small private buy and sell through a Ramses pool, then one small launch into Ramses. Ramses reaches mainnet only with the baseline (Bob, Dec 7) |
 | Private $CLOAK trading through Montra's hook | Montra and $CLOAK's real pool are only on mainnet | Router runs on a mainnet fork through Montra's real hook | A private buy and sell of a little $CLOAK |
@@ -409,18 +414,52 @@ feature stays switched off on the site until it's fixed.
 Gas for each of these is part of the Phase 1 measurements, so none of them meets Elysium's 32M limit for the first
 time on mainnet.
 
+## 12c. Cloak's copy of Gloam's post-quantum stack on Elysium testnet (Bob, Dec 11)
+
+**Why.** Gloam has no post-quantum vault on Elysium testnet (its SDK's `ELYSIUM_TESTNET.pool` is empty), and Base
+Sepolia isn't Elysium. Cloak did the same for the old kind of vault: its testnet runs on Cloak's own deploy of Gloam's
+`ShieldPoolPayments` (`0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678`). This repeats that for the new stack, so testnet
+behaves as mainnet will: the same code, the same 95,000-byte transaction limit, the same gas, the same staged sends.
+
+**What gets deployed, all from `vendor/gloam` at the commit the baseline pins (never edited), with Gloam's own
+scripts and settings, run by the person holding the testnet key:**
+
+| Order | Contract | Gloam's script | Notes |
+|---|---|---|---|
+| 1 | Circuit check | `packages/pq-prover/scripts/check-circuits.sh --recompile` | Must end `ALL OK` (needs circom 2.1.9, circomlib 2.0.5). Gloam's deploy scripts refuse to send without it |
+| 2 | `PQDataStore`, 13 data contracts, `PQShieldVerifier`, `PQUnshieldVerifier`, `PQTransferVerifier` | `script/DeployPQVerifiers.s.sol` | 17 transactions, about 56.5M gas for the data (5.4M each at most, under testnet's 32M cap) and 1.7M per verifier. Each verifier refuses circuit data whose hash isn't the one it pins, so the result is Gloam's verifiers exactly |
+| 3 | `PQInputCheck` x3, `DualProofVerifier`, `ShieldPoolPayments`, `VaultOwnerGuard`, `GloamVaultMigrate` | `script/DeployPQVault.s.sol` (`script/PQVaultDeploy.sol`) | The vault is the live source unchanged. Its owner guard's controller is the testnet main wallet. Fee and deposit limits copied from Cloak's old test vault. The move router points from Cloak's old test vault to the new one |
+| 4 | `GloamProofStage` | `script/DeployProofStage.s.sol` | Through the deterministic CREATE2 deployer `0x4e59b44847b379578588920cA78FbF26c0B4956C` (present on Elysium testnet, checked Dec 11) with salt 0, so it lands at **`0x2c00706190Ea23f8c56Fe6f8706e83b5F9D177d2`, its mainnet address**, provided it's built from the same compile |
+| 5 | `GloamVaultSwapV4c` | `script/DeployVaultSwapPQ.s.sol` | Gloam's swap router on the test vault, with the testnet pools Cloak uses |
+| 6 | Listings | the guard's `setDepositLimit` | tCLOAK, test USDC, test KNTQ and HYPE, as on Cloak's old test vault |
+
+**After the deploy:**
+- Read every address back and record it in `deployments/elysium-testnet-pq.json`: what Gloam's `pq-plan.json` records
+  for a network, under the same keys, plus deploy blocks.
+- Check the vault's runtime code equals Gloam's mainnet vault `0x10c4b04c78c9d4713877f36f0ded13ac61f487e1` byte for
+  byte except the immutable verifier and Poseidon addresses, and each verifier's code equals Gloam's on mainnet. Gloam's
+  `test/fork/PQMigrateFork.t.sol` does the same check for its own deploys and can be pointed at this one.
+- The SDK's testnet entry, testnet.oncloak.xyz and the testnet keeper point at the copy. `@gloamtrade/sdk`'s
+  `pqNetwork` takes a custom vault table (`pqNetwork(net, table)`), so the copy is passed in the same way.
+- The baseline (section 9) deploys on testnet against it, then every flow in Phase 1 runs there.
+- Cloak's old test vault stays open for moves and cash outs, exactly as mainnet's old vaults will.
+
+**Costs:** test HYPE only, mostly the 56.5M gas of circuit data. Top up the testnet main wallet
+(`0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6`) first.
+
 ## 13. Decisions
 
 To decide (Dec 11):
-6. **Base Sepolia for a real-chain rehearsal?** Gloam now has a live post-quantum test vault there (section "What
-   Gloam changed after that"). Cloak could deploy the baseline on Base Sepolia and run every flow on a real chain with
-   real waiting, before mainnet. It isn't Elysium: Base's transaction limit is 131,072 bytes (2 parts per write, not
-   3), it has no Montra or Ramses, and gas differs. Suggested: the mainnet-fork rehearsals stay the main test, and
-   Base Sepolia runs the staged sends, the moves and governance for real.
+6. **Base Sepolia for a real-chain rehearsal?** Mostly answered by decision 1's change (Dec 11): Elysium testnet gets
+   its own copy, which is closer to mainnet than Base Sepolia. Base Sepolia stays optional. Gloam now has a live post-quantum test vault there (section "What
+   Gloam changed after that"). It isn't Elysium: Base's transaction limit is 131,072 bytes (2 parts per write, not
+   3), it has no Montra or Ramses, and gas differs.
 
 
 Made (Bob, Dec 9):
-1. Nothing post-quantum on testnet. Rehearsals run on mainnet forks.
+1. ~~Nothing post-quantum on testnet~~. **Replaced Dec 11:** Cloak deploys its own byte-for-byte copy of Gloam's
+   post-quantum stack on Elysium testnet and tests everything there (section 12c). Mainnet forks stay for what only
+   mainnet has.
 2. No fee waiver for moves yet. Wait and see how Gloam handles its own.
 3. Cloak builds its own two post-quantum circuits (section 4).
 4. Pausing deposits into Gloam's old vault on Cloak's site: wait for now.
