@@ -163,20 +163,20 @@ names as keys, replacing the many `-gloam`, `-v2-factory`, `-router-v5`, `-premi
 | Cloak's old launch vault (launch tokens) | CloakVaultMove for the launch vault | The old launch vault's own fee, which is Cloak's. Not waived for now: decided after seeing how Gloam handles its own (Bob, Dec 9) |
 | Cloak's old ecosystem vault | CloakVaultMove for the ecosystem vault | Same |
 
-**On testnet** there are five old vaults. After the move there is still exactly one launch vault and one ecosystem
-vault, the new ones. What each old one holds was read from the chain on Dec 11, and only the ones holding money get a
-move contract (a move contract is tied to one old vault and holds nothing itself):
+**On testnet everything starts anew** (Bob, Dec 11). Rule 8's care for old contracts is for mainnet. On testnet every
+Cloak contract is deployed fresh under its baseline name, and every old one is cleared from the app, the pages, the SDK's
+testnet entry and the repo. After the switch there is one launch vault and one ecosystem vault, the new ones. The only
+two old contracts kept, labelled legacy, are the two HYPE vaults, because their money moves into the new post-quantum
+test vault:
 
-| Old testnet vault | Address | Holds (Dec 11) | What happens |
-|---|---|---|---|
-| Cloak's copy of Gloam's old vault (test vault) | `0xA5eb…1678` | 0.18 HYPE, tCLOAK, test USDC, test KNTQ | Moves into the post-quantum test vault through that copy's `GloamVaultMigrate` (section 12c). Legacy until empty |
-| CloakLaunchVault (v1) | `0x0b7b…0f56` | 5,151 HALO | Moves into the new CloakLaunchVault through one CloakVaultMove. Legacy until empty, then both go |
-| CloakLaunchVault2 | `0xde0e…09c2` | nothing, no launch ever admitted | Removed outright (rule 8), no move contract |
-| CloakEcosystemVault (v1) | `0x5235…a336` | nothing, no token ever listed | Removed outright |
-| CloakEcosystemVault2 | `0x65c8…1cc0` | nothing, no token ever listed | Removed outright |
+| Legacy testnet HYPE vault | Address | How its money moves |
+|---|---|---|
+| Cloak v1's HYPE pool (WHYPE notes) | `0x3ACB22829bb422446caaDd8546e65ab530A53031` | v1's withdraw to a fresh receive address, collected into the new vault (`MIGRATION-V1.md`, the Portfolio card), pointed at the post-quantum vault |
+| Cloak v2's test vault (Cloak's copy of Gloam's old vault) | `0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678` | That copy's `GloamVaultMigrate` into the post-quantum test vault (section 12c), every asset it holds |
 
-Read again just before the switch: anything that arrived since gets a move contract too. The app's launches, trades
-and premium bids point only at the baseline contracts.
+Cleared without a move: launch vaults v1 (`0x0b7b…0f56`, 5,151 test HALO, left behind) and 2, ecosystem vaults v1 and
+2, and every other old testnet contract (routers, swaps, batchers, bids, receive, funds and receipt checks, factories,
+the old governor and token-side test contracts once their replacements are live).
 
 The site's "Move to the new vault" flow:
 - shows every old-vault balance, one button per note or one for all;
