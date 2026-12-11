@@ -43,6 +43,16 @@ export function secureRandom(): number {
  */
 export function splitAmount(amount: bigint, k: number): bigint[] {
   if (amount < BigInt(k) * 100n) return [amount];
+  // rounded to two figures, two pieces can come out the same: draw again (a few times at most) so each size differs
+  let last: bigint[] = [amount];
+  for (let attempt = 0; attempt < 8; attempt++) {
+    last = splitOnce(amount, k);
+    if (new Set(last).size === last.length) return last;
+  }
+  return last;
+}
+
+function splitOnce(amount: bigint, k: number): bigint[] {
   const w = Array.from({ length: k }, () => 0.6 + secureRandom());
   const sum = w.reduce((a, b) => a + b, 0);
   const round2 = (x: bigint) => {

@@ -10,6 +10,7 @@ import {
   http,
   keccak256,
   parseAbi,
+  toHex,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
@@ -347,4 +348,11 @@ export async function rpc(rpcUrl, method, params = []) {
   const r = await fetch(rpcUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) }).then((x) => x.json());
   if (r.error) throw new Error(`${method}: ${r.error.message}`);
   return r.result;
+}
+
+/** Links a library into an artifact's bytecode (the placeholder forge leaves for `fqName`, e.g. "src/CloakRoutePools.sol:CloakRoutePools"). */
+export function linkLibrary(a, fqName, address) {
+  const placeholder = "__$" + keccak256(toHex(fqName)).slice(2, 36) + "$__";
+  if (!a.bytecode.includes(placeholder)) throw new Error(`no link placeholder for ${fqName}`);
+  return { ...a, bytecode: a.bytecode.split(placeholder).join(address.slice(2).toLowerCase()) };
 }

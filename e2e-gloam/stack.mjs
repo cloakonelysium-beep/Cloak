@@ -1,7 +1,7 @@
-// Deploys the whole Cloak v2 on Gloam stack for a run: Gloam's guarded vault and memo board (Cloak's instance, HYPE
-// and a test launch token listed at deploy), CloakLaunchVault on the same final-key verifiers, CloakLaunchSwap with a
-// V2 pool stand-in, CloakGloamBatcher, CloakFundsGate, CloakReceiptCheck. The launch is a stand-in
-// (FakeFactory and FakeAuction). Used by live-elysium.mjs (live and --anvil) and part7-adapter.mjs.
+// Deploys a local Cloak stack for a run: Gloam's guarded vault and memo board (Cloak's instance, HYPE and a test launch
+// token listed at deploy), CloakLaunchVault on the same final-key verifiers, CloakReceive, CloakFundsGate and
+// CloakReceiptCheck. The launch is a stand-in (FakeFactory and FakeAuction). No trading venue: trades are on the
+// baseline (deploy-baseline.mjs). Used by the links, receive, fragmentation and split-withdraw parts and stress/.
 import { encodeFunctionData, parseAbi, parseEther, zeroAddress } from "viem";
 import { deployGloamStack, deployPoseidon, gloamArtifact, ourArtifact, sendAndLog } from "./lib.mjs";
 
@@ -26,7 +26,7 @@ const READS = parseAbi([
   "function withdrawFeeBps() view returns (uint16)",
   "function feeRecipient() view returns (address)",
   "function depositLimitsOn() view returns (bool)",
-  "function factory() view returns (address)",
+  "function isFactory(address) view returns (bool)",
   "function launchPauser() view returns (address)",
   "function launchPerDeposit() view returns (uint128)",
   "function launchTotal() view returns (uint128)",
@@ -49,7 +49,7 @@ export async function checkLaunchVault(pub, lv, want) {
     ["deposit limits on", (await r(lv, "depositLimitsOn")) === true],
     [`${(want.feeBps ?? 50) / 100}% fee`, Number(await r(lv, "withdrawFeeBps")) === (want.feeBps ?? 50)],
     ["fee to Cloak", same(await r(lv, "feeRecipient"), want.feeRecipient)],
-    ["Cloak's factory", same(await r(lv, "factory"), want.factory)],
+    ["Cloak's factory", (await pub.readContract({ address: lv, abi: READS, functionName: "isFactory", args: [want.factory] })) === true],
     ["the launch pauser", same(await r(lv, "launchPauser"), want.pauser)],
     ["launch caps", (await r(lv, "launchPerDeposit")) === want.caps[0] && (await r(lv, "launchTotal")) === want.caps[1]],
   ];
@@ -95,12 +95,12 @@ export async function deployCloakGloam({ me, rpcUrl, pk, seed = { hype: parseEth
     feeRecipient: addr,
     controller: addr,
   });
-  const auction = await deploy("auction stand-in", ourArtifact("CloakLaunchVault.t.sol", "FakeAuction"));
-  const factory = await deploy("factory stand-in", ourArtifact("CloakLaunchVault.t.sol", "FakeFactory"));
+  const auction = await deploy("auction stand-in", ourArtifact("Mocks.sol", "FakeAuction"));
+  const factory = await deploy("factory stand-in", ourArtifact("Mocks.sol", "FakeFactory"));
   await write(factory, FAKE_ABI, "add", [auction, launch]);
   await write(auction, FAKE_ABI, "settle");
-  const weth = await deploy("WHYPE stand-in", ourArtifact("CloakV2PairSwap.t.sol", "WETH9"));
-  const v2 = await deploy("V2 factory stand-in", ourArtifact("CloakV2PairSwap.t.sol", "V2Factory"));
+  const weth = await deploy("WHYPE stand-in", ourArtifact("Mocks.sol", "WETH9"));
+  const v2 = await deploy("V2 factory stand-in", ourArtifact("Mocks.sol", "V2Factory"));
   await write(v2, PAIR_ABI, "create", [weth, launch]);
   const pair = await pub.readContract({ address: v2, abi: PAIR_ABI, functionName: "getPair", args: [weth, launch] });
   await write(weth, TOKEN_ABI, "deposit", [], seed.hype);
@@ -112,7 +112,7 @@ export async function deployCloakGloam({ me, rpcUrl, pk, seed = { hype: parseEth
   // which is hardcoded to ShieldPoolPayments): the same final-key verifiers, setup, end of setup, ownership handed to a
   // VaultOwnerGuard and accepted by its controller, then every setting read back
   const lvCaps = [parseEther("1000000"), parseEther("100000000")];
-  const lv = await deploy("CloakLaunchVault", ourArtifact("CloakLaunchVault.sol", "CloakLaunchVault"), [poseidon, stack.dual, factory, ...lvCaps, pauser]);
+  const lv = await deploy("CloakLaunchVault", ourArtifact("CloakLaunchVault.sol", "CloakLaunchVault"), [poseidon, stack.dual, addr, pauser, [factory], ...lvCaps, lvCaps[0] * 10n, lvCaps[1] * 10n]);
   await write(lv, LV_ABI, "setShieldVerifier", [stack.shieldVerifier]);
   await write(lv, LV_ABI, "setWithdrawFee", [50, addr]);
   await write(lv, LV_ABI, "turnOnDepositLimits");
@@ -123,12 +123,12 @@ export async function deployCloakGloam({ me, rpcUrl, pk, seed = { hype: parseEth
   await write(lv, LV_ABI, "transferOwnership", [lvGuard]);
   await write(lvGuard, guardArt.abi, "acceptVaultOwnership");
   await checkLaunchVault(pub, lv, { guard: lvGuard, dual: stack.dual, shieldVerifier: stack.shieldVerifier, factory, feeRecipient: addr, pauser, caps: lvCaps });
-  const router = await deploy("CloakLaunchSwap", ourArtifact("CloakLaunchSwap.sol", "CloakLaunchSwap"), [lv, v2, weth]);
-  const batcher = await deploy("CloakGloamBatcher", ourArtifact("CloakGloamBatcher.sol", "CloakGloamBatcher"), [lv, v2, weth, roundSecs, 200n, 600n]);
+  // no swap or batcher here: the V2 pair swap and batcher are retired. Trades run on the baseline (CloakRouter and
+  // CloakBatcher on v4 launch pools): see deploy-baseline.mjs, baseline-launch.mjs and live-baseline.mjs
   const fv = await deploy("GloamFundsVerifierFinal", ourArtifact("GloamFundsVerifierFinal.sol", "GloamFundsVerifierFinal"));
   const rv = await deploy("GloamReceiptVerifierFinal", ourArtifact("GloamReceiptVerifierFinal.sol", "GloamReceiptVerifierFinal"));
   const gate = await deploy("CloakFundsGate", ourArtifact("CloakFundsGate.sol", "CloakFundsGate"), [fv, stack.pool, lv]);
-  const receive = await deploy("CloakGloamReceive", ourArtifact("CloakGloamReceive.sol", "CloakGloamReceive"), [stack.pool, lv]);
+  const receive = await deploy("CloakReceive", ourArtifact("CloakReceive.sol", "CloakReceive"), [stack.pool, lv]);
   const receipts = await deploy("CloakReceiptCheck", ourArtifact("CloakReceiptCheck.sol", "CloakReceiptCheck"), [rv, stack.pool, lv]);
   // realistic: Gloam lists the launch token the only way it can after setup, through the guard's 3-day timelock
   let listing = null;
@@ -144,6 +144,6 @@ export async function deployCloakGloam({ me, rpcUrl, pk, seed = { hype: parseEth
     }
   }
   const block = await pub.getBlockNumber();
-  const contracts = { usdc, launchVaultGuard: lvGuard, gloamVault: stack.pool, guard: stack.guard, memoBoard: stack.payMemo, poseidon, dual: stack.dual, shieldVerifier: stack.shieldVerifier, launchVault: lv, launchSwap: router, receive, batcher, fundsGate: gate, receiptCheck: receipts, fundsVerifier: fv, receiptVerifier: rv, launchToken: launch, factoryStandIn: factory, auctionStandIn: auction, whypeStandIn: weth, v2FactoryStandIn: v2, pair };
+  const contracts = { usdc, launchVaultGuard: lvGuard, gloamVault: stack.pool, guard: stack.guard, memoBoard: stack.payMemo, poseidon, dual: stack.dual, shieldVerifier: stack.shieldVerifier, launchVault: lv, receive, fundsGate: gate, receiptCheck: receipts, fundsVerifier: fv, receiptVerifier: rv, launchToken: launch, factoryStandIn: factory, auctionStandIn: auction, whypeStandIn: weth, v2FactoryStandIn: v2, pair };
   return { contracts, block, stack, listing };
 }

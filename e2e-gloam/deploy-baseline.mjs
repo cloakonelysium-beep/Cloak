@@ -30,8 +30,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createWalletClient, formatEther, getContractAddress, http, parseAbi, parseEther, zeroAddress } from "viem";
 import { deployV2Factory } from "./v2factory.mjs";
-import { linkLibrary } from "./mainnet-v5-stack.mjs";
-import { ELYSIUM_TESTNET_RPC, REPO, chainFor, clients, gloamArtifact, ourArtifact, rpc, sendAndLog, startAnvil } from "./lib.mjs";
+import { ELYSIUM_TESTNET_RPC, REPO, chainFor, clients, gloamArtifact, linkLibrary, ourArtifact, rpc, sendAndLog, startAnvil } from "./lib.mjs";
 
 const REHEARSE = process.argv.includes("--rehearse");
 const PLAN = process.argv.includes("--plan");

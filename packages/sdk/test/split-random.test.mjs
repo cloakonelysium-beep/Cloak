@@ -30,3 +30,10 @@ test("splitAmount: pieces add up, all above zero, and differ between calls", () 
   assert.ok(seen.size > 1);
   assert.deepEqual(splitAmount(50n, 4), [50n]); // too small to split
 });
+
+test("splitAmount: the pieces of one split are all different sizes", () => {
+  for (let i = 0; i < 500; i++) {
+    const p = splitAmount(3n * 10n ** 18n, 3);
+    assert.equal(new Set(p).size, p.length, `pieces ${p.join(", ")}`);
+  }
+});
