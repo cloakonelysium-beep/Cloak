@@ -20,7 +20,7 @@ const BOB = {
   handle: "0xnecokizz",
   x: "https://x.com/0xnecokizz",
   github: "https://github.com/NECOKIZZ",
-  linkedin: "" as string, // Bob sends his new LinkedIn URL
+  linkedin: "https://www.linkedin.com/in/nnabugwu-ohuke-emmanuel-chiemerie-387463380",
 };
 
 function Slide({ i, dark, children, className = "" }: { i: number; dark?: boolean; children: ReactNode; className?: string }) {
