@@ -6,7 +6,7 @@ import {ShieldPoolPayments} from "gloam/ShieldPoolPayments.sol";
 import {CloakGovernor} from "../src/CloakGovernor.sol";
 import {TestToken, TestBurnable} from "../src/TestToken.sol";
 import {CloakBurner} from "../src/CloakBurner.sol";
-import {AcceptVerifier, ToBindingVerifier} from "./CloakV2PairSwap.t.sol";
+import {AcceptVerifier, ToBindingVerifier} from "./helpers/Mocks.sol";
 
 /// Drives the governor with random actions from many private owners. The invariants check its books after each.
 contract GovHandler is Test {
@@ -20,6 +20,9 @@ contract GovHandler is Test {
     uint256 public nextNote = 1;
     uint256 public burnedExpected;
     uint256 public releasedOrExited;
+    uint256 public hypeSent;
+    uint256 public hypePaid;
+    CloakGovernor.Deposit[] internal NOHYPE;
 
     constructor(ShieldPoolPayments p, TestToken c, CloakGovernor g, address gd) {
         pool = p;
@@ -193,9 +196,27 @@ contract GovHandler is Test {
         if (amount == 0) return;
         CloakGovernor.Deposit[] memory ds = new CloakGovernor.Deposit[](1);
         ds[0] = CloakGovernor.Deposit(hex"00", bytes32(uint256(keccak256(abi.encode("b", acct, nextNote++)))), amount);
-        gov.release(k, ds, _sign(pks[i], gov.finishDigest(acct, ds)));
+        // half the time its HYPE comes back with it, as a note (what's owed once the release has counted it)
+        CloakGovernor.Deposit[] memory hy = new CloakGovernor.Deposit[](0);
+        uint256 owed = gov.rewardsOf(acct);
+        if (seed % 2 == 0 && owed > 0) {
+            hy = new CloakGovernor.Deposit[](1);
+            hy[0] = CloakGovernor.Deposit(hex"00", bytes32(uint256(keccak256(abi.encode("h", acct, nextNote++)))), owed);
+        }
+        gov.release(k, ds, hy, _sign(pks[i], gov.finishDigest(acct, ds, hy)));
+        if (hy.length > 0) hypePaid += owed;
         releasedOrExited += amount;
         burnedExpected += f;
+    }
+
+    /// $CLOAK's holder rewards reaching the governor.
+    function sendHype(uint256 seed) external {
+        uint256 v = 1 + (seed % 3 ether);
+        vm.deal(address(this), v);
+        (bool ok,) = address(gov).call{value: v}("");
+        require(ok);
+        hypeSent += v;
+        if (seed % 3 == 0) gov.collectHolderRewards();
     }
 
     function warp(uint256 seed) external {
@@ -225,7 +246,7 @@ contract CloakGovernorInvariantTest is Test {
         pool.setWithdrawFee(50, address(0xFEE));
         cloak = new TestBurnable();
         gov = new CloakGovernor(
-            address(cloak), address(pool), address(new CloakBurner(address(cloak))), address(0xB0B0), guardian, _params(), type(uint256).max
+            address(cloak), address(pool), address(new CloakBurner(address(cloak))), guardian, _params(), type(uint256).max
         );
         h = new GovHandler(pool, cloak, gov, guardian);
         cloak.mint(address(h), SUPPLY0);
@@ -253,6 +274,18 @@ contract CloakGovernorInvariantTest is Test {
             sum += gov.positionOf(gov.accountFor(h.keyAt(i))).amount;
         }
         assertEq(sum, gov.totalLocked());
+    }
+
+    /// HYPE only leaves as a locker's paid rewards; what's held covers every lock's rewards, and once anything is
+    /// locked all of it is owed to locks, short of rounding dust (under a wei per count per lock).
+    function invariant_hype_held_is_hype_owed() public view {
+        uint256 bal = address(gov).balance;
+        assertEq(bal, h.hypeSent() - h.hypePaid());
+        uint256 sum;
+        for (uint256 i = 0; i < h.keyCount(); i++) sum += gov.rewardsOf(gov.accountFor(h.keyAt(i)));
+        assertLe(sum, bal);
+        assertLe(gov.hypeCounted(), bal);
+        if (gov.totalLocked() > 0) assertLe(bal - sum, 1e6);
     }
 
     /// Only the rules' burns ever reach the burner, and all of it is either waiting there or burned.

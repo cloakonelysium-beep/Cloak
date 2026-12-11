@@ -60,9 +60,15 @@ const ERC20_APPROVE = parseAbi(["function approve(address spender, uint256 amoun
  * that hasn't seen the approval yet gets a revert on the token pull and shows an RPC error before anything is sent.
  * With the limit given the wallet skips its estimate. shieldBound uses about 1.15M; 1.9M is Gloam's limit.
  */
-export function depositGas(chainId: number | undefined): bigint | undefined {
-  return chainId === 99801 || chainId === 99901 ? 1_900_000n : undefined;
+export function depositGas(chainId: number | undefined, pq = false): bigint | undefined {
+  if (chainId !== 99801 && chainId !== 99901) return undefined;
+  // a post-quantum vault checks a hash-based proof: Gloam's app adds 16M to the limit (lib/pqVaults PQ_VERIFY_GAS),
+  // under Elysium's 32M per transaction. A wallet pays only for the gas used (about 5.6M, Gloam's fork measure).
+  return pq ? 1_900_000n + PQ_VERIFY_GAS : 1_900_000n;
 }
+
+/** What a post-quantum proof check adds to a deposit's gas limit, as Gloam's app has it. */
+export const PQ_VERIFY_GAS = 16_000_000n;
 
 /** A Groth16 prover for one circuit: circuit input in, packed proof bytes out (Gloam's Prover shape). */
 export type GloamProver = (input: Record<string, string | string[]>) => Promise<{ proofBytes: Hex }>;
@@ -72,6 +78,9 @@ export interface GloamCoreConfig {
   chainId: number;
   pool: Address;
   poolBlock: bigint;
+  /** The vault checks post-quantum proofs (provers must be the post-quantum ones). Read from Gloam's vault table when
+   *  unset; Cloak's testnet copy of Gloam's stack isn't in it, so it's set there. */
+  pq?: boolean;
   payMemo: Address;
   /** Provers on the keys the vault's verifiers hold (the ceremony's final keys on Elysium). */
   provers: { shield: GloamProver; transfer: GloamProver; unshield: GloamProver };
@@ -653,7 +662,7 @@ export class GloamCore implements PrivateCore {
     }
     onStatus("Depositing");
     // The deposit itself is public (it comes from the wallet); the memo goes through the relayer like everything else.
-    await send(this.cfg.pool, encodeFunctionData({ abi: GLOAM_POOL_ABI, functionName: "shieldBound", args: [asset, amount, h32(n.commitment), proofBytes] }), asset === zeroAddress ? amount : 0n, depositGas(wallet.chain?.id));
+    await send(this.cfg.pool, encodeFunctionData({ abi: GLOAM_POOL_ABI, functionName: "shieldBound", args: [asset, amount, h32(n.commitment), proofBytes] }), asset === zeroAddress ? amount : 0n, depositGas(wallet.chain?.id, this.isPq()));
     const tickets = [await this.selfTicket(n)];
     let memo: Hex | null = null;
     try {
@@ -853,6 +862,16 @@ export class GloamCore implements PrivateCore {
 
   get config() {
     return this.cfg;
+  }
+
+  /** Whether this vault checks post-quantum proofs. */
+  isPq(): boolean {
+    if (this.cfg.pq !== undefined) return this.cfg.pq;
+    try {
+      return gloam.proofSystemOf(this.cfg.chainId, this.cfg.pool) === "pq";
+    } catch {
+      return false;
+    }
   }
 
   // ── claim links ────────────────────────────────────────────────────────

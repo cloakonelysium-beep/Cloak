@@ -42,7 +42,12 @@ const EXTRA = parseAbi([
   "error NotGuardian()", "error TooEarly()", "error TooLate()", "error Short(uint256 have, uint256 want)", "error OverCap()",
   "error Locked(uint256 until)", "error NotSpent()",
 ]);
-const GOV = [...CLOAK_GOVERNOR_ABI, ...EXTRA];
+// testnet's governor from before D-17 (lockers' HYPE): release and finishDigest take the $CLOAK notes only
+const BEFORE_REWARDS = parseAbi([
+  "function release((bytes32 nullifier, uint256 amount, address ownerKey, address fallbackTo, uint256 exitAfter, bytes32 action) k, (bytes proof, bytes32 commitment, uint256 amount)[] ds, bytes sig)",
+  "function finishDigest(address account, (bytes proof, bytes32 commitment, uint256 amount)[] ds) view returns (bytes32)",
+]);
+const GOV = [...CLOAK_GOVERNOR_ABI.filter((x) => !(x.type === "function" && (x.name === "release" || x.name === "finishDigest"))), ...BEFORE_REWARDS, ...EXTRA];
 const STATES = ["None", "Submitted", "Queued", "Deciding", "Approved", "Rejected", "Expired", "Cancelled", "Killed"];
 const fee = (x) => (x / 10_000n) * 50n + ((x % 10_000n) * 50n) / 10_000n;
 const arrived = (x) => x - fee(x);

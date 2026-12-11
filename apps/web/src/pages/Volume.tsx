@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { parseAbi, zeroAddress, type Address, type Hex } from "viem";
-import { GLOAM, IS_MAINNET, txLink } from "../config";
+import { BASELINE, GLOAM, IS_MAINNET, txLink } from "../config";
 import { friendly } from "../errors";
 import { hype, usd } from "../format";
 import { readCloak, publicClient } from "../wallet";
@@ -14,6 +14,8 @@ export interface Stats {
   total: bigint;
   vault: bigint;
   vaultHype: bigint;
+  /** HYPE still in legacy vaults (moving to the post-quantum vault), where the network has them */
+  legacyHype?: bigint;
   shielded: bigint;
   /** HYPE withdrawn through Cloak: out of Cloak's own vaults, or out of Gloam's vault by Cloak's keeper or contracts */
   withdrawnViaCloak?: bigint;
@@ -119,12 +121,14 @@ export async function loadStats(): Promise<Stats> {
     [g.gloamVault, g.block],
     [g.launchVault, lvFrom],
     ...(g.ecosystemVault ? [[g.ecosystemVault, g.ecosystemVaultBlock ?? lvFrom] as [Address, bigint]] : []),
-    ...(v5 ? [[v5.launchVault2, v5.launchVault2Block] as [Address, bigint], [v5.ecosystemVault2, v5.ecosystemVault2Block] as [Address, bigint]] : []),
+    ...(!BASELINE && v5 ? [[v5.launchVault2, v5.launchVault2Block] as [Address, bigint], [v5.ecosystemVault2, v5.ecosystemVault2Block] as [Address, bigint]] : []),
   ];
+  // legacy vaults: their history still counts, their HYPE is shown apart (it's moving to the post-quantum vault)
+  const legacy: [Address, bigint][] = (BASELINE?.legacyVaults ?? []).map((v) => [v.pool, v.poolBlock]);
   const swappers = new Map<string, [Address, bigint]>();
-  for (const [a, b] of [[g.launchSwap, lvFrom], [g.launchSwapV4, lvFrom], [g.router, lvFrom], [v5?.router, v5?.routerBlock ?? lvFrom]] as [Address | undefined, bigint][]) if (a) swappers.set(a.toLowerCase(), [a, b]);
-  const all = (name: string) => Promise.all(vaults.map(([v, b]) => ev(v, b, VAULT_EVENTS, name))).then((x) => x.flat());
-  const [shields, unshields, transfers, swaps, launches, vaultHype, tokensLive, drops] = await Promise.all([
+  for (const [a, b] of [[g.launchSwap, lvFrom], [g.launchSwapV4, lvFrom], [g.router, lvFrom], [v5?.router, v5?.routerBlock ?? lvFrom], [BASELINE?.router, BASELINE?.routerBlock ?? lvFrom]] as [Address | undefined, bigint][]) if (a) swappers.set(a.toLowerCase(), [a, b]);
+  const all = (name: string) => Promise.all([...vaults, ...legacy].map(([v, b]) => ev(v, b, VAULT_EVENTS, name))).then((x) => x.flat());
+  const [shields, unshields, transfers, swaps, launches, vaultHype, tokensLive, drops, legacyHype] = await Promise.all([
     all("Shielded"),
     all("Unshielded"),
     all("Transferred"),
@@ -133,6 +137,7 @@ export async function loadStats(): Promise<Stats> {
     Promise.all(vaults.map(([v]) => publicClient.getBalance({ address: v }))).then((x) => x.reduce((a, b) => a + b, 0n)),
     publicClient.readContract({ address: g.launchVault, abi: VAULT_EVENTS, functionName: "launchTokensCount" }).then(Number).catch(() => undefined),
     dropTotals().catch(() => undefined),
+    legacy.length ? Promise.all(legacy.map(([v]) => publicClient.getBalance({ address: v }))).then((x) => x.reduce((a, b) => a + b, 0n)) : Promise.resolve(undefined),
   ]);
   const auctions = await Promise.all(launches.map((l) => readCloak.getAuction(l.auction)));
   const isHype = (a: unknown) => String(a).toLowerCase() === zeroAddress;
@@ -146,7 +151,7 @@ export async function loadStats(): Promise<Stats> {
   // from a person's own wallet in Cloak's app looks like anyone's on chain, a withdrawal through Cloak never does.
   const lower = (xs: (string | undefined)[]) => new Set(xs.filter(Boolean).map((x) => String(x).toLowerCase()));
   const gloamVault = String(g.gloamVault).toLowerCase();
-  const cloakTo = lower([g.router, g.launchSwap, g.launchSwapV4, g.batcher, g.batcherV4, g.receive, g.bids, v5?.router]);
+  const cloakTo = lower([g.router, g.launchSwap, g.launchSwapV4, g.batcher, g.batcherV4, g.receive, g.bids, v5?.router, BASELINE?.router]);
   const keepers = lower(KEEPER_WALLETS);
   const inGloam = hypeUnshields.filter((e) => String(e.address).toLowerCase() === gloamVault);
   const parties = await txParties([...new Set(inGloam.map((e) => e.transactionHash))]).catch(() => new Map());
@@ -170,6 +175,7 @@ export async function loadStats(): Promise<Stats> {
     total: shielded + swapVolume + bidDeposits,
     vault: vaultHype,
     vaultHype,
+    legacyHype,
     shielded,
     withdrawnViaCloak,
     withdrawn,
@@ -264,6 +270,12 @@ export function Volume() {
               <div>
                 <span className="mute small">HYPE in the vaults</span>
                 <b>{hype(s.vaultHype, 4)} HYPE</b>
+                {s.legacyHype !== undefined && (
+                  <>
+                    <span className="xs mute">Post-quantum vaults {hype(s.vaultHype, 4)} HYPE</span>
+                    <span className="xs mute">{s.legacyHype > 0n ? `Legacy vaults ${hype(s.legacyHype, 4)} HYPE, moving to post-quantum` : "Legacy vaults empty"}</span>
+                  </>
+                )}
                 {s.vault > s.vaultHype && <span className="xs mute" title="Launch tokens held privately, valued at each pool's current price. Thin pools can't absorb that much selling, so this isn't cash.">+ launch tokens worth {hype(s.vault - s.vaultHype, 2)} HYPE at pool prices</span>}
               </div>
               <div><span className="mute small">Private transactions</span><b>{s.privateTxs.toLocaleString()}</b></div>

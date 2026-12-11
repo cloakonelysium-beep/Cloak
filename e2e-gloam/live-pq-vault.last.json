@@ -1,0 +1,65 @@
+{
+ "at": "2026-12-11T06:07:21.702Z",
+ "vault": "0x7D52280545E1Ba80A057E7AA48d09567559Cc093",
+ "gas": {
+  "send": {
+   "seconds": 25,
+   "gas": 9737724
+  },
+  "cashOut": {
+   "seconds": 42,
+   "gas": 8378678
+  }
+ },
+ "relay": [
+  "[gloam relay] vault 0x616565b41b016757d157451cf9e7c3a57c56b7c2aac7fbdb4c3fca6d0cf30709 gas 9737724 after 1 staged part writes",
+  "[gloam relay] memo 0x3accea873bd08e761ddc5d2d335ad6069ef2f771d7a4717e3f4de0f546578b17 gas 134478",
+  "[gloam relay] vault 0x15553fceb4382911fdbc18a720f06fd064300dd9753f2c799b86bda5662f01be gas 9734754 after 1 staged part writes",
+  "[gloam relay] memo 0xff469cff947ebe80c8fb5d6863806bb57f7779dc14c02c49298b6856a8dcf820 gas 79325",
+  "[gloam relay] vault 0x7715edb8d2fc32851e83e473ef50fdc7f3fd330405dc1fe303a6779ca8e805e8 gas 9723104 after 1 staged part writes",
+  "[gloam relay] memo 0x8110f5be255b59720b1132815b007abccc53a893d12dd8e8cef915385553a3f2 gas 134478",
+  "[gloam relay] vault 0x29fe206cc292ef7fe0a1221150dccc216a29601a1e7819fc1ab1cf0fd479dcf3 gas 8378678 after 1 staged part writes"
+ ],
+ "log": [
+  {
+   "name": "A shielded 0.02 HYPE into the post-quantum vault from their wallet (one transaction)",
+   "ok": true,
+   "detail": "balance 0.02, shielded in an earlier run"
+  },
+  {
+   "name": "B's address is post-quantum (gloamr2)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "the private send went through GloamProofStage, sent by the relay",
+   "ok": true,
+   "detail": "[gloam relay] vault 0x616565b41b016757d157451cf9e7c3a57c56b7c2aac7fbdb4c3fca6d0cf30709 gas 9737724 after 1 staged part writes"
+  },
+  {
+   "name": "B found 0.006 HYPE in the post-quantum vault",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A has 0.014 HYPE left privately",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "the cash out went through GloamProofStage, sent by the relay",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "0.005 HYPE less the vault's 0.5% arrived at a fresh address",
+   "ok": true,
+   "detail": "0.004975"
+  },
+  {
+   "name": "A has 0.009 HYPE left privately",
+   "ok": true,
+   "detail": ""
+  }
+ ]
+}

@@ -51,7 +51,7 @@ This is the pool `CloakBuyback` buys in on mainnet and `CloakRouterV4Montra` rou
 | Holder | Earns | What happens to it |
 |---|---|---|
 | The treasury (25% of each buyback buy) | yes | the treasury claims it (it's a normal wallet) |
-| `CloakGovernor` (locked votes and deposits, for weeks) | yes | **fixed (D-10):** the governor takes the HYPE and anyone can forward it to `CloakBuyback` (`forwardHolderRewards`). Splitting it among private voters would show who they are |
+| `CloakGovernor` (locked votes and deposits, for weeks) | yes | **fixed (D-17, replacing D-10):** the governor takes the HYPE and pays each lock its share (amount times time held) with its $CLOAK at release or exit. Every lock is its own one-time account, so nobody learns who earned what |
 | `CloakBuyback` | almost nothing: it never holds $CLOAK between transactions | pushed HYPE counts as revenue |
 | `CloakBurner` | almost nothing: the governor and the buyback burn at once | it can't take HYPE, so a push to it fails |
 | **Gloam's vault (everyone's private $CLOAK)** | **yes** | **open question.** The vault can't pass rewards to the notes inside it, and anyone can push HYPE to it. Private holders give up the rewards that public holders get. Needs a decision with Gloam (see below) |

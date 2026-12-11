@@ -6,7 +6,7 @@ import {ShieldPoolPayments} from "gloam/ShieldPoolPayments.sol";
 import {CloakGovernor, GovAccount} from "../src/CloakGovernor.sol";
 import {TestToken} from "../src/TestToken.sol";
 import {CloakBurner} from "../src/CloakBurner.sol";
-import {AcceptVerifier, ToBindingVerifier} from "./CloakV2PairSwap.t.sol";
+import {AcceptVerifier, ToBindingVerifier} from "./helpers/Mocks.sol";
 
 /// CloakGovernor on Gloam's real vault code (ShieldPoolPayments with its 0.5% fee and deposit limits). The unshield
 /// verifier stands in for a Groth16 proof that binds `to`, as in the other escrow tests.
@@ -22,7 +22,7 @@ contract CloakGovernorTest is Test {
     address mallory = address(0xBAD);
     address fallbackTo = address(0xFA11);
     address BURNER; // CloakBurner: burned deposits land here, and are burned at once
-    address constant BUYBACK = address(0xB0B0); // stands in for CloakBuyback: holder rewards go here
+    CloakGovernor.Deposit[] internal NOHYPE;
 
     uint256 constant SUPPLY = 1_000_000_000e18;
     uint256 constant SUB = 10_000e18;
@@ -39,7 +39,7 @@ contract CloakGovernorTest is Test {
         cloak.mint(address(this), SUPPLY);
         pool.setDepositLimit(address(cloak), 100_000_000e18, 1_000_000_000e18);
         BURNER = address(new CloakBurner(address(cloak)));
-        gov = new CloakGovernor(address(cloak), address(pool), BURNER, BUYBACK, guardian, _params(), type(uint256).max);
+        gov = new CloakGovernor(address(cloak), address(pool), BURNER, guardian, _params(), type(uint256).max);
         cloak.approve(address(pool), type(uint256).max);
     }
 
@@ -120,9 +120,9 @@ contract CloakGovernorTest is Test {
         address account = gov.accountFor(k);
         CloakGovernor.Deposit[] memory ds = new CloakGovernor.Deposit[](1);
         ds[0] = CloakGovernor.Deposit(hex"00", bytes32(uint256(keccak256(abi.encode("back", account, amount)))), amount);
-        bytes memory sig = _sign(pk, gov.finishDigest(account, ds));
+        bytes memory sig = _sign(pk, gov.finishDigest(account, ds, NOHYPE));
         vm.prank(relayer);
-        gov.release(k, ds, sig);
+        gov.release(k, ds, NOHYPE, sig);
     }
 
     function _held(CloakGovernor.Key memory k) internal view returns (uint256 amount) {
@@ -275,11 +275,11 @@ contract CloakGovernorTest is Test {
         address acct = gov.accountFor(aye);
         CloakGovernor.Deposit[] memory ds = new CloakGovernor.Deposit[](1);
         ds[0] = CloakGovernor.Deposit(hex"00", keccak256("aye-back"), _arrived(12_000_000e18));
-        bytes memory sig = _sign(7, gov.finishDigest(acct, ds));
+        bytes memory sig = _sign(7, gov.finishDigest(acct, ds, NOHYPE));
         vm.expectRevert(abi.encodeWithSelector(CloakGovernor.Locked.selector, uint256(p.finishedAt) + 28 days));
-        gov.release(aye, ds, sig);
+        gov.release(aye, ds, NOHYPE, sig);
         vm.warp(uint256(p.finishedAt) + 28 days);
-        gov.release(aye, ds, sig);
+        gov.release(aye, ds, NOHYPE, sig);
         assertEq(gov.totalLocked(), 0);
         assertEq(cloak.balanceOf(address(gov)), 0);
     }
@@ -456,18 +456,18 @@ contract CloakGovernorTest is Test {
         address acct = gov.accountFor(k);
         CloakGovernor.Deposit[] memory ds = new CloakGovernor.Deposit[](1);
         ds[0] = CloakGovernor.Deposit(hex"00", keccak256("c"), _arrived(SUB * 2) - SUB + 1);
-        bytes memory sig = _sign(1, gov.finishDigest(acct, ds));
+        bytes memory sig = _sign(1, gov.finishDigest(acct, ds, NOHYPE));
         vm.expectRevert(abi.encodeWithSelector(CloakGovernor.Short.selector, _arrived(SUB * 2) - SUB, _arrived(SUB * 2) - SUB + 1));
-        gov.release(k, ds, sig);
+        gov.release(k, ds, NOHYPE, sig);
         ds[0].amount = _arrived(SUB * 2) - SUB;
-        bytes memory wrong = _sign(2, gov.finishDigest(acct, ds));
+        bytes memory wrong = _sign(2, gov.finishDigest(acct, ds, NOHYPE));
         vm.expectRevert(CloakGovernor.BadSignature.selector);
-        gov.release(k, ds, wrong);
+        gov.release(k, ds, NOHYPE, wrong);
         // split into two notes
         CloakGovernor.Deposit[] memory two = new CloakGovernor.Deposit[](2);
         two[0] = CloakGovernor.Deposit(hex"00", keccak256("c1"), SUB / 2);
         two[1] = CloakGovernor.Deposit(hex"00", keccak256("c2"), _arrived(SUB * 2) - SUB - SUB / 2);
-        gov.release(k, two, _sign(1, gov.finishDigest(acct, two)));
+        gov.release(k, two, NOHYPE, _sign(1, gov.finishDigest(acct, two, NOHYPE)));
         assertTrue(pool.commitmentSeen(keccak256("c1")) && pool.commitmentSeen(keccak256("c2")));
         assertEq(cloak.balanceOf(address(gov)), 0);
     }
@@ -480,9 +480,9 @@ contract CloakGovernorTest is Test {
         address acct = gov.accountFor(k);
         CloakGovernor.Deposit[] memory ds = new CloakGovernor.Deposit[](1);
         ds[0] = CloakGovernor.Deposit(hex"00", keccak256("c"), _arrived(SUB * 2) - SUB);
-        bytes memory sig = _sign(1, gov.finishDigest(acct, ds));
+        bytes memory sig = _sign(1, gov.finishDigest(acct, ds, NOHYPE));
         vm.expectRevert();
-        gov.release(k, ds, sig);
+        gov.release(k, ds, NOHYPE, sig);
         assertEq(_held(k), _arrived(SUB * 2) - SUB); // nothing moved, nothing sent anywhere public
     }
 
@@ -580,40 +580,200 @@ contract CloakGovernorTest is Test {
         else assertEq(w, uint256(amount) * conv);
     }
 
-    // ── holder rewards (Montra's $CLOAK pays its holders HYPE) ──
+    // ── holder rewards: lockers earn the HYPE on their locked $CLOAK (D-17) ──
 
-    function test_holder_rewards_go_to_the_buyback() public {
+    function _hype(uint256 v) internal {
+        vm.deal(address(this), v);
+        (bool ok,) = address(gov).call{value: v}("");
+        assertTrue(ok);
+    }
+
+    function _owed(CloakGovernor.Key memory k) internal view returns (uint256) {
+        return gov.rewardsOf(gov.accountFor(k));
+    }
+
+    /// Release with every bit of the action's $CLOAK and `hypeBack` of its HYPE, as notes.
+    function _releaseWithHype(CloakGovernor.Key memory k, uint256 pk, uint256 hypeBack) internal {
+        address account = gov.accountFor(k);
+        uint256 amount = _held(k);
+        CloakGovernor.Deposit[] memory ds = new CloakGovernor.Deposit[](amount > 0 ? 1 : 0);
+        if (amount > 0) ds[0] = CloakGovernor.Deposit(hex"00", bytes32(uint256(keccak256(abi.encode("back", account, amount)))), amount);
+        CloakGovernor.Deposit[] memory hy = new CloakGovernor.Deposit[](1);
+        hy[0] = CloakGovernor.Deposit(hex"00", bytes32(uint256(keccak256(abi.encode("hype", account, hypeBack)))), hypeBack);
+        bytes memory sig = _sign(pk, gov.finishDigest(account, ds, hy));
+        vm.prank(relayer);
+        gov.release(k, ds, hy, sig);
+    }
+
+    function _openHype() internal {
+        pool.setDepositLimit(address(0), 1_000 ether, 1_000_000 ether);
+    }
+
+    /// Each lock earns by its amount while it's held: 1:3 for the first HYPE, 1:3:4 once a third joins.
+    function test_rewards_split_by_amount_and_time() public {
+        uint256 id = _open(1);
+        CloakGovernor.Key memory a = _vote(id, 1_000_000e18, CloakGovernor.Choice.Aye, 0, 11);
+        CloakGovernor.Key memory b = _vote(id, 3_000_000e18, CloakGovernor.Choice.Nay, 0, 12);
+        // the proposal's own actions hold $CLOAK too: count them in
+        uint256 others = gov.totalLocked() - _held(a) - _held(b);
+        _hype(4 ether);
+        gov.collectHolderRewards();
+        uint256 total = gov.totalLocked();
+        assertApproxEqAbs(_owed(a), (4 ether * _held(a)) / total, 2);
+        assertApproxEqAbs(_owed(b), (4 ether * _held(b)) / total, 2);
+        assertApproxEqAbs(_owed(b), 3 * _owed(a), 4);
+        CloakGovernor.Key memory c = _vote(id, 4_000_000e18, CloakGovernor.Choice.Aye, 0, 13);
+        assertEq(_owed(c), 0, "a new lock earns nothing that arrived before it");
+        uint256 aBefore = _owed(a);
+        _hype(8 ether);
+        gov.collectHolderRewards();
+        uint256 total2 = gov.totalLocked();
+        assertApproxEqAbs(_owed(c), (8 ether * _held(c)) / total2, 2);
+        assertApproxEqAbs(_owed(a) - aBefore, (8 ether * _held(a)) / total2, 2);
+        assertApproxEqAbs(_owed(c), 4 * (_owed(a) - aBefore), 8);
+        assertGt(others, 0);
+    }
+
+    /// HYPE that arrives with nothing held waits for the next lockers.
+    function test_hype_with_nothing_held_waits() public {
+        _hype(1 ether);
+        gov.collectHolderRewards();
+        assertEq(gov.rewardPerLocked(), 0);
+        (uint256 id, CloakGovernor.Key memory p) = _propose(1, keccak256("w"));
+        id;
+        // the proposer's action is the only one held: it gets all of it
+        assertApproxEqAbs(_owed(p), 1 ether, 1);
+    }
+
+    /// At release, a lock's HYPE goes back as notes next to its $CLOAK; never more than it earned.
+    function test_release_pays_hype_as_notes() public {
+        _openHype();
+        uint256 id = _open(1);
+        CloakGovernor.Key memory a = _vote(id, 2_000_000e18, CloakGovernor.Choice.Aye, 0, 11);
+        _hype(1 ether);
+        vm.warp(block.timestamp + 7 days);
+        gov.finish(id);
+        uint256 owed = _owed(a);
+        assertGt(owed, 0);
+        address account = gov.accountFor(a);
+        // more than earned is refused
+        CloakGovernor.Deposit[] memory ds = new CloakGovernor.Deposit[](0);
+        CloakGovernor.Deposit[] memory hy = new CloakGovernor.Deposit[](1);
+        hy[0] = CloakGovernor.Deposit(hex"00", bytes32(uint256(1)), owed + 1);
+        bytes memory sig = _sign(11, gov.finishDigest(account, ds, hy));
+        vm.expectRevert(abi.encodeWithSelector(CloakGovernor.Short.selector, owed, owed + 1));
+        gov.release(a, ds, hy, sig);
+        // HYPE signed for can't be swapped for other notes
+        hy[0] = CloakGovernor.Deposit(hex"00", bytes32(uint256(2)), owed);
+        vm.expectRevert(CloakGovernor.BadSignature.selector);
+        gov.release(a, ds, hy, sig);
+        uint256 vaultBefore = address(pool).balance;
+        uint256 govBefore = address(gov).balance;
+        _releaseWithHype(a, 11, owed);
+        assertEq(address(pool).balance - vaultBefore, owed);
+        assertEq(govBefore - address(gov).balance, owed);
+        assertEq(_owed(a), 0);
+        assertEq(_held(a), 0);
+    }
+
+    /// HYPE can also come back on its own, after the $CLOAK, in a later release.
+    function test_hype_after_the_cloak() public {
+        _openHype();
+        uint256 id = _open(1);
+        CloakGovernor.Key memory a = _vote(id, 2_000_000e18, CloakGovernor.Choice.Aye, 0, 11);
+        _hype(1 ether);
+        vm.warp(block.timestamp + 7 days);
+        gov.finish(id);
+        _releaseAll(a, 11, _held(a));
+        uint256 owed = _owed(a);
+        assertGt(owed, 0, "earned while held, still owed after the $CLOAK left");
+        _hype(1 ether); // after it left: none of this is its
+        gov.collectHolderRewards();
+        assertEq(_owed(a), owed);
+        _releaseWithHype(a, 11, owed);
+        assertEq(_owed(a), 0);
+    }
+
+    /// A vote taken back early earns only while it was held.
+    function test_early_leaver_gets_only_what_it_earned() public {
+        uint256 id = _open(1);
+        CloakGovernor.Key memory a = _vote(id, 1_000_000e18, CloakGovernor.Choice.Aye, 0, 11);
+        CloakGovernor.Key memory b = _vote(id, 1_000_000e18, CloakGovernor.Choice.Aye, 0, 12);
+        _hype(2 ether);
+        bytes memory sig = _sign(11, gov.removeDigest(gov.accountFor(a), 0));
+        gov.removeVote(a, sig);
+        _releaseAll(a, 11, _held(a)); // counts the 2 HYPE first, then a leaves
+        uint256 aOwed = _owed(a);
+        uint256 bMid = _owed(b);
+        assertApproxEqAbs(aOwed, bMid, 2);
+        _hype(5 ether);
+        gov.collectHolderRewards();
+        assertEq(_owed(a), aOwed, "nothing after it left");
+        assertGt(_owed(b) - bMid, 0);
+    }
+
+    /// Exit pays the HYPE with the $CLOAK, in the clear; if the address won't take HYPE it stays owed.
+    function test_exit_pays_hype_too() public {
+        uint256 id = _open(1);
+        CloakGovernor.Key memory a = _vote(id, 1_000_000e18, CloakGovernor.Choice.Aye, 0, 11);
+        CloakGovernor.Key memory b = _vote(id, 1_000_000e18, CloakGovernor.Choice.Aye, 0, 12);
+        _hype(2 ether);
+        vm.warp(block.timestamp + 7 days);
+        gov.finish(id);
+        address to = address(0xCAFE);
+        uint256 owed = _owed(a);
+        bytes memory sig = _sign(11, gov.exitDigest(gov.accountFor(a), to, 0));
+        gov.exit(a, to, sig);
+        assertEq(to.balance, owed);
+        assertEq(_owed(a), 0);
+        // a contract that refuses HYPE: the $CLOAK leaves, the HYPE stays owed
+        Refuser r = new Refuser();
+        uint256 bOwed = _owed(b);
+        bytes memory sig2 = _sign(12, gov.exitDigest(gov.accountFor(b), address(r), 0));
+        gov.exit(b, address(r), sig2);
+        assertEq(_held(b), 0);
+        assertGt(cloak.balanceOf(address(r)), 0);
+        assertEq(_owed(b), bOwed);
+        assertEq(address(r).balance, 0);
+    }
+
+    /// Before any change to what's held, the governor claims from $CLOAK, so a newcomer can't take an earlier share.
+    function test_claims_before_a_new_lock() public {
         RewardToken rt = new RewardToken();
-        CloakGovernor g = new CloakGovernor(address(rt), address(pool), BURNER, BUYBACK, guardian, _params(), type(uint256).max);
-        vm.deal(address(rt), 1 ether);
-        rt.setEarned(address(g), 0.3 ether);
-        // anyone may call it
+        cloak = rt;
+        cloak.mint(address(this), SUPPLY);
+        pool.setDepositLimit(address(rt), 100_000_000e18, 1_000_000_000e18);
+        gov = new CloakGovernor(address(rt), address(pool), BURNER, guardian, _params(), type(uint256).max);
+        cloak.approve(address(pool), type(uint256).max);
+        uint256 id = _open(1);
+        CloakGovernor.Key memory a = _vote(id, 1_000_000e18, CloakGovernor.Choice.Aye, 0, 11);
+        vm.deal(address(rt), 10 ether);
+        rt.setEarned(address(gov), 3 ether);
+        uint256 before = gov.totalLocked();
+        CloakGovernor.Key memory late = _vote(id, 50_000_000e18, CloakGovernor.Choice.Aye, 0, 12);
+        assertEq(address(gov).balance, 3 ether, "claimed while the newcomer came in");
+        assertEq(_owed(late), 0);
+        assertApproxEqAbs(_owed(a), (3 ether * _held(a)) / before, 2);
+        // anyone may collect
+        rt.setEarned(address(gov), 1 ether);
         vm.prank(mallory);
-        assertEq(g.forwardHolderRewards(), 0.3 ether);
-        assertEq(BUYBACK.balance, 0.3 ether);
-        assertEq(address(g).balance, 0);
-        // pushed rewards (anyone can push them) are forwarded too
-        vm.deal(address(this), 0.1 ether);
-        (bool ok,) = address(g).call{value: 0.1 ether}("");
-        assertTrue(ok);
-        g.forwardHolderRewards();
-        assertEq(BUYBACK.balance, 0.4 ether);
-        // nothing to forward
-        vm.expectRevert(abi.encodeWithSelector(CloakGovernor.Short.selector, 0, 1));
-        g.forwardHolderRewards();
+        gov.collectHolderRewards();
+        assertEq(address(gov).balance, 4 ether);
     }
 
-    function test_rewards_forward_works_without_holder_rewards() public {
-        vm.deal(address(this), 0.2 ether);
-        (bool ok,) = address(gov).call{value: 0.2 ether}("");
-        assertTrue(ok);
-        gov.forwardHolderRewards(); // TestToken has no claimRewards(): it just forwards
-        assertEq(BUYBACK.balance, 0.2 ether);
+    /// A burned deposit earned while it was held; the proposer keeps that.
+    function test_burned_part_earned_until_burned() public {
+        (uint256 id, CloakGovernor.Key memory p) = _propose(1, keccak256("b"));
+        id;
+        _hype(1 ether);
+        gov.collectHolderRewards();
+        // the proposer's action holds what the note brought above the burned deposit
+        assertApproxEqAbs(_owed(p), 1 ether, 1);
     }
 
-    function test_needs_a_rewards_address() public {
+    function test_constructor_checks() public {
         vm.expectRevert(CloakGovernor.BadParams.selector);
-        new CloakGovernor(address(cloak), address(pool), BURNER, address(0), guardian, _params(), type(uint256).max);
+        new CloakGovernor(address(cloak), address(pool), BURNER, address(0), _params(), type(uint256).max);
     }
 
     // ───────── seeding the decision deposit ─────────
@@ -719,4 +879,11 @@ contract RewardToken is TestToken {
 
     receive() external payable {}
 
+}
+
+/// Takes $CLOAK, refuses HYPE.
+contract Refuser {
+    receive() external payable {
+        revert("no");
+    }
 }

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { formatUnits, parseAbi, parseEventLogs, toHex, type Address, type Hex } from "viem";
 import { standardSizesFor } from "@cloakely/sdk";
 import { useGloak } from "../gloak";
-import { GLOAM, MAIN_VAULT_SHORT, txLink } from "../config";
+import { GLOAM, MAIN_VAULT_SHORT, txLink, ROUTER } from "../config";
 import { toUnits, hype, tokens, usd } from "../format";
 import { Link, useRoute } from "../router";
 import { useApp } from "../state";
@@ -147,7 +147,7 @@ export function Trade() {
   const feePct = useFeePct(vaultOf(from));
   const cloakPct = useTradeFeePct(from, to);
   // the "pay with" list: HYPE and USDC (or any market but the one traded), once the router is live
-  const bases = useMemo(() => (GLOAM?.router && markets ? markets.filter((m) => m.kind === "asset") : []), [markets]);
+  const bases = useMemo(() => (ROUTER && markets ? markets.filter((m) => m.kind === "asset") : []), [markets]);
   const [q, setQ] = useState(0n);
   const [round, setRound] = useState<{ endsAt: number; round: bigint; roundSecs: number } | null>(null);
   const [now, setNow] = useState(Date.now() / 1000);
@@ -291,7 +291,7 @@ export function Trade() {
     // the same token on both sides: the sides swap
     if (keyOf(pay) === keyOf(rec)) slot === "pay" ? (rec = from) : (pay = to);
     // two launch tokens (or, before the router, anything but HYPE on the other side): HYPE on the other side
-    const ok = GLOAM?.router ? isMain(pay) || isMain(rec) : !pay !== !rec;
+    const ok = ROUTER ? isMain(pay) || isMain(rec) : !pay !== !rec;
     if (!ok || keyOf(pay) === keyOf(rec)) slot === "pay" ? (rec = null) : (pay = null);
     if (!pay && !rec) return;
     if (pay && !isMain(pay)) (setSide("sell"), setMarket(pay), setBase(rec));

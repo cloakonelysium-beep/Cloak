@@ -6,6 +6,12 @@ import type { Address } from "viem";
  */
 export interface CloakDeployment {
   chainId: number;
+  /**
+   * "baseline": Cloak's post-quantum baseline (docs/POSTQUANTUM-MIGRATION.md): every contract under its plain name, on
+   * the post-quantum vault. One launch factory (`factory`, premium launches), one launch vault, one ecosystem vault, one
+   * router (`gloam.baseline.router`), and the drop factories are the premium ones. Absent: the layout before it.
+   */
+  layout?: "baseline";
   /** Cloak v2's CloakConfig: the launch fee, the treasury and the bid caps its launches use. */
   config: Address;
   /** Cloak v2's launch factory (sealed-bid launches that open a Uniswap v4 pool through CloakV4Hook). */
@@ -133,6 +139,23 @@ export interface GloamDeployment {
   };
   fundsGate?: Address;
   receiptCheck?: Address;
+  /**
+   * The post-quantum baseline (layout "baseline"): every vault here checks post-quantum proofs, and these are its
+   * router, settings, fee and quoter, the launch hook its launches' pools sit behind, Gloam's proof stage (a spend's
+   * proof is written in parts first) and the move router, plus the legacy vaults whose money moves into the
+   * post-quantum vault (readable for moves and withdrawals only, never deposited into).
+   */
+  baseline?: {
+    router: Address;
+    routerBlock: bigint;
+    settings: Address;
+    tradeFee: Address;
+    quoter: Address;
+    launchHook: Address;
+    proofStage: Address;
+    moveRouter: Address;
+    legacyVaults: { pool: Address; poolBlock: bigint; label: string }[];
+  };
   /** The WHYPE the launch swap trades through. */
   whype: Address;
   /** True while any of these are test stand-ins (launch factory, WHYPE, V2 pool), as in the Nov 8 live run. */
@@ -196,17 +219,22 @@ export const deployments: Record<number, CloakDeployment> = {
       whype: "0x6521f9729d6c65e5e743de144f5546f334ea7d15",
     },
   },
+  // Cloak's post-quantum baseline on Elysium testnet (Dec 11, deployments/elysium-testnet.json, deploy-baseline.mjs):
+  // every contract new under its plain name, on Cloak's copy of Gloam's post-quantum vault (elysium-testnet-pq.json),
+  // all source-verified. Kept: tCLOAK and its burner, PoolManager, WHYPE, the memo board. Legacy: the test vault, whose
+  // HYPE moves into the post-quantum vault through the move router (the first HYPE pool has its own way out, MIGRATION-V1).
   99801: {
     chainId: 99801,
-    config: "0x716eb18ec96b21a134b8affe0daa6fa968bbb1a3",
-    factory: "0x395db13360cf54d3dbc583a68ca956a407aef4d4",
-    factoryBlock: 28280297n,
+    layout: "baseline",
+    config: "0x6cb407dc84fe1b9af402fefd8042f6064aeb8098",
+    factory: "0x7d8f788cdfeab0180410ce03600526619006314a",
+    factoryBlock: 35775431n,
     poolManager: "0x51027076df8416e42ea8438b27a0c433d9662e68",
-    v4Hook: "0x04295229378E13f8bddE3014089b2C6625806A80",
+    v4Hook: "0xee04B45343b7da5212f8e206Fe57A65cDa556a80",
     whype: "0xe44b27113D4b947c0B1bDf4a93878D0e115f4bdD",
     relayerUrl: "https://cloak-testnet-keeper.onrender.com",
-    // $CLOAK on testnet (Dec 3, deployments/elysium-testnet-token.json): TestCloak (faucet 100,000 a day), its HYPE / tCLOAK
-    // pool (no hook), and Cloak's token contracts. tCLOAK's listing in the test vault executes after Dec 6, 12:05 UTC.
+    // $CLOAK on testnet (Dec 3): TestCloak (faucet 100,000 a day) and its HYPE / tCLOAK pool (no hook), listed in the
+    // post-quantum vault; the baseline's governor (lockers earn the HYPE, D-17) and buyback, the burner kept
     cloak: {
       token: "0xf1d464a1588f2ecf0be4e83516f15bbc207b2c3d",
       decimals: 18,
@@ -216,61 +244,50 @@ export const deployments: Record<number, CloakDeployment> = {
       holderRewards: false,
     },
     token: {
-      governor: "0xde689841e8f3b17e4a3d08ae8f944a6b1f5ce663",
-      governorBlock: 35675627n,
-      buyback: "0x3af8fd3dd678671990e80bbfc57d9eacdbfa522f",
+      governor: "0x5043997e59ece60402cb4e176bfb885cf68341a8",
+      governorBlock: 35775501n,
+      buyback: "0x6c5ddaee0e48d6386f8517f701e2c51739b84b57",
       burner: "0x17d958f94d5cfaf4536d4646c26d12b3b2f3237f",
     },
-    // v2's own NFT drop contracts (Nov 12, deployments/elysium-testnet-drops.json): sealed drops, WL spot sales and
-    // escrow drops on v2's config. Nothing is shared with Cloak v1.
-    dropFactory: "0x7981e75475ede391153adcbee7ff876923afefe5",
-    dropFactoryBlock: 28037996n,
-    spotBook: "0x8da43271d9fd55c6bebc03372f17dc0d021175f7",
-    escrowDropFactory: "0xac4cc1fe9dd62a9a8101fa763a11f3a4530a3ec3",
-    // premium drops (deployments/elysium-testnet-premium.json): holders of 1M tCLOAK bid 15% higher, proven privately
-    premiumDropFactory: "0x9a66137517c1951da295c97c85cc61eb72262539",
-    // premium auctions of existing NFTs (D-19, deployments/elysium-testnet-premium-escrow.json, Dec 4)
-    premiumEscrowDropFactory: "0x0d0fb64120ac78ec281b2a42b96e14ede628bc10",
-    // Cloak OTC (Dec 9, deployments/elysium-testnet-otc.json): token sales, deal links, wanted posts
-    otc: { tokenList: "0x7467e6d26f0c7d57d26333c9c46b3578f0531d47", saleFactory: "0x1114de90c0f98b5dbd6d8bc882c875a1f88db574", dealLink: "0x0be7998d3201b0717182847b14a57c5227318e33", wantedPost: "0x58c6c746b413ac41fd8eefbf648772cac3934f16", block: 35288973n },
-    // in Gloam's vault: Elysium testnet USDC (bridged from Circle's USDC on HyperEVM) and a test KNTQ (KNTQ has no
-    // contract on testnet; anyone can mint this one). Neither has a HYPE pool on testnet, so both are held, sent and
-    // withdrawn privately but not traded.
+    // drops: the premium factories only ($CLOAK holders' bids boosted), on the baseline's CloakConfig
+    dropFactory: "0x7b8234af92bee858348d92b7a1bf612c61d943d9",
+    dropFactoryBlock: 35775490n,
+    premiumDropFactory: "0x7b8234af92bee858348d92b7a1bf612c61d943d9",
+    escrowDropFactory: "0x81620fb7b74e711ca9042cb4ff0149442f6d0b48",
+    premiumEscrowDropFactory: "0x81620fb7b74e711ca9042cb4ff0149442f6d0b48",
+    // Cloak OTC on the baseline (deploy-otc.mjs --baseline)
+    otc: { tokenList: "0x6c4927ee0fcfcbfb44974888db9a9cbb790d3fbd", saleFactory: "0xba6b3518ba4a766668b6d65880e2b20e8f19c102", dealLink: "0xc021b387fb87f7a4f5fe7ca6867c63b9b758b133", wantedPost: "0x4143da124c840694c5318b0013147a0ae0d1c106", block: 35777784n },
+    // in the post-quantum vault: Elysium testnet USDC (bridged from Circle's USDC on HyperEVM) and a test KNTQ. Neither
+    // has a HYPE pool on testnet, so both are held, sent and withdrawn privately but not traded.
     assets: [
       { symbol: "USDC", token: "0x7D29d8047B905000459c0E80c34a26CeedcB47b2", decimals: 6 },
       { symbol: "KNTQ", token: "0x2bd92af06c47a8ad26101a7e2084aff66b5f2c1f", decimals: 18 },
     ],
     gloam: {
-      gloamVault: "0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678",
+      gloamVault: "0x7D52280545E1Ba80A057E7AA48d09567559Cc093",
       memoBoard: "0x7612118bDE6e371a79A909dF6abCD981e5320cbC",
-      block: 28358841n,
-      launchVault: "0x0b7b1b12fb05fa433ec157d0d097f20fe1270f56",
-      launchVaultBlock: 28359290n,
-      launchSwapV4: "0x3a100249a9cd1757fedf7740ffa583cb0300c218",
-      // Cloak's test vault takes HYPE, so HYPE is held there and buys and sells go through the router, as on mainnet
-      router: "0x79da9a53d719e420b13d260e13061d85b6edc867",
-      ecosystemVault: "0x5235f1e5a1c3f284f67ba6361846b71e9f3ea336",
-      ecosystemVaultBlock: 28359290n,
-      batcherV4: "0x5f96d587364b90da6ef03704c19f688f43759baf",
-      receive: "0x11ef5ff51002f7dc1adb7d60b8c569d61486c9f6",
-      bids: "0xf356b11b723a2a497b4ffaf83ba2548dbc92bcfb",
-      fundsGate: "0xe2e5c9531348197e7913a0464961c7fdd2a23deb",
-      v5: {
-        router: "0x2b6603ebcc685997b08e4d7d23206bae53172ed1",
-        routerBlock: 34486332n,
-        settings: "0xaaf2a38221cdc60679718561a0f891672530cb96",
-        tradeFee: "0xb9c2b863c4fbf2fb3badffce78b7cf73b33f04af",
-        launchVault2: "0xde0ee791f0c9c89111bceedb54f1e767508709c2",
-        launchVault2Block: 33869579n,
-        ecosystemVault2: "0x65c8c9b2b4a1fc47ffc41910a97dea646efa1cc0",
-        ecosystemVault2Block: 33869609n,
-        premiumLaunchFactory: "0x4a862d6498d915231ab5b9e53731ca447df86f98",
-        premiumLaunchFactoryBlock: 33869530n,
-        premiumHook: "0x93EF85014e65C5F06E890d707F403C644251aA80",
-        // deployments/elysium-testnet-premium-bids.json (Dec 4)
-        premiumBids: "0x629ef526b0844c541940161d333ea1d85aa41156",
+      block: 35722977n,
+      launchVault: "0xbf261e0811f13dd8216fc1e29ecc2de89c266cc1",
+      launchVaultBlock: 35775447n,
+      ecosystemVault: "0x4a584c5718f98b350075b458d621c49cc92b9ded",
+      ecosystemVaultBlock: 35775466n,
+      // CloakBatcher: batch rounds through launches' own v4 pools (the keeper registers each settled launch)
+      batcherV4: "0x649d7ce6a1c2d704c1a05c15cd1429c7b6487e6c",
+      receive: "0x0b18720cd4f0a4a7308ae27bf932d3a9be8f30be",
+      bids: "0x03a4563a71a2c2c0397e4183211b8424cc719400",
+      fundsGate: "0xfa6fc879788f4a447a791f8803b958ac929eb924",
+      receiptCheck: "0x5b0c1155d9d9d8574c8dc9038891c6eb67a01eb0",
+      baseline: {
+        router: "0xdb273648647d8d42f79d4807ee1751cadb1a9a22",
+        routerBlock: 35775512n,
+        settings: "0x2409e3adadceffe1e9f52555d43799d62179af72",
+        tradeFee: "0x4ef34db07a3edeb4d05e819fc74d0e5be439ea9e",
+        quoter: "0x4d7eb44e930be7a570ca5c499534ecd36f94bf80",
+        launchHook: "0xee04B45343b7da5212f8e206Fe57A65cDa556a80",
+        proofStage: "0x2c00706190Ea23f8c56Fe6f8706e83b5F9D177d2",
+        moveRouter: "0x75751594F620A26b5Bb3B1626E5E570876654191",
+        legacyVaults: [{ pool: "0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678", poolBlock: 28358841n, label: "Test vault (v2)" }],
       },
-      receiptCheck: "0xa25ad83921e85d4a6490fb1fc82eeffcaa1162d4",
       whype: "0xe44b27113D4b947c0B1bDf4a93878D0e115f4bdD",
     },
   },

@@ -2,61 +2,65 @@
 pragma solidity ^0.8.24;
 
 import {ShieldPoolCore} from "gloam/ShieldPoolCore.sol";
+import {CloakDelayed} from "./CloakDelayed.sol";
 
-interface ILaunchFactoryV {
+interface ILaunchFactoryV2 {
     function launches(uint256 i)
         external
         view
         returns (address auction, address token, address creator, address launchpad, uint256 creatorAlloc, address vesting);
 }
 
-interface ILaunchAuctionV {
+interface ILaunchAuctionV2 {
     function settled() external view returns (bool);
 }
 
 /**
  * @title CloakLaunchVault
- * @notice Cloak's own private vault for launch tokens, built from Gloam's vault code and run with Gloam's circuits and
- *         final keys, so the same app code and the same proofs work in both vaults.
+ * @notice CloakLaunchVault, admitting launches from a list of factories instead of one fixed forever, so premium
+ *         launches (CloakPremiumFactory) go private the moment they settle. Gloam's ShieldPoolCore unchanged, run with
+ *         Gloam's circuits and final keys, owned by Gloam's VaultOwnerGuard as the first launch vault is.
  *
- *         It is Gloam's ShieldPoolPayments with one addition. A token Cloak's factory made gets its deposit limits the
- *         moment its launch settles, with no 3-day wait, because the factory wrote the token and its rules are known
- *         (fixed supply, no owner, no mint, no tax, no blacklist). Everything else is Gloam's design unchanged:
- *          - deposits take shieldBound only (a proof binds the note to the amount sent),
- *          - every other asset, the verifiers and the fee go through setup, then the 3-day timelock,
- *          - the owner can lower any limit or the fee at once, and has no function that moves user funds.
+ *         Settings (D-16), held by `admin` (Cloak's owner wallet, later a Safe or governance), not by the vault owner:
+ *          - adding a factory, or raising the caps new launches get, waits 3 days in public (CloakDelayed);
+ *          - removing a factory (no new admissions from it) or lowering the caps is instant;
+ *          - the caps can never pass their hard bounds, fixed at deploy.
+ *         Tokens already admitted keep their caps; the vault owner lowers those at once, and raises them through the
+ *         vault's own 3-day timelock, as in Gloam's vault.
  *
- *         Admission is permissionless and one-shot. Anyone may call admitLaunch for a settled launch, and it sets the
- *         fixed launch caps once. A second call does nothing, so a limit the owner lowered during an incident can't be
- *         raised back by anyone.
+ *         Admission is permissionless and one-shot, as in the first vault: anyone may call admitLaunch for a settled
+ *         launch of a listed factory. A second call does nothing, so a cap the owner lowered can't be raised back.
  *
- * @dev Notes here and in Gloam's vault use the same format but live in different trees, so a note can't be spent
- *      across vaults. Moving between them is a cash-out from one and a deposit into the other.
+ * @dev The admin can't move funds, can't touch an admitted token's caps, and can't unlist a token (isLaunchToken is
+ *      never cleared, so the router always knows a token's vault).
  */
-contract CloakLaunchVault is ShieldPoolCore {
-    /// @notice The only factory whose launches are admitted without the timelock.
-    ILaunchFactoryV public immutable factory;
-    /// @notice The limits every admitted launch token gets (the owner can lower them per token at once).
-    uint128 public immutable launchPerDeposit;
-    uint128 public immutable launchTotal;
+contract CloakLaunchVault is ShieldPoolCore, CloakDelayed {
+    /// @notice Highest caps a launch can ever be given here (fixed at deploy).
+    uint128 public immutable maxPerDeposit;
+    uint128 public immutable maxTotal;
+    /// @notice Can stop admissions (one token, one factory, or all). Can't touch funds, caps or the fee.
+    address public immutable launchPauser;
 
-    /// @notice Launch tokens admitted through admitLaunch (never cleared).
+    /// @notice The caps the next admitted launch token gets.
+    uint128 public launchPerDeposit;
+    uint128 public launchTotal;
+
+    /// @notice Factories whose settled launches are admitted.
+    mapping(address => bool) public isFactory;
+    address[] public factories;
+
     mapping(address => bool) public isLaunchToken;
+    /// @notice The factory an admitted token came from.
+    mapping(address => address) public factoryOf;
     address[] public launchTokens;
 
-    /**
-     * @notice The incident stop for launches not admitted yet (Cloak's multisig, or address(0) for none). Under Gloam's
-     *         VaultOwnerGuard the owner can close a token only once it is admitted (the guard forwards
-     *         lowerDepositLimit, which can't tell "never set" from "lowered to zero"). The pauser can only stop
-     *         admissions, one token or all of them; it can't touch funds, limits or the fee.
-     */
-    address public immutable launchPauser;
-    /// @notice No launch is admitted while this is on.
     bool public admissionsPaused;
-    /// @notice A token the pauser stopped from being admitted.
     mapping(address => bool) public launchBlocked;
 
-    event LaunchAdmitted(uint256 indexed launchIndex, address indexed token);
+    event FactoryAdded(address indexed factory);
+    event FactoryRemoved(address indexed factory);
+    event LaunchCapsSet(uint128 perDeposit, uint128 total);
+    event LaunchAdmitted(address indexed factory, uint256 indexed launchIndex, address indexed token);
     event AdmissionsPaused(bool paused);
     event LaunchBlocked(address indexed token, bool blocked);
 
@@ -65,72 +69,156 @@ contract CloakLaunchVault is ShieldPoolCore {
     error BadLaunchCaps();
     error NotPauser();
     error AdmissionStopped();
+    error NotFactory();
+    error BadFactory();
 
     /**
-     * @param poseidon2_ Circomlib Poseidon (2 inputs)
-     * @param verifier_ Gloam's final unshield verifier, or address(0) until set in setup
-     * @param factory_ Cloak's launch factory
-     * @param perDeposit_ the largest single deposit of a launch token
-     * @param total_ the most of one launch token the vault holds
-     * @param launchPauser_ who may stop admissions (address(0) for nobody)
+     * @param factories_ the factories admitted from the start (CloakFactory, CloakPremiumFactory); more wait 3 days
      */
-    constructor(address poseidon2_, address verifier_, address factory_, uint128 perDeposit_, uint128 total_, address launchPauser_)
-        ShieldPoolCore(poseidon2_, verifier_)
-    {
+    constructor(
+        address poseidon2_,
+        address verifier_,
+        address admin_,
+        address launchPauser_,
+        address[] memory factories_,
+        uint128 perDeposit_,
+        uint128 total_,
+        uint128 maxPerDeposit_,
+        uint128 maxTotal_
+    ) ShieldPoolCore(poseidon2_, verifier_) CloakDelayed(admin_) {
+        if (maxPerDeposit_ == 0 || maxPerDeposit_ > maxTotal_) revert BadLaunchCaps();
+        maxPerDeposit = maxPerDeposit_;
+        maxTotal = maxTotal_;
         launchPauser = launchPauser_;
-        if (factory_ == address(0)) revert ZeroAddress();
-        if (perDeposit_ == 0 || perDeposit_ > total_) revert BadLaunchCaps();
-        factory = ILaunchFactoryV(factory_);
-        launchPerDeposit = perDeposit_;
-        launchTotal = total_;
+        _setCaps(perDeposit_, total_);
+        for (uint256 i = 0; i < factories_.length; i++) {
+            _addFactory(factories_[i]);
+        }
     }
 
-    /// @notice Open deposits for a settled launch's token. Anyone may call it. Does nothing for a token already admitted.
-    function admitLaunch(uint256 launchIndex) external returns (address token) {
+    // ── admission ──────────────────────────────────────────────────────
+
+    /// @notice Open deposits for a settled launch's token. Anyone. Does nothing for a token already admitted.
+    function admitLaunch(address factory, uint256 launchIndex) external returns (address token) {
+        if (!isFactory[factory]) revert NotFactory();
         address auction;
-        (auction, token,,,,) = factory.launches(launchIndex);
-        if (!ILaunchAuctionV(auction).settled()) revert NotSettled();
+        (auction, token,,,,) = ILaunchFactoryV2(factory).launches(launchIndex);
+        if (!ILaunchAuctionV2(auction).settled()) revert NotSettled();
         if (isLaunchToken[token]) return token;
         if (admissionsPaused || launchBlocked[token]) revert AdmissionStopped();
-        // a token the owner already gave limits (in setup or through the timelock) keeps them
         DepositLimit memory cur = depositLimit[token];
         if (cur.perDeposit != 0 || cur.total != 0) revert AlreadyLimited();
         isLaunchToken[token] = true;
+        factoryOf[token] = factory;
         launchTokens.push(token);
         _setDepositLimit(token, launchPerDeposit, launchTotal);
-        emit LaunchAdmitted(launchIndex, token);
+        emit LaunchAdmitted(factory, launchIndex, token);
     }
 
-    /// @notice Stop (or restart) every new admission. Admitted tokens are untouched.
     function pauseAdmissions(bool paused) external {
         if (msg.sender != launchPauser) revert NotPauser();
         admissionsPaused = paused;
         emit AdmissionsPaused(paused);
     }
 
-    /// @notice Stop (or allow again) one token's admission. A token already admitted is untouched (the owner lowers it).
     function blockLaunch(address token, bool blocked) external {
         if (msg.sender != launchPauser) revert NotPauser();
         launchBlocked[token] = blocked;
         emit LaunchBlocked(token, blocked);
     }
 
+    // ── settings (D-16) ────────────────────────────────────────────────
+
+    /// @notice Queued through queueSetting (3 days). Here only so its selector exists; calling it directly reverts.
+    function addFactory(address) external pure {
+        revert UnknownSetting();
+    }
+
+    /// @notice Queued through queueSetting (3 days). Here only so its selector exists; calling it directly reverts.
+    function setLaunchCaps(uint128, uint128) external pure {
+        revert UnknownSetting();
+    }
+
+    /// @notice Stop new admissions from a factory at once. The admin or the pauser.
+    function removeFactory(address factory) external {
+        if (msg.sender != admin && msg.sender != launchPauser) revert NotPauser();
+        if (!isFactory[factory]) revert NotFactory();
+        isFactory[factory] = false;
+        emit FactoryRemoved(factory);
+    }
+
+    /// @notice Lower the caps new launches get, at once. The admin.
+    function lowerLaunchCaps(uint128 perDeposit_, uint128 total_) external onlyAdmin {
+        if (perDeposit_ > launchPerDeposit || total_ > launchTotal) revert BadLaunchCaps();
+        _setCaps(perDeposit_, total_);
+    }
+
+    function factoriesCount() external view returns (uint256) {
+        return factories.length;
+    }
+
     function launchTokensCount() external view returns (uint256) {
         return launchTokens.length;
     }
 
-    /// @notice Deposits take shieldBound() only, as in Gloam's ShieldPoolPayments.
+    /// @dev CloakDelayed's whitelist: the admin's settings, kept apart from the vault owner's timelock.
+    function _settingArgWords(bytes4 s) internal pure override returns (uint256) {
+        if (s == this.addFactory.selector) return 1;
+        if (s == this.setLaunchCaps.selector) return 2;
+        return 0;
+    }
+
+    function _checkSetting(bytes4 s, bytes calldata args) internal view override {
+        if (s == this.addFactory.selector) {
+            address f = abi.decode(args, (address));
+            if (f.code.length == 0 || isFactory[f]) revert BadFactory();
+        } else {
+            (uint128 p, uint128 t) = abi.decode(args, (uint128, uint128));
+            _checkCaps(p, t);
+        }
+    }
+
+    function _applySetting(bytes4 s, bytes calldata args) internal override {
+        if (s == this.addFactory.selector) {
+            _addFactory(abi.decode(args, (address)));
+        } else if (s == this.setLaunchCaps.selector) {
+            (uint128 p, uint128 t) = abi.decode(args, (uint128, uint128));
+            _setCaps(p, t);
+        } else {
+            revert UnknownSetting();
+        }
+    }
+
+    function _addFactory(address f) private {
+        if (f.code.length == 0) revert BadFactory();
+        if (isFactory[f]) return;
+        isFactory[f] = true;
+        factories.push(f);
+        emit FactoryAdded(f);
+    }
+
+    function _checkCaps(uint128 p, uint128 t) private view {
+        if (p == 0 || p > t || p > maxPerDeposit || t > maxTotal) revert BadLaunchCaps();
+    }
+
+    function _setCaps(uint128 p, uint128 t) private {
+        if (p > t || p > maxPerDeposit || t > maxTotal) revert BadLaunchCaps();
+        launchPerDeposit = p;
+        launchTotal = t;
+        emit LaunchCapsSet(p, t);
+    }
+
+    // ── vault ──────────────────────────────────────────────────────────
+
     function shield(address, uint256, bytes32) external payable override {
         revert ShieldProofRequired();
     }
 
-    /// @dev Setup ends only on a vault ready to go live: both verifiers wired and deposit limits on.
     function _checkReadyToEndSetup() internal view override {
         if (address(verifier) == address(0) || address(shieldVerifier) == address(0)) revert VerifierNotSet();
         if (!depositLimitsOn) revert DepositLimitsOff();
     }
 
-    /// @notice Always zero: no sealed swap here, read the same way the app reads Gloam's.
     function sealedSwapVerifier() external pure returns (address) {
         return address(0);
     }

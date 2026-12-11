@@ -94,7 +94,7 @@ try {
     maxDeciding: g.maxDeciding, minApprovalBps: g.minApprovalBps, minSupportBps: g.minSupportBps,
   };
   const governorBlock = await pub.getBlockNumber();
-  const governor = await deploy("CloakGovernor", "CloakGovernor.sol", "CloakGovernor", [cloak, cfg.testVault, burner, buyback, cfg.guardian, params, BigInt(g.maxLocked)]);
+  const governor = await deploy("CloakGovernor", "CloakGovernor.sol", "CloakGovernor", [cloak, cfg.testVault, burner, cfg.guardian, params, BigInt(g.maxLocked)]);
 
   // 5. read everything back
   const BB = ourArtifact("CloakBuyback.sol", "CloakBuyback").abi;
@@ -107,7 +107,7 @@ try {
     "the buyback's pool is open at the configured price": sp === BigInt(cfg.pool.sqrtPriceX96) && liq === BigInt(cfg.pool.liquidity),
     "the buyback's treasury, burner, keeper and token": same(await rd(buyback, BB, "treasury"), cfg.treasury) && same(await rd(buyback, BB, "burner"), burner) && same(await rd(buyback, BB, "keeper"), cfg.keeper) && same(await rd(buyback, BB, "cloak"), cloak),
     "the buyback's limits": (await rd(buyback, BB, "maxPerBuy")) === BigInt(b.maxPerBuy) && (await rd(buyback, BB, "maxPerDay")) === BigInt(b.maxPerDay) && Number(await rd(buyback, BB, "minObs")) === b.minObs,
-    "the governor's token, vault, burner, rewards and guardian": same(await rd(governor, GOV, "cloak"), cloak) && same(await rd(governor, GOV, "vault"), cfg.testVault) && same(await rd(governor, GOV, "burner"), burner) && same(await rd(governor, GOV, "rewardsTo"), buyback) && same(await rd(governor, GOV, "guardian"), cfg.guardian),
+    "the governor's token, vault, burner and guardian": same(await rd(governor, GOV, "cloak"), cloak) && same(await rd(governor, GOV, "vault"), cfg.testVault) && same(await rd(governor, GOV, "burner"), burner) && same(await rd(governor, GOV, "guardian"), cfg.guardian),
     "the governor's cap": (await rd(governor, GOV, "maxLocked")) === BigInt(g.maxLocked),
     "tCLOAK isn't listed yet (queued)": (await rd(cfg.testVault, VAULT, "depositLimit", [cloak]))[1] === 0n,
   };

@@ -5,7 +5,7 @@ import {CloakDelayed} from "./CloakDelayed.sol";
 
 /**
  * @title CloakRouterSettings
- * @notice What CloakRouterV5 may trade through, as settings rather than code (D-16): the hooks a Uniswap v4 pool may
+ * @notice What CloakRouter may trade through, as settings rather than code (D-16): the hooks a Uniswap v4 pool may
  *         have besides none and Cloak's launch hook, the Uniswap V2-style factories whose pairs may be used (with each
  *         one's swap fee), the concentrated-liquidity (CL) factories whose pools may be used (Ramses on Elysium, with
  *         how each one looks a pool up), and the most hops a route may take.

@@ -175,7 +175,10 @@ for (const m of ["writeContract", "sendTransaction"]) {
 }
 // premium launches (D-18: every launch offers the $CLOAK holder class), opened and settled like any other.
 // PREMIUM_LAUNCH_FACTORY=0 leaves them alone.
-const PREMIUM_LAUNCH_FACTORY = process.env.PREMIUM_LAUNCH_FACTORY === "0" ? undefined : process.env.PREMIUM_LAUNCH_FACTORY || KNOWN?.gloam?.v5?.premiumLaunchFactory;
+// On the post-quantum baseline the one launch factory is the premium one, and its launches are admitted to the one
+// launch vault by factory and index (as launch vault 2 did).
+const BASELINE = KNOWN?.layout === "baseline";
+const PREMIUM_LAUNCH_FACTORY = process.env.PREMIUM_LAUNCH_FACTORY === "0" ? undefined : process.env.PREMIUM_LAUNCH_FACTORY || (BASELINE ? FACTORY : KNOWN?.gloam?.v5?.premiumLaunchFactory);
 // launches into Ramses (docs/specs/RAMSES-LAUNCHES.md): the second premium factory, opened, settled and admitted to launch
 // vault 2 like premium launches. RAMSES_LAUNCH_FACTORY=0 leaves them alone.
 const RAMSES_LAUNCH_FACTORY = process.env.RAMSES_LAUNCH_FACTORY === "0" ? undefined : process.env.RAMSES_LAUNCH_FACTORY || KNOWN?.gloam?.v5?.ramsesLaunchFactory;
@@ -189,10 +192,11 @@ const gloamLoop = process.env.GLOAM_LAUNCH_VAULT || process.env.GLOAM_BATCHER ||
       publicClient,
       account,
       send: (call) => walletClient.writeContract(call),
-      launchVault: process.env.GLOAM_LAUNCH_VAULT,
+      // the baseline's launch vault admits by factory and index, so it's driven as launch vault 2 was
+      launchVault: BASELINE ? undefined : process.env.GLOAM_LAUNCH_VAULT,
       launchFactory: process.env.GLOAM_LAUNCH_FACTORY ?? FACTORY,
       // router V5's launch vault: premium launches are admitted there (GLOAM_LAUNCH_VAULT2, default the SDK's record)
-      launchVault2: process.env.GLOAM_LAUNCH_VAULT2 || KNOWN?.gloam?.v5?.launchVault2,
+      launchVault2: BASELINE ? process.env.GLOAM_LAUNCH_VAULT || KNOWN?.gloam?.launchVault : process.env.GLOAM_LAUNCH_VAULT2 || KNOWN?.gloam?.v5?.launchVault2,
       launchVault2Factories: [PREMIUM_LAUNCH_FACTORY, RAMSES_LAUNCH_FACTORY].filter(Boolean),
       batcher: process.env.GLOAM_BATCHER,
       batcherBlock: BigInt(process.env.GLOAM_BATCHER_BLOCK ?? "0"),
@@ -390,6 +394,25 @@ if (BUYBACK) {
       }
     }, Number(process.env.BUYBACK_POLL_MS ?? 60_000)).unref();
   })().catch((e) => console.error("buyback setup failed:", e.shortMessage ?? e.message));
+}
+
+// ───────────── the governor's holder rewards (D-17) ─────────────
+// Lockers earn the HYPE $CLOAK pays the governor. Every lock change counts it first; this also counts it once a day
+// (GOV_COLLECT_HOURS, 0 turns it off), so rewardsOf stays current between changes. Skipped on a governor without it.
+const GOVERNOR = knownDeployment?.token?.governor;
+const GOV_COLLECT_HOURS = Number(process.env.GOV_COLLECT_HOURS ?? 24);
+if (GOVERNOR && GOV_COLLECT_HOURS > 0) {
+  const call = { address: GOVERNOR, abi: [{ type: "function", name: "collectHolderRewards", stateMutability: "nonpayable", inputs: [], outputs: [] }], functionName: "collectHolderRewards", account };
+  const collect = async () => {
+    try {
+      await publicClient.simulateContract(call);
+    } catch {
+      return log(GOVERNOR, "governor: no holder rewards to count here (or an older governor): skipped");
+    }
+    const hash = await walletClient.writeContract(call);
+    log(GOVERNOR, `governor: holder rewards counted (${hash})`);
+  };
+  setInterval(() => collect().catch((e) => log(GOVERNOR, `governor collect error: ${e.shortMessage ?? e.message}`)), GOV_COLLECT_HOURS * 3_600_000).unref();
 }
 
 (async function loop() {

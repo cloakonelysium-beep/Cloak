@@ -1,4 +1,4 @@
-import { gloamProvers as sdkProvers, toJson, fromJson, type GloamCoreConfig, type GloamPrivate, type GovRecord, type LaunchRecord } from "@cloakely/sdk";
+import { gloamProvers as sdkProvers, gloamPqProvers as sdkPqProvers, toJson, fromJson, type GloamCoreConfig, type GloamPrivate, type GovRecord, type LaunchRecord } from "@cloakely/sdk";
 import type { Hex } from "viem";
 import { openBox } from "./deviceBox";
 import { CHAIN_ID } from "./config";
@@ -7,6 +7,9 @@ import { collectionPass } from "./collection";
 /** Gloam's final-key provers, made once per page load (their 13.5 MB of files download on the first proof). */
 let provers: GloamCoreConfig["provers"] | null = null;
 export const gloamProvers = () => (provers ??= sdkProvers());
+/** Gloam's post-quantum provers (the hash-based prover, about 61 KB and 152 KB proofs), for the post-quantum vaults. */
+let pqProvers: GloamCoreConfig["provers"] | null = null;
+export const gloamPqProvers = () => (pqProvers ??= sdkPqProvers());
 
 /**
  * The follow-ups this device owes (a swap's buffer, a bid), per wallet. They hold no secrets: the keys come back

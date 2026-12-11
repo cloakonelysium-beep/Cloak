@@ -47,7 +47,7 @@ interface IWETHP {
 
 /**
  * @title CloakRoutePools
- * @notice CloakRouterV5's V2 and concentrated-liquidity (CL) swaps, exact output, as a linked library: its functions run
+ * @notice CloakRouter's V2 and concentrated-liquidity (CL) swaps, exact output, as a linked library: its functions run
  *         in the router's own context (DELEGATECALL), so the router is the one pools see, pay and call back. Split out
  *         to keep the router under the 24 KB contract size limit; nothing in here is reachable except through it.
  *

@@ -1,0 +1,61 @@
+{
+ "note": "Cloak's copy of Gloam's post-quantum stack on Elysium testnet (docs/POSTQUANTUM-MIGRATION.md 12c, Bob Dec 11). Built from vendor/gloam at 5e82e3c with Gloam's own scripts and compiler settings (deploy/gloam-pq-testnet). Circuit check ALL OK (circom 2.1.9, circomlib 2.0.5). Checked Dec 11: the vault's runtime equals Gloam's mainnet post-quantum vault 0x10c4...87e1 byte for byte except the PoseidonT3 address; each verifier equals Gloam's mainnet verifier outside its immutable data addresses and pins the same circuit and .r1cs digests; GloamProofStage equals mainnet's exactly, at the same address. Every contract below is source-verified on the testnet explorer.",
+ "chainId": 99801,
+ "gloamCommit": "5e82e3cc",
+ "deployer": "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
+ "pqVault": "0x7D52280545E1Ba80A057E7AA48d09567559Cc093",
+ "pqDeployBlock": 35722977,
+ "pqGuard": "0x3945E399a0705d5776666ef469d7E65f31891889",
+ "pqRouter": "0x75751594F620A26b5Bb3B1626E5E570876654191",
+ "pqVerifiers": {
+  "shield": "0x581BE4a375F5125e227C1a9F440c4Ec868Cc95c1",
+  "unshield": "0x86D22876A5b33aA36d980FAFe45cA3F336c148DB",
+  "transfer": "0x82362797Cc12a2E1C83A70601C791E923B748ce0"
+ },
+ "pqInputChecks": {
+  "shield": "0x542E63B57cA88E4702392a81165dC8E85F41a428",
+  "unshield": "0x93F5AdDc569617e13E9Be0B42e46F6123Dd12337",
+  "transfer": "0x87A816A7650C656e54469eDBcfce5d60Cd332Dc7"
+ },
+ "dualProofVerifier": "0x76F57bEf84F45072bBffd41ec5500ac9522AD028",
+ "pqDataStore": "0xCeFB0999d15AfB457a846c62017d2aB43f23405D",
+ "verifiersBlock": 35722713,
+ "proofStage": "0x2c00706190Ea23f8c56Fe6f8706e83b5F9D177d2",
+ "oldVault": "0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678",
+ "oldVaultKind": "ShieldPoolPayments (legacy, moving to the post-quantum vault)",
+ "poseidon2": "0xA404Af78405AB37e37958Ee4C96870182625440a",
+ "controller": "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
+ "withdrawFeeBps": 50,
+ "feeRecipient": "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
+ "assets": [
+  {
+   "symbol": "HYPE",
+   "address": "0x0000000000000000000000000000000000000000",
+   "decimals": 18,
+   "perDeposit": "12000000000000000000",
+   "total": "600000000000000000000"
+  },
+  {
+   "symbol": "USDC (test)",
+   "address": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+   "decimals": 6,
+   "perDeposit": "500000000",
+   "total": "25000000000"
+  },
+  {
+   "symbol": "KNTQ (test)",
+   "address": "0x2bd92af06c47a8ad26101a7e2084aff66b5f2c1f",
+   "decimals": 18,
+   "perDeposit": "1400000000000000000000",
+   "total": "70000000000000000000000"
+  },
+  {
+   "symbol": "tCLOAK",
+   "address": "0xf1d464a1588f2ecf0be4e83516f15bbc207b2c3d",
+   "decimals": 18,
+   "perDeposit": "2500000000000000000000000",
+   "total": "200000000000000000000000000"
+  }
+ ],
+ "notDeployed": "GloamVaultSwapV4c: Gloam's script is bound to its mainnet pools, owner Safe and pinned addresses; Cloak's swaps go through CloakRouter on this vault."
+}

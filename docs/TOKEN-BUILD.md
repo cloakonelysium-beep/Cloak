@@ -93,7 +93,7 @@ Decisions (Bob, Nov 30):
 - [ ] $CLOAK through Montra's pool on mainnet: needs router V5 on mainnet (D-08: after testnet battle-testing and Bob's
   sign-off).
 - [x] SDK calls for governance (`packages/sdk/src/core/gloamGovern.ts`): propose, decision deposit, vote, revote,
-  remove, release, position, proposals, and the anyone-calls (finish, expire, advance, forwardHolderRewards). A test
+  remove, release, position, proposals, and the anyone-calls (finish, expire, advance, collectHolderRewards). A test
   checks every call against the compiled contract's ABI. End to end with real proofs and the relay: on testnet.
 - [x] $CLOAK's mainnet entry in the SDK (`deployments[99901].cloak`: token, Montra pool, supply), kept out of the
   tradeable assets until `CloakRouterV4Montra` and Gloam's listing exist.

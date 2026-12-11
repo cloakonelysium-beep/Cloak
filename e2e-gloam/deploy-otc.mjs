@@ -3,6 +3,7 @@
 //
 //   node e2e-gloam/deploy-otc.mjs --rehearse                          # a fork of testnet, writes nothing
 //   NODE_USE_ENV_PROXY=1 DEPLOYER_PK=... node e2e-gloam/deploy-otc.mjs  # testnet, writes deployments/elysium-testnet-otc.json
+//   add --baseline for the post-quantum baseline (deployments/elysium-testnet.json, recorded there under `otc`)
 //
 // Listed at birth: tCLOAK and the test vault's USDC and KNTQ (Cloak launches and listed tokens only until the audit,
 // Bob, Dec 9). Fees (Bob, Dec 9): 1% token sales, 0.5% deal links and wanted posts. The testnet main wallet owns the
@@ -15,8 +16,13 @@ import { ELYSIUM_TESTNET_RPC, REPO, chainFor, clients, rpc, sendAndLog, startAnv
 const REHEARSE = process.argv.includes("--rehearse");
 const CHAIN = 99801;
 const DEPLOYER = "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6";
-const DROPS_CONFIG = JSON.parse(readFileSync(join(REPO, "deployments/elysium-testnet-premium.input.json"), "utf8")).dropsConfig;
-const PREMIUM = JSON.parse(readFileSync(join(REPO, "deployments/elysium-testnet-premium.json"), "utf8")).premium;
+// --baseline: over the post-quantum baseline's CloakConfig and premium settings (deployments/elysium-testnet.json), and
+// recorded there under `otc`; without it, over the earlier testnet stack, as first deployed on Dec 9
+const BASELINE = process.argv.includes("--baseline");
+const BASE_FILE = join(REPO, "deployments/elysium-testnet.json");
+const BASE = BASELINE ? JSON.parse(readFileSync(BASE_FILE, "utf8")) : null;
+const DROPS_CONFIG = BASE ? BASE.CloakConfig : JSON.parse(readFileSync(join(REPO, "deployments/elysium-testnet-premium.input.json"), "utf8")).dropsConfig;
+const PREMIUM = BASE ? BASE.CloakPremiumConfig : JSON.parse(readFileSync(join(REPO, "deployments/elysium-testnet-premium.json"), "utf8")).premium;
 const TCLOAK = JSON.parse(readFileSync(join(REPO, "deployments/elysium-testnet-token.json"), "utf8")).cloak;
 const VAULT_ASSETS = JSON.parse(readFileSync(join(REPO, "deployments/elysium-testnet-test-vault.json"), "utf8")).assets.filter((a) => a.symbol !== "HYPE").map((a) => a.token);
 const LISTED = [TCLOAK, ...VAULT_ASSETS];
@@ -81,7 +87,8 @@ try {
 
   const out = { chainId: CHAIN, note: "Cloak OTC on testnet (docs/specs/OTC.md): token list, token-sale factory, deal links, wanted posts.", tokenList, saleFactory, dealLink, wantedPost, block, listed: LISTED, fees: FEES, dropsConfig: DROPS_CONFIG, premium: PREMIUM, owner: DEPLOYER, costHype: formatEther(start - (await pub.getBalance({ address: me.address }))) };
   console.log(JSON.stringify(out, null, 2));
-  if (!REHEARSE) writeFileSync(join(REPO, "deployments/elysium-testnet-otc.json"), JSON.stringify(out, null, 2) + "\n");
+  if (!REHEARSE && BASE) writeFileSync(BASE_FILE, JSON.stringify({ ...BASE, otc: out }, null, 1) + "\n");
+  else if (!REHEARSE) writeFileSync(join(REPO, "deployments/elysium-testnet-otc.json"), JSON.stringify(out, null, 2) + "\n");
 } finally {
   anvil?.stop();
 }

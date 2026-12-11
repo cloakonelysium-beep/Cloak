@@ -35,11 +35,19 @@ export interface GloamPrivateConfig {
   publicClient: PublicClient;
   chainId: number;
   /** Gloam's vault (or omit it until Gloam's vault is live on this chain). */
-  gloamVault?: { pool: Address; poolBlock: bigint };
-  /** Cloak's launch vault. */
-  launchVault?: { pool: Address; poolBlock: bigint };
+  /** Gloam's vault. `pq` and `provers` for a post-quantum vault (its own provers; the base `provers` stay Groth16
+   *  for the old vaults). */
+  gloamVault?: { pool: Address; poolBlock: bigint; pq?: boolean; provers?: GloamCoreConfig["provers"] };
+  /**
+   * Old (Groth16) vaults whose money moves into the post-quantum vault (docs/POSTQUANTUM-MIGRATION.md section 3), each
+   * with its move router (Gloam's GloamVaultMigrate, old vault to `gloamVault`). Read only to list and move what's in
+   * them: never deposited into or spent from any other way. Their provers are the base `provers` (Groth16) unless given.
+   */
+  legacyVaults?: { pool: Address; poolBlock: bigint; router: Address; provers?: GloamCoreConfig["provers"] }[];
+  /** Cloak's launch vault (`pq` on the post-quantum baseline, where it checks post-quantum proofs). */
+  launchVault?: { pool: Address; poolBlock: bigint; pq?: boolean };
   /** Cloak's ecosystem vault (CloakEcosystemVault): admitted outside tokens such as KNTQ, traded through `router`. */
-  ecosystemVault?: { pool: Address; poolBlock: bigint };
+  ecosystemVault?: { pool: Address; poolBlock: bigint; pq?: boolean };
   payMemo: Address;
   provers: GloamCoreConfig["provers"];
   submit: GloamCoreConfig["submit"];
@@ -87,8 +95,8 @@ export interface GloamPrivateConfig {
   ramsesQuoter?: Address;
   ramsesWhype?: Address;
   /** CloakLaunchVault2 (premium launches) and CloakEcosystemVault2, read with routerV5. */
-  launchVault2?: { pool: Address; poolBlock: bigint };
-  ecosystemVault2?: { pool: Address; poolBlock: bigint };
+  launchVault2?: { pool: Address; poolBlock: bigint; pq?: boolean };
+  ecosystemVault2?: { pool: Address; poolBlock: bigint; pq?: boolean };
   /** Sweep received payments on every sync (default true). Tools that read without sending turn it off and sweep with syncAll({ sweep: true }). */
   autoSweep?: boolean;
   /** A claim link's account: spend received payments directly, never sweep them (see GloamCoreConfig). */
@@ -226,6 +234,8 @@ export class GloamPrivate {
   readonly kind = "gloam" as const;
   /** Gloam's vault core, then the launch vault core (whichever are configured). */
   readonly cores: GloamCore[];
+  /** The old vaults, for moving out only (cfg.legacyVaults). Not in `cores`: no balance, send or deposit uses them. */
+  readonly legacy: { core: GloamCore; router: Address }[];
   markets: GloamMarket[] = [];
   private feeBps = new Map<string, bigint>();
 
@@ -241,8 +251,93 @@ export class GloamPrivate {
     const encPriv = toBytes(keccak256(encodeAbiParameters([{ type: "string" }, { type: "uint256" }], ["cloak-gloam-device-v1", keys.noteSeed])));
     this.keys = { encPriv, encPub: toBytes(keccak256(encPriv)) };
     const base = { publicClient: cfg.publicClient, chainId: cfg.chainId, payMemo: cfg.payMemo, provers: cfg.provers, submit: cfg.submit, logChunk: cfg.logChunk, spendReceived: cfg.spendReceived, autoSweep: cfg.autoSweep };
-    this.cores = [cfg.gloamVault, cfg.launchVault, cfg.ecosystemVault, cfg.launchVault2, cfg.ecosystemVault2].filter((v): v is { pool: Address; poolBlock: bigint } => !!v).map((v) => new GloamCore({ ...base, pool: v.pool, poolBlock: v.poolBlock, pendingStore: cfg.pendingStore?.(v.pool) }, keys));
+    // each vault opened once (the baseline's router names one launch vault and one ecosystem vault)
+    const vaults = [cfg.gloamVault, cfg.launchVault, cfg.ecosystemVault, cfg.launchVault2, cfg.ecosystemVault2].filter((v): v is { pool: Address; poolBlock: bigint; pq?: boolean; provers?: GloamCoreConfig["provers"] } => !!v);
+    this.cores = vaults.filter((v, i) => vaults.findIndex((w) => lc(w.pool) === lc(v.pool)) === i).map((v) => new GloamCore({ ...base, pool: v.pool, poolBlock: v.poolBlock, pq: v.pq, provers: v.provers ?? base.provers, pendingStore: cfg.pendingStore?.(v.pool) }, keys));
     if (!this.cores.length) throw new Error("No vault configured.");
+    this.legacy = (cfg.legacyVaults ?? []).map((v) => ({ router: v.router, core: new GloamCore({ ...base, pool: v.pool, poolBlock: v.poolBlock, pq: false, provers: v.provers ?? base.provers, pendingStore: cfg.pendingStore?.(v.pool) }, keys) }));
+  }
+
+  /** What this account still holds in each old vault, per asset (synced now). */
+  async legacyBalances(onStatus: Status = () => {}): Promise<{ vault: Address; asset: Address; amount: bigint; notes: number }[]> {
+    const out: { vault: Address; asset: Address; amount: bigint; notes: number }[] = [];
+    for (const { core } of this.legacy) {
+      await core.sync(onStatus);
+      const by = new Map<string, { asset: Address; amount: bigint; notes: number }>();
+      for (const n of core.ownNotes()) {
+        const k = n.asset.toLowerCase();
+        const x = by.get(k) ?? { asset: n.asset, amount: 0n, notes: 0 };
+        x.amount += n.amount;
+        x.notes++;
+        by.set(k, x);
+      }
+      for (const x of by.values()) out.push({ vault: core.config.pool, ...x });
+    }
+    return out;
+  }
+
+  /**
+   * Move everything this account holds in the old vaults into the post-quantum vault, one note per transaction, through
+   * each old vault's move router: the old note's unshield (Groth16) and a new note's deposit (post-quantum) in one call,
+   * so either both happen or neither. The old vault's cash-out fee comes off on the way (Gloam's moveAmount). The new
+   * note is one of this account's own (found again from the seed on any device) and its memo is posted. Notes the new
+   * vault doesn't list stay where they are (`unlisted`), and can still be cashed out of the old vault.
+   */
+  async moveToPostQuantum(onStatus: Status = () => {}, opts: { vault?: Address } = {}): Promise<{ moved: { vault: Address; asset: Address; amountIn: bigint; amountOut: bigint; txHash: Hex }[]; unlisted: { vault: Address; asset: Address; amount: bigint }[] }> {
+    const target = this.cores.find((c) => c.isPq());
+    if (!target) throw new Error("No post-quantum vault configured.");
+    const pub = this.cfg.publicClient;
+    const ROUTER = gloam.VAULT_MOVE_ROUTER_ABI;
+    const LIMIT = parseAbi(["function depositLimit(address) view returns (uint128 perDeposit, uint128 total)", "function withdrawFeeBps() view returns (uint16)"]);
+    const moved: { vault: Address; asset: Address; amountIn: bigint; amountOut: bigint; txHash: Hex }[] = [];
+    const unlisted: { vault: Address; asset: Address; amount: bigint }[] = [];
+    await target.sync(onStatus);
+    for (const { core, router } of this.legacy) {
+      if (opts.vault && core.config.pool.toLowerCase() !== opts.vault.toLowerCase()) continue;
+      const to = (await pub.readContract({ address: router, abi: ROUTER, functionName: "to" })) as Address;
+      const from = (await pub.readContract({ address: router, abi: ROUTER, functionName: "from" })) as Address;
+      if (to.toLowerCase() !== target.config.pool.toLowerCase() || from.toLowerCase() !== core.config.pool.toLowerCase()) throw new Error(`The move router ${router} doesn't go from ${core.config.pool} to the post-quantum vault.`);
+      await core.sync(onStatus);
+      const feeBps = Number(await pub.readContract({ address: core.config.pool, abi: LIMIT, functionName: "withdrawFeeBps" }));
+      const per = new Map<string, bigint>();
+      for (const n of core.ownNotes()) {
+        const k = n.asset.toLowerCase();
+        if (!per.has(k)) per.set(k, (await pub.readContract({ address: target.config.pool, abi: LIMIT, functionName: "depositLimit", args: [n.asset] }))[0]);
+      }
+      const plan = gloam.planVaultMove(core.ownNotes(), (asset) => (per.get(asset.toLowerCase()) ?? 0n) > 0n, feeBps);
+      for (const n of plan.unlisted) unlisted.push({ vault: core.config.pool, asset: n.asset, amount: n.amount });
+      for (const n of plan.move) {
+        const amountOut = gloam.moveAmount(n.amount, feeBps);
+        if (amountOut > (per.get(n.asset.toLowerCase()) ?? 0n)) {
+          unlisted.push({ vault: core.config.pool, asset: n.asset, amount: n.amount }); // over the new vault's per-deposit limit
+          continue;
+        }
+        // the new note first, remembered before anything is sent: whatever happens to the call, a sync finds it
+        const fresh = await target.freshOwn(n.asset, amountOut);
+        target.remember(fresh);
+        onStatus("Proving the move");
+        const path = await core.pathOf(n.commitment);
+        const mv = await gloam.buildVaultMove({
+          router,
+          secretHex: toHex(n.secret, { size: 32 }),
+          amount: n.amount,
+          asset: n.asset,
+          path,
+          feeBps,
+          escrowFor: (k) => pub.readContract({ address: router, abi: ROUTER, functionName: "escrowFor", args: [k.nullifier, k.asset, k.amountIn, k.commitment, k.amountOut] }) as Promise<Address>,
+          proveUnshield: core.config.provers.unshield as never,
+          proveShield: target.config.provers.shield as never,
+          newSecret: fresh.secret,
+        });
+        if (BigInt(mv.newNote.commitment) !== fresh.commitment || mv.newNote.amount !== amountOut) throw new Error("The move's new note isn't the one this account made; nothing was sent.");
+        onStatus("Moving to the post-quantum vault");
+        const txHash = await this.cfg.submit({ kind: "escrow", to: router, data: mv.call.data });
+        target.track({ commitment: fresh.commitment, asset: fresh.asset, amount: fresh.amount, secret: fresh.secret });
+        await target.postSafe(fresh.commitment, [await target.selfTicket(fresh)], onStatus);
+        moved.push({ vault: core.config.pool, asset: n.asset, amountIn: n.amount, amountOut, txHash });
+      }
+    }
+    return { moved, unlisted };
   }
 
   /**
@@ -321,7 +416,8 @@ export class GloamPrivate {
     const pub = this.cfg.publicClient;
     const out: GloamMarket[] = [{ token: this.cfg.whype, pool: zeroAddress, pair: null, symbol: "HYPE", decimals: 18 }];
     const lv = this.cfg.launchVault?.pool;
-    if (lv) {
+    // the baseline's launch vault is the router's (launchVault2 names it too): its tokens are read below, with their pools
+    if (lv && !(this.cfg.launchVault2 && lc(this.cfg.launchVault2.pool) === lc(lv))) {
       const n = await pub.readContract({ address: lv, abi: VAULT, functionName: "launchTokensCount" }).catch(() => 0n);
       let factory: Address | null = null;
       if (this.cfg.launchSwap) factory = await pub.readContract({ address: this.cfg.launchSwap, abi: V2, functionName: "factory" }).catch(() => null);
@@ -337,7 +433,7 @@ export class GloamPrivate {
     }
     // outside tokens admitted to the ecosystem vault, each with its plain HYPE pool
     const ev = this.cfg.ecosystemVault?.pool;
-    if (ev && this.cfg.router) {
+    if (ev && (this.cfg.router || this.cfg.routerV5)) {
       const n = await pub.readContract({ address: ev, abi: ECO, functionName: "ecosystemTokensCount" }).catch(() => 0n);
       for (let i = 0n; i < n; i++) {
         const token = await pub.readContract({ address: ev, abi: ECO, functionName: "ecosystemTokens", args: [i] });
@@ -423,7 +519,7 @@ export class GloamPrivate {
    */
   addAsset(a: { symbol: string; token: Address; decimals: number; pool?: { fee: number; tickSpacing: number; hooks?: Address } }): GloamMarket {
     const hooked = !!a.pool?.hooks && lc(a.pool.hooks) !== lc(zeroAddress);
-    const router = hooked ? this.cfg.routerV5 : this.cfg.router;
+    const router = hooked ? this.cfg.routerV5 : (this.cfg.router ?? this.cfg.routerV5);
     const hypeKey = a.pool && router ? { currency0: zeroAddress, currency1: a.token, fee: a.pool.fee, tickSpacing: a.pool.tickSpacing, hooks: hooked ? a.pool.hooks! : zeroAddress } : undefined;
     const m: GloamMarket = { token: a.token, pool: a.token, pair: null, symbol: a.symbol, decimals: a.decimals, v4: !!hypeKey, hypeKey };
     const i = this.markets.findIndex((x) => lc(x.token) === lc(a.token));
@@ -1525,3 +1621,6 @@ export class GloamPrivate {
     return this.cores.map((c) => c.config.pool);
   }
 }
+
+/** What lands in the post-quantum vault when `amount` moves out of an old vault charging `feeBps` (Gloam's moveAmount). */
+export const moveAmountOf = (amount: bigint, feeBps: number): bigint => gloam.moveAmount(amount, feeBps);

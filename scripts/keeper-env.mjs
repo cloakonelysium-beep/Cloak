@@ -16,6 +16,49 @@ const read = (f) => {
   return JSON.parse(readFileSync(p, "utf8"));
 };
 const name = `elysium-${net}`;
+// Cloak's post-quantum baseline (deployments/elysium-<net>.json, deploy-baseline.mjs) when the network has it
+const baseline = existsSync(join(REPO, "deployments", `${name}.json`)) ? read(`${name}.json`) : null;
+if (baseline) {
+  const B = baseline;
+  const env = {
+    NODE_VERSION: "22",
+    CHAIN_ID: String(B.chainId),
+    ...(net === "mainnet" ? { RPC_URL: "https://rpc.elysium.kinetiq.xyz" } : {}),
+    FACTORY: B.CloakFactory,
+    START_BLOCK: String(B.CloakFactoryBlock),
+    CORS_ORIGINS: net === "mainnet" ? "https://oncloak.xyz,https://www.oncloak.xyz" : "https://testnet.oncloak.xyz,http://localhost:5173",
+    TRUSTED_PROXY_HOPS: "1",
+    DROPS: "1",
+    DROP_FACTORY: B.CloakDropFactory,
+    DROP_FACTORY_BLOCK: String(B.CloakDropFactoryBlock),
+    ESCROW_DROP_FACTORY: B.CloakEscrowDropFactory,
+    PREMIUM_DROP_FACTORY: B.CloakDropFactory,
+    PREMIUM_ESCROW_DROP_FACTORY: B.CloakEscrowDropFactory,
+    PREMIUM_LAUNCH_FACTORY: B.CloakFactory,
+    GLOAM_VAULT: B.gloamVault,
+    GLOAM_VAULT_BLOCK: String(B.gloamVaultBlock),
+    GLOAM_LAUNCH_VAULT: B.CloakLaunchVault,
+    GLOAM_LAUNCH_VAULT_BLOCK: String(B.CloakLaunchVaultBlock),
+    GLOAM_ECOSYSTEM_VAULT: B.CloakEcosystemVault,
+    GLOAM_ECOSYSTEM_VAULT_BLOCK: String(B.CloakEcosystemVaultBlock),
+    GLOAM_MEMO: B.memoBoard,
+    // Cloak's escrows the relay sends for: the router, batch rounds, bids, receive addresses, the funds gate, the governor
+    GLOAM_ESCROWS: [B.CloakRouter, B.CloakBatcher, B.CloakBids, B.CloakReceive, B.CloakFundsGate, B.CloakGovernor].join(","),
+    // Gloam's own: the move router (legacy vault to the post-quantum vault) and the proof stage (a spend in parts)
+    GLOAM_ROUTERS: [B.moveRouter, B.proofStage].join(","),
+    // the legacy vault, for moves and withdrawals only
+    GLOAM_EXTRA_VAULTS: B.legacy.testVault,
+    GLOAM_BATCHER_V4: B.CloakBatcher,
+    GLOAM_BATCHER_V4_BLOCK: String(B.CloakBatcherBlock),
+    GLOAM_FUNDS_GATE: B.CloakFundsGate,
+  };
+  for (const [k, v] of Object.entries(env)) if (!v || v === "undefined") throw new Error(`${k} has no value in the records`);
+  if (process.argv.includes("--json")) console.log(JSON.stringify(env, null, 2));
+  else for (const [k, v] of Object.entries(env)) console.log(`${k}=${v}`);
+  console.error("Secrets go in Render's dashboard only: KEEPER_PK (the keeper wallet's key) and RPC_BACKUP (the keyed backup RPC).");
+  console.error("Remove from the service if set: GLOAM_LAUNCH_VAULT2, GLOAM_ECOSYSTEM_VAULT2 and their _BLOCK (the router-era vaults).");
+  process.exit(0);
+}
 const fac = read(`${name}-v2-factory.json`);
 const g = read(`${name}-gloam.json`);
 const drops = existsSync(join(REPO, "deployments", `${name}-drops.json`)) ? read(`${name}-drops.json`) : null;

@@ -77,7 +77,7 @@ splits; change the splits, the pool, the burner, the treasury or a limit.
 | `lowerMaxLocked(to)` | guardian | lowers the cap at once; new actions above it are refused | the guardian pauses new governance actions. Nothing held moves |
 | `offerGuardian`, `acceptGuardian` | guardian, then the new guardian | two-step handover | none: the new guardian has to accept |
 | `receive()` | anyone | sends HYPE in (the token's holder rewards, pushed) | a gift that goes to the buyback |
-| `forwardHolderRewards()` | anyone | claims the governor's $CLOAK holder rewards and sends all its HYPE to `rewardsTo` (the buyback, fixed at deploy) | someone forwards earlier than the keeper would. Nothing can send the HYPE anywhere else |
+| `collectHolderRewards()` | anyone | claims the governor's $CLOAK holder rewards and counts them for the actions holding $CLOAK now (D-17) | someone counts earlier than the keeper would. It moves no HYPE: HYPE leaves only to an action's own release notes or its owner-signed exit address |
 | `GovAccount.run` | the governor only | moves the action's $CLOAK into the governor | none: every other caller is refused |
 
 What nobody can do, the guardian included: move anyone's $CLOAK except back to its owner (as notes, or to an address
@@ -216,7 +216,7 @@ Everything `CloakEscrowDrop` has, unchanged, plus `commitHolder` (as `CloakDropP
    burn totals meaningless: one wallet could out-vote everyone, or inflate the supply so no proposal reached support.
    Now it's capped at mainnet's 1,000,000,000, with 100,000 a day per address. Tests that need free minting use
    `TestBurnable`, which is never deployed.
-4. **The governor passes $CLOAK's holder rewards to the buyback** (D-10). Found on chain: $CLOAK pays holders HYPE,
+4. **The governor passes $CLOAK's holder rewards to the buyback** (D-10, replaced Dec 11 by D-17: lockers earn them, paid at release and exit). Found on chain: $CLOAK pays holders HYPE,
    and the governor holds locked $CLOAK for weeks with no way to take or pass on that HYPE. And burned deposits are
    burned at once now, so the burner never sits on $CLOAK earning rewards it can't take.
 

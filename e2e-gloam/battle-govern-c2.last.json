@@ -1,0 +1,97 @@
+{
+ "governor": "0xde689841e8f3b17e4a3d08ae8f944a6b1f5ce663",
+ "runs": [
+  {
+   "at": "2026-12-11T09:17:09.041Z",
+   "log": [
+    {
+     "name": "P1 aye c5: still locked until 2026-12-11T21:25:49.000Z, release refused",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T09:16:44.070Z"
+    },
+    {
+     "name": "P1 aye c2: released after its lock, 1194000 back as notes",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T09:16:55.833Z"
+    },
+    {
+     "name": "P1 aye c6: still locked until 2026-12-12T13:25:49.000Z, release refused",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T09:16:56.666Z"
+    },
+    {
+     "name": "P1 aye c3: still locked until 2026-12-11T09:25:49.000Z, release refused",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T09:16:57.498Z"
+    },
+    {
+     "name": "P1 aye c4: still locked until 2026-12-11T13:25:49.000Z, release refused",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T09:16:58.321Z"
+    },
+    {
+     "name": "P2 nay c2: released after its lock, 995000 back as notes",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T09:17:09.039Z"
+    }
+   ]
+  },
+  {
+   "at": "2026-12-11T09:36:03.260Z",
+   "log": [
+    {
+     "name": "run finished",
+     "ok": false,
+     "detail": "ABI encoding params/values length mismatch.\nExpected length (params): 3\nGiven length (values): 2",
+     "at": "2026-12-11T09:36:03.259Z"
+    }
+   ]
+  },
+  {
+   "at": "2026-12-11T09:36:43.732Z",
+   "log": [
+    {
+     "name": "run finished",
+     "ok": false,
+     "detail": "ABI encoding params/values length mismatch.\nExpected length (params): 3\nGiven length (values): 2",
+     "at": "2026-12-11T09:36:43.731Z"
+    }
+   ]
+  },
+  {
+   "at": "2026-12-11T09:37:19.572Z",
+   "log": [
+    {
+     "name": "P1 aye c5: still locked until 2026-12-11T21:25:49.000Z, release refused",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T09:36:56.635Z"
+    },
+    {
+     "name": "P1 aye c6: still locked until 2026-12-12T13:25:49.000Z, release refused",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T09:36:57.469Z"
+    },
+    {
+     "name": "P1 aye c3: released after its lock, 1194000 back as notes",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T09:37:18.763Z"
+    },
+    {
+     "name": "P1 aye c4: still locked until 2026-12-11T13:25:49.000Z, release refused",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T09:37:19.571Z"
+    }
+   ]
+  }
+ ]
+}

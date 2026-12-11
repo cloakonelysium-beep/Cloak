@@ -6,7 +6,7 @@
  * The owner key of each action is made from this account's seed and the note it spends (`exitKeyFor`), so any device
  * that holds the account can change a vote, take it back, or bring the $CLOAK home later.
  */
-import { encodeFunctionData, keccak256, parseAbi, toBytes, toHex, type Address, type Hex, type PublicClient } from "viem";
+import { encodeFunctionData, keccak256, zeroAddress, parseAbi, toBytes, toHex, type Address, type Hex, type PublicClient } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import type { Status } from "../private/common.js";
 import type { GloamCore } from "./gloam.js";
@@ -25,13 +25,14 @@ export const CLOAK_GOVERNOR_ABI = parseAbi([
   `function vote(${SPEND} s, ${KEY} k, uint256 id, uint8 choice, uint8 conviction)`,
   `function revote(${KEY} k, uint8 choice, uint8 conviction, bytes sig)`,
   `function removeVote(${KEY} k, bytes sig)`,
-  `function release(${KEY} k, ${DEPOSIT}[] ds, bytes sig)`,
+  `function release(${KEY} k, ${DEPOSIT}[] ds, ${DEPOSIT}[] hype, bytes sig)`,
   `function exit(${KEY} k, address to, bytes sig)`,
   `function exitAfterTimeout(${KEY} k)`,
   "function finish(uint256 id)",
   "function expire(uint256 id)",
   "function advance()",
-  "function forwardHolderRewards() returns (uint256)",
+  "function collectHolderRewards()",
+  "function rewardsOf(address account) view returns (uint256)",
   "function burnForfeited(address account)",
   `function accountFor(${KEY} k) view returns (address)`,
   "function actionPropose(bytes32 content) pure returns (bytes32)",
@@ -39,7 +40,7 @@ export const CLOAK_GOVERNOR_ABI = parseAbi([
   "function actionVote(uint256 id, uint8 choice, uint8 conviction) pure returns (bytes32)",
   "function revoteDigest(address account, uint8 choice, uint8 conviction, uint256 nonce) view returns (bytes32)",
   "function removeDigest(address account, uint256 nonce) view returns (bytes32)",
-  `function finishDigest(address account, ${DEPOSIT}[] ds) view returns (bytes32)`,
+  `function finishDigest(address account, ${DEPOSIT}[] ds, ${DEPOSIT}[] hype) view returns (bytes32)`,
   "function exitDigest(address account, address to, uint256 nonce) view returns (bytes32)",
   "function nonces(address) view returns (uint256)",
   `function proposal(uint256 id) view returns (${PROPOSAL})`,
@@ -242,31 +243,68 @@ export async function govPosition(pub: PublicClient, rec: GovRecord) {
 }
 
 /**
+ * HYPE an action has earned on its locked $CLOAK and not been paid (D-17), as of the governor's last count. Null on a
+ * governor from before D-17 (testnet's first, which still holds votes until they're released).
+ */
+export async function govRewards(pub: PublicClient, rec: GovRecord): Promise<bigint | null> {
+  return pub.readContract({ address: rec.governor, abi: GOV, functionName: "rewardsOf", args: [rec.account] }).then((x) => x as bigint, () => null);
+}
+
+/** A governor from before D-17: release takes the $CLOAK notes only. */
+const GOV_BEFORE_REWARDS = parseAbi([
+  `function release(${KEY} k, ${DEPOSIT}[] ds, bytes sig)`,
+  `function finishDigest(address account, ${DEPOSIT}[] ds) view returns (bytes32)`,
+]);
+
+/** Below this, an action's HYPE waits for a later release instead of paying for a note of its own. */
+export const GOV_MIN_HYPE_NOTE = 10n ** 14n;
+
+/**
  * Once free, put the action's $CLOAK back into the private balance as new notes (several when it's over the vault's
- * per-deposit cap).
+ * per-deposit cap), with the HYPE it earned while locked as HYPE notes next to them (D-17). Either part may be empty: a
+ * later call brings back what's left (HYPE that arrived after the $CLOAK left is never this action's).
  */
 export async function govRelease(core: GloamCore, rec: GovRecord, onStatus: Status = () => {}): Promise<Hex[]> {
   const pub = core.config.publicClient;
   const pos = await govPosition(pub, rec);
   if (pos.freeAt === null || pos.freeAt > BigInt(Math.floor(Date.now() / 1000))) throw new Error("This $CLOAK is still locked.");
-  if (pos.amount === 0n) throw new Error("Nothing to bring back.");
+  const hype = await govRewards(pub, rec);
+  const hypeBack = hype !== null && hype >= GOV_MIN_HYPE_NOTE ? hype : 0n;
+  if (pos.amount === 0n && hypeBack === 0n) throw new Error("Nothing to bring back.");
   const cloak = (await pub.readContract({ address: rec.governor, abi: GOV, functionName: "cloak", args: [] })) as Address;
   const LIMIT = [{ type: "function", name: "depositLimit", stateMutability: "view", inputs: [{ type: "address" }], outputs: [{ type: "uint128" }, { type: "uint128" }] }] as const;
-  const [per] = await pub.readContract({ address: core.config.pool, abi: LIMIT, functionName: "depositLimit", args: [cloak] }).catch(() => [0n, 0n] as const);
+  const perOf = async (asset: Address) => (await pub.readContract({ address: core.config.pool, abi: LIMIT, functionName: "depositLimit", args: [asset] }).catch(() => [0n, 0n] as const))[0];
   onStatus("Proving the returning notes");
-  const made = [];
-  for (let left = pos.amount; left > 0n; ) {
-    const part = per > 0n && left > per ? per : left;
-    made.push(await core.depositFor(cloak, part));
-    left -= part;
-  }
-  const ds = made.map((m) => ({ proof: m.deposit.proof, commitment: m.deposit.commitment, amount: m.deposit.amount }));
-  const digest = (await pub.readContract({ address: rec.governor, abi: GOV, functionName: "finishDigest", args: [rec.account, ds] })) as Hex;
+  const notes = async (asset: Address, total: bigint) => {
+    const per = await perOf(asset);
+    const out = [];
+    for (let left = total; left > 0n; ) {
+      const part = per > 0n && left > per ? per : left;
+      out.push(await core.depositFor(asset, part));
+      left -= part;
+    }
+    return out;
+  };
+  const made = await notes(cloak, pos.amount);
+  const madeHype = await notes(zeroAddress, hypeBack);
+  const dep = (m: (typeof made)[number]) => ({ proof: m.deposit.proof, commitment: m.deposit.commitment, amount: m.deposit.amount });
+  const ds = made.map(dep);
+  const hs = madeHype.map(dep);
+  const old = hype === null;
+  const digest = (
+    old
+      ? await pub.readContract({ address: rec.governor, abi: GOV_BEFORE_REWARDS, functionName: "finishDigest", args: [rec.account, ds] })
+      : await pub.readContract({ address: rec.governor, abi: GOV, functionName: "finishDigest", args: [rec.account, ds, hs] })
+  ) as Hex;
   const sig = await signer(core, rec).sign({ hash: digest });
-  onStatus("Bringing the $CLOAK back to the private balance");
-  const tx = await core.config.submit({ kind: "escrow", to: rec.governor, data: encodeFunctionData({ abi: GOV, functionName: "release", args: [rec.key, ds, sig] }) });
-  for (const m of made) core.track({ commitment: m.note.commitment, asset: m.note.asset, amount: m.note.amount, secret: m.note.secret });
-  const memo = await core.postSafe(BigInt(made[0].deposit.commitment), made.map((m) => m.ticket), onStatus); // a failed memo is kept and retried, never dropped
+  onStatus(hs.length ? "Bringing the $CLOAK and its HYPE back to the private balance" : "Bringing the $CLOAK back to the private balance");
+  const data = old
+    ? encodeFunctionData({ abi: GOV_BEFORE_REWARDS, functionName: "release", args: [rec.key, ds, sig] })
+    : encodeFunctionData({ abi: GOV, functionName: "release", args: [rec.key, ds, hs, sig] });
+  const tx = await core.config.submit({ kind: "escrow", to: rec.governor, data });
+  const all = [...made, ...madeHype];
+  for (const m of all) core.track({ commitment: m.note.commitment, asset: m.note.asset, amount: m.note.amount, secret: m.note.secret });
+  const memo = await core.postSafe(BigInt(all[0].deposit.commitment), all.map((m) => m.ticket), onStatus); // a failed memo is kept and retried, never dropped
   return memo ? [tx, memo] : [tx];
 }
 
@@ -385,13 +423,13 @@ export async function govActivity(pub: PublicClient, governor: Address, id: bigi
   return out;
 }
 
-/** Anyone may move proposals on and forward the governor's holder rewards; these build those calls (no key needed). */
+/** Anyone may move proposals on and count the governor's holder rewards; these build those calls (no key needed). */
 export const govCalls = {
   burnForfeited: (account: Address): Hex => encodeFunctionData({ abi: GOV, functionName: "burnForfeited", args: [account] }),
   finish: (id: bigint): Hex => encodeFunctionData({ abi: GOV, functionName: "finish", args: [id] }),
   expire: (id: bigint): Hex => encodeFunctionData({ abi: GOV, functionName: "expire", args: [id] }),
   advance: (): Hex => encodeFunctionData({ abi: GOV, functionName: "advance", args: [] }),
-  forwardHolderRewards: (): Hex => encodeFunctionData({ abi: GOV, functionName: "forwardHolderRewards", args: [] }),
+  collectHolderRewards: (): Hex => encodeFunctionData({ abi: GOV, functionName: "collectHolderRewards", args: [] }),
 };
 
 /** Longest comment on a proposal, in characters. */
