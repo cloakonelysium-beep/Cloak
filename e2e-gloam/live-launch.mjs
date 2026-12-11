@@ -47,8 +47,6 @@ const topUp = async (c, want, label) => {
 };
 
 console.log(`Live premium launch on the baseline, through ${D.relayerUrl}. Main wallet ${formatEther(await pub.getBalance({ address: main.account.address }))} HYPE. Keys in ${KEYS}`);
-await topUp(alice, parseEther("0.012"), "Alice");
-await topUp(bob, parseEther("0.008"), "Bob"); // a public bid deposits its cost rounded up to a bucket (0.005 here), plus gas
 
 // Alice's private account, as the app opens it, through the live relay
 // the app's records (a bid's one-time account and secrets) kept on disk: without them a private bid can only exit to the
@@ -74,6 +72,11 @@ const held = async (v, asset) => {
   await c.sync();
   return c.ownNotes(asset).reduce((a, n) => a + n.amount, 0n);
 };
+// fund only what this run will use: gas for Alice (and HYPE to shield if her private balance is short), Bob's bid
+const RESUMING = !!process.env.RESUME;
+const shortHype = (await held(G.gloamVault, zeroAddress)) < parseEther("0.005");
+await topUp(alice, parseEther("0.004") + (shortHype ? parseEther("0.006") : 0n), "Alice");
+if (!RESUMING) await topUp(bob, parseEther("0.0065"), "Bob"); // a public bid deposits its cost rounded up to a bucket (0.005 here), plus gas
 const HOLD = 1_500_000n * ONE;
 if ((await held(G.gloamVault, TCLOAK)) < HOLD) {
   await sendAndLog(pub, "tCLOAK to Alice", main.wallet.writeContract({ address: TCLOAK, abi: parseAbi(["function transfer(address,uint256) returns (bool)"]), functionName: "transfer", args: [alice.account.address, HOLD] }));
