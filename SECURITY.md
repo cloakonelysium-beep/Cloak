@@ -43,7 +43,7 @@ few seconds, so a price held that long could set the crossing price. v2's batche
 - the pool must be within **0.5%** of the average when the net trades, and the net trade within the impact cap, or the
   round is refunded rather than crossed at a band's edge.
 
-Tests in `contracts-gloam/test/CloakGloamBatcher.t.sol`: `test_the_average_always_covers_a_whole_round`,
+Tests in `contracts-gloam/test/CloakBatcherRounds.t.sol` (on CloakBatcher): `test_the_average_always_covers_a_whole_round`,
 `test_a_push_in_the_first_orders_block_doesnt_pin_the_price`, `test_a_push_in_the_settling_transaction_doesnt_set_the_price`,
 `test_a_big_move_held_through_the_round_is_refunded` and `test_a_small_move_held_through_the_round_sets_the_price`.
 v1's batchers got the matching fix in v1's repository.

@@ -165,4 +165,84 @@ contract FreezeToken is TestToken {
     }
 }
 
-// ── the tests ──────────────────────────────────────────────────────────────────────────────────────────────────────
+/// Stands in for a settled launch auction whose market is `pair` (what CloakBatcher.register reads).
+contract MarketAuction {
+    bool public constant settled = true;
+    address public immutable pair;
+
+    constructor(address pair_) {
+        pair = pair_;
+    }
+}
+
+interface IMoveToken {
+    function balanceOf(address) external view returns (uint256);
+    function transfer(address, uint256) external returns (bool);
+    function transferFrom(address, address, uint256) external returns (bool);
+}
+
+/// Stands in for a launch's CloakV4Market: a constant-product pool of native HYPE and one token with a 0.3% fee, and
+/// CloakV4Hook's price record (Σ price × seconds, in wei of HYPE per 1e18 token units, where only a price held counts).
+/// Like a V2 pair, money sent to it counts once sync() is called, so a test can move the price.
+contract V4MarketMock {
+    IMoveToken public immutable token;
+    uint256 internal rH;
+    uint256 internal rT;
+    uint256 internal cum;
+    uint32 internal lastAt;
+
+    constructor(address token_) {
+        token = IMoveToken(token_);
+        lastAt = uint32(block.timestamp);
+    }
+
+    receive() external payable {}
+
+    function _price() internal view returns (uint256) {
+        return rT == 0 ? 0 : (rH * 1e18) / rT;
+    }
+
+    function sync() public {
+        unchecked {
+            cum += _price() * (block.timestamp - lastAt);
+        }
+        lastAt = uint32(block.timestamp);
+        rH = address(this).balance;
+        rT = token.balanceOf(address(this));
+    }
+
+    function reserves() external view returns (uint256, uint256, uint32) {
+        return (rH, rT, lastAt);
+    }
+
+    function cumulativeNow() external view returns (uint256 c, uint64 at) {
+        c = cum;
+        unchecked {
+            c += _price() * (block.timestamp - lastAt);
+        }
+        at = uint64(block.timestamp);
+    }
+
+    function _out(uint256 amountIn, uint256 rIn, uint256 rOut) internal pure returns (uint256) {
+        uint256 x = amountIn * 997;
+        return (x * rOut) / (rIn * 1000 + x);
+    }
+
+    function swapExactHypeForTokens(uint256 minOut, address to) external payable returns (uint256 out) {
+        out = _out(msg.value, rH, rT);
+        require(out >= minOut, "min");
+        require(token.transfer(to, out), "t");
+        sync();
+    }
+
+    function swapExactTokensForHype(uint256 amountIn, uint256 minOut, address to) external returns (uint256 out) {
+        uint256 b0 = token.balanceOf(address(this));
+        require(token.transferFrom(msg.sender, address(this), amountIn), "tf");
+        out = _out(token.balanceOf(address(this)) - b0, rT, rH);
+        require(out >= minOut, "min");
+        (bool ok, ) = to.call{value: out}("");
+        require(ok, "hype");
+        sync();
+    }
+}
+

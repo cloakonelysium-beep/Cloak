@@ -3,19 +3,21 @@ pragma solidity ^0.8.24;
 
 import {Test, stdJson} from "forge-std/Test.sol";
 import {ShieldPoolPayments} from "gloam/ShieldPoolPayments.sol";
-import {CloakGloamBatcher, CloakBatcherBase} from "./harness/CloakGloamBatcher.sol";
+import {CloakBatcher} from "../src/CloakBatcher.sol";
+import {CloakBatcherBase} from "../src/CloakBatcherBase.sol";
 import {TestToken} from "../src/TestToken.sol";
-import {AcceptVerifier, ToBindingVerifier, WETH9, V2Factory, V2Pair, FreezeToken} from "./helpers/Mocks.sol";
+import {AcceptVerifier, ToBindingVerifier, FakeFactory, MarketAuction, V4MarketMock, FreezeToken} from "./helpers/Mocks.sol";
 
-contract CloakGloamBatcherTest is Test {
+/// CloakBatcherBase's round logic on CloakBatcher, each launch's market a stand-in CloakV4Market.
+
+contract CloakBatcherRoundsTest is Test {
     using stdJson for string;
 
     ShieldPoolPayments pool;
-    CloakGloamBatcher batcher;
-    V2Factory factory;
-    WETH9 weth;
+    CloakBatcher batcher;
+    FakeFactory factory;
     TestToken launch;
-    V2Pair pair;
+    V4MarketMock pair;
     uint256 ownerPk = 0x0B1D;
     address fallbackTo = address(0xFA11);
     address mallory = address(0xBAD);
@@ -28,18 +30,13 @@ contract CloakGloamBatcherTest is Test {
         pool.setShieldVerifier(address(new AcceptVerifier()));
         pool.setWithdrawFee(50, address(0xFEE));
         pool.turnOnDepositLimits();
-        weth = new WETH9();
         launch = new TestToken("Launch", "LNCH", 18);
         pool.setDepositLimit(address(0), 1000e18, 100_000e18);
         pool.setDepositLimit(address(launch), 1e30, 1e32);
-        factory = new V2Factory();
-        pair = factory.create(address(weth), address(launch));
+        factory = new FakeFactory();
         vm.deal(address(this), 1000e18);
-        weth.deposit{value: 100e18}();
-        weth.transfer(address(pair), 100e18);
-        launch.mint(address(pair), 100_000e18); // 1 HYPE = 1000 LNCH
-        pair.sync();
-        batcher = new CloakGloamBatcher(address(pool), address(factory), address(weth), ROUND, 200, 1 hours);
+        batcher = new CloakBatcher(address(pool), address(0), address(factory), ROUND, 200, 1 hours, address(0));
+        pair = _market(address(launch), 100e18, 100_000e18); // 1 HYPE = 1000 LNCH
         // notes to trade: HYPE and LNCH deposits
         for (uint256 i = 0; i < 4; i++) pool.shieldBound{value: 1e18}(address(0), 1e18, bytes32(uint256(0xA0 + i)), hex"00");
         launch.mint(address(this), 10_000e18);
@@ -48,6 +45,16 @@ contract CloakGloamBatcherTest is Test {
     }
 
     receive() external payable {}
+
+    /// A settled launch of `token` with a market holding `h` HYPE and `t` tokens, registered with the batcher.
+    function _market(address token, uint256 h, uint256 t) internal returns (V4MarketMock m) {
+        m = new V4MarketMock(token);
+        (bool ok, ) = address(m).call{value: h}("");
+        require(ok);
+        TestToken(token).mint(address(m), t);
+        m.sync();
+        batcher.register(factory.add(address(new MarketAuction(address(m))), token));
+    }
 
     function _poseidon() internal returns (address addr) {
         bytes memory code = vm.readFile("../vendor/gloam/contracts/test/fixtures/Poseidon2.json").readBytes(".bytecode");
@@ -96,10 +103,10 @@ contract CloakGloamBatcherTest is Test {
         (CloakBatcherBase.OrderKey memory b2, ) = _order(true, 1e18);
         (CloakBatcherBase.OrderKey memory s1, ) = _order(false, 1000e18);
         uint64 round = batcher.currentRound();
-        uint256 hBefore = weth.balanceOf(address(pair));
+        uint256 hBefore = address(pair).balance;
         _endRound();
         batcher.settle(address(launch), round);
-        uint256 hAfter = weth.balanceOf(address(pair));
+        uint256 hAfter = address(pair).balance;
         uint256 moved = hAfter > hBefore ? hAfter - hBefore : hBefore - hAfter;
         assertLt(moved, 1.1e18, "about one HYPE's worth trades against the pool, not three");
         uint256 got1 = _claim(b1, 0x1);
@@ -373,11 +380,7 @@ contract CloakGloamBatcherTest is Test {
     function test_hostile_token_that_freezes_the_batcher() public {
         FreezeToken z = new FreezeToken();
         pool.setDepositLimit(address(z), 1e30, 1e32);
-        V2Pair zp = factory.create(address(weth), address(z));
-        weth.deposit{value: 100e18}();
-        weth.transfer(address(zp), 100e18);
-        z.mint(address(zp), 100_000e18);
-        zp.sync();
+        _market(address(z), 100e18, 100_000e18);
         CloakBatcherBase.OrderKey memory k = CloakBatcherBase.OrderKey(bytes32(uint256(0xD1)), address(z), true, 1e18, vm.addr(ownerPk), fallbackTo);
         batcher.place(_spend(k), k);
         uint64 round = batcher.currentRound();

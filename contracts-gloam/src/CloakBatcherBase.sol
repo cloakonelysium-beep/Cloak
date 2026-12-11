@@ -30,10 +30,10 @@ interface IERC20B {
 }
 
 /**
- * @title CloakGloamBatcher
+ * @title CloakBatcherBase
  * @notice Cloak's batch rounds on a Gloam vault: private orders of standard sizes (1, 2 or 5 x 10^n wei) for a launch
  *         token collect into rounds; at the end buys and sells cross at the pool's spot price and only the net trades
- *         against the Uniswap V2 pair. Observers see the orders' sizes and the net, not who placed which.
+ *         against the token's market (CloakBatcher: the launch's own CloakV4Market). Observers see the orders' sizes and the net, not who placed which.
  *
  * Entering. An order is one note spent with Gloam's escrow pattern: the unshield proof names a one-time escrow
  * (Gloam's SwapEscrow2, CREATE2 from the order's key), so a copier who changes the order's owner key, side, token or
