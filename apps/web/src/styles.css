@@ -1530,3 +1530,12 @@ body:has(.pk) { background: #070b0d; }
   .pk-flow2 { overflow-x: auto; margin-inline: -20px; padding-inline: 20px; }
   .pk-flow2 svg { min-width: 760px; }
 }
+/* cover: the headline in two lines with the Cloak mark beside it (Bob, Dec 11) */
+.pk-cover .slide-in { max-width: 1240px; }
+.pk-cover-in { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6vw; }
+.pk-cover .p-title { max-width: 820px; margin-top: 0; font-size: clamp(46px, 6.2vw, 96px); }
+.pk-cover-mark { width: min(22vw, 34vh); height: auto; filter: drop-shadow(0 30px 60px rgba(108, 182, 203, .25)); }
+@media (max-width: 900px) {
+  .pk-cover-in { grid-template-columns: minmax(0, 1fr); gap: 34px; }
+  .pk-cover-mark { order: -1; width: 88px; }
+}

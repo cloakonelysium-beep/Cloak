@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CLOAK_TOKEN, GLOAM } from "../config";
 import { hype } from "../format";
 import { Link } from "../router";
-import { GITHUB, Icon, Logo } from "../ui";
+import { GITHUB, Icon } from "../ui";
 import { publicClient } from "../wallet";
 import { readToken, type TokenData } from "./token/chain";
 import { startCoin } from "./token/coin";
@@ -147,10 +147,12 @@ export function Pitch() {
 
         <Slide i={0} className="pk-cover">
           <div className="pk-cover-in">
-            <Logo size={44} inverse />
-            <h1 className="p-title">Private launches and trading for Elysium</h1>
-            <p className="p-lede">Launch sealed. Trade unseen.</p>
-            <p className="pk-foot">oncloak.xyz</p>
+            <div>
+              <h1 className="p-title">Private launches and trading for Elysium</h1>
+              <p className="p-lede">Launch sealed. Trade unseen.</p>
+              <p className="pk-foot">oncloak.xyz</p>
+            </div>
+            <img className="pk-cover-mark" src="/brand/kit/cloak-mark-white.svg" alt="Cloak" />
           </div>
         </Slide>
 
