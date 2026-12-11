@@ -53,6 +53,11 @@ const list = [
   ["CloakBatcher", G, "src/CloakBatcher.sol:CloakBatcher"],
   ["CloakReceive", G, "src/CloakReceive.sol:CloakReceive"],
   ["CloakBids", G, "src/CloakBids.sol:CloakBids"],
+  // Cloak OTC (deploy-otc.mjs --baseline)
+  ["otc.tokenList", C, "src/CloakOtcTokenList.sol:CloakOtcTokenList"],
+  ["otc.saleFactory", C, "src/CloakOtcTokenSale.sol:CloakOtcTokenSaleFactory"],
+  ["otc.dealLink", C, "src/CloakDealLink.sol:CloakDealLink"],
+  ["otc.wantedPost", C, "src/CloakWantedPost.sol:CloakWantedPost"],
 ];
 
 const env = { ...process.env, PATH: ENV_PATH };
@@ -60,7 +65,8 @@ let ok = 0;
 const failed = [];
 for (const [key, root, target, o = {}] of list) {
   if (ONLY && key !== ONLY) continue;
-  const address = D[key];
+  const address = key.split(".").reduce((o, k) => o?.[k], D);
+  if (!address) continue;
   const args = ["verify-contract", address, target, "--root", root, "--chain", "99801", "--verifier", "blockscout", "--verifier-url", EXPLORER_API, "--watch"];
   if (o.args) args.push("--constructor-args", o.args);
   else args.push("--guess-constructor-args", "--rpc-url", process.env.RPC_URL ?? ELYSIUM_TESTNET_RPC);

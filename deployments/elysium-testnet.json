@@ -84,5 +84,28 @@
   "hypePoolV1": "0x3ACB22829bb422446caaDd8546e65ab530A53031",
   "testVault": "0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678"
  },
- "costHype": "0.00882627772695"
+ "costHype": "0.00882627772695",
+ "otc": {
+  "chainId": 99801,
+  "note": "Cloak OTC on testnet (docs/specs/OTC.md): token list, token-sale factory, deal links, wanted posts.",
+  "tokenList": "0x6c4927ee0fcfcbfb44974888db9a9cbb790d3fbd",
+  "saleFactory": "0xba6b3518ba4a766668b6d65880e2b20e8f19c102",
+  "dealLink": "0xc021b387fb87f7a4f5fe7ca6867c63b9b758b133",
+  "wantedPost": "0x4143da124c840694c5318b0013147a0ae0d1c106",
+  "block": 35777784,
+  "listed": [
+   "0xf1d464a1588f2ecf0be4e83516f15bbc207b2c3d",
+   "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+   "0x2bd92af06c47a8ad26101a7e2084aff66b5f2c1f"
+  ],
+  "fees": {
+   "sale": 100,
+   "deal": 50,
+   "wanted": 50
+  },
+  "dropsConfig": "0x6cb407dc84fe1b9af402fefd8042f6064aeb8098",
+  "premium": "0x9bfc63bdff5223ed1f0b60e356c1f01016c7b7fe",
+  "owner": "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
+  "costHype": "0.0018112544552"
+ }
 }
