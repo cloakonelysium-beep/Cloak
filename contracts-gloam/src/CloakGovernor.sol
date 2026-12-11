@@ -73,6 +73,14 @@ contract GovAccount {
  * governor holds, and change the rules after a public delay. It can't move anyone's $CLOAK: every way out of the
  * governor is a note back into the vault or a transfer the owner key signed, except the burns the rules above name.
  * Results bind by process in v1: the guardian carries out what passes.
+ *
+ * Lockers earn the HYPE on their locked $CLOAK (D-17). $CLOAK pays its holders HYPE, and the governor holds every
+ * action's $CLOAK, so each action earns its share of every bit of HYPE that reaches the governor while its $CLOAK is
+ * here: its amount times how long it was held, by a reward-per-locked-token index. Before any change to what's held,
+ * the governor claims from $CLOAK, so a share is counted before the $CLOAK leaves. An action's HYPE is paid with its
+ * $CLOAK: at release, as HYPE notes into the vault the owner key signed for, or at exit, to the same address. Every
+ * action is its own one-time account, so nobody learns who earned what. HYPE that arrives while nothing is held waits
+ * for the next lockers.
  */
 contract CloakGovernor {
     // ───────────────────────────── types ─────────────────────────────
@@ -176,8 +184,6 @@ contract CloakGovernor {
     address public constant DEAD = 0x000000000000000000000000000000000000dEaD;
     /// @notice Where burned deposits go (CloakBurner: it burns what it holds, and nothing leaves it otherwise).
     address public immutable burner;
-    /// @notice Where the HYPE that locked $CLOAK earns as holder rewards goes (CloakBuyback: it's revenue).
-    address public immutable rewardsTo;
     uint256 public constant PARAMS_DELAY = 3 days;
     uint8 public constant MAX_CONVICTION = 6;
 
@@ -208,6 +214,17 @@ contract CloakGovernor {
     uint256[] internal _queue;
     uint256 public queueHead;
 
+    /// @notice HYPE earned per locked $CLOAK so far, scaled by REWARD_SCALE.
+    uint256 public rewardPerLocked;
+    /// @notice The HYPE balance already counted into rewardPerLocked (what's owed plus rounding dust); anything above
+    ///         it is new.
+    uint256 public hypeCounted;
+    uint256 public constant REWARD_SCALE = 1e27;
+    /// @notice rewardPerLocked when an action's HYPE was last brought up to date.
+    mapping(address => uint256) public rewardIndexOf;
+    /// @notice HYPE an action has earned and not been paid, as of its last update (rewardsOf adds what's accrued since).
+    mapping(address => uint256) public rewardsOwed;
+
     uint256 private _entered;
 
     event Proposed(uint256 indexed id, address indexed account, bytes32 content, string uri, uint256 deposit);
@@ -224,7 +241,8 @@ contract CloakGovernor {
     event Burned(uint256 indexed id, address indexed account, uint256 amount);
     event Released(address indexed account, uint256 amount, uint256 notes);
     event Exited(address indexed account, address indexed to, uint256 amount);
-    event HolderRewardsForwarded(uint256 hype);
+    event HolderRewardsCounted(uint256 hype, uint256 rewardPerLocked);
+    event RewardsPaid(address indexed account, address indexed to, uint256 hype, uint256 notes);
     event ParamsQueued(Params p, uint256 maxLocked, uint256 at);
     event ParamsApplied(Params p, uint256 maxLocked);
     event MaxLockedLowered(uint256 maxLocked);
@@ -261,14 +279,12 @@ contract CloakGovernor {
         address cloak_,
         address vault_,
         address burner_,
-        address rewardsTo_,
         address guardian_,
         Params memory p,
         uint256 maxLocked_
     ) {
         if (
-            cloak_ == address(0) || vault_ == address(0) || burner_ == address(0) || rewardsTo_ == address(0)
-                || guardian_ == address(0)
+            cloak_ == address(0) || vault_ == address(0) || burner_ == address(0) || guardian_ == address(0)
         ) {
             revert BadParams();
         }
@@ -276,7 +292,6 @@ contract CloakGovernor {
         cloak = IERC20Gov(cloak_);
         vault = IGloamVault(vault_);
         burner = burner_;
-        rewardsTo = rewardsTo_;
         guardian = guardian_;
         params = p;
         maxLocked = maxLocked_;
@@ -509,25 +524,25 @@ contract CloakGovernor {
 
     // ───────────────────────────── getting $CLOAK back ─────────────────────────────
 
-    function finishDigest(address account, Deposit[] calldata ds) public view returns (bytes32) {
-        bytes32[] memory parts = new bytes32[](ds.length);
-        for (uint256 i = 0; i < ds.length; i++) parts[i] = keccak256(abi.encode(ds[i].commitment, ds[i].amount));
-        return keccak256(abi.encode(FINISH_DOMAIN, block.chainid, address(this), account, nonces[account], keccak256(abi.encodePacked(parts))));
+    function finishDigest(address account, Deposit[] calldata ds, Deposit[] calldata hype) public view returns (bytes32) {
+        return keccak256(abi.encode(FINISH_DOMAIN, block.chainid, address(this), account, nonces[account], _depositsHash(ds), _depositsHash(hype)));
     }
 
     /**
-     * @notice Put an action's $CLOAK back into the vault as exactly these notes, as the owner key signed, once it's
-     *         free. Anyone can send it. What the notes don't cover stays for a later release or exit. If the vault
-     *         won't take it yet (its caps), this reverts and the $CLOAK waits here.
+     * @notice Put an action's $CLOAK back into the vault as exactly the notes `ds`, and its HYPE as the notes `hype`, as
+     *         the owner key signed, once it's free. Anyone can send it. What the notes don't cover stays for a later
+     *         release or exit. If the vault won't take it yet (its caps), this reverts and both wait here.
      */
-    function release(Key calldata k, Deposit[] calldata ds, bytes calldata sig) external nonReentrant {
+    function release(Key calldata k, Deposit[] calldata ds, Deposit[] calldata hype, bytes calldata sig) external nonReentrant {
         address account = accountFor(k);
-        _checkSigned(finishDigest(account, ds), sig, k.ownerKey);
+        _checkSigned(finishDigest(account, ds, hype), sig, k.ownerKey);
         nonces[account]++;
+        _collect();
         _gather(k, account);
         _forfeit(account);
         Position storage pos = positions[account];
         _checkFree(pos);
+        _settle(account);
         uint256 total;
         for (uint256 i = 0; i < ds.length; i++) total += ds[i].amount;
         if (total > pos.amount) revert Short(pos.amount, total);
@@ -537,6 +552,18 @@ contract CloakGovernor {
         for (uint256 i = 0; i < ds.length; i++) vault.shieldBound(address(cloak), ds[i].amount, ds[i].commitment, ds[i].proof);
         cloak.approve(address(vault), 0);
         emit Released(account, total, ds.length);
+        if (hype.length > 0) {
+            uint256 paid;
+            for (uint256 i = 0; i < hype.length; i++) paid += hype[i].amount;
+            uint256 owed = rewardsOwed[account];
+            if (paid > owed) revert Short(owed, paid);
+            rewardsOwed[account] = owed - paid;
+            hypeCounted -= paid;
+            for (uint256 i = 0; i < hype.length; i++) {
+                vault.shieldBound{value: hype[i].amount}(address(0), hype[i].amount, hype[i].commitment, hype[i].proof);
+            }
+            emit RewardsPaid(account, address(vault), paid, hype.length);
+        }
     }
 
     function exitDigest(address account, address to, uint256 nonce) public view returns (bytes32) {
@@ -548,36 +575,42 @@ contract CloakGovernor {
         address account = accountFor(k);
         _checkSigned(exitDigest(account, to, nonces[account]), sig, k.ownerKey);
         nonces[account]++;
+        _collect();
         _exit(k, account, to);
     }
 
     /// @notice After the key's timeout (if it set one), anyone may send its free $CLOAK to the key's fallback.
     function exitAfterTimeout(Key calldata k) external nonReentrant {
         if (k.exitAfter == 0 || block.timestamp < k.exitAfter) revert TooEarly();
+        _collect();
         _exit(k, accountFor(k), k.fallbackTo);
     }
 
     /// @notice Burn a seed's forfeit part now (a rejected or killed proposal). Anyone may call it, so forfeit $CLOAK
     ///         never waits on its owner. Release and exit do the same first.
     function burnForfeited(address account) external nonReentrant {
+        _collect();
         if (!_forfeit(account)) revert BadState();
     }
 
-    // ───────────────────────────── holder rewards ─────────────────────────────
+    // ───────────────────────────── holder rewards (D-17) ─────────────────────────────
 
-    /// @notice $CLOAK pays its holders HYPE, and the governor holds everyone's locked $CLOAK. Those rewards can't be
-    ///         split fairly among private voters without showing who they are, so they go to the buyback as revenue
-    ///         (D-10). Anyone may call this: it claims what the governor has earned and forwards every bit of HYPE it
-    ///         holds. A token without holder rewards just forwards what was sent.
+    /// @notice HYPE arrives from $CLOAK's holder rewards (claimed here, or sent).
     receive() external payable {}
 
-    function forwardHolderRewards() external nonReentrant returns (uint256 hype) {
-        try IHolderRewardsGov(address(cloak)).claimRewards() {} catch {}
-        hype = address(this).balance;
-        if (hype == 0) revert Short(0, 1);
-        (bool ok,) = payable(rewardsTo).call{value: hype}("");
-        if (!ok) revert Short(0, hype);
-        emit HolderRewardsForwarded(hype);
+    /// @notice Claim what the governor's $CLOAK has earned and count it for the actions holding $CLOAK now. Anyone may
+    ///         call it (the keeper does, so rewards are counted often); every change to what's held does it first.
+    function collectHolderRewards() external nonReentrant {
+        _collect();
+    }
+
+    /// @notice HYPE an action has earned and not been paid, up to the last count (collectHolderRewards brings it up
+    ///         to now).
+    function rewardsOf(address account) public view returns (uint256) {
+        uint256 idx = rewardPerLocked;
+        uint256 bal = address(this).balance;
+        if (bal > hypeCounted && totalLocked > 0) idx += ((bal - hypeCounted) * REWARD_SCALE) / totalLocked;
+        return rewardsOwed[account] + (positions[account].amount * (idx - rewardIndexOf[account])) / REWARD_SCALE;
     }
 
     // ───────────────────────────── views ─────────────────────────────
@@ -655,6 +688,8 @@ contract CloakGovernor {
         if (cloak.balanceOf(account) < amount) revert Short(cloak.balanceOf(account), amount);
         if (amount == 0) revert Short(0, 1);
         if (totalLocked + amount > maxLocked) revert OverCap();
+        _collect();
+        rewardIndexOf[account] = rewardPerLocked; // a new action earns from now on
         _pull(k, account, amount);
         totalLocked += amount;
     }
@@ -673,6 +708,7 @@ contract CloakGovernor {
         uint256 bal = cloak.balanceOf(account);
         if (bal == 0) return;
         if (!vault.isSpent(k.nullifier) && account.code.length == 0) revert NotSpent();
+        _settle(account);
         _pull(k, account, bal);
         positions[account].amount += bal;
         totalLocked += bal;
@@ -684,11 +720,25 @@ contract CloakGovernor {
         _forfeit(account);
         Position storage pos = positions[account];
         _checkFree(pos);
+        _settle(account);
         uint256 amt = pos.amount;
         pos.amount = 0;
         totalLocked -= amt;
         if (amt > 0 && !cloak.transfer(to, amt)) revert Short(0, amt);
         emit Exited(account, to, amt);
+        uint256 owed = rewardsOwed[account];
+        if (owed > 0) {
+            // if `to` won't take HYPE, it stays owed (a later release pays it as notes): the $CLOAK still leaves
+            rewardsOwed[account] = 0;
+            hypeCounted -= owed;
+            (bool ok,) = payable(to).call{value: owed}("");
+            if (ok) {
+                emit RewardsPaid(account, to, owed, 0);
+            } else {
+                rewardsOwed[account] = owed;
+                hypeCounted += owed;
+            }
+        }
     }
 
     function _checkFree(Position storage pos) private view {
@@ -765,6 +815,7 @@ contract CloakGovernor {
         Position storage pos = positions[account];
         uint256 amt = deposit < pos.amount ? deposit : pos.amount;
         if (amt == 0) return;
+        _settle(account);
         pos.amount -= amt;
         totalLocked -= amt;
         if (!cloak.transfer(burner, amt)) revert Short(0, amt);
@@ -782,12 +833,44 @@ contract CloakGovernor {
         pos.removed = true;
         uint256 amt = pos.votedAmount < pos.amount ? pos.votedAmount : pos.amount;
         if (amt == 0) return false;
+        _settle(account);
         pos.amount -= amt;
         totalLocked -= amt;
         if (!cloak.transfer(burner, amt)) revert Short(0, amt);
         try IBurnerGov(burner).burn() {} catch {} // burned now, so the burner never sits on $CLOAK
         emit Burned(pos.proposalId, account, amt);
         return true;
+    }
+
+    /// @dev Claim $CLOAK's holder rewards (a token without them just has no claim) and count new HYPE.
+    function _collect() private {
+        try IHolderRewardsGov(address(cloak)).claimRewards() {} catch {}
+        _count();
+    }
+
+    /// @dev Count HYPE above what's counted for the $CLOAK held now. With nothing held it waits for the next lockers.
+    function _count() private {
+        uint256 bal = address(this).balance;
+        if (bal <= hypeCounted || totalLocked == 0) return;
+        uint256 add = bal - hypeCounted;
+        rewardPerLocked += (add * REWARD_SCALE) / totalLocked;
+        hypeCounted = bal;
+        emit HolderRewardsCounted(add, rewardPerLocked);
+    }
+
+    /// @dev Bring an action's HYPE up to date before what it holds changes.
+    function _settle(address account) private {
+        _count();
+        uint256 idx = rewardPerLocked;
+        uint256 amt = positions[account].amount;
+        if (amt > 0) rewardsOwed[account] += (amt * (idx - rewardIndexOf[account])) / REWARD_SCALE;
+        rewardIndexOf[account] = idx;
+    }
+
+    function _depositsHash(Deposit[] calldata ds) private pure returns (bytes32) {
+        bytes32[] memory parts = new bytes32[](ds.length);
+        for (uint256 i = 0; i < ds.length; i++) parts[i] = keccak256(abi.encode(ds[i].commitment, ds[i].amount));
+        return keccak256(abi.encodePacked(parts));
     }
 
     function _arrived(uint256 amount) private view returns (uint256) {

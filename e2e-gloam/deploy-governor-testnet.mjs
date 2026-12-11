@@ -54,9 +54,9 @@ try {
   };
   const art = ourArtifact("CloakGovernor.sol", "CloakGovernor");
   const governorBlock = await pub.getBlockNumber();
-  const r = await sendAndLog(pub, "deploy CloakGovernor", wallet.deployContract({ ...art, args: [rec.cloak, cfg.testVault, rec.burner, rec.buyback, cfg.guardian, params, BigInt(g.maxLocked)], account: wallet.account }));
+  const r = await sendAndLog(pub, "deploy CloakGovernor", wallet.deployContract({ ...art, args: [rec.cloak, cfg.testVault, rec.burner, cfg.guardian, params, BigInt(g.maxLocked)], account: wallet.account }));
   const governor = r.contractAddress;
-  const ok = same(await rd(governor, art.abi, "cloak"), rec.cloak) && same(await rd(governor, art.abi, "burner"), rec.burner) && same(await rd(governor, art.abi, "rewardsTo"), rec.buyback) && same(await rd(governor, art.abi, "guardian"), cfg.guardian) && same(await rd(governor, art.abi, "vault"), cfg.testVault) && (await rd(governor, art.abi, "maxLocked")) === BigInt(g.maxLocked);
+  const ok = same(await rd(governor, art.abi, "cloak"), rec.cloak) && same(await rd(governor, art.abi, "burner"), rec.burner) && same(await rd(governor, art.abi, "guardian"), cfg.guardian) && same(await rd(governor, art.abi, "vault"), cfg.testVault) && (await rd(governor, art.abi, "maxLocked")) === BigInt(g.maxLocked);
   if (!ok) throw new Error("the new governor's settings don't read back");
   const cost = start - (await pub.getBalance({ address }));
   console.log(`governor ${governor} (block ${r.blockNumber}), settings read back, cost ${formatEther(cost)} HYPE`);

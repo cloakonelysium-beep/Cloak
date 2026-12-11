@@ -491,7 +491,7 @@ scripts and settings, run by the person holding the testnet key:**
 
 ## 12d. $CLOAK decisions that change the baseline's contracts (Dec 11)
 
-- **`CloakGovernor` pays lockers the HYPE on their locked $CLOAK** (D-17, replacing D-10). The governor tracks each
+- **Built (Dec 11).** **`CloakGovernor` pays lockers the HYPE on their locked $CLOAK** (D-17, replacing D-10). The governor tracks each
   lock's share of the HYPE $CLOAK pays it (amount times time locked, a running reward-per-token index updated on every
   lock change), claims it from $CLOAK (`claimRewards`), and pays each lock's HYPE at release and exit, into the
   locker's private balance as a HYPE note next to the $CLOAK notes. `forwardHolderRewards` and `rewardsTo` go.

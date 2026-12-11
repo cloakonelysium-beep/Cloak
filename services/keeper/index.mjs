@@ -392,6 +392,25 @@ if (BUYBACK) {
   })().catch((e) => console.error("buyback setup failed:", e.shortMessage ?? e.message));
 }
 
+// ───────────── the governor's holder rewards (D-17) ─────────────
+// Lockers earn the HYPE $CLOAK pays the governor. Every lock change counts it first; this also counts it once a day
+// (GOV_COLLECT_HOURS, 0 turns it off), so rewardsOf stays current between changes. Skipped on a governor without it.
+const GOVERNOR = knownDeployment?.token?.governor;
+const GOV_COLLECT_HOURS = Number(process.env.GOV_COLLECT_HOURS ?? 24);
+if (GOVERNOR && GOV_COLLECT_HOURS > 0) {
+  const call = { address: GOVERNOR, abi: [{ type: "function", name: "collectHolderRewards", stateMutability: "nonpayable", inputs: [], outputs: [] }], functionName: "collectHolderRewards", account };
+  const collect = async () => {
+    try {
+      await publicClient.simulateContract(call);
+    } catch {
+      return log(GOVERNOR, "governor: no holder rewards to count here (or an older governor): skipped");
+    }
+    const hash = await walletClient.writeContract(call);
+    log(GOVERNOR, `governor: holder rewards counted (${hash})`);
+  };
+  setInterval(() => collect().catch((e) => log(GOVERNOR, `governor collect error: ${e.shortMessage ?? e.message}`)), GOV_COLLECT_HOURS * 3_600_000).unref();
+}
+
 (async function loop() {
   for (;;) {
     await tick().catch((e) => console.error("tick failed:", e.shortMessage ?? e.message));

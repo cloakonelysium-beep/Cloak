@@ -65,11 +65,17 @@ owner wallet in v1).
 - **Binding by process in v1.** The governor records results; the owner wallet carries out what passes within its
   existing powers, and the page links each execution. Governance executing on its own is v2, after the audit.
 
-## Holder rewards on locked $CLOAK (D-10)
+## Holder rewards on locked $CLOAK (D-17, replacing D-10)
 
-$CLOAK on Montra pays its holders HYPE. The governor holds everyone's locked $CLOAK, so it earns those rewards.
-Splitting them among private voters would show who they are, so anyone may call `forwardHolderRewards()`, which
-claims them and sends them to `CloakBuyback` (fixed at deploy), where they buy and burn $CLOAK like any revenue.
+$CLOAK on Montra pays its holders HYPE. The governor holds everyone's locked $CLOAK, so it earns those rewards, and
+they go to the people who locked it. Each action (a proposal, a seed, a vote) earns its share of every bit of HYPE
+that reaches the governor while its $CLOAK is held there: its amount times how long it was held, by a running
+reward-per-locked-token index. Before any change to what's held, the governor claims from $CLOAK, so a share is
+counted before the $CLOAK leaves and a newcomer can't take an earlier share (`collectHolderRewards()` does the same
+for anyone, and the keeper calls it daily). The HYPE is paid with the $CLOAK: at release as HYPE notes into the
+locker's private balance, at exit to the same address. Every action is its own one-time account, so nobody learns who
+earned what. HYPE that arrives while nothing is held waits for the next lockers. `rewardsOf(account)` reads what an
+action is owed.
 
 ## Build plan
 
