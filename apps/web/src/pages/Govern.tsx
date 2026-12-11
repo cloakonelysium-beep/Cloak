@@ -89,6 +89,14 @@ function statusOf(p: GovProposal): { tone: Tone; label: string; when: string } {
   }
 }
 
+/** Where an "also published" link opens: web links as they are, ipfs:// through a public gateway, anything else not at all. */
+function webLink(u: string): string | undefined {
+  const t = u.trim();
+  if (/^https:\/\//i.test(t)) return t;
+  const m = t.match(/^ipfs:\/\/(?:ipfs\/)?([a-zA-Z0-9]{46,})(\/.*)?$/);
+  return m ? `https://ipfs.io/ipfs/${m[1]}${m[2] ?? ""}` : undefined;
+}
+
 const dateOf = (s: bigint | number) => (Number(s) ? new Date(Number(s) * 1000).toLocaleString(undefined, { month: "short", day: "numeric" }) : "");
 const timeOf = (s?: number) => (s ? new Date(s * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
 
@@ -374,7 +382,7 @@ export function GovernProposal({ id }: { id: bigint }) {
             <span>Proposal {p.id.toString()}</span>
             <span>Submitted {timeOf(Number(p.submittedAt))}</span>
             <span>Proposed privately</span>
-            {p.link && <a href={p.link} target="_blank" rel="noreferrer">Also published ↗</a>}
+            {p.link && webLink(p.link) && <a href={webLink(p.link)} target="_blank" rel="noreferrer">Also published ↗</a>}
           </div>
 
           <section className="gblock">
