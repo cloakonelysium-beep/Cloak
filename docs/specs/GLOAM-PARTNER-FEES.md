@@ -166,6 +166,22 @@ certainly Cloak's, and 192 HYPE withdrawn, of which 52.79 HYPE is certainly Cloa
   withdrawals, a flat $0 to $1 on USDC private payments, nothing on swaps. Cloak charges none: every setting stays at
   0. Cloak's income from Gloam is only the half of Gloam's vault fee that was agreed.
 
+## How Cloak sends things: the hybrid (Bob, Dec 11)
+
+The agreed rule pays on both routes (keeper-sent, or calling a Cloak contract), so the route is chosen for cost and
+reliability alone. Nothing reverts:
+
+| Activity | Sent by | Why |
+|---|---|---|
+| Plain cash outs from Gloam's post-quantum vault | Gloam's partner relay, with Cloak's key (Plan 2) | Gloam pays the gas, staged proof writes included (about 16M a cash out). Counts on Gloam's dashboard by itself |
+| Swaps, batches, bids, governance, payments (Cloak's contracts) | Cloak's keeper, until Gloam's relay accepts Cloak's redeployed routers; then through Gloam's relay where it does | Gloam agreed to add the routers after the post-quantum redeploy |
+| Cash outs and moves from the old vault | Cloak's keeper | Gloam's partner relay serves the new vault only |
+| Anything Gloam's relay refuses or can't take at the moment | Cloak's keeper, automatically | Users never wait on another service |
+| What Cloak is owed | The monthly report, covering every route | The record, as agreed |
+
+Already built this way (`services/keeper/gloamPartner.mjs`, off until `GLOAM_API_KEY` and `GLOAM_PARTNER_VAULT` are
+set, with the keeper as fallback). It switches on with the post-quantum baseline.
+
 ## Order
 
 1. Bob: partner account, approval of the name "Cloak", Cloak's Elysium Gloam address for fees, a live key and a test
