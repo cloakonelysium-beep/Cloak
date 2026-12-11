@@ -835,13 +835,14 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakGovernor",
-  "address": "0x31ffd5cce54aaa6d4c2d2c17cd2214d9e3851478",
-  "what": "Private conviction voting with $CLOAK held privately.",
+  "address": "0xde689841e8f3b17e4a3d08ae8f944a6b1f5ce663",
+  "what": "Private conviction voting with $CLOAK held privately. Anyone can seed a proposal's decision deposit.",
   "status": "testing",
   "control": "A guardian can cancel or kill a proposal with a public reason, and lower the cap on what it holds. Settings change after 3 days.",
   "fns": [
    "propose",
    "placeDecisionDeposit",
+   "burnForfeited",
    "vote",
    "revote",
    "removeVote",

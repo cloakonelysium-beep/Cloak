@@ -16,7 +16,7 @@ const KEY = "(bytes32 nullifier, uint256 amount, address ownerKey, address fallb
 const DEPOSIT = "(bytes proof, bytes32 commitment, uint256 amount)";
 const PARAMS =
   "(uint128 submissionDeposit, uint128 decisionDeposit, uint32 decideTimeout, uint32 votingPeriod, uint32 confirmPeriod, uint32 enactDelay, uint32 lockPeriod, uint16 maxDeciding, uint16 minApprovalBps, uint16 minSupportBps)";
-const PROPOSAL = `(uint8 state, uint64 submittedAt, uint64 decidingAt, uint64 endsAt, uint64 confirmingSince, uint64 finishedAt, uint64 enactAt, address proposer, address decider, bytes32 content, uint256 ayes, uint256 nays, uint256 support, ${PARAMS} p)`;
+const PROPOSAL = `(uint8 state, uint64 submittedAt, uint64 decidingAt, uint64 endsAt, uint64 confirmingSince, uint64 finishedAt, uint64 enactAt, address proposer, uint256 seeded, uint256 seeders, bytes32 content, uint256 ayes, uint256 nays, uint256 support, ${PARAMS} p)`;
 const POSITION = "(uint8 kind, uint8 choice, uint8 conviction, bool removed, uint256 proposalId, uint256 amount, uint256 votedAmount)";
 
 export const CLOAK_GOVERNOR_ABI = parseAbi([
@@ -32,6 +32,7 @@ export const CLOAK_GOVERNOR_ABI = parseAbi([
   "function expire(uint256 id)",
   "function advance()",
   "function forwardHolderRewards() returns (uint256)",
+  "function burnForfeited(address account)",
   `function accountFor(${KEY} k) view returns (address)`,
   "function actionPropose(bytes32 content) pure returns (bytes32)",
   "function actionDecide(uint256 id) pure returns (bytes32)",
@@ -53,6 +54,14 @@ export const CLOAK_GOVERNOR_ABI = parseAbi([
   "function cloak() view returns (address)",
   "event Proposed(uint256 indexed id, address indexed account, bytes32 content, string uri, uint256 deposit)",
   "event Voted(uint256 indexed id, address indexed account, uint8 choice, uint8 conviction, uint256 amount)",
+  "event DecisionDeposit(uint256 indexed id, address indexed account, uint256 deposit, uint256 counted, uint256 seeded, bool started, bool queued)",
+  "event DecidingStarted(uint256 indexed id, uint64 endsAt)",
+  "event VoteRemoved(uint256 indexed id, address indexed account)",
+  "event Finished(uint256 indexed id, uint8 state, uint256 ayes, uint256 nays, uint256 support, uint64 enactAt)",
+  "event Expired(uint256 indexed id)",
+  "event Cancelled(uint256 indexed id, string reason)",
+  "event Killed(uint256 indexed id, string reason)",
+  "event Burned(uint256 indexed id, address indexed account, uint256 amount)",
 ]);
 
 // Built from strings, so viem can't type the calls: an untyped handle, checked by the forge and e2e runs.
@@ -89,6 +98,44 @@ export interface GovRecord {
 
 /** The hash a proposal is published under: the text at its uri must hash to it. */
 export const proposalContent = (text: string): Hex => keccak256(toBytes(text));
+
+/** Longest title and body a proposal carries on chain. */
+export const PROPOSAL_LIMITS = { title: 120, body: 4000 } as const;
+const DOC_PREFIX = "cloak:proposal:";
+
+/**
+ * A proposal written to live on chain: its title and body travel in the `uri` field of the Proposed event, so any page
+ * can show them without fetching another site, and `content` (the hash the governor keeps) is the hash of
+ * "title\n\nbody". `link` is optional: where the text is also published.
+ */
+export function proposalDoc(d: { title: string; body: string; link?: string }): { text: string; uri: string } {
+  const title = d.title.trim();
+  const body = d.body.trim();
+  if (!title || title.length > PROPOSAL_LIMITS.title) throw new Error(`A title of 1 to ${PROPOSAL_LIMITS.title} characters`);
+  if (!body || body.length > PROPOSAL_LIMITS.body) throw new Error(`A proposal of 1 to ${PROPOSAL_LIMITS.body} characters`);
+  const link = d.link?.trim() || undefined;
+  return { text: `${title}\n\n${body}`, uri: DOC_PREFIX + JSON.stringify({ t: title, b: body, ...(link ? { l: link } : {}) }) };
+}
+
+/**
+ * What a proposal says, from its event's `uri`: the title and body when it was written with `proposalDoc`, else only
+ * the link it gave. `matches` is true when the text hashes to the `content` the governor keeps.
+ */
+export function readProposalDoc(uri: string | undefined, content: Hex): { title?: string; body?: string; link?: string; matches: boolean } {
+  if (uri?.startsWith(DOC_PREFIX)) {
+    try {
+      const j = JSON.parse(uri.slice(DOC_PREFIX.length)) as { t?: unknown; b?: unknown; l?: unknown };
+      const title = typeof j.t === "string" ? j.t : undefined;
+      const body = typeof j.b === "string" ? j.b : undefined;
+      const link = typeof j.l === "string" ? j.l : undefined;
+      const matches = !!title && !!body && proposalContent(`${title}\n\n${body}`).toLowerCase() === content.toLowerCase();
+      return { title, body, link, matches };
+    } catch {
+      return { matches: false };
+    }
+  }
+  return { link: uri || undefined, matches: false };
+}
 
 /** A vote's weight: 0.1x with no lock, then 1x to 6x for 1, 2, 4, 8, 16, 32 lock periods. */
 export function voteWeight(amount: bigint, conviction: number): bigint {
@@ -236,8 +283,11 @@ export interface GovProposal {
   ayes: bigint;
   nays: bigint;
   support: bigint;
+  /** Decision deposit added so far by every seeder (never above params.decisionDeposit), and how many seeded it. */
+  seeded: bigint;
+  seeders: number;
   passing: boolean;
-  params: { submissionDeposit: bigint; decisionDeposit: bigint; votingPeriod: number; confirmPeriod: number; lockPeriod: number; minApprovalBps: number; minSupportBps: number };
+  params: { submissionDeposit: bigint; decisionDeposit: bigint; decideTimeout: number; votingPeriod: number; confirmPeriod: number; lockPeriod: number; minApprovalBps: number; minSupportBps: number };
 }
 
 /** Every proposal, newest first. Their texts come from the Proposed events' uris. */
@@ -261,10 +311,13 @@ export async function govProposals(pub: PublicClient, governor: Address): Promis
       ayes: p.ayes,
       nays: p.nays,
       support: p.support,
+      seeded: p.seeded ?? 0n,
+      seeders: Number(p.seeders ?? 0n),
       passing,
       params: {
         submissionDeposit: p.p.submissionDeposit,
         decisionDeposit: p.p.decisionDeposit,
+        decideTimeout: Number(p.p.decideTimeout),
         votingPeriod: Number(p.p.votingPeriod),
         confirmPeriod: Number(p.p.confirmPeriod),
         lockPeriod: Number(p.p.lockPeriod),
@@ -276,10 +329,78 @@ export async function govProposals(pub: PublicClient, governor: Address): Promis
   return out;
 }
 
+/** One thing that happened to a proposal, from the governor's events, oldest first. Accounts are one-time accounts. */
+export type GovEvent =
+  | { kind: "proposed"; account: Address; uri: string; content: Hex; deposit: bigint }
+  | { kind: "seeded"; account: Address; deposit: bigint; counted: bigint; seeded: bigint; started: boolean; queued: boolean }
+  | { kind: "deciding"; endsAt: bigint }
+  | { kind: "voted"; account: Address; choice: number; conviction: number; amount: bigint }
+  | { kind: "voteRemoved"; account: Address }
+  | { kind: "finished"; state: GovState; ayes: bigint; nays: bigint; support: bigint }
+  | { kind: "expired" }
+  | { kind: "cancelled"; reason: string }
+  | { kind: "killed"; reason: string }
+  | { kind: "burned"; account: Address; amount: bigint };
+
+export type GovActivity = GovEvent & { txHash: Hex; block: bigint; at?: number };
+
+/**
+ * A proposal's history from the governor's events, oldest first, each with its transaction. A changed vote shows as
+ * a second `voted` from the same account; the last one counts. `fromBlock` is the governor's deploy block.
+ */
+export async function govActivity(pub: PublicClient, governor: Address, id: bigint, fromBlock: bigint, opts: { chunk?: bigint; times?: boolean } = {}): Promise<GovActivity[]> {
+  const head = await pub.getBlockNumber();
+  const chunk = opts.chunk ?? 1_000_000n;
+  const out: GovActivity[] = [];
+  for (let from = fromBlock; from <= head; from += chunk) {
+    const to = from + chunk - 1n < head ? from + chunk - 1n : head;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const logs = (await pub.getContractEvents({ address: governor, abi: GOV, args: { id }, fromBlock: from, toBlock: to } as any)) as any[];
+    for (const l of logs) {
+      const a = l.args ?? {};
+      if (a.id !== id) continue;
+      const base = { txHash: l.transactionHash as Hex, block: l.blockNumber as bigint };
+      const n = l.eventName as string;
+      const e: GovEvent | null =
+        n === "Proposed" ? { kind: "proposed", account: a.account, uri: a.uri, content: a.content, deposit: a.deposit }
+        : n === "DecisionDeposit" ? { kind: "seeded", account: a.account, deposit: a.deposit, counted: a.counted, seeded: a.seeded, started: a.started, queued: a.queued }
+        : n === "DecidingStarted" ? { kind: "deciding", endsAt: a.endsAt }
+        : n === "Voted" ? { kind: "voted", account: a.account, choice: Number(a.choice), conviction: Number(a.conviction), amount: a.amount }
+        : n === "VoteRemoved" ? { kind: "voteRemoved", account: a.account }
+        : n === "Finished" ? { kind: "finished", state: GOV_STATES[Number(a.state)] ?? "None", ayes: a.ayes, nays: a.nays, support: a.support }
+        : n === "Expired" ? { kind: "expired" }
+        : n === "Cancelled" ? { kind: "cancelled", reason: a.reason }
+        : n === "Killed" ? { kind: "killed", reason: a.reason }
+        : n === "Burned" ? { kind: "burned", account: a.account, amount: a.amount }
+        : null;
+      if (e) out.push({ ...e, ...base });
+    }
+  }
+  if (opts.times !== false) {
+    const blocks = [...new Set(out.map((x) => x.block))];
+    const times = new Map<bigint, number>();
+    await Promise.all(blocks.map(async (b) => times.set(b, Number((await pub.getBlock({ blockNumber: b })).timestamp))));
+    for (const x of out) x.at = times.get(x.block);
+  }
+  return out;
+}
+
 /** Anyone may move proposals on and forward the governor's holder rewards; these build those calls (no key needed). */
 export const govCalls = {
+  burnForfeited: (account: Address): Hex => encodeFunctionData({ abi: GOV, functionName: "burnForfeited", args: [account] }),
   finish: (id: bigint): Hex => encodeFunctionData({ abi: GOV, functionName: "finish", args: [id] }),
   expire: (id: bigint): Hex => encodeFunctionData({ abi: GOV, functionName: "expire", args: [id] }),
   advance: (): Hex => encodeFunctionData({ abi: GOV, functionName: "advance", args: [] }),
   forwardHolderRewards: (): Hex => encodeFunctionData({ abi: GOV, functionName: "forwardHolderRewards", args: [] }),
 };
+
+/** Longest comment on a proposal, in characters. */
+export const COMMENT_MAX = 500;
+
+/**
+ * The message a comment on a proposal is signed as (EIP-191), with the account's comment key (GloamPrivate.commentKey).
+ * The site's /api/comments builds the same text to check it, so keep the two in step.
+ */
+export function commentMessage(c: { chainId: number; governor: Address; id: bigint; at: number; text: string }): string {
+  return `Cloak comment v1\nchain ${c.chainId}\ngovernor ${c.governor.toLowerCase()}\nproposal ${c.id}\nat ${c.at}\n\n${c.text}`;
+}

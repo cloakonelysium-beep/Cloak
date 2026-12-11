@@ -69,7 +69,7 @@ contract GovHandler is Test {
         if (gov.proposal(id).state != CloakGovernor.State.Submitted) return;
         if (block.timestamp > gov.proposal(id).submittedAt + 3 days) return;
         uint256 pk = 1 + (seed % 1e9);
-        CloakGovernor.Key memory k = _key(1_000_000e18, pk, gov.actionDecide(id));
+        CloakGovernor.Key memory k = _key(1e18 + ((seed >> 40) % 700_000e18), pk, gov.actionDecide(id));
         gov.placeDecisionDeposit(_spend(k), k, id);
         keys.push(k);
         pks.push(pk);
@@ -133,8 +133,7 @@ contract GovHandler is Test {
         CloakGovernor.Proposal memory p = gov.proposal(id);
         if (p.state == CloakGovernor.State.Deciding && block.timestamp >= p.endsAt) {
             try gov.finish(id) {} catch {}
-            // D-12: a rejection burns the decision deposit; a pass burns nothing more
-            if (gov.proposal(id).state == CloakGovernor.State.Rejected) burnedExpected += p.p.decisionDeposit;
+            // a rejection makes every seed's counted part forfeit; it burns when released, exited or burnForfeited
         } else if (p.state == CloakGovernor.State.Submitted && block.timestamp > p.submittedAt + 3 days) {
             gov.expire(id); // nothing more: the submission deposit went when it opened
         }
@@ -150,12 +149,30 @@ contract GovHandler is Test {
         if (seed % 2 == 0) {
             gov.cancel(id, "x"); // nothing more burned: the decision deposit and votes come back
         } else {
-            gov.kill(id, "y");
-            if (gov.proposal(id).decider != address(0)) burnedExpected += gov.proposal(id).p.decisionDeposit;
+            gov.kill(id, "y"); // every seed's counted part is forfeit from here
         }
     }
 
     /// Everything that ever reached the burner: still there, or burned.
+
+    /// What a seed on a rejected or killed proposal must lose (its counted part), or 0.
+    function _forfeitOf(address acct) internal view returns (uint256) {
+        CloakGovernor.Position memory pos = gov.positionOf(acct);
+        if (pos.kind != CloakGovernor.Kind.Decide || pos.removed) return 0;
+        CloakGovernor.State st = gov.proposal(pos.proposalId).state;
+        if (st != CloakGovernor.State.Rejected && st != CloakGovernor.State.Killed) return 0;
+        return pos.votedAmount < pos.amount ? pos.votedAmount : pos.amount;
+    }
+
+    /// Anyone may burn a forfeit seed.
+    function burnForfeited(uint256 seed) external {
+        if (keys.length == 0) return;
+        address acct = gov.accountFor(keys[seed % keys.length]);
+        uint256 f = _forfeitOf(acct);
+        if (f == 0) return;
+        gov.burnForfeited(acct);
+        burnedExpected += f;
+    }
 
     /// Anyone may burn what the burner holds, at any time.
     function burnNow() external {
@@ -171,12 +188,14 @@ contract GovHandler is Test {
         address acct = gov.accountFor(k);
         uint256 at = gov.freeAt(acct);
         if (at == type(uint256).max || block.timestamp < at) return;
-        uint256 amount = gov.positionOf(acct).amount;
+        uint256 f = _forfeitOf(acct); // release burns it first
+        uint256 amount = gov.positionOf(acct).amount - f;
         if (amount == 0) return;
         CloakGovernor.Deposit[] memory ds = new CloakGovernor.Deposit[](1);
         ds[0] = CloakGovernor.Deposit(hex"00", bytes32(uint256(keccak256(abi.encode("b", acct, nextNote++)))), amount);
         gov.release(k, ds, _sign(pks[i], gov.finishDigest(acct, ds)));
         releasedOrExited += amount;
+        burnedExpected += f;
     }
 
     function warp(uint256 seed) external {

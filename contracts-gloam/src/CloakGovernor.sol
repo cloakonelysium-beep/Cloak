@@ -150,7 +150,8 @@ contract CloakGovernor {
         uint64 finishedAt;
         uint64 enactAt;
         address proposer;
-        address decider;
+        uint256 seeded; // decision deposit counted so far, from every seeder (never above the deposit)
+        uint256 seeders; // how many accounts added to it
         bytes32 content;
         uint256 ayes;
         uint256 nays;
@@ -165,7 +166,7 @@ contract CloakGovernor {
         bool removed;
         uint256 proposalId;
         uint256 amount; // what the governor holds for this account (what goes back)
-        uint256 votedAmount; // a vote's counted amount (amount less nothing; kept apart so burns never touch tallies)
+        uint256 votedAmount; // a vote's counted amount, or the part of a seed counted toward the decision deposit
     }
 
     // ───────────────────────────── state ─────────────────────────────
@@ -210,7 +211,9 @@ contract CloakGovernor {
     uint256 private _entered;
 
     event Proposed(uint256 indexed id, address indexed account, bytes32 content, string uri, uint256 deposit);
-    event DecisionDeposit(uint256 indexed id, address indexed account, uint256 deposit, bool queued);
+    /// @notice `counted` is the part of `deposit` that went toward the decision deposit, `seeded` the total so far.
+    ///         `started` once the deposit is full: the proposal then starts deciding, or `queued` when slots are full.
+    event DecisionDeposit(uint256 indexed id, address indexed account, uint256 deposit, uint256 counted, uint256 seeded, bool started, bool queued);
     event DecidingStarted(uint256 indexed id, uint64 endsAt);
     event Voted(uint256 indexed id, address indexed account, Choice choice, uint8 conviction, uint256 amount);
     event VoteRemoved(uint256 indexed id, address indexed account);
@@ -320,26 +323,36 @@ contract CloakGovernor {
     }
 
     /// @notice Place a proposal's decision deposit; it starts deciding, or queues when `maxDeciding` are deciding.
+    /// @notice Add to a proposal's decision deposit. Anyone can seed it, in any amount, until it is full; the vote
+    ///         starts (or queues) when it fills. Each seeder's share comes back if the proposal passes, is cancelled,
+    ///         or the deposit isn't filled before the decide timeout. If it is rejected or killed, the counted part of
+    ///         every seed is burned. What a seed brings above the remaining deposit is never counted and always comes
+    ///         back.
     function placeDecisionDeposit(Spend calldata s, Key calldata k, uint256 id) external nonReentrant {
         if (k.action != actionDecide(id)) revert BadAction();
         Proposal storage pr = _proposals[id];
         if (pr.state != State.Submitted) revert BadState();
         if (block.timestamp > pr.submittedAt + pr.p.decideTimeout) revert TooLate();
         (address account, uint256 amount) = _take(s, k);
-        if (amount < pr.p.decisionDeposit) revert Short(amount, pr.p.decisionDeposit);
-        pr.decider = account;
-        positions[account] = Position(Kind.Decide, Choice.None, 0, false, id, amount, 0);
-        bool queued = deciding >= params.maxDeciding;
-        if (queued) {
-            pr.state = State.Queued;
-            _queue.push(id);
-        } else {
-            _startDeciding(id);
+        uint256 left = pr.p.decisionDeposit - pr.seeded;
+        uint256 counted = amount < left ? amount : left;
+        pr.seeded += counted;
+        pr.seeders++;
+        positions[account] = Position(Kind.Decide, Choice.None, 0, false, id, amount, counted);
+        bool started = pr.seeded >= pr.p.decisionDeposit;
+        bool isQueued;
+        if (started) {
+            isQueued = deciding >= params.maxDeciding;
+            if (isQueued) {
+                pr.state = State.Queued;
+                _queue.push(id);
+            } else {
+                _startDeciding(id);
+            }
         }
-        emit DecisionDeposit(id, account, amount, queued);
+        emit DecisionDeposit(id, account, amount, counted, pr.seeded, started, isQueued);
     }
 
-    /// @notice Vote with everything the note brought.
     function vote(Spend calldata s, Key calldata k, uint256 id, Choice choice, uint8 conviction) external nonReentrant {
         if (k.action != actionVote(id, choice, conviction)) revert BadAction();
         _checkVote(choice, conviction);
@@ -408,8 +421,7 @@ contract CloakGovernor {
             pr.state = State.Approved;
             pr.enactAt = uint64(block.timestamp + pr.p.enactDelay);
         } else {
-            pr.state = State.Rejected;
-            _burnDeposit(id, pr.decider, pr.p.decisionDeposit);
+            pr.state = State.Rejected; // every seed's counted part is now forfeit (_forfeit)
         }
         pr.finishedAt = uint64(block.timestamp);
         emit Finished(id, pr.state, pr.ayes, pr.nays, pr.support, pr.enactAt);
@@ -453,8 +465,7 @@ contract CloakGovernor {
         if (st != State.Submitted && st != State.Queued && st != State.Deciding) revert BadState();
         pr.state = State.Killed;
         pr.finishedAt = uint64(block.timestamp);
-        if (pr.decider != address(0)) _burnDeposit(id, pr.decider, pr.p.decisionDeposit);
-        emit Killed(id, reason);
+        emit Killed(id, reason); // every seed's counted part is now forfeit (_forfeit)
         if (st == State.Deciding) _freeSlot();
     }
 
@@ -514,6 +525,7 @@ contract CloakGovernor {
         _checkSigned(finishDigest(account, ds), sig, k.ownerKey);
         nonces[account]++;
         _gather(k, account);
+        _forfeit(account);
         Position storage pos = positions[account];
         _checkFree(pos);
         uint256 total;
@@ -543,6 +555,12 @@ contract CloakGovernor {
     function exitAfterTimeout(Key calldata k) external nonReentrant {
         if (k.exitAfter == 0 || block.timestamp < k.exitAfter) revert TooEarly();
         _exit(k, accountFor(k), k.fallbackTo);
+    }
+
+    /// @notice Burn a seed's forfeit part now (a rejected or killed proposal). Anyone may call it, so forfeit $CLOAK
+    ///         never waits on its owner. Release and exit do the same first.
+    function burnForfeited(address account) external nonReentrant {
+        if (!_forfeit(account)) revert BadState();
     }
 
     // ───────────────────────────── holder rewards ─────────────────────────────
@@ -663,6 +681,7 @@ contract CloakGovernor {
     function _exit(Key calldata k, address account, address to) private {
         if (to == address(0) || to == account || to == address(this) || to == address(vault)) revert BadKey();
         _gather(k, account);
+        _forfeit(account);
         Position storage pos = positions[account];
         _checkFree(pos);
         uint256 amt = pos.amount;
@@ -751,6 +770,24 @@ contract CloakGovernor {
         if (!cloak.transfer(burner, amt)) revert Short(0, amt);
         try IBurnerGov(burner).burn() {} catch {} // burned now, so the burner never sits on $CLOAK
         emit Burned(id, account, amt);
+    }
+
+    /// @dev A seed on a rejected or killed proposal loses its counted part: burned once, the rest stays its owner's.
+    ///      `removed` marks a seed already burned. Returns whether it burned anything.
+    function _forfeit(address account) private returns (bool) {
+        Position storage pos = positions[account];
+        if (pos.kind != Kind.Decide || pos.removed) return false;
+        State st = _proposals[pos.proposalId].state;
+        if (st != State.Rejected && st != State.Killed) return false;
+        pos.removed = true;
+        uint256 amt = pos.votedAmount < pos.amount ? pos.votedAmount : pos.amount;
+        if (amt == 0) return false;
+        pos.amount -= amt;
+        totalLocked -= amt;
+        if (!cloak.transfer(burner, amt)) revert Short(0, amt);
+        try IBurnerGov(burner).burn() {} catch {} // burned now, so the burner never sits on $CLOAK
+        emit Burned(pos.proposalId, account, amt);
+        return true;
     }
 
     function _arrived(uint256 amount) private view returns (uint256) {

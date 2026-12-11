@@ -1,38 +1,43 @@
 {
-  "chainId": 99801,
-  "note": "The $CLOAK stack on testnet (docs/token/TESTNET.md): test $CLOAK, its HYPE / tCLOAK pool, CloakBurner, CloakBuyback, CloakGovernor. tCLOAK's listing in the test vault was queued at deploy and executes after the vault's 3-day timelock.",
-  "block": 33657728,
-  "deployer": "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
-  "cloak": "0xf1d464a1588f2ecf0be4e83516f15bbc207b2c3d",
-  "pool": {
-    "poolManager": "0x51027076df8416e42ea8438b27a0c433d9662e68",
-    "fee": 3000,
-    "tickSpacing": 60,
-    "hooks": "0x0000000000000000000000000000000000000000",
-    "sqrtPriceX96": "79228162514264337593543950336000",
-    "seeder": "0xbf789c0ad77c0aa4d537f48a15c87885d64753c8"
+ "chainId": 99801,
+ "note": "The $CLOAK stack on testnet (docs/token/TESTNET.md): test $CLOAK, its HYPE / tCLOAK pool, CloakBurner, CloakBuyback, CloakGovernor. tCLOAK's listing in the test vault was queued at deploy and executes after the vault's 3-day timelock.",
+ "block": 33657728,
+ "deployer": "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
+ "cloak": "0xf1d464a1588f2ecf0be4e83516f15bbc207b2c3d",
+ "pool": {
+  "poolManager": "0x51027076df8416e42ea8438b27a0c433d9662e68",
+  "fee": 3000,
+  "tickSpacing": 60,
+  "hooks": "0x0000000000000000000000000000000000000000",
+  "sqrtPriceX96": "79228162514264337593543950336000",
+  "seeder": "0xbf789c0ad77c0aa4d537f48a15c87885d64753c8"
+ },
+ "burner": "0x17d958f94d5cfaf4536d4646c26d12b3b2f3237f",
+ "buyback": "0x3af8fd3dd678671990e80bbfc57d9eacdbfa522f",
+ "governor": "0xde689841e8f3b17e4a3d08ae8f944a6b1f5ce663",
+ "governorBlock": 35675621,
+ "treasury": "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
+ "keeper": "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
+ "guardian": "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
+ "listing": {
+  "vault": "0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678",
+  "guard": "0x8660964d071B9FD6f8aB3E63b368bd8aab911cCD",
+  "call": "0xa6c1660a000000000000000000000000f1d464a1588f2ecf0be4e83516f15bbc207b2c3d0000000000000000000000000000000000000000000211654585005212800000000000000000000000000000000000000000000000a56fa5b99019a5c8000000",
+  "executableAfter": 1796558713
+ },
+ "costHype": "0.101002692843679995",
+ "previousGovernors": [
+  {
+   "address": "0x9eebb8381addacd4c4b6e44c48e812761d30905b",
+   "block": 33657756,
+   "why": "deposit rules before D-12"
   },
-  "burner": "0x17d958f94d5cfaf4536d4646c26d12b3b2f3237f",
-  "buyback": "0x3af8fd3dd678671990e80bbfc57d9eacdbfa522f",
-  "governor": "0x31ffd5cce54aaa6d4c2d2c17cd2214d9e3851478",
-  "governorBlock": 33663192,
-  "treasury": "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
-  "keeper": "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
-  "guardian": "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
-  "listing": {
-    "vault": "0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678",
-    "guard": "0x8660964d071B9FD6f8aB3E63b368bd8aab911cCD",
-    "call": "0xa6c1660a000000000000000000000000f1d464a1588f2ecf0be4e83516f15bbc207b2c3d0000000000000000000000000000000000000000000211654585005212800000000000000000000000000000000000000000000000a56fa5b99019a5c8000000",
-    "executableAfter": 1796558713
-  },
-  "costHype": "0.101002692843679995",
-  "previousGovernors": [
-    {
-      "address": "0x9eebb8381addacd4c4b6e44c48e812761d30905b",
-      "block": 33657756,
-      "why": "deposit rules before D-12"
-    }
-  ],
-  "governorRules": "D-12",
-  "priceMover": "0x7ac7c8a83eb88dc699bce9c0d34338e36ae5d28c"
+  {
+   "address": "0x31ffd5cce54aaa6d4c2d2c17cd2214d9e3851478",
+   "block": 33663192,
+   "why": "one decision depositor, 2 h voting (replaced Dec 11 for seeding, D-16)"
+  }
+ ],
+ "governorRules": "D-12, D-16",
+ "priceMover": "0x7ac7c8a83eb88dc699bce9c0d34338e36ae5d28c"
 }

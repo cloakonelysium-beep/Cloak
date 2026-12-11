@@ -1,5 +1,6 @@
-// Redeploys CloakGovernor on Elysium testnet next to the rest of the $CLOAK stack, after a rules change (D-12: the
-// submission deposit burns when a proposal opens; the decision deposit burns on a rejection or kill). The token, burner
+// Redeploys CloakGovernor on Elysium testnet next to the rest of the $CLOAK stack, after a rules change. Dec 11:
+// several holders can seed the decision deposit (Bob, Dec 9), and testnet timings are short enough to test in an hour
+// or two (1 h to seed, 1 h voting, 10 min confirming, 1 h lock periods, the shortest the governor takes). The token, burner
 // and buyback stay; the record keeps the old governor under `previousGovernors`.
 //
 //   node e2e-gloam/deploy-governor-testnet.mjs --rehearse
@@ -44,7 +45,7 @@ try {
   if ((await pub.getChainId()) !== 99801) throw new Error("the RPC isn't Elysium testnet");
   if (!same(address, cfg.deployer)) throw new Error(`the key is ${address}, the config expects ${cfg.deployer}`);
   const start = await pub.getBalance({ address });
-  console.log(`CloakGovernor (D-12) on ${REHEARSE ? "a fork of " : ""}testnet, from ${address} (${formatEther(start)} HYPE)`);
+  console.log(`CloakGovernor on ${REHEARSE ? "a fork of " : ""}testnet, from ${address} (${formatEther(start)} HYPE)`);
   const g = cfg.governor;
   const params = {
     submissionDeposit: BigInt(g.submissionDeposit), decisionDeposit: BigInt(g.decisionDeposit), decideTimeout: g.decideTimeout,
@@ -60,10 +61,10 @@ try {
   const cost = start - (await pub.getBalance({ address }));
   console.log(`governor ${governor} (block ${r.blockNumber}), settings read back, cost ${formatEther(cost)} HYPE`);
   if (!REHEARSE) {
-    rec.previousGovernors = [...(rec.previousGovernors ?? []), { address: rec.governor, block: rec.governorBlock, why: "deposit rules before D-12" }];
+    rec.previousGovernors = [...(rec.previousGovernors ?? []), { address: rec.governor, block: rec.governorBlock, why: process.env.WHY ?? "replaced" }];
     rec.governor = governor;
     rec.governorBlock = Number(governorBlock);
-    rec.governorRules = "D-12";
+    rec.governorRules = process.env.RULES ?? rec.governorRules;
     writeFileSync(RECORD, JSON.stringify(rec, null, 1) + "\n");
     console.log(`updated ${RECORD}`);
   }

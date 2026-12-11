@@ -12,7 +12,7 @@ try {
   console.log("block", await pub.getBlockNumber(), "tCLOAK", T, "supply", formatEther(await r(T, "totalSupply")));
   console.log("owner tCLOAK", formatEther(await r(T, "balanceOf", [OWNER])), "owner HYPE", formatEther(await pub.getBalance({ address: OWNER })));
   for (const [n, a] of [["HYPE", zeroAddress], ["USDC", ELYSIUM_TESTNET_USDC], ["tCLOAK", T]]) console.log("test vault limit", n, String(await r(G.gloamVault, "depositLimit", [a])));
-  const gov = D.cloak.governor ?? "0x31ffd5cce54aaa6d4c2d2c17cd2214d9e3851478";
+  const gov = D.cloak.governor ?? "0xde689841e8f3b17e4a3d08ae8f944a6b1f5ce663";
   console.log("gov cloak", await r(gov, "cloak", [], CLOAK_GOVERNOR_ABI), "params", JSON.stringify(await r(gov, "params", [], CLOAK_GOVERNOR_ABI), (_, v) => typeof v === "bigint" ? v.toString() : v));
   console.log("gov proposals", String(await r(gov, "proposalCount", [], CLOAK_GOVERNOR_ABI)), "maxLocked", String(await r(gov, "maxLocked", [], CLOAK_GOVERNOR_ABI)), "circulating", String(await r(gov, "circulating", [], CLOAK_GOVERNOR_ABI)));
   console.log("router", V5.router, "vaultFor HYPE", await r(V5.router, "vaultFor", [zeroAddress]), "vaultFor tCLOAK", await r(V5.router, "vaultFor", [T]), "vaultFor USDC", await r(V5.router, "vaultFor", [ELYSIUM_TESTNET_USDC]));

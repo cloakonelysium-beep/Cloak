@@ -15,7 +15,7 @@ export const G = D.gloam;
 export const V5 = G.v5;
 export const TCLOAK = D.cloak.token;
 export const OWNER = "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6";
-export const GOVERNOR = "0x31ffd5cce54aaa6d4c2d2c17cd2214d9e3851478";
+export const GOVERNOR = "0xde689841e8f3b17e4a3d08ae8f944a6b1f5ce663";
 export const ERC20 = parseAbi(["function balanceOf(address) view returns (uint256)", "function transfer(address,uint256) returns (bool)", "function totalSupply() view returns (uint256)"]);
 export const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 export const ms = (t) => Math.round(performance.now() - t);

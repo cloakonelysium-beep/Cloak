@@ -1321,6 +1321,11 @@ export class GloamPrivate {
   }
 
   /** Vote on a proposal with `amount` of private $CLOAK (the governor counts it less the vault's cash-out fee). */
+  /** The key this account signs comments with (one per account, the same on every device). */
+  commentKey(): Hex {
+    return this.mainCore.commentKey();
+  }
+
   async govVote(governor: Address, id: bigint, choice: GovChoice, conviction: number, amount: bigint, onStatus: Status = () => {}): Promise<GovRecord> {
     const { govVote } = await import("./gloamGovern.js");
     const rec = await govVote(this.mainCore, { governor, amount, id, choice, conviction, ...(await this.govFallback()) }, onStatus);

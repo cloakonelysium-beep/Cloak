@@ -26,7 +26,7 @@ Polkadot's values, from its wiki (Nov 2026), are in brackets.
 |---|---|---|
 | Tracks | One, "General" | 15+ tracks by power and amount |
 | Submission deposit | 10,000 $CLOAK (0.001% of 1B). Burned the moment the proposal opens, whatever happens to it (D-12) | 10 DOT, every track, same refund rules |
-| Decision deposit | 500,000 $CLOAK (0.05%). Anyone may place it. Back if the proposal passes or is cancelled; burned if it's rejected or killed (D-12) | 1 DOT (Small Tipper) to 100,000 DOT (Root) |
+| Decision deposit | 500,000 $CLOAK (0.05%). Anyone may seed it, in any amounts, until it's full (D-16). Each seed is back if the proposal passes, is cancelled or the deposit isn't filled in time; the counted part burns if it's rejected or killed (D-12) | 1 DOT (Small Tipper) to 100,000 DOT (Root) |
 | No decision deposit | The proposal expires after 3 days (the submission deposit is already burned) | 3 days |
 | In voting at once | 3; the rest queue in order | Root 1, spenders 2 to 5, tippers 100 to 200 |
 | Voting period | 7 days | 28 days |

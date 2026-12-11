@@ -841,6 +841,16 @@ export class GloamCore implements PrivateCore {
     return toHex((k % (n - 1n)) + 1n, { size: 32 });
   }
 
+  /**
+   * This account's key for signing comments: the same on every device and every proposal, so a commenter keeps one
+   * name, and made from the seed alone, so it says nothing about the wallet or the notes.
+   */
+  commentKey(): Hex {
+    const n = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
+    const k = BigInt(keccak256(encodeAbiParameters([{ type: "string" }, { type: "uint256" }], ["cloak-comments-v1", this.keys.noteSeed])));
+    return toHex((k % (n - 1n)) + 1n, { size: 32 });
+  }
+
   get config() {
     return this.cfg;
   }

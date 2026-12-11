@@ -137,6 +137,6 @@ export const CLOAK_TOKEN: CloakTokenConfig | undefined = IS_MAINNET
         treasury: "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
         vault: "0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678",
         buyback: "0x3af8fd3dd678671990e80bbfc57d9eacdbfa522f",
-        governor: "0x31ffd5cce54aaa6d4c2d2c17cd2214d9e3851478",
+        governor: "0xde689841e8f3b17e4a3d08ae8f944a6b1f5ce663",
       }
     : undefined;

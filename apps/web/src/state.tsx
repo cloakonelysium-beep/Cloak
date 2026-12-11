@@ -49,6 +49,8 @@ interface AppState {
   /** `given`: a wallet that was just connected, before React state has caught up with it. */
   unlock: (given?: Wallet) => Promise<Priv | null>;
   unlocking: boolean;
+  /** What unlocking is doing right now, for the unlock buttons ("" when idle). */
+  unlockStep: string;
   error: string;
   setError: (e: string) => void;
   theme: Theme;
@@ -69,6 +71,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [priv, setPriv] = useState<Priv | null>(null);
   const [privAddress, setPrivAddress] = useState("");
   const [unlocking, setUnlocking] = useState(false);
+  const [unlockStep, setUnlockStep] = useState("");
   const [error, setError] = useState("");
   const [toastMsg, setToast] = useState("");
   const [theme, setThemeState] = useState<Theme>(() => {
@@ -208,6 +211,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const w = fresh ?? wallet ?? (await connect());
     if (!w) return null;
     setUnlocking(true);
+    let firstTime = true;
+    try {
+      firstTime = !signatureFormStore(chain.id, w.account.address).get();
+    } catch {
+      /* no storage: treat as the first time */
+    }
+    setUnlockStep(firstTime ? "Sign in your wallet. The first time on this device it asks twice, to check it signs the same way each time" : "Sign in your wallet");
     try {
       // one signature opens both vaults (Gloam's and Cloak's launch vault)
       const g = await GloamPrivate.unlock(w, {
@@ -235,7 +245,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         govRecords: govRecords(w.account.address),
         pendingStore: gloamPending(w.account.address),
         logChunk: 1_000_000n, // the public RPCs cap logs per call, not ranges: 1M blocks answer in under a second
-      }, { forms: signatureFormStore(chain.id, w.account.address) });
+      }, { forms: signatureFormStore(chain.id, w.account.address), onStatus: (m: string) => setUnlockStep(m) });
+      setUnlockStep("Reading your private balance");
       await g.loadMarkets();
       await cloakAssetReady(); // $CLOAK joins the assets once a vault lists it
       ASSETS.forEach((a) => g.addAsset({ ...a, pool: a.hop }));
@@ -249,11 +260,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return null;
     } finally {
       setUnlocking(false);
+      setUnlockStep("");
     }
   }, [priv, wallet, connect]);
 
   return (
-    <Ctx.Provider value={{ wallet, connect, disconnect, walletInfo, provider, wrongChain, switchNetwork, priv, privAddress, unlock, unlocking, error, setError, theme, setTheme, toast }}>
+    <Ctx.Provider value={{ wallet, connect, disconnect, walletInfo, provider, wrongChain, switchNetwork, priv, privAddress, unlock, unlocking, unlockStep, error, setError, theme, setTheme, toast }}>
       {children}
       {modal && <WalletModal onPick={pick} onClose={closeModal} />}
       {toastMsg && <div className="toast">{toastMsg}</div>}

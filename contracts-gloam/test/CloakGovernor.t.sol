@@ -291,7 +291,12 @@ contract CloakGovernorTest is Test {
         vm.warp(block.timestamp + 7 days);
         gov.finish(id);
         assertEq(uint8(gov.proposal(id).state), uint8(CloakGovernor.State.Rejected));
+        assertEq(_burned(), SUB); // the seed is forfeit, burned when anyone asks (or on release)
+        address dAcct = gov.accountFor(dk);
+        gov.burnForfeited(dAcct);
         assertEq(_burned(), SUB + DEC);
+        vm.expectRevert(CloakGovernor.BadState.selector);
+        gov.burnForfeited(dAcct); // only once
         assertEq(_held(pk), _arrived(SUB * 2) - SUB);
         assertEq(_held(dk), _arrived(DEC * 2) - DEC);
         assertEq(gov.freeAt(gov.accountFor(nay)), uint256(gov.proposal(id).finishedAt) + 7 days);
@@ -367,6 +372,10 @@ contract CloakGovernorTest is Test {
         gov.kill(b, "spam");
         vm.stopPrank();
         assertEq(gov.deciding(), 0);
+        address daAcct = gov.accountFor(da);
+        vm.expectRevert(CloakGovernor.BadState.selector);
+        gov.burnForfeited(daAcct); // a was cancelled: its seed comes back, nothing to burn
+        gov.burnForfeited(gov.accountFor(db));
         assertEq(_burned(), SUB + SUB + DEC); // both submission deposits, and b's decision deposit
         _releaseAll(pa, 1, _arrived(SUB * 2) - SUB);
         _releaseAll(da, 2, _arrived(DEC * 2));
@@ -606,6 +615,89 @@ contract CloakGovernorTest is Test {
         vm.expectRevert(CloakGovernor.BadParams.selector);
         new CloakGovernor(address(cloak), address(pool), BURNER, address(0), guardian, _params(), type(uint256).max);
     }
+
+    // ───────── seeding the decision deposit ─────────
+
+    function _seed(uint256 id, uint256 note, uint256 pk) internal returns (CloakGovernor.Key memory k) {
+        k = _key(note, pk, gov.actionDecide(id));
+        vm.prank(relayer);
+        gov.placeDecisionDeposit(_spend(k), k, id);
+    }
+
+    function test_several_seeders_fill_the_deposit_and_the_vote_starts() public {
+        (uint256 id,) = _propose(1, keccak256("seed"));
+        CloakGovernor.Key memory a = _seed(id, 200_000e18, 21);
+        assertEq(uint8(gov.proposal(id).state), uint8(CloakGovernor.State.Submitted));
+        assertEq(gov.proposal(id).seeded, _arrived(200_000e18));
+        CloakGovernor.Key memory b = _seed(id, 200_000e18, 22);
+        assertEq(gov.proposal(id).seeders, 2);
+        assertEq(uint8(gov.proposal(id).state), uint8(CloakGovernor.State.Submitted));
+        // the last seed brings more than is left: only what's left counts
+        uint256 left = DEC - gov.proposal(id).seeded;
+        CloakGovernor.Key memory c = _seed(id, 300_000e18, 23);
+        assertEq(gov.proposal(id).seeded, DEC);
+        assertEq(uint8(gov.proposal(id).state), uint8(CloakGovernor.State.Deciding));
+        (,,,,,, uint256 counted) = gov.positions(gov.accountFor(c));
+        assertEq(counted, left);
+        assertEq(_held(a) + _held(b) + _held(c), _arrived(200_000e18) * 2 + _arrived(300_000e18));
+        // the deposit is full: no more seeds
+        CloakGovernor.Key memory d = _key(1_000e18, 24, gov.actionDecide(id));
+        CloakGovernor.Spend memory sd = _spend(d);
+        vm.prank(relayer);
+        vm.expectRevert(CloakGovernor.BadState.selector);
+        gov.placeDecisionDeposit(sd, d, id);
+    }
+
+    function test_an_unfilled_deposit_expires_and_every_seed_comes_back() public {
+        (uint256 id,) = _propose(1, keccak256("short"));
+        CloakGovernor.Key memory a = _seed(id, 100_000e18, 31);
+        CloakGovernor.Key memory b = _seed(id, 50_000e18, 32);
+        vm.warp(block.timestamp + 3 days + 1);
+        CloakGovernor.Key memory late = _key(1_000_000e18, 33, gov.actionDecide(id));
+        CloakGovernor.Spend memory sl = _spend(late);
+        vm.prank(relayer);
+        vm.expectRevert(CloakGovernor.TooLate.selector);
+        gov.placeDecisionDeposit(sl, late, id);
+        gov.expire(id);
+        uint256 burnedBefore = _burned();
+        _releaseAll(a, 31, _arrived(100_000e18));
+        _releaseAll(b, 32, _arrived(50_000e18));
+        assertEq(_burned(), burnedBefore); // nothing of the seeds burned
+        assertEq(_held(a) + _held(b), 0);
+    }
+
+    function test_a_rejected_proposal_burns_each_seeds_counted_part_and_returns_the_rest() public {
+        (uint256 id,) = _propose(1, keccak256("lose"));
+        CloakGovernor.Key memory a = _seed(id, 300_000e18, 41);
+        uint256 left = DEC - gov.proposal(id).seeded;
+        CloakGovernor.Key memory b = _seed(id, 400_000e18, 42); // brings more than is left
+        _vote(id, 2_000_000e18, CloakGovernor.Choice.Nay, 0, 43);
+        vm.warp(block.timestamp + 7 days);
+        gov.finish(id);
+        assertEq(uint8(gov.proposal(id).state), uint8(CloakGovernor.State.Rejected));
+        uint256 burnedBefore = _burned();
+        // release burns the counted part first, and only the extra comes back
+        _releaseAll(b, 42, _arrived(400_000e18) - left);
+        assertEq(_burned(), burnedBefore + left);
+        gov.burnForfeited(gov.accountFor(a));
+        assertEq(_burned(), burnedBefore + DEC);
+        assertEq(_held(a), 0);
+    }
+
+    function test_a_passed_proposal_returns_every_seed() public {
+        (uint256 id,) = _propose(1, keccak256("win"));
+        CloakGovernor.Key memory a = _seed(id, 250_000e18, 51);
+        CloakGovernor.Key memory b = _seed(id, 260_000e18, 52);
+        _vote(id, 20_000_000e18, CloakGovernor.Choice.Aye, 1, 53);
+        vm.warp(block.timestamp + 7 days);
+        gov.finish(id); // passing since the vote, so past its confirm period already
+        assertEq(uint8(gov.proposal(id).state), uint8(CloakGovernor.State.Approved));
+        uint256 burnedBefore = _burned();
+        _releaseAll(a, 51, _arrived(250_000e18));
+        _releaseAll(b, 52, _arrived(260_000e18));
+        assertEq(_burned(), burnedBefore);
+    }
+
 }
 
 /// $CLOAK as Montra made it, for the governor's purposes: a holder claims its HYPE rewards.
@@ -626,4 +718,5 @@ contract RewardToken is TestToken {
     }
 
     receive() external payable {}
+
 }

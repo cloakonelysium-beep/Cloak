@@ -117,7 +117,7 @@ Record: `deployments/elysium-testnet-token.json`. Explorer: elysium.kinetiq.xyz/
 | TestPoolSeeder | `0xbf789c0ad77c0aa4d537f48a15c87885d64753c8` |
 | CloakBurner | `0x17d958f94d5cfaf4536d4646c26d12b3b2f3237f` |
 | CloakBuyback | `0x3af8fd3dd678671990e80bbfc57d9eacdbfa522f` |
-| CloakGovernor | `0x31ffd5cce54aaa6d4c2d2c17cd2214d9e3851478` (from block 33663195; D-12 deposit rules. The first one, `0x9eebb8381addacd4c4b6e44c48e812761d30905b`, had the old rules and is unused) |
+| CloakGovernor | `0xde689841e8f3b17e4a3d08ae8f944a6b1f5ce663` (from block 35675627, Dec 11; D-12 deposit rules and seeded decision deposits, D-16. Testnet timings: 1 h to seed, 1 h voting, 10 min confirming, 1 h lock periods. Before it: `0x31ffd5cce54aaa6d4c2d2c17cd2214d9e3851478`, one depositor, parts A and B run on it; `0x9eebb8381addacd4c4b6e44c48e812761d30905b`, old rules, unused) |
 | Treasury, keeper, guardian | `0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6` (the testnet main wallet, for now) |
 | tCLOAK listing | **executed Dec 6, 2026** on guard `0x8660964d071B9FD6f8aB3E63b368bd8aab911cCD` by the main wallet (`0x3318e2f6d8e252163b52e8655cdb2f54f3ae6b768c1cfd16b873de0e36be1b45`, block 34461888): `depositLimit(tCLOAK)` = 2,500,000 per deposit, 200,000,000 in all |
 

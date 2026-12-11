@@ -22,7 +22,7 @@ every new launch is a premium launch, and private trades go through router V5.
 | TestCloak (tCLOAK) | `0xf1d464a1588f2ecf0be4e83516f15bbc207b2c3d` |
 | CloakBuyback | `0x3af8fd3dd678671990e80bbfc57d9eacdbfa522f` |
 | CloakBurner | `0x17d958f94d5cfaf4536d4646c26d12b3b2f3237f` |
-| CloakGovernor | `0x31ffd5cce54aaa6d4c2d2c17cd2214d9e3851478` |
+| CloakGovernor | `0xde689841e8f3b17e4a3d08ae8f944a6b1f5ce663` |
 | CloakPremiumConfig (15% for 1M tCLOAK) | `0x6ff2fd609eb06e85ecd024f891df8f12e30371ca` |
 | HYPE / tCLOAK pool | PoolManager `0x51027076df8416e42ea8438b27a0c433d9662e68`, 0.3%, tick spacing 60, no hook |
 
