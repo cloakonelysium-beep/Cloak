@@ -21,6 +21,10 @@ const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
 const CFG = JSON.parse(readFileSync(join(REPO, "deployments/elysium-mainnet-partner.json"), "utf8"));
 const TOPIC_UNSHIELDED = "0x30b76ac0da56cfe7d189cac50fddb8605587482a710e09bbf79ef47e5ef8c300"; // Unshielded(bytes32,address,address,uint256)
 const TOPIC_FEE = "0xb2fce2f2a2eefb486ade31debe78d22da1eb7e613fc63cc13cf494f89fee7731"; // WithdrawFee(bytes32,address,uint256)
+// GloamProofStage (post-quantum, Dec 10): a note spend too large for one transaction is sent as
+// forward(target, data, at, parts), so its transaction goes to the stage, and the contract it calls is `target`
+const PROOF_STAGE = "0x2c00706190ea23f8c56fe6f8706e83b5f9d177d2";
+const FORWARD = "0x2d6d93d6"; // forward(address,bytes,uint256,address[])
 const CHUNK = 2_000_000n; // blocks per eth_getLogs (Elysium allows a wide range, capped at 10,000 logs)
 
 const arg = (name) => {
@@ -119,7 +123,9 @@ for (const v of CFG.gloamVaults) {
     const tx = txs.get(l.transactionHash);
     const block = BigInt(l.blockNumber);
     const sender = lc(tx.from);
-    const target = lc(tx.to ?? "0x");
+    let target = lc(tx.to ?? "0x");
+    // a staged send: the call goes on to forward()'s first argument
+    if (target === PROOF_STAGE && tx.input?.startsWith(FORWARD)) target = lc(`0x${tx.input.slice(10 + 24, 10 + 64)}`);
     const keeper = keepers.find((k) => k.address === sender && block >= BigInt(k.fromBlock));
     const contract = contracts.find((c) => c.address === target && block >= BigInt(c.fromBlock));
     const asset = lc(`0x${l.topics[2].slice(26)}`);

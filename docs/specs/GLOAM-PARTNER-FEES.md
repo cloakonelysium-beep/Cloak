@@ -1,7 +1,30 @@
 # Gloam partner fees: counting Cloak's activity and getting our half
 
-Status: spec, Dec 9, 2026. Nothing built. Bob is signing Cloak up on Gloam's partner dashboard and getting the keys.
-The note we send Gloam is `docs/specs/GLOAM-PARTNER-NOTE.md`.
+Status: **agreed with Gloam on Dec 11, 2026** (answers below). The report script is built
+(`scripts/gloam-partner-report.mjs`). Bob signed Cloak up and has the keys. The note we sent Gloam is
+`docs/specs/GLOAM-PARTNER-NOTE.md`.
+
+## What Gloam agreed (Dec 11)
+
+1. **The rule, with the monthly report as the record.** A withdrawal from Gloam's Elysium vault is Cloak's when
+   Cloak's keeper sent it or it called one of Cloak's contracts. Cloak gets half of the vault's withdraw fee on each,
+   in the asset it was taken in.
+2. **Paid monthly, in each asset, to Cloak's Gloam address on Elysium.** Cloak sends that address with the first
+   report.
+3. **Back pay from block 6,038,202 on the same rule.** Cloak sends the report and the script, Gloam reruns it and pays.
+4. The partner account is approved once the "Cloak" sign-up comes through. Gloam is adding Elysium payout addresses
+   to the dashboard.
+5. **Once Cloak's routers are redeployed on the post-quantum vault, Gloam checks them and adds them to what its relay
+   accepts**, so Cloak's swaps count on Gloam's dashboard too.
+6. **Both vaults count:** the post-quantum vault `0x10c4b04c78c9d4713877f36f0ded13ac61f487e1` (Gloam's Elysium vault
+   since Dec 9) and the old vault `0x89d3042390204f57b8b4F8949D3c2203E4002164`, which still pays out money that hasn't
+   moved. The script reads both.
+7. **Post-quantum withdrawal proofs (about 150 KB) are over Elysium's transaction size limit.** Cloak's keeper sends
+   them in parts through `GloamProofStage` (`0x2c00706190Ea23f8c56Fe6f8706e83b5F9D177d2`) or `@gloamtrade/sdk` 0.14.0
+   or later; Gloam's relay already does. Planned in `docs/POSTQUANTUM-MIGRATION.md` section 2b. A staged send's
+   transaction goes to `GloamProofStage.forward(target, …)`, so the script counts it under the contract named as
+   `target` (Dec 11).
+8. Gloam has no Elysium testnet vault. Base Sepolia has a post-quantum test vault Cloak can use.
 
 ## The deal and the problem
 
@@ -146,16 +169,14 @@ certainly Cloak's, and 192 HYPE withdrawn, of which 52.79 HYPE is certainly Cloa
 ## Order
 
 1. Bob: partner account, approval of the name "Cloak", Cloak's Elysium Gloam address for fees, a live key and a test
-   key. (In progress.)
-2. Send Gloam the note (`GLOAM-PARTNER-NOTE.md`) and agree the rule.
-3. Build the report script, run back pay, send it with the first monthly report. Read-only, no key.
+   key. Done, waiting for Gloam's approval of the name.
+2. Send Gloam the note (`GLOAM-PARTNER-NOTE.md`) and agree the rule. **Done, agreed Dec 11.**
+3. Run back pay from block 6,038,202 and send Gloam the report, the script and Cloak's Elysium Gloam address. Then the
+   first monthly report on the 1st of January, for December.
 4. The Volume page adds a "through Cloak" figure. Every existing figure stays, and keeps counting after the
    post-quantum move.
 5. Plans 2 and 3 with the post-quantum baseline, on testnet first.
 
 ## Open questions
 
-1. Does Gloam accept the rule (keeper or Cloak's contracts) and the script as the record?
-2. How and where does Gloam pay: monthly, in each asset, to Cloak's Elysium Gloam address?
-3. Will Gloam's relay accept Cloak's routers after the post-quantum redeploy, so swaps also show on its dashboard?
-4. Back pay from Cloak's launch block on the same rule?
+None with Gloam (all answered Dec 11). For Bob: which of Cloak's Gloam addresses on Elysium receives the payments.
