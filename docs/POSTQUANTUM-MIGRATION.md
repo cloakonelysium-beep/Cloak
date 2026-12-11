@@ -117,8 +117,8 @@ verifiable.
 | **CloakBatcher** | `CloakGloamBatcherV4` | Batch orders |
 | **CloakReceive** | `CloakGloamReceive` | Receive addresses |
 | **CloakBids** | `CloakGloamBids` (premium-aware) | Private sealed bids |
-| **CloakFundsGate** | `CloakFundsGate` + a new post-quantum funds check | Holder proofs (premium bids, gated launches) |
-| **CloakReceiptCheck** | `CloakReceiptCheck` + a new post-quantum receipt check | Payment receipts |
+| **CloakFundsGate** | `CloakFundsGate` + Gloam's Groth16 funds verifier (final keys, section 4) | Holder proofs (premium bids, gated launches) |
+| **CloakReceiptCheck** | `CloakReceiptCheck` + Gloam's Groth16 receipt verifier (final keys, section 4) | Payment receipts |
 | **CloakFactory** | `CloakPremiumFactory` | Launches, with premium bids built in |
 | **CloakAuction**, **CloakDrop**, **CloakEscrowDrop**, **CloakConfig** | the `…Premium` versions | Launch and drop contracts |
 | CloakV4Hook, CloakV4Market, CloakSeeder, CloakRamsesSeeder, CloakSpotBook, CloakWHYPE, CloakDelayed, CloakLaunchpadCheck | unchanged | |
@@ -147,7 +147,7 @@ names as keys, replacing the many `-gloam`, `-v2-factory`, `-router-v5`, `-premi
 | CloakGloamBatcherV4 | `0xabc1…b16a` | **Replaced** by CloakBatcher |
 | CloakGloamReceive | `0xe2a8…ef9e` | **Replaced** by CloakReceive. Every receive address changes |
 | CloakGloamBids | `0x0334…1758` | **Replaced** by CloakBids |
-| CloakFundsGate + verifier | `0xdcd4…7d91`, `0x28ee…3881` | **Replaced**, new circuit |
+| CloakFundsGate + verifier | `0xdcd4…7d91`, `0x28ee…3881` | **Replaced**, same Groth16 circuit, bound to the new vaults |
 | CloakReceiptCheck + verifier | `0x3909…efb9`, `0x284d…3d71` | **Replaced**, new circuit |
 | CloakFactory, CloakConfig, v4 hook | `0x01Bb…fB12`, `0xbf9d…3080`, `0x0df8…2a80` | **Kept** (no proofs). The new CloakLaunchVault lists this factory, so its tokens keep working. CloakFactory (premium) is added beside it |
 | Drop factory, spot book, escrow drop factory | `0x6b10…0ca3`, `0x6c3e…12d7`, `0xa995…d7d9` | **Kept**. Premium drops added beside them |
@@ -193,36 +193,27 @@ Notes in a pending swap, batch or bid escrow finish or refund on the old contrac
 
 ## 4. Cloak's own proofs
 
-`CloakFundsGate` and `CloakReceiptCheck` check Cloak's own Groth16 circuits, the proof type Gloam dropped as
-quantum-unsafe. They need:
-- new circuits proving the same statements against the post-quantum note format;
-- a verifier that fits Elysium's gas limit alongside the rest of the transaction (a premium bid checks a holder proof
-  and a vault spend together);
-- new tests matching the current ones, case for case.
+**Decided (Dec 11): `CloakFundsGate` and `CloakReceiptCheck` stay on Gloam's Groth16 circuits and final ceremony keys,
+as Gloam keeps its own.** Gloam moved only the proofs its vaults check to post-quantum. Its shareable proofs (funds,
+payment, payroll total) stay Groth16 on purpose, and work on notes in the post-quantum vault, which keeps the same
+Poseidon note tree (Gloam's `app/src/lib/proofSystemCopy.ts`, docs/proofs). The rule: a proof needs post-quantum
+security when faking it could take money.
 
-This is the largest piece of real engineering in the move.
+- **Holder gate.** A forged holder proof could at most win a holder's boost or a gated allocation. It can't take
+  anyone's money: a bid is still paid in full from a note the post-quantum vault checks.
+- **Receipt check.** A view. It moves nothing.
+- **Cost of the alternative, measured.** The post-quantum version was built and passed (Cloak's copy of Gloam's
+  prover with a one-note funds circuit and Gloam's receipt circuit, 100.62 bits, about 10M gas per note on Gloam's
+  `PQVerifier`, up to four notes per entry each signed by an entry key). Against the Groth16 gate: about 30 times the
+  gas, up to four transactions per entry instead of one, 152 KB proofs sent in parts during a bidding window, and
+  circuits only Cloak has reviewed, against Gloam's circuit on the ceremony's keys.
+- **No lock-in.** A gate holds no money, so a post-quantum gate can be deployed for new launches at any time without
+  moving anything. The built version is at commit `3093531` (prover, verifiers, SDK, tests).
+- **What the site says.** Like Gloam, holder and receipt proofs are not called post-quantum. They're checked by
+  Cloak's launch contracts, separate from the vault, which uses post-quantum sealing.
 
-**Built (Dec 11, `pq-prover-cloak/`, `pq-prover-cloak/CLOAK.md`).** Bob chose for Cloak to extend Gloam's prover (Dec 11).
-Cloak's copy of Gloam's hash-based prover (MIT) adds two circuit kinds; Gloam's three are untouched and rebuild byte for
-byte. Both new circuits use the unshield's parameters (100.62 bits, pq-security) and verify on chain on Gloam's
-unchanged `PQVerifier` (`contracts-gloam/src/pq/PQFundsVerifier.sol`, `PQReceiptVerifier.sol`, about 10M gas each,
-proofs about 152 KB, `test/PQCloakVerifiers.t.sol`). Circuit check ALL OK.
-
-- **Receipt:** Gloam's receipt circuit, unchanged.
-- **Holder funds: one note** ("I hold at least N of this asset in one note"), not four. Gloam's post-quantum verifier
-  takes at most 2^14 rows; the 4-note circuit has 22,244 constraints. A 2-note circuit fits but keeps its Merkle
-  hashers in a component array the verifier's layout can't group, which costs 33.6M gas (over Elysium's 32M). The
-  one-note circuit is laid out like the unshield. A holder proves with their largest note (one deposit holds up to 10M
-  $CLOAK on mainnet, against a 1M threshold). CloakFundsGate takes one nullifier instead of four. **Decided (Bob, Dec 9): Cloak builds its own two
-post-quantum circuits** (funds and receipt), in the style of Gloam's `PQInputCheck`, against Gloam's post-quantum note
-format, which stays fixed.
-
-| | Holder proof (`CloakFundsGate`) | Receipt (`CloakReceiptCheck`) |
-|---|---|---|
-| Proves | "I hold at least N of this asset in the vault", without saying which notes | "I paid this commitment", without revealing the payer |
-| Used by | Premium bids (+15% for 1M $CLOAK or more), gated launches and drops | Payment links and receipts |
-| Statements | Kept exactly as today's circuits | Kept exactly as today's circuits |
-| Done when | Same test cases pass, gas measured with the bid's spend in the same transaction, a review | Same |
+The Groth16 verifiers come back under their names (`GloamFundsVerifierFinal`, `GloamReceiptVerifierFinal`). The
+baseline deploys fresh copies of the gate and the receipt check bound to the post-quantum vault and the launch vault.
 
 ## 5. Gas
 
@@ -327,7 +318,7 @@ node e2e-gloam/deploy-baseline.mjs               # the real deploy, with Bob's k
 1. **Inputs checked:** Gloam's post-quantum vault and its proof checks, the move router, Poseidon2, the memo board,
    WHYPE, PoolManager, the kept launch side (factory, config, hook, drops), the $CLOAK token, the treasury and owner
    wallets. Each address must have code, and the vault's code must match Gloam's published release.
-2. **Cloak's proof checks:** the post-quantum funds and receipt verifiers (section 4).
+2. **Cloak's proof checks:** Gloam's Groth16 funds and receipt verifiers on the final keys (section 4).
 3. **Vaults:** CloakLaunchVault (listing today's mainnet factory and CloakFactory), CloakEcosystemVault. Withdraw fee
    and recipient set, then each handed to a new VaultOwnerGuard.
 4. **Moves:** CloakVaultMove for each Cloak vault (old → new), Gloam's `GloamVaultMigrate` code unchanged.
@@ -380,7 +371,7 @@ Every contract is source-verified on the Elysium explorer as part of its deploy,
 - [ ] Staged sends in the keeper relay and the SDK, through `GloamProofStage` (section 2b), tested on a fork with
       every Cloak contract as the target. Dec 11: the keeper relay and Cloak's own planner (`cloakStagePlan`) done and tested against
       GloamProofStage's real code; the SDK's own-wallet path and the fork run with each Cloak contract still to do
-- [ ] Cloak's post-quantum funds and receipt circuits (section 4)
+- [x] Cloak's funds and receipt proofs: stay on Gloam's Groth16 final keys, as Gloam keeps its shareable proofs (section 4, Dec 11)
 - [ ] The move flow in the SDK and site, tested on a fork. Dec 11: in the SDK (`legacyVaults`, `legacyBalances`,
       `moveToPostQuantum`) and live on testnet from the old test vault, 7 of 7 (`e2e-gloam/live-pq-move.mjs`, about
       6.06M gas a note). The site's move button and Cloak v1's HYPE pool still to do
@@ -524,7 +515,7 @@ Made (Bob, Dec 9):
    post-quantum stack on Elysium testnet and tests everything there (section 12c). Mainnet forks stay for what only
    mainnet has.
 2. No fee waiver for moves yet. Wait and see how Gloam handles its own.
-3. Cloak builds its own two post-quantum circuits (section 4).
+3. ~~Cloak builds its own two post-quantum circuits~~. **Replaced Dec 11:** built and measured, then kept on Gloam's Groth16 final keys, as Gloam keeps its shareable proofs: a forged holder or receipt proof can't take money, and the post-quantum version cost about 30 times the gas and up to four transactions per entry (section 4, built version at `3093531`).
 4. Pausing deposits into Gloam's old vault on Cloak's site: wait for now.
 5. npm 1.0.0 at mainnet launch.
 

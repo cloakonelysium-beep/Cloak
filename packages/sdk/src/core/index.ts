@@ -6,7 +6,6 @@ export * from "./launchVault.js";
 export * from "./gloamProofs.js";
 export * from "./gloamPrivate.js";
 export * from "./gloamProvers.js";
-export * from "./cloakPq.js";
 export * from "./gloamLinks.js";
 export * from "./gloamTree.js";
 export * from "./gloamGovern.js";

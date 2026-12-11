@@ -100,7 +100,7 @@ const API: [string, [string, string][]][] = [
     ["buildRequestLink({ to, token, amount?, note?, name? }) · parseRequestLink(url)", "A link that asks to be paid HYPE, USDC, $CLOAK or KNTQ, to a cloak: or 0x address."],
   ]],
   ["Helpers", [
-    ["gloamPqProvers() · cloakHolderProver(\"funds\")", "Post-quantum provers for Gloam's vault circuits and Cloak's holder proofs, hash-checked, running on the user's device."],
+    ["gloamProvers() · gloamHolderProver(\"funds\")", "Provers for Gloam's circuits (final keys, from jsDelivr at Gloam's pinned commit, hash-checked), running on the user's device."],
     ["gloamRelaySubmitter(url) · walletCoreSubmitter(…)", "How private calls are submitted: via Cloak's relay (private) or a wallet (for tests)."],
     ["sealBid · unsealBid · drandRoundAt", "drand timelock primitives used by sealed bids."],
     ["relayQuote · relayStatus", "Bridge into Elysium through Relay, from 20 chains or an exchange, to a receive address."],

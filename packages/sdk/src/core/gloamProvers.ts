@@ -9,7 +9,7 @@
 import * as gloam from "@gloamtrade/sdk";
 import { fetchCircuit } from "../private/prover.js";
 import type { GloamCoreConfig } from "./gloam.js";
-import type { GrothFundsProver } from "./gloamProofs.js";
+import type { HolderProver } from "./gloamProofs.js";
 
 /** Gloam at the commit Cloak v2 is built and tested against. */
 export const GLOAM_COMMIT = "16dac3476be90529ed9578a3701d9fc36d6cd0b5";
@@ -104,13 +104,10 @@ export function gloamPqProvers(sources?: string[]): GloamCoreConfig["provers"] {
   return { shield: gloamPqProver("shield", sources), transfer: gloamPqProver("transfer", sources), unshield: gloamPqProver("unshield", sources) };
 }
 
-/**
- * Gloam's Groth16 funds prover on its final keys, for the shareable proof of funds (GloamPrivate.proveFunds), as Gloam
- * keeps its own shareable proofs. Holder gates and receipts use Cloak's post-quantum proofs (cloakHolderProver).
- */
-export function gloamFundsProver(sources: string[] = GLOAM_CIRCUIT_SOURCES): GrothFundsProver {
+/** A holder-proof prover (funds or receipt) for joinFundsGate, proveReceipt and GloamPrivate.proveFunds. */
+export function gloamHolderProver(circuit: "funds" | "receipt", sources: string[] = GLOAM_CIRCUIT_SOURCES): HolderProver {
   return async (input) => {
-    const [wasm, zkey] = await files("funds", sources);
+    const [wasm, zkey] = await files(circuit, sources);
     const snarkjs = await import("snarkjs");
     return (await snarkjs.groth16.fullProve(input as never, wasm, zkey)) as never;
   };

@@ -1,7 +1,7 @@
 import { toUnits } from "../format";
 import { useEffect, useMemo, useState } from "react";
 import { formatUnits, type Address } from "viem";
-import { decodeFundsProof, encodeFundsProof, gloamFundsProver, verifyFundsProof, type FundsCheck, type FundsProof, type GrothFundsProver } from "@cloakely/sdk";
+import { decodeFundsProof, encodeFundsProof, gloamHolderProver, verifyFundsProof, type FundsCheck, type FundsProof, type HolderProver } from "@cloakely/sdk";
 import { ASSETS } from "../config";
 import { publicClient } from "../wallet";
 import { useApp } from "../state";
@@ -14,8 +14,8 @@ import { usePrivateBalances } from "../balances";
 import { useMarkets } from "./markets";
 
 // Gloam's funds circuit (final keys, from jsDelivr at Gloam's pinned commit, hash-checked) loads on the first proof
-let fundsProver: GrothFundsProver | null = null;
-const getFundsProver = async () => (fundsProver ??= gloamFundsProver());
+let fundsProver: HolderProver | null = null;
+const getFundsProver = async () => (fundsProver ??= gloamHolderProver("funds"));
 
 const DAYS = [1, 7, 30];
 

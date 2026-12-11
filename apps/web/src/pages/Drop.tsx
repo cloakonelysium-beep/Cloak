@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { every } from "../every";
 import { PageSkel } from "../skel";
 import { getAddress, isAddress, parseEther, type Address, type Hex } from "viem";
-import { CloakDrops, CloakSpots, drandRoundTime, cloakHolderProver, spotKind, type HolderProver, type DropBid, type DropDetails, type DropState, type SpotSale, type SpotWinner } from "@cloakely/sdk";
+import { CloakDrops, CloakSpots, drandRoundTime, gloamHolderProver, spotKind, type HolderProver, type DropBid, type DropDetails, type DropState, type SpotSale, type SpotWinner } from "@cloakely/sdk";
 import { addrLink, txLink } from "../config";
 import { collectionInfo, dropsClient, imageSrc, itemPreview, pct, spotsClient, tokenMetas, type ItemMeta } from "../drops";
 import { checked, friendly, Hint } from "../errors";
@@ -15,7 +15,7 @@ import { Who } from "../who";
 
 // Gloam's funds circuit (final keys, hash-checked) loads on the first holder bid
 let fundsProver: HolderProver | null = null;
-const getFundsProver = async () => (fundsProver ??= cloakHolderProver("funds"));
+const getFundsProver = async () => (fundsProver ??= gloamHolderProver("funds"));
 const tokens = (v: bigint) => (v / 10n ** 18n).toLocaleString();
 
 /**

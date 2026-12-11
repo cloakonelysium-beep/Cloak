@@ -14,10 +14,14 @@ import {CloakVestingDeployer} from "cloak/CloakVesting.sol";
 import {CloakFundsGate} from "cloak-gloam/CloakFundsGate.sol";
 import {CloakV4Hook, ICloakLaunchFactory} from "../src/CloakV4Hook.sol";
 
-/// Stands in for Cloak's post-quantum funds verifier (PQFundsVerifier, tested on its own with real proofs): every
-/// proof passes, so this test is about what the contracts do with one.
+/// Stands in for Gloam's funds verifier (the circuit is Gloam's, fixed): every proof passes, so this test is about
+/// what the contracts do with one.
 contract YesFunds {
-    function verify(bytes calldata, uint256[] calldata) external pure returns (bool) {
+    function verifyProof(uint256[2] calldata, uint256[2][2] calldata, uint256[2] calldata, uint256[8] calldata)
+        external
+        pure
+        returns (bool)
+    {
         return true;
     }
 }
@@ -105,28 +109,25 @@ contract CloakPremiumV4Test is Test {
         auction = CloakAuctionPremium(payable(a));
     }
 
-    /// The holder's proof into the launch's gate, for its own bid account: [root, asset, part, context, nullifier],
-    /// one note holding the whole threshold, signed by the entry's key.
+    /// The holder's proof into the launch's gate, for its own bid account: [root, asset, threshold, context, nullifiers].
     function _prove(address wallet, bytes32 nullifier) internal {
         _prove(wallet, nullifier, "");
     }
 
-    uint256 internal constant ENTRY_PK = 0xE17;
-
     /// `err`: the error the gate's enter() must revert with (empty: none).
     function _prove(address wallet, bytes32 nullifier, bytes memory err) internal {
         uint256 id = auction.holderGateId();
-        address key = vm.addr(ENTRY_PK);
-        uint256[5] memory s;
+        uint256[8] memory s;
         s[0] = 1;
         s[1] = uint256(uint160(cloak));
         s[2] = 1_000_000e18;
-        s[3] = gate.contextFor(id, address(vault), wallet, key);
+        s[3] = gate.contextFor(id, address(vault), wallet);
         s[4] = uint256(nullifier);
-        bytes32 d = keccak256(abi.encodePacked("\x19Ethereum Signed Message:\n32", gate.noteDigest(id, address(vault), wallet, nullifier)));
-        (uint8 v, bytes32 r, bytes32 ss) = vm.sign(ENTRY_PK, d);
+        uint256[2] memory a;
+        uint256[2][2] memory b;
+        uint256[2] memory c;
         if (err.length > 0) vm.expectRevert(err);
-        gate.enter(id, address(vault), wallet, key, hex"c0ffee", s, abi.encodePacked(r, ss, v));
+        gate.enter(id, address(vault), wallet, a, b, c, s);
     }
 
     function _commit(address who, uint16 tick, uint128 qty, bool asHolder) internal returns (uint256 id, bytes32 salt) {

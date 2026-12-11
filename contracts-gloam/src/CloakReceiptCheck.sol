@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-/// @dev Cloak's post-quantum receipt verifier (PQReceiptVerifier, Gloam's PQVerifier interface), or its PQInputCheck.
 interface IReceiptVerifier {
-    function verify(bytes calldata proof, uint256[] calldata publicInputs) external view returns (bool);
+    function verifyProof(uint256[2] calldata a, uint256[2][2] calldata b, uint256[2] calldata c, uint256[7] calldata pub) external view returns (bool);
 }
 
 interface IVaultR {
@@ -13,7 +12,7 @@ interface IVaultR {
 
 /**
  * @title CloakReceiptCheck
- * @notice Private receipts on Gloam's receipt circuit, proved post-quantum (PQReceiptVerifier, pq-prover-cloak), for
+ * @notice Private receipts on Gloam's receipt circuit (final keys, verifier exported from receipt_final.zkey), for
  *         Gloam's vault and Cloak's launch vault: "this payment note is real, of this asset, worth at least X" (or
  *         exactly X when the payer chooses to show it), bound to who the receipt is for and until when. The note's
  *         nullifier is not shown, so the receipt never tells its reader when the payment is later spent.
@@ -51,7 +50,9 @@ contract CloakReceiptCheck {
      */
     function check(
         address vault,
-        bytes calldata proof,
+        uint256[2] calldata a,
+        uint256[2][2] calldata b,
+        uint256[2] calldata c,
         uint256[7] calldata pub,
         address asset,
         uint256 minAmount,
@@ -66,9 +67,7 @@ contract CloakReceiptCheck {
         // shown: the exact amount; hidden: the floor the payer proved
         if ((shown ? pub[5] : pub[3]) < minAmount) return (false, 0, commitment);
         if (!IVaultR(vault).isKnownRoot(bytes32(pub[0])) || !IVaultR(vault).commitmentSeen(commitment)) return (false, 0, commitment);
-        uint256[] memory inputs = new uint256[](7);
-        for (uint256 i = 0; i < 7; i++) inputs[i] = pub[i];
-        if (!verifier.verify(proof, inputs)) return (false, 0, commitment);
+        if (!verifier.verifyProof(a, b, c, pub)) return (false, 0, commitment);
         return (true, shown ? pub[5] : 0, commitment);
     }
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { formatEther, parseAbi, parseEther, type Address, type Hex } from "viem";
-import { budgetBuckets, cloakAuctionAbi, cloakPairAbi, cloakTokenAbi, cloakHolderProver, type AuctionState, type HolderProver, type LaunchHolderTerms, type Wallet, Cloak } from "@cloakely/sdk";
+import { budgetBuckets, cloakAuctionAbi, cloakPairAbi, cloakTokenAbi, gloamHolderProver, type AuctionState, type HolderProver, type LaunchHolderTerms, type Wallet, Cloak } from "@cloakely/sdk";
 import { addrLink, FACTORY, GLOAM, txLink } from "./config";
 import { hype, short, tokens } from "./format";
 import { loadSecrets, publicClient, saveSecret } from "./wallet";
@@ -86,7 +86,7 @@ export function DemandChart({ s, curve }: { s: AuctionState; curve: bigint[] }) 
 
 // Gloam's funds circuit (final keys, hash-checked) loads on the first holder bid
 let fundsProver: HolderProver | null = null;
-const getFundsProver = async () => (fundsProver ??= cloakHolderProver("funds"));
+const getFundsProver = async () => (fundsProver ??= gloamHolderProver("funds"));
 
 /** A HYPE amount in wei, rounded down to 6 significant digits, as a plain decimal string. */
 function shortPrice(wei: bigint): string {

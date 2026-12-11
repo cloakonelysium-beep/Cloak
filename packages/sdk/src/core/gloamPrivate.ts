@@ -26,7 +26,7 @@ import { SIGNATURE_FORMS, UnstableSignatureError, canonicalSignature, sameSigner
 import { secureRandom, splitAmount, type ScheduledPiece, type Status } from "../private/common.js";
 import { GloamCore, gloamKeysFromSignature, type GloamAccountKeys, type GloamCoreConfig, type OwnedGloamNote } from "./gloam.js";
 import { announce, finishPending, hypeCoreOf, launchRoute, launchRouteV4, launchSwap, type LaunchRecord } from "./launchVault.js";
-import { notesFor, type GrothFundsProver, type HolderProver } from "./gloamProofs.js";
+import { notesFor, type HolderProver } from "./gloamProofs.js";
 import { quoteV4ExactOut, routeV5CL, routeV5V4, vaultForV5 } from "./routerV5.js";
 import type { GovChoice, GovRecord } from "./gloamGovern.js";
 import { gloamFundsContext, type FundsProof } from "../private/funds.js";
@@ -1205,14 +1205,12 @@ export class GloamPrivate {
 
   /**
    * A proof of funds for a named reader, in the site's shareable format (FundsProof version 2: Gloam's funds circuit on
-   * its final keys, up to 4 notes). verifyFundsProof checks it. Like Gloam's own shareable proofs, this stays Groth16
-   * on the ceremony's final keys for notes in the post-quantum vault too: it's checked off chain by the reader, not by
-   * a vault (Gloam's app, lib/proofSystemCopy.ts). On-chain holder gates use Cloak's post-quantum proof.
+   * its final keys, up to 4 notes). verifyFundsProof checks it.
    */
-  async proveFunds(token: Address, threshold: bigint, o: { label: string; expiresAt: number; prover: GrothFundsProver; symbol?: string; decimals?: number; onStatus?: Status }): Promise<FundsProof> {
+  async proveFunds(token: Address, threshold: bigint, o: { label: string; expiresAt: number; prover: HolderProver; symbol?: string; decimals?: number; onStatus?: Status }): Promise<FundsProof> {
     const asset = this.assetOf(token);
     const core = await this.coreFor(asset, threshold).catch(() => this.cores[0]);
-    const notes = notesFor(core, asset, threshold, gloam.FUNDS_PROOF_SLOTS);
+    const notes = notesFor(core, asset, threshold);
     const context = gloamFundsContext(this.cfg.chainId, core.config.pool, o.label, o.expiresAt);
     const inputs = [];
     for (const n of notes) inputs.push({ secretHex: toHex(n.secret, { size: 32 }), amount: n.amount, path: await core.pathOf(n.commitment) });
