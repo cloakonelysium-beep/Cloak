@@ -4,12 +4,13 @@ pragma solidity ^0.8.24;
 import {Test, stdJson, console2} from "forge-std/Test.sol";
 import {ShieldPoolPayments} from "gloam/ShieldPoolPayments.sol";
 import {ShieldPoolCore} from "gloam/ShieldPoolCore.sol";
-import {CloakGloamBatcher, CloakBatcherBase} from "../harness/CloakGloamBatcher.sol";
+import {CloakBatcher} from "../../src/CloakBatcher.sol";
+import {CloakBatcherBase} from "../../src/CloakBatcherBase.sol";
 import {TestToken} from "../../src/TestToken.sol";
-import {AcceptVerifier, ToBindingVerifier, WETH9, V2Factory, V2Pair} from "../helpers/Mocks.sol";
+import {AcceptVerifier, ToBindingVerifier, FakeFactory, MarketAuction, V4MarketMock} from "../helpers/Mocks.sol";
 
-/// A token that lies to one address (its own V2 pair): after each transfer into the pair, the pair's balance reads
-/// 1e30 higher than it is, so the pair's K check passes and it pays out its whole WHYPE side. Used to show a hostile
+/// A token that lies to one address (its own market): after each transfer into the market, the market's balance reads
+/// 1e30 higher than it is, so the market pays out its whole HYPE side. Used to show a hostile
 /// token can only spend its own pool's HYPE, never HYPE the batcher holds for other tokens' rounds.
 contract LyingToken {
     mapping(address => uint256) internal bal;
@@ -42,18 +43,17 @@ contract LyingToken {
 }
 
 /**
- * Stress tests on CloakGloamBatcher (the V2 venue of CloakBatcherBase, which the v4 venue shares).
+ * Stress tests on CloakBatcher, each launch's market a stand-in CloakV4Market.
  * Settings match the live v4 batcher: 60 s rounds, 2% band, 600 s refund window.
  */
 contract BatcherStressTest is Test {
     using stdJson for string;
 
     ShieldPoolPayments pool;
-    CloakGloamBatcher batcher;
-    V2Factory factory;
-    WETH9 weth;
+    CloakBatcher batcher;
+    FakeFactory factory;
     TestToken launch;
-    V2Pair pair;
+    V4MarketMock pair;
     uint256 ownerPk = 0x0B1D;
     address owner;
     address fallbackTo = address(0xFA11);
@@ -71,15 +71,15 @@ contract BatcherStressTest is Test {
         pool.setShieldVerifier(address(new AcceptVerifier()));
         pool.setWithdrawFee(50, address(0xFEE));
         pool.turnOnDepositLimits();
-        weth = new WETH9();
         launch = new TestToken("Launch", "LNCH", 18);
         pool.setDepositLimit(address(0), 1000e18, 100_000e18);
         pool.setDepositLimit(address(launch), 1e30, 1e32);
-        factory = new V2Factory();
-        pair = factory.create(address(weth), address(launch));
+        factory = new FakeFactory();
         vm.deal(address(this), 100_000e18);
+        batcher = _batcher(REFUND_AFTER);
+        pair = new V4MarketMock(address(launch));
         _seedPool(100e18, 100_000e18); // 1 HYPE = 1000 LNCH
-        batcher = new CloakGloamBatcher(address(pool), address(factory), address(weth), ROUND, 200, REFUND_AFTER);
+        batcher.register(factory.add(address(new MarketAuction(address(pair))), address(launch)));
         launch.mint(address(this), 1e30);
         launch.approve(address(pool), type(uint256).max);
         // one public withdrawal, so SPENT is a spent nullifier
@@ -97,9 +97,13 @@ contract BatcherStressTest is Test {
         }
     }
 
+    function _batcher(uint256 refundAfter) internal returns (CloakBatcher) {
+        return new CloakBatcher(address(pool), address(0), address(factory), ROUND, 200, refundAfter, address(0));
+    }
+
     function _seedPool(uint256 h, uint256 t) internal {
-        weth.deposit{value: h}();
-        weth.transfer(address(pair), h);
+        (bool ok, ) = address(pair).call{value: h}("");
+        require(ok);
         launch.mint(address(pair), t);
         pair.sync();
     }
@@ -139,29 +143,14 @@ contract BatcherStressTest is Test {
         vm.stopPrank();
     }
 
-    function _out(uint256 amountIn, uint256 rIn, uint256 rOut) internal pure returns (uint256) {
-        uint256 x = amountIn * 997;
-        return (x * rOut) / (rIn * 1000 + x);
-    }
-
-    function _reserves() internal view returns (uint256 rH, uint256 rT) {
-        (uint112 r0, uint112 r1, ) = pair.getReserves();
-        (rH, rT) = pair.token0() == address(weth) ? (uint256(r0), uint256(r1)) : (uint256(r1), uint256(r0));
-    }
-
-    /// A plain market swap on the pair by `who` (WHYPE in for tokens, or tokens in for WHYPE).
+    /// A plain market swap by `who` (HYPE in for tokens, or tokens in for HYPE).
     function _marketSwap(address who, bool hypeIn, uint256 amountIn) internal returns (uint256 out) {
-        (uint256 rH, uint256 rT) = _reserves();
-        bool hypeIs0 = pair.token0() == address(weth);
         vm.startPrank(who);
         if (hypeIn) {
-            out = _out(amountIn, rH, rT);
-            weth.transfer(address(pair), amountIn);
-            pair.swap(hypeIs0 ? 0 : out, hypeIs0 ? out : 0, who, "");
+            out = pair.swapExactHypeForTokens{value: amountIn}(1, who);
         } else {
-            out = _out(amountIn, rT, rH);
-            launch.transfer(address(pair), amountIn);
-            pair.swap(hypeIs0 ? out : 0, hypeIs0 ? 0 : out, who, "");
+            launch.approve(address(pair), amountIn);
+            out = pair.swapExactTokensForHype(amountIn, 1, who);
         }
         vm.stopPrank();
     }
@@ -188,8 +177,6 @@ contract BatcherStressTest is Test {
         batcher.checkpoint(address(launch)); // price history (the keeper keeps it for quiet tokens)
         vm.warp(block.timestamp + 2 * ROUND);
         batcher.checkpoint(address(launch));
-        vm.prank(attacker);
-        weth.deposit{value: 100e18}();
         for (uint256 r = 0; r < 3; r++) {
             _startOfNextRound();
             uint64 round = batcher.currentRound();
@@ -231,8 +218,6 @@ contract BatcherStressTest is Test {
         batcher.settle(address(launch), round);
         uint256 fair = _claim(b1, ownerPk, 0xF1) + _claim(b2, ownerPk, 0xF2);
         vm.revertToState(snap);
-        vm.prank(attacker);
-        weth.deposit{value: 10e18}();
         uint256 snap2 = vm.snapshotState();
         _marketSwap(attacker, true, 0.9e18); // ~1.8%
         vm.expectRevert(CloakBatcherBase.Slipped.selector);
@@ -342,13 +327,13 @@ contract BatcherStressTest is Test {
         (CloakBatcherBase.OrderKey memory honest, ) = _honest(true, 1e18);
         uint64 hr = batcher.currentRound();
         LyingToken lie = new LyingToken();
-        V2Pair lp = factory.create(address(weth), address(lie));
-        vm.startPrank(attacker);
-        weth.deposit{value: 10e18}();
-        weth.transfer(address(lp), 10e18);
-        vm.stopPrank();
+        V4MarketMock lp = new V4MarketMock(address(lie));
+        vm.prank(attacker);
+        (bool ok, ) = address(lp).call{value: 10e18}("");
+        assertTrue(ok);
         lie.mint(address(lp), 10_000e18);
         lp.sync();
+        batcher.register(factory.add(address(new MarketAuction(address(lp))), address(lie)));
         lie.mint(attacker, 400e18);
         vm.expectRevert(CloakBatcherBase.NotStandard.selector);
         this.outsideOrder(address(lie), false, 400e18, 9);
@@ -389,7 +374,7 @@ contract BatcherStressTest is Test {
     /// C-13, fixed: a refund window shorter than a round is refused at deploy.
     function test_batcher_zeroRefundWindow_refused() public {
         vm.expectRevert(bytes("params"));
-        new CloakGloamBatcher(address(pool), address(factory), address(weth), ROUND, 200, 0);
+        _batcher(0);
     }
 
     // ── info: the fallback isn't checked; a zero fallback burns a timed-out HYPE payout ──────────────────────────────
