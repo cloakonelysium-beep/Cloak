@@ -139,6 +139,9 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
 
 ## Later
 
+- **Vote with a $CLOAK/HYPE liquidity position** (D-17, Bob Dec 11): lock pool shares instead of plain $CLOAK, earn the
+  pool's trading fees, and vote with the $CLOAK part of the position, priced over time. Opt-in, with a plain warning
+  about getting back a different mix. Built only once governance has traction.
 - Confidential tokens on Elysium (a design doc first), Cloak on Solana (`docs/specs/SOLANA.md`), xStocks,
   partner launchpads, creator dashboard, private holder proofs, notifications, run-your-own keeper and relayer,
   compliance tools, a stricter security policy on the claim page, a team workspace on Slack.
@@ -166,4 +169,6 @@ Kept open on purpose (Dec 3, 2026); nothing is built for them until Bob decides.
 
 - Open partnership items are kept outside the repository, with Bob.
 - Cloak's escrows on Gloam's relay, after their review (until then Cloak runs its own relay).
+- A claim hook in Gloam's next Elysium vault, sending the HYPE that $CLOAK pays on $CLOAK held in the vault to
+  Cloak's buyback (D-18, Gloam's proposal, Dec 11). Cloak sends the buyback's mainnet address once it's deployed.
 - The SDK release with the change-note seed, then bump `@gloamtrade/sdk` and rerun the end-to-end parts.

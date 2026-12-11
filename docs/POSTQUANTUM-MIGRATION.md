@@ -447,6 +447,18 @@ scripts and settings, run by the person holding the testnet key:**
 **Costs:** test HYPE only, mostly the 56.5M gas of circuit data. Top up the testnet main wallet
 (`0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6`) first.
 
+## 12d. $CLOAK decisions that change the baseline's contracts (Dec 11)
+
+- **`CloakGovernor` pays lockers the HYPE on their locked $CLOAK** (D-17, replacing D-10). The governor tracks each
+  lock's share of the HYPE $CLOAK pays it (amount times time locked, a running reward-per-token index updated on every
+  lock change), claims it from $CLOAK (`claimRewards`), and pays each lock's HYPE at release and exit, into the
+  locker's private balance as a HYPE note next to the $CLOAK notes. `forwardHolderRewards` and `rewardsTo` go.
+  Tests: rewards split exactly among locks of different sizes and lengths, nothing lost to rounding beyond a known
+  dust bound, a lock that exits early gets only what it earned, the invariants add "HYPE held = HYPE owed to locks".
+- **Gloam's vault and $CLOAK's rewards** (D-18): nothing for Cloak to build. When the buyback is deployed, send its
+  address to Gloam for the claim hook in Gloam's next Elysium vault.
+- **Voting with liquidity** (D-17) is not in the baseline. It's on the roadmap for later.
+
 ## 13. Decisions
 
 To decide (Dec 11):
