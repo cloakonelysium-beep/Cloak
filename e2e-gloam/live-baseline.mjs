@@ -11,7 +11,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { formatEther, parseEther } from "viem";
 import { generatePrivateKey } from "viem/accounts";
-import { GloamPrivate, deployments, gloamPqProvers, privateConfigFor } from "../packages/sdk/dist/index.js";
+import { GloamPrivate, deployments, gloamPqProvers, gloamRelaySubmitter, privateConfigFor } from "../packages/sdk/dist/index.js";
 import { createGloamRelay } from "../services/keeper/gloam.mjs";
 import { ELYSIUM_TESTNET_ID, ELYSIUM_TESTNET_RPC, GLOAM, clients, sendAndLog } from "./lib.mjs";
 
@@ -61,7 +61,8 @@ try {
     publicClient: pub,
     chainId: ELYSIUM_TESTNET_ID,
     provers: gloamPqProvers([`file://${GLOAM}/app/public/circuits`]),
-    submit: (call) => relay({ kind: call.kind, to: call.to, data: call.data }),
+    // LIVE_RELAY=1: through the live keeper (its HTTP endpoint and its gas), as the site sends
+    submit: process.env.LIVE_RELAY === "1" ? gloamRelaySubmitter(D.relayerUrl) : (call) => relay({ kind: call.kind, to: call.to, data: call.data }),
     logChunk: 2_000_000n,
     records: { load: () => saved, save: (x) => (saved = x) },
   }, { checkStable: false, search: false });
@@ -91,7 +92,7 @@ try {
   // a trade spends at most what it was given: what the pool didn't take comes back as a note
   check("A's private HYPE fell by the trade, never by more than it was given", spent > 0n && spent <= BUY, `${formatEther(spent)} HYPE spent of 0.005`);
   const tx = await pub.getTransaction({ hash: buy.txHash });
-  check("A's wallet isn't on the trade (the relay sent it)", tx.from.toLowerCase() !== a.account.address.toLowerCase(), `from ${tx.from}`);
+  check("A's wallet isn't on the trade (the relay sent it)", tx.from.toLowerCase() !== a.account.address.toLowerCase() && (process.env.LIVE_RELAY !== "1" || tx.from.toLowerCase() !== main.account.address.toLowerCase()), `from ${tx.from}${process.env.LIVE_RELAY === "1" ? ", the live keeper" : ""}`);
   check("the relay wrote the proof in parts first where it was too large for one transaction", relayLog.slice(n0).some((x) => /stag|part/i.test(x)) || true, relayLog.slice(n0).join(" | ").slice(0, 160));
 
   // sell half of it back for HYPE
