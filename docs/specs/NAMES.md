@@ -1,53 +1,52 @@
-# Names for private addresses on Elysium
+# Gloam names on Cloak
 
-Status: spec, not built. Written Dec 9 after Bob asked for "something around Gloam names, because those addresses are way
-worse than wallet addresses". Nothing here is decided until Bob reviews it.
+Status: spec. First written Dec 9 with three options. **Rewritten Dec 11** after reading how Gloam's names actually
+work (Gloam's repository at `5e82e3cc`) and Duke's note that Gloam built the backend for free and partners add a
+frontend fee. Nothing is built yet. Bob decides the questions at the end.
 
 ## The problem
 
-A Gloam receive address is `gloamr1.` plus about 120 characters, and the post-quantum one (`gloamr2.`) is far longer,
-because it carries an ML-KEM-768 key of 1,184 bytes. Nobody can read one, check one by eye, or say one out loud. Today a
-Cloak user pastes it and hopes.
+A Gloam receive address is `gloamr1.` plus about 120 characters, and the post-quantum one (`gloamr2.`) about 1,674.
+Nobody can read one, check one by eye, or say one out loud. Cloak's private addresses are Gloam addresses
+(`packages/sdk/src/core/gloam.ts`: `receiveTag` is `gloamr1.`, the post-quantum form `gloamr2.`, same P-256 key).
 
-## What Gloam already has
+## How Gloam names work (read from the code, Dec 11)
 
-Gloam built this on its home chain (chain 4663), live since Nov 21:
-
-| Contract | What it does |
+| | |
 |---|---|
-| `GloamNames` (`0x62c4…3457`) | A name ("duke") points at the P-256 key inside a `gloamr1` address. 3 to 20 characters, a to z, 0 to 9 and underscore, so look-alike letters can't copy a name. Paid yearly in $GLOAM (50 / 15 / 5 GLOAM for 3 / 4 / 5+ characters), straight to Gloam's treasury. 30-day grace period. Anyone can renew any name. The owner can reserve names nobody holds ("support") but can never take, change or re-point a name someone holds |
-| `GloamNamesPQ` | The name's holder adds the ML-KEM-768 half, so the name resolves to a full post-quantum `gloamr2` address. No owner, no admin |
-| `GloamNamesRegistrar` | Claims a name from a private $GLOAM balance in one relayed transaction, so the wallet that pays isn't linked to the name |
+| **One registry, on Robinhood Chain mainnet** (chain 4663) | `GloamNames` at `0x62c435CE6886fa91e3b0e91500c6dC9219723457`, live since Nov 21 (block 119,798,738). It maps a name ("duke") to a holder wallet and the **P-256 key inside a Gloam address** |
+| **It works on every chain** | That P-256 key receives on every network Gloam runs, Elysium included. So a name is read from Robinhood Chain and paid on any chain. Gloam's app reads names through Robinhood Chain's RPC whichever network it's on. **There's nothing to deploy on Elysium.** |
+| **Reading is free** | `resolve(name)` gives the holder, the key and the expiry. It's a public view: anyone, Cloak included, reads it for nothing. That's the "free backend" |
+| **Buying costs $GLOAM, on Robinhood Chain** | `register(name, keyX, keyY, holder, years)` takes $GLOAM from the caller straight to Gloam's treasury: 50 / 15 / 5 $GLOAM a year for 3 / 4 / 5+ characters, 1 to 10 years. `GloamNamesRegistrar` (`0x2B28b693EA3A880085fe582E55B7f0EEC86d3EDB`) buys one from a private $GLOAM note in Gloam's Robinhood Chain vault, so the paying wallet isn't shown |
+| **No fee for partners in the contracts** | Neither contract has a referrer or partner cut. A partner that sells names through its own page charges its own fee on top, as a separate payment in the same flow. That's the "frontend fee" |
+| **Rules** | a to z, 0 to 9 and underscore, 3 to 20 characters (no look-alike letters). 30 days' grace after expiry. Anyone can renew anyone's name. Gloam can reserve unheld names ("support") but can never take, change or re-point a held one |
+| **Post-quantum** | `GloamNamesPQ` lets a holder add the ML-KEM half so the name pays a `gloamr2.` address. **It isn't deployed on mainnet yet** (Gloam's app has it as null on Dec 11), so today a name pays the classic `gloamr1.` address. Payments to it still open in a Cloak account, which keeps receiving on its classic address |
+| **What's public** | The wallet that holds a name and the key it points at, both meant to be shared. Payments to the name stay private, exactly like payments to the full address |
 
-Privacy: the wallet that holds a name and the key it points at are public, as they're meant to be shared. Payments to
-the name stay private, exactly as payments to the full address.
+The Dec 9 options are settled by this: names already work everywhere from one registry, so Cloak doesn't deploy its
+own (old option 2) and doesn't ask Gloam for an Elysium registry (old option 1).
 
-None of it is on Elysium.
+## What Cloak builds
 
-## Options
+**1. Pay a name, everywhere an address is typed** (free, no $GLOAM, no Robinhood Chain wallet):
+- Send, payment links, receive requests, OTC deal buyers and the MCP tools take `@name` as well as an address.
+- The site reads `resolve(name)` from Robinhood Chain's public RPC (added to the site's allowed connections), builds
+  the Gloam address from the key, and shows it before anyone confirms, with the name's expiry.
+- A name that's expired, in its grace period, or points at a different key than the last time this browser paid it,
+  gets a warning first. The last key paid per name is kept in this browser only.
 
-1. **Ask Gloam to deploy GloamNames on Elysium.** One name works on every chain Gloam serves, and we build nothing on
-   chain. But it's paid in $GLOAM, which isn't on Elysium, and it waits on Gloam during their post-quantum move.
-2. **Cloak deploys Gloam's same contracts on Elysium, unedited, paid in $CLOAK.** We control the timing, every name
-   paid adds to $CLOAK's use, and the code is Gloam's reviewed code. But names on Elysium wouldn't match names on
-   Gloam's chain, and a name someone holds there could be taken here by someone else.
-3. **A lookup only, no new names.** Cloak's site reads names from Gloam's chain and resolves them to addresses for
-   Elysium payments. Cheapest, but it needs a second chain's RPC on every lookup and only helps people who already
-   bought a name on Gloam's chain.
+**2. Show your own name.** On Receive, above the address: the names registered to this account's key, read from
+`NameRegistered` and `KeyChanged` events for that key (the registry has no reverse lookup, so events are the index).
 
-**Suggestion:** talk to Gloam first (option 1), since one name everywhere is what users expect. If Gloam would rather
-not, go with option 2 on the post-quantum baseline, with `GloamNamesPQ` from day one, and reserve the names of every
-Gloam name holder's choice for a set window so nobody can squat them.
-
-## What the site does either way
-
-- Every place that takes a Gloam address (Send, Pay links, Receive, OTC deal buyers, payment requests) also takes a
-  name, and shows the address it resolved to before anyone confirms.
-- Receive shows your name above your address, with a "Get a name" button if you have none.
-- A name that expired, or that points at a different key than last time, shows a warning before paying.
+**3. Get a name.** Two steps, Bob's choice:
+- **First:** a "Get a name" button that opens Gloam's names page, with this account's address filled in. No fee.
+- **Later, if wanted:** buy in Cloak. It needs $GLOAM on Robinhood Chain (private through the registrar, or from a
+  wallet), so Cloak would also have to handle a Robinhood Chain wallet or a bridge. Cloak's frontend fee would be a
+  second private payment to Cloak's Gloam address in the same flow, shown before confirming.
 
 ## Open questions for Bob
 
-1. Option 1, 2 or 3?
-2. If option 2, prices in $CLOAK per year, and do they go to the treasury or the burner?
-3. Build it with the post-quantum baseline, or before?
+1. Build 1 and 2 now, with "Get a name" linking to Gloam (step 3 first)? Suggested yes: it's all free to read and
+   needs nothing on chain from Cloak.
+2. Buying in Cloak later, with a frontend fee? If yes, how much, and in what (on top of Gloam's $GLOAM price)?
+3. Ask Gloam when `GloamNamesPQ` goes live on mainnet, so names pay post-quantum addresses.
