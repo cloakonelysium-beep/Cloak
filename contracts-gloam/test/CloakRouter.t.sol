@@ -690,4 +690,134 @@ contract CloakRouterV5Test is Test {
         (uint128 p,) = ev2.depositLimit(address(eco));
         assertEq(p, 200_000e18);
     }
+
+    // ── the escrow every swap goes through (CloakSwapBase): leftovers, claims, exits, rescues ──
+    // (moved here from the retired V2 launch swap's tests: the same base, through the router's V2 kind)
+
+    uint256 constant ARRIVES = 9.95e18; // a HYPE note less Gloam's vault's 0.5%
+
+    function _buyT2(uint256 n, uint256 out) internal view returns (Call memory) {
+        return _prep(bytes32(n), address(0), NOTE, address(t2), out, _v2(_one(_pair(uni, address(weth), address(t2)))));
+    }
+
+    function _relayed(Call memory c) internal returns (bytes32 id, uint256 left) {
+        vm.prank(mallory); // anyone may send it: the proof names the escrow, and the escrow names everything else
+        return _go(c);
+    }
+
+    function _signed(bytes32 digest) internal view returns (bytes memory) {
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(ownerPk, digest);
+        return abi.encodePacked(r, s, v);
+    }
+
+    function test_escrow_swapOwesTheLeftoverToTheTrader() public {
+        Call memory c = _buyT2(0xE0, 9_000e18);
+        (bytes32 id, uint256 left) = _relayed(c);
+        assertTrue(lv2.commitmentSeen(c.d.commitment));
+        assertGt(left, 0);
+        assertLt(left, ARRIVES, "input used plus leftover is what arrived");
+        (address asset, address key, uint256 amount) = rv.owed(id);
+        assertEq(asset, address(0));
+        assertEq(key, ownerKey);
+        assertEq(amount, left);
+        assertEq(address(rv).balance, left);
+    }
+
+    function test_escrow_claimLeftoverAsANote() public {
+        (bytes32 id, uint256 left) = _relayed(_buyT2(0xE0, 9_000e18));
+        bytes32 commitment = bytes32(uint256(0x1E57));
+        bytes memory sig = _signed(rv.claimDigest(id, commitment));
+        uint256 before = gv.deposited(address(0));
+        vm.expectRevert(abi.encodeWithSelector(CloakSwapBase.WrongAmount.selector, left));
+        rv.claim(id, CloakSwapBase.Deposit(hex"00", commitment, address(0), left - 1), sig);
+        vm.expectRevert(CloakSwapBase.BadSignature.selector);
+        rv.claim(id, CloakSwapBase.Deposit(hex"00", bytes32(uint256(0xBAD)), address(0), left), sig);
+        rv.claim(id, CloakSwapBase.Deposit(hex"00", commitment, address(0), left), sig);
+        assertEq(gv.deposited(address(0)), before + left, "the leftover HYPE is a note in Gloam's vault");
+        assertEq(address(rv).balance, 0);
+        vm.expectRevert(CloakSwapBase.NothingOwed.selector);
+        rv.claim(id, CloakSwapBase.Deposit(hex"00", commitment, address(0), left), sig);
+    }
+
+    function test_escrow_exitLeftoverInTheClear() public {
+        (bytes32 id, uint256 left) = _relayed(_buyT2(0xE0, 9_000e18));
+        address to = address(0x7070);
+        bytes memory sig = _signed(rv.exitDigest(id, to));
+        vm.expectRevert(CloakSwapBase.BadSignature.selector);
+        rv.exit(id, mallory, sig);
+        vm.expectRevert(CloakSwapBase.BadExit.selector);
+        rv.exit(id, address(gv), sig);
+        rv.exit(id, to, sig);
+        assertEq(to.balance, left);
+    }
+
+    function test_escrow_tooGreedyRevertsAndSpendsNothing() public {
+        Call memory c = _buyT2(0xE0, 9_960e18); // needs more than the 9.95 HYPE that arrives
+        vm.expectRevert();
+        _relayed(c);
+        assertFalse(gv.isSpent(c.s.nullifier));
+    }
+
+    function test_escrow_deadline() public {
+        Call memory c = _buyT2(0xE0, 9_000e18);
+        vm.warp(c.deadline + 1);
+        vm.expectRevert(CloakSwapBase.Expired.selector);
+        _relayed(c);
+    }
+
+    function test_escrow_spendSentAloneThenSwapped() public {
+        Call memory c = _buyT2(0xE0, 9_000e18);
+        CloakSwapBase.SwapKey memory k = rv.keyOf(c.s, c.d, c.route, ownerKey, c.deadline);
+        gv.unshield(c.s.proof, c.s.root, c.s.nullifier, address(0), rv.escrowFor(k), NOTE);
+        (, uint256 left) = _relayed(c);
+        assertTrue(lv2.commitmentSeen(c.d.commitment));
+        assertGt(left, 0);
+        vm.expectRevert(CloakSwapBase.Used.selector);
+        _relayed(c);
+    }
+
+    function test_escrow_spendSentAloneThenRescued() public {
+        Call memory c = _buyT2(0xE0, 9_000e18);
+        CloakSwapBase.SwapKey memory k = rv.keyOf(c.s, c.d, c.route, ownerKey, c.deadline);
+        gv.unshield(c.s.proof, c.s.root, c.s.nullifier, address(0), rv.escrowFor(k), NOTE);
+        vm.expectRevert(CloakSwapBase.NotYet.selector);
+        rv.rescue(k);
+        vm.warp(c.deadline + 1);
+        vm.prank(mallory);
+        assertEq(rv.rescue(k), ARRIVES);
+        bytes32 id = rv.idOf(k);
+        (address asset, address key, uint256 amount) = rv.owed(id);
+        assertEq(asset, address(0));
+        assertEq(key, ownerKey);
+        assertEq(amount, ARRIVES);
+        vm.expectRevert(CloakSwapBase.Used.selector);
+        rv.rescue(k);
+        bytes32 commitment = bytes32(uint256(0xBAC));
+        rv.claim(id, CloakSwapBase.Deposit(hex"00", commitment, address(0), ARRIVES), _signed(rv.claimDigest(id, commitment)));
+        assertTrue(gv.commitmentSeen(commitment));
+    }
+
+    function test_escrow_rescueNeedsTheSpend() public {
+        Call memory c = _buyT2(0xE0, 9_000e18);
+        CloakSwapBase.SwapKey memory k = rv.keyOf(c.s, c.d, c.route, ownerKey, c.deadline);
+        vm.warp(c.deadline + 1);
+        vm.expectRevert(CloakSwapBase.Used.selector);
+        rv.rescue(k);
+    }
+
+    function test_escrow_strayHypeRefused() public {
+        vm.deal(mallory, 1e18);
+        vm.prank(mallory);
+        (bool ok,) = address(rv).call{value: 1e18}("");
+        assertFalse(ok);
+    }
+
+    function test_escrow_basicChecks() public {
+        Call memory c = _buyT2(0xE0, 9_000e18);
+        vm.expectRevert(CloakSwapBase.BadKey.selector);
+        rv.swap(c.s, c.d, c.route, address(0), c.deadline);
+        c.d.asset = address(0);
+        vm.expectRevert(CloakSwapBase.SameAsset.selector);
+        rv.swap(c.s, c.d, c.route, ownerKey, c.deadline);
+    }
 }

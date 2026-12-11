@@ -8,9 +8,9 @@ import {IHooks} from "v4-core/interfaces/IHooks.sol";
 import {ShieldPoolCore} from "gloam/ShieldPoolCore.sol";
 import {IVerifier} from "gloam/interfaces/IVerifier.sol";
 import {PoolKey} from "gloam/GloamVaultSwapV4.sol";
-import {CloakLaunchVaultV1} from "cloak-gloam-test/harness/CloakLaunchVaultV1.sol";
-import {CloakSwapBase} from "cloak-gloam-test/harness/CloakLaunchSwap.sol";
-import {CloakSwapV4} from "cloak-gloam-test/harness/CloakRouterV4.sol";
+import {CloakLaunchVault} from "cloak-gloam/CloakLaunchVault.sol";
+import {CloakSwapBase} from "cloak-gloam/CloakSwapBase.sol";
+import {CloakSwapV4} from "cloak-gloam/CloakSwapV4.sol";
 import {CloakV4Test} from "./CloakV4.t.sol";
 
 contract YesV is IVerifier {
@@ -48,13 +48,13 @@ contract WHYPE {
 
 /**
  * CloakSwapV4 on the real v4 PoolManager, on a real Cloak launch: the factory opens the launch's pool behind
- * Cloak's own hook when the auction settles, CloakLaunchVaultV1 admits the token, and notes trade privately through
+ * Cloak's own hook when the auction settles, CloakLaunchVault admits the token, and notes trade privately through
  * that hooked pool. Inherits CloakV4Test's launch setup (its own tests run here too).
  */
 contract CloakLaunchSwapV4Test is CloakV4Test {
     using stdJson for string;
 
-    CloakLaunchVaultV1 lv;
+    CloakLaunchVault lv;
     CloakSwapV4 router;
     WHYPE whype;
     address owner = address(0x0A11CE);
@@ -72,13 +72,15 @@ contract CloakLaunchSwapV4Test is CloakV4Test {
         _launch(0);
         _bidAndSettle();
         whype = new WHYPE();
-        lv = new CloakLaunchVaultV1(_poseidon(), address(new ToV()), address(factory), 1e30, 1e32, address(0));
+        address[] memory fs = new address[](1);
+        fs[0] = address(factory);
+        lv = new CloakLaunchVault(_poseidon(), address(new ToV()), address(this), address(this), fs, 1e30, 1e32, 1e30, 1e32);
         lv.setShieldVerifier(address(new YesV()));
         lv.setWithdrawFee(50, address(0xFEE));
         lv.turnOnDepositLimits();
         lv.setDepositLimit(address(0), 1_000 ether, 100_000 ether);
         lv.endSetup();
-        lv.admitLaunch(0);
+        lv.admitLaunch(address(factory), 0);
         router = new CloakSwapV4(address(lv), address(pm), address(whype), address(hook));
         // notes: 5 x 1 HYPE, and one of 2,000 launch tokens
         vm.deal(address(this), 100 ether);
