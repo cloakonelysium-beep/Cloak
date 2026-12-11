@@ -200,7 +200,20 @@ quantum-unsafe. They need:
   and a vault spend together);
 - new tests matching the current ones, case for case.
 
-This is the largest piece of real engineering in the move. **Decided (Bob, Dec 9): Cloak builds its own two
+This is the largest piece of real engineering in the move.
+
+**Built (Dec 11, `pq-prover-cloak/`, `pq-prover-cloak/CLOAK.md`).** Bob chose for Cloak to extend Gloam's prover (Dec 11).
+Cloak's copy of Gloam's hash-based prover (MIT) adds two circuit kinds; Gloam's three are untouched and rebuild byte for
+byte. Both new circuits use the unshield's parameters (100.62 bits, pq-security) and verify on chain on Gloam's
+unchanged `PQVerifier` (`contracts-gloam/src/pq/PQFundsVerifier.sol`, `PQReceiptVerifier.sol`, about 10M gas each,
+proofs about 152 KB, `test/PQCloakVerifiers.t.sol`). Circuit check ALL OK.
+
+- **Receipt:** Gloam's receipt circuit, unchanged.
+- **Holder funds: one note** ("I hold at least N of this asset in one note"), not four. Gloam's post-quantum verifier
+  takes at most 2^14 rows; the 4-note circuit has 22,244 constraints. A 2-note circuit fits but keeps its Merkle
+  hashers in a component array the verifier's layout can't group, which costs 33.6M gas (over Elysium's 32M). The
+  one-note circuit is laid out like the unshield. A holder proves with their largest note (one deposit holds up to 10M
+  $CLOAK on mainnet, against a 1M threshold). CloakFundsGate takes one nullifier instead of four. **Decided (Bob, Dec 9): Cloak builds its own two
 post-quantum circuits** (funds and receipt), in the style of Gloam's `PQInputCheck`, against Gloam's post-quantum note
 format, which stays fixed.
 
