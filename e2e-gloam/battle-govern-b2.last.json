@@ -1,0 +1,18 @@
+{
+ "at": "2026-12-11T04:03:07.097Z",
+ "governor": "0xde689841e8f3b17e4a3d08ae8f944a6b1f5ce663",
+ "log": [
+  {
+   "name": "every position released back into the vault as notes",
+   "ok": true,
+   "detail": "",
+   "at": "2026-12-11T04:02:55.413Z"
+  },
+  {
+   "name": "each person's private tCLOAK = start - the vault's 0.5% per action - their burned deposits, to the wei",
+   "ok": true,
+   "detail": "0:ok 1:ok 2:ok",
+   "at": "2026-12-11T04:03:07.097Z"
+  }
+ ]
+}
