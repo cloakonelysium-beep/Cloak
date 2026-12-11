@@ -614,7 +614,7 @@ createServer((req, res) => {
   }
   if (req.method === "GET" && (path === "/" || path === "/health")) {
     status.awake.why = pendingWork(); // live, not as of the last self-ping (up to 10 minutes old)
-    keeperGas().then((gas) => send(req, res, 200, { ...status, gas, relay: !!gloamRelay, schedule: !!gloamRelay, leaves: leafVaults.map((v) => v.address), claimDelay: CLAIM_DELAY, pushClaims: PUSH_CLAIMS }));
+    keeperGas().then((gas) => send(req, res, 200, { ...status, gas, relay: !!gloamRelay, partner: gloamRelay?.stats().partner ?? null, schedule: !!gloamRelay, leaves: leafVaults.map((v) => v.address), claimDelay: CLAIM_DELAY, pushClaims: PUSH_CLAIMS }));
     return;
   }
   send(req, res, 404, { error: "not found" });
