@@ -22,7 +22,13 @@ what "done" means for each step. Everything else (`docs/specs/POSTQUANTUM-CONTRA
    old vault open. Only new deposits stop.
 6. **The Volume page's numbers never go down.** Old contracts stay in its count, new ones are added, and moves aren't
    counted as new volume (`docs/specs/GLOAM-PARTNER-FEES.md`, Volume page).
-7. Commits are NECOKIZZ's alone. No code is frozen until the audit freezes the baseline's commit.
+8. **Legacy or gone** (Bob, Dec 11). A contract is labelled legacy only while it's still needed or still holds money
+   that has to move (or by our own call). Every other deprecated contract is removed completely: from the app, the
+   site's pages (`/security`, Volume, docs pages) and the repo (sources, deployment records, SDK entries, scripts), so
+   there's no overload of contracts and the audit stays small. When a legacy contract is empty and unneeded, it goes too.
+9. Every new contract on testnet is source-verified on the explorer and added where it belongs (deployment record,
+   SDK, `/security`) before it counts as live, as on mainnet.
+10. Commits are NECOKIZZ's alone. No code is frozen until the audit freezes the baseline's commit.
 
 ## What Gloam changed (Dec 9)
 
@@ -118,7 +124,7 @@ verifiable.
 | CloakV4Hook, CloakV4Market, CloakSeeder, CloakRamsesSeeder, CloakSpotBook, CloakWHYPE, CloakDelayed, CloakLaunchpadCheck | unchanged | |
 | CloakBurner, CloakBuyback, CloakGovernor | unchanged | $CLOAK |
 
-Retired, not in the baseline: `CloakRouterV4`, `CloakRouterV4Montra`, `CloakLaunchSwap`, `CloakLaunchSwapV4`,
+Retired, not in the baseline, and removed from the repo once nothing holds money in them (rule 8): `CloakRouterV4`, `CloakRouterV4Montra`, `CloakLaunchSwap`, `CloakLaunchSwapV4`,
 `CloakGloamBatcher`, `CloakV2PairSwap` (if the router's V2 kind covers it), `GloamFundsCheck` and the two
 `Gloam…VerifierFinal` (Groth16). **To check while renaming:** that `CloakRouter` covers everything `CloakLaunchSwapV4`
 and `CloakV2PairSwap` do today. If it doesn't, they stay under plain names.
@@ -156,6 +162,22 @@ names as keys, replacing the many `-gloam`, `-v2-factory`, `-router-v5`, `-premi
 | Gloam's old vault (HYPE, USDC, $CLOAK, KNTQ) | Gloam's move router, sent by Cloak's keeper | Gloam's 0.5% on the way out (half of it is Cloak's under the partner deal) |
 | Cloak's old launch vault (launch tokens) | CloakVaultMove for the launch vault | The old launch vault's own fee, which is Cloak's. Not waived for now: decided after seeing how Gloam handles its own (Bob, Dec 9) |
 | Cloak's old ecosystem vault | CloakVaultMove for the ecosystem vault | Same |
+
+**On testnet** there are five old vaults, not three, and every one moves (Bob, Dec 11). A move router goes from one old
+vault to one new vault, so testnet gets four CloakVaultMove instances plus the move router of Cloak's copy of Gloam's
+stack (section 12c):
+
+| Old testnet vault | Address | Moves into | Through |
+|---|---|---|---|
+| Cloak's copy of Gloam's old vault (test vault) | `0xA5eb…1678` | the post-quantum test vault (section 12c) | that copy's `GloamVaultMigrate` |
+| CloakLaunchVault (v1) | `0x0b7b…0f56` | the new CloakLaunchVault | CloakVaultMove (launch v1) |
+| CloakLaunchVault2 | `0xde0e…09c2` | the new CloakLaunchVault | CloakVaultMove (launch 2) |
+| CloakEcosystemVault (v1) | `0x5235…a336` | the new CloakEcosystemVault | CloakVaultMove (ecosystem v1) |
+| CloakEcosystemVault2 | `0x65c8…1cc0` | the new CloakEcosystemVault | CloakVaultMove (ecosystem 2) |
+
+All five keep withdrawals and moves open, get deposit limits of zero, and are labelled legacy on `/security`, the
+Volume page and in the app. The app's launches, trades and premium bids point only at the baseline contracts; an old
+contract is shown only while it holds something to move, release or refund.
 
 The site's "Move to the new vault" flow:
 - shows every old-vault balance, one button per note or one for all;
