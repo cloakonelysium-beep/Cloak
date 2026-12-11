@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { GloamPrivate, gloamRelaySubmitter, walletCoreSubmitter, type SignatureForm, type SignatureFormStore, type Wallet } from "@cloakely/sdk";
-import { ASSETS, DEPLOYMENT, RELAYER_URL, chain, GLOAM } from "./config";
+import { GloamPrivate, gloamRelaySubmitter, privateConfigFor, walletCoreSubmitter, type SignatureForm, type SignatureFormStore, type Wallet } from "@cloakely/sdk";
+import { ASSETS, BASELINE, DEPLOYMENT, RELAYER_URL, chain, GLOAM } from "./config";
 import { cloakAssetReady } from "./cloakAsset";
-import { collectOnUnlock, gloamProvers, govRecords, launchRecords, gloamPending } from "./gloam";
+import { collectOnUnlock, gloamProvers, gloamPqProvers, govRecords, launchRecords, gloamPending } from "./gloam";
 import { friendly, Hint } from "./errors";
 import { WalletModal } from "./walletModal";
 import { connectProvider, ensureElysium, installedWallets, publicClient, silentReconnect, walletConnectProvider, walletFor, type Eip1193, type WalletOption } from "./wallet";
@@ -220,27 +220,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setUnlockStep(firstTime ? "Sign in your wallet. The first time on this device it asks twice, to check it signs the same way each time" : "Sign in your wallet");
     try {
       // one signature opens both vaults (Gloam's and Cloak's launch vault)
+      // the record's vaults, routers and escrows (the post-quantum baseline, or the layout before it), Gloam's
+      // post-quantum provers on the baseline (Groth16 final keys before it and for legacy vaults' moves)
       const g = await GloamPrivate.unlock(w, {
+        ...privateConfigFor(DEPLOYMENT!, { legacyProvers: gloamProvers() }),
         publicClient,
         chainId: chain.id,
-        gloamVault: { pool: GLOAM.gloamVault, poolBlock: GLOAM.block },
-        launchVault: { pool: GLOAM.launchVault, poolBlock: GLOAM.launchVaultBlock ?? GLOAM.block },
-        payMemo: GLOAM.memoBoard,
-        provers: gloamProvers(),
+        provers: BASELINE ? gloamPqProvers() : gloamProvers(),
         submit: RELAYER_URL ? gloamRelaySubmitter(RELAYER_URL) : walletCoreSubmitter(publicClient, w),
-        whype: GLOAM.whype,
-        launchSwap: GLOAM.launchSwap,
-        launchSwapV4: GLOAM.launchSwapV4,
-        router: GLOAM.router,
-        poolManager: DEPLOYMENT?.poolManager,
-        ecosystemVault: GLOAM.ecosystemVault ? { pool: GLOAM.ecosystemVault, poolBlock: GLOAM.ecosystemVaultBlock ?? GLOAM.block } : undefined,
-        batcher: GLOAM.batcher,
-        batcherV4: GLOAM.batcherV4,
-        receive: GLOAM.receive,
-        bids: GLOAM.bids,
-        // router V5 (testnet since Dec 4): every private trade goes through it, and its two new vaults are read too
-        ...(GLOAM.v5 ? { routerV5: GLOAM.v5.router, launchVault2: { pool: GLOAM.v5.launchVault2, poolBlock: GLOAM.v5.launchVault2Block }, ecosystemVault2: { pool: GLOAM.v5.ecosystemVault2, poolBlock: GLOAM.v5.ecosystemVault2Block }, launchHooks: [GLOAM.v5.premiumHook], premiumBids: GLOAM.v5.premiumBids } : {}),
-        ...(GLOAM.v5?.ramsesSeeder ? { ramsesSeeders: [GLOAM.v5.ramsesSeeder], ramsesQuoter: GLOAM.v5.ramsesQuoter, ramsesWhype: GLOAM.v5.ramsesWhype } : {}),
         records: launchRecords(w.account.address),
         govRecords: govRecords(w.account.address),
         pendingStore: gloamPending(w.account.address),

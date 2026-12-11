@@ -32,7 +32,7 @@ export function cloakAssetReady(): Promise<boolean> {
     listedIn = vaults[listed.findIndex(Boolean)];
     if (!ASSETS.some((a) => a.token.toLowerCase() === C.token.toLowerCase())) {
       const plain = /^0x0{40}$/i.test(C.pool.hooks);
-      const hop = plain ? { fee: C.pool.fee, tickSpacing: C.pool.tickSpacing } : GLOAM.v5 ? { fee: C.pool.fee, tickSpacing: C.pool.tickSpacing, hooks: C.pool.hooks as Address } : undefined;
+      const hop = plain ? { fee: C.pool.fee, tickSpacing: C.pool.tickSpacing } : GLOAM.v5 || GLOAM.baseline ? { fee: C.pool.fee, tickSpacing: C.pool.tickSpacing, hooks: C.pool.hooks as Address } : undefined;
       ASSETS.push({ symbol: CLOAK_SYMBOL, token: C.token, pool: C.token, decimals: C.decimals, hop });
     }
     return true;

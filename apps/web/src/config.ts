@@ -14,8 +14,9 @@ export const IS_MAINNET = CHAIN_ID === MAINNET;
  * What the main vault and memo board are called wherever users see them. On mainnet they are Gloam's. On testnet Cloak
  * runs its own copy of Gloam's open-source vault and memo board: it is never called Gloam's.
  */
-export const MAIN_VAULT = IS_MAINNET ? "Gloam's main vault" : "Cloak's test vault";
-export const MAIN_VAULT_SHORT = IS_MAINNET ? "Gloam's vault" : "the test vault";
+const BASELINE_HERE = deployments[CHAIN_ID]?.layout === "baseline";
+export const MAIN_VAULT = IS_MAINNET ? "Gloam's main vault" : BASELINE_HERE ? "Cloak's post-quantum test vault" : "Cloak's test vault";
+export const MAIN_VAULT_SHORT = IS_MAINNET ? "Gloam's vault" : BASELINE_HERE ? "the post-quantum test vault" : "the test vault";
 export const MAIN_VAULT_RUN_BY = IS_MAINNET ? "Gloam" : "Cloak";
 export const MEMO_BOARD = IS_MAINNET ? "Gloam's memo board" : "Cloak's test memo board";
 /** This network's own address, and the other network's when Cloak is deployed there (for the switch in the sidebar). */
@@ -45,6 +46,11 @@ export const addrLink = (a: string) => (EXPLORER ? `${EXPLORER}/address/${a}` : 
 const D: CloakDeployment | undefined = deployments[CHAIN_ID];
 
 export const DEPLOYMENT = D;
+/**
+ * Cloak's post-quantum baseline on this network (docs/POSTQUANTUM-MIGRATION.md): one launch factory (premium), one
+ * launch vault, one ecosystem vault and one router, every vault on post-quantum proofs, and legacy vaults to move from.
+ */
+export const BASELINE = D?.layout === "baseline" ? D.gloam.baseline : undefined;
 /** Cloak v2's launch factory. */
 export const FACTORY = (D?.factory || undefined) as Address | undefined;
 export const FACTORY_BLOCK = D?.factoryBlock ?? 0n;
@@ -66,7 +72,7 @@ export const PREMIUM_DROP_FACTORY = (D?.premiumDropFactory || undefined) as Addr
 /** Premium auctions of existing NFTs (D-19): every new one is made here where it exists. */
 export const PREMIUM_ESCROW_DROP_FACTORY = (D?.premiumEscrowDropFactory || undefined) as Address | undefined;
 /** CloakPremiumFactory (router V5's stack): every new launch is made here where it exists (D-18). */
-export const PREMIUM_LAUNCH_FACTORY = (D?.gloam?.v5?.premiumLaunchFactory || undefined) as Address | undefined;
+export const PREMIUM_LAUNCH_FACTORY = ((D?.layout === "baseline" ? D.factory : D?.gloam?.v5?.premiumLaunchFactory) || undefined) as Address | undefined;
 /** The premium factory whose launches settle into a 2% Ramses pool. The create page offers it where it's deployed. */
 export const RAMSES_LAUNCH_FACTORY = (D?.gloam?.v5?.ramsesLaunchFactory || undefined) as Address | undefined;
 /**
@@ -86,6 +92,11 @@ export const GOVERNOR_BLOCK = D?.token?.governorBlock ?? 0n;
 
 /** Gloam's vault and Cloak's launch vault and escrows on this chain (the SDK's deployment record). */
 export const GLOAM = D?.gloam;
+/**
+ * The router private trades go through: the baseline's CloakRouter, else router V5, else CloakRouterV4. Undefined where
+ * HYPE still lives in the launch vault (no router).
+ */
+export const ROUTER = (BASELINE?.router ?? D?.gloam?.v5?.router ?? D?.gloam?.router) as Address | undefined;
 
 /**
  * $CLOAK on this network, for the token page (/token). Mainnet: the token on Montra and CloakBurner (D-09, D-11 in

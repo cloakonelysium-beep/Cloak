@@ -4,7 +4,7 @@ import { formatEther, parseAbi, parseEther, type Address } from "viem";
 import { Cloak, cloakAuctionAbi, cloakPairAbi, cloakTokenAbi, drandRoundTime, type AuctionState } from "@cloakely/sdk";
 import { BidCard, DemandChart, FairLaunchCard, MyBids, TradeCard } from "../components";
 import { CreatorFeesCard, CreatorProceedsCard, DemandMeter, PrivateBids } from "../launchParts";
-import { addrLink, GLOAM, KEEPER_URL, isLegacyLaunch } from "../config";
+import { addrLink, BASELINE, GLOAM, KEEPER_URL, isLegacyLaunch } from "../config";
 import { duration, hype, pctChange, short } from "../format";
 import { PriceChart, usePrice } from "../chart";
 import { Link, useRoute } from "../router";
@@ -125,11 +125,12 @@ export function Launch({ auction }: { auction: Address }) {
     const l = (await readCloak.listLaunches()).find((x) => x.auction.toLowerCase() === s.address.toLowerCase());
     if (!l) return setError("This launch wasn't made with Cloak's factory, so it can't get private trading.");
     await run("enable", async () => {
-      // a premium launch is admitted to launch vault 2, by its factory and index; an earlier one to launch vault 1
+      // a premium launch is admitted by its factory and index: to the baseline's launch vault, or to launch vault 2
+      // before it; an earlier one to launch vault 1
       const v5 = GLOAM!.v5;
-      const premium = !!v5 && l.factory.toLowerCase() === v5.premiumLaunchFactory.toLowerCase();
-      const h = premium
-        ? await wallet.writeContract({ address: v5!.launchVault2, abi: LAUNCH_VAULT2, functionName: "admitLaunch", args: [l.factory, l.index] })
+      const premiumVault = BASELINE ? GLOAM!.launchVault : v5 && l.factory.toLowerCase() === v5.premiumLaunchFactory.toLowerCase() ? v5.launchVault2 : undefined;
+      const h = premiumVault
+        ? await wallet.writeContract({ address: premiumVault, abi: LAUNCH_VAULT2, functionName: "admitLaunch", args: [l.factory, l.index] })
         : await wallet.writeContract({ address: GLOAM!.launchVault, abi: LAUNCH_VAULT, functionName: "admitLaunch", args: [l.index] });
       await publicClient.waitForTransactionReceipt({ hash: h });
       setPrivMarket(true);

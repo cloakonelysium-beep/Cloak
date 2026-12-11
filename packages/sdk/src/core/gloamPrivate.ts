@@ -44,10 +44,10 @@ export interface GloamPrivateConfig {
    * them: never deposited into or spent from any other way. Their provers are the base `provers` (Groth16) unless given.
    */
   legacyVaults?: { pool: Address; poolBlock: bigint; router: Address; provers?: GloamCoreConfig["provers"] }[];
-  /** Cloak's launch vault. */
-  launchVault?: { pool: Address; poolBlock: bigint };
+  /** Cloak's launch vault (`pq` on the post-quantum baseline, where it checks post-quantum proofs). */
+  launchVault?: { pool: Address; poolBlock: bigint; pq?: boolean };
   /** Cloak's ecosystem vault (CloakEcosystemVault): admitted outside tokens such as KNTQ, traded through `router`. */
-  ecosystemVault?: { pool: Address; poolBlock: bigint };
+  ecosystemVault?: { pool: Address; poolBlock: bigint; pq?: boolean };
   payMemo: Address;
   provers: GloamCoreConfig["provers"];
   submit: GloamCoreConfig["submit"];
@@ -95,8 +95,8 @@ export interface GloamPrivateConfig {
   ramsesQuoter?: Address;
   ramsesWhype?: Address;
   /** CloakLaunchVault2 (premium launches) and CloakEcosystemVault2, read with routerV5. */
-  launchVault2?: { pool: Address; poolBlock: bigint };
-  ecosystemVault2?: { pool: Address; poolBlock: bigint };
+  launchVault2?: { pool: Address; poolBlock: bigint; pq?: boolean };
+  ecosystemVault2?: { pool: Address; poolBlock: bigint; pq?: boolean };
   /** Sweep received payments on every sync (default true). Tools that read without sending turn it off and sweep with syncAll({ sweep: true }). */
   autoSweep?: boolean;
   /** A claim link's account: spend received payments directly, never sweep them (see GloamCoreConfig). */
@@ -251,7 +251,9 @@ export class GloamPrivate {
     const encPriv = toBytes(keccak256(encodeAbiParameters([{ type: "string" }, { type: "uint256" }], ["cloak-gloam-device-v1", keys.noteSeed])));
     this.keys = { encPriv, encPub: toBytes(keccak256(encPriv)) };
     const base = { publicClient: cfg.publicClient, chainId: cfg.chainId, payMemo: cfg.payMemo, provers: cfg.provers, submit: cfg.submit, logChunk: cfg.logChunk, spendReceived: cfg.spendReceived, autoSweep: cfg.autoSweep };
-    this.cores = [cfg.gloamVault, cfg.launchVault, cfg.ecosystemVault, cfg.launchVault2, cfg.ecosystemVault2].filter((v): v is { pool: Address; poolBlock: bigint; pq?: boolean; provers?: GloamCoreConfig["provers"] } => !!v).map((v) => new GloamCore({ ...base, pool: v.pool, poolBlock: v.poolBlock, pq: v.pq, provers: v.provers ?? base.provers, pendingStore: cfg.pendingStore?.(v.pool) }, keys));
+    // each vault opened once (the baseline's router names one launch vault and one ecosystem vault)
+    const vaults = [cfg.gloamVault, cfg.launchVault, cfg.ecosystemVault, cfg.launchVault2, cfg.ecosystemVault2].filter((v): v is { pool: Address; poolBlock: bigint; pq?: boolean; provers?: GloamCoreConfig["provers"] } => !!v);
+    this.cores = vaults.filter((v, i) => vaults.findIndex((w) => lc(w.pool) === lc(v.pool)) === i).map((v) => new GloamCore({ ...base, pool: v.pool, poolBlock: v.poolBlock, pq: v.pq, provers: v.provers ?? base.provers, pendingStore: cfg.pendingStore?.(v.pool) }, keys));
     if (!this.cores.length) throw new Error("No vault configured.");
     this.legacy = (cfg.legacyVaults ?? []).map((v) => ({ router: v.router, core: new GloamCore({ ...base, pool: v.pool, poolBlock: v.poolBlock, pq: false, provers: v.provers ?? base.provers, pendingStore: cfg.pendingStore?.(v.pool) }, keys) }));
   }
@@ -414,7 +416,8 @@ export class GloamPrivate {
     const pub = this.cfg.publicClient;
     const out: GloamMarket[] = [{ token: this.cfg.whype, pool: zeroAddress, pair: null, symbol: "HYPE", decimals: 18 }];
     const lv = this.cfg.launchVault?.pool;
-    if (lv) {
+    // the baseline's launch vault is the router's (launchVault2 names it too): its tokens are read below, with their pools
+    if (lv && !(this.cfg.launchVault2 && lc(this.cfg.launchVault2.pool) === lc(lv))) {
       const n = await pub.readContract({ address: lv, abi: VAULT, functionName: "launchTokensCount" }).catch(() => 0n);
       let factory: Address | null = null;
       if (this.cfg.launchSwap) factory = await pub.readContract({ address: this.cfg.launchSwap, abi: V2, functionName: "factory" }).catch(() => null);
@@ -430,7 +433,7 @@ export class GloamPrivate {
     }
     // outside tokens admitted to the ecosystem vault, each with its plain HYPE pool
     const ev = this.cfg.ecosystemVault?.pool;
-    if (ev && this.cfg.router) {
+    if (ev && (this.cfg.router || this.cfg.routerV5)) {
       const n = await pub.readContract({ address: ev, abi: ECO, functionName: "ecosystemTokensCount" }).catch(() => 0n);
       for (let i = 0n; i < n; i++) {
         const token = await pub.readContract({ address: ev, abi: ECO, functionName: "ecosystemTokens", args: [i] });
@@ -516,7 +519,7 @@ export class GloamPrivate {
    */
   addAsset(a: { symbol: string; token: Address; decimals: number; pool?: { fee: number; tickSpacing: number; hooks?: Address } }): GloamMarket {
     const hooked = !!a.pool?.hooks && lc(a.pool.hooks) !== lc(zeroAddress);
-    const router = hooked ? this.cfg.routerV5 : this.cfg.router;
+    const router = hooked ? this.cfg.routerV5 : (this.cfg.router ?? this.cfg.routerV5);
     const hypeKey = a.pool && router ? { currency0: zeroAddress, currency1: a.token, fee: a.pool.fee, tickSpacing: a.pool.tickSpacing, hooks: hooked ? a.pool.hooks! : zeroAddress } : undefined;
     const m: GloamMarket = { token: a.token, pool: a.token, pair: null, symbol: a.symbol, decimals: a.decimals, v4: !!hypeKey, hypeKey };
     const i = this.markets.findIndex((x) => lc(x.token) === lc(a.token));

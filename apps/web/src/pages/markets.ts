@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { Address } from "viem";
 import { encodeAbiParameters, keccak256, parseAbi, toHex } from "viem";
 import { cloakPairAbi, cloakTokenAbi } from "@cloakely/sdk";
-import { ASSETS, DEPLOYMENT, GLOAM } from "../config";
+import { ASSETS, BASELINE, DEPLOYMENT, GLOAM, ROUTER } from "../config";
 import { cloakAssetReady } from "../cloakAsset";
 import { publicClient } from "../wallet";
 import { friendly } from "../errors";
@@ -38,7 +38,7 @@ export type PoolKey = { currency0: Address; currency1: Address; fee: number; tic
 /** The vault a market's balance trades from: with the router, HYPE and USDC in Gloam's, each token in its own vault. */
 export function vaultOf(m: Market | null): Address | undefined {
   if (!GLOAM) return undefined;
-  if (!GLOAM.router) return GLOAM.launchVault;
+  if (!ROUTER) return GLOAM.launchVault;
   if (m?.vault) return m.vault;
   if (!m || m.kind === "asset") return GLOAM.gloamVault;
   if (m.kind === "eco") return GLOAM.ecosystemVault;
@@ -76,7 +76,7 @@ const priceOf = (rH: bigint, rT: bigint, decimals: number) => (rT > 0n ? (rH * 1
 
 /** USDC and the deployment's other assets with a plain HYPE pool: tradeable through the router. */
 async function assetMarkets(): Promise<Market[]> {
-  if (!GLOAM?.router) return [];
+  if (!ROUTER) return [];
   await cloakAssetReady(); // $CLOAK with a plain HYPE pool (testnet) trades like USDC once listed
   return Promise.all(
     ASSETS.filter((a) => a.hop).map(async (a): Promise<Market> => {
@@ -157,10 +157,11 @@ export async function loadMarkets(force = false): Promise<Market[]> {
   if (!force && cache && Date.now() - cache.at < 15_000) return cache.data;
   const v5 = GLOAM.v5;
   const [launch, premium, eco, assets] = await Promise.all([
-    gloamV4Markets(GLOAM.launchVault),
-    // premium launches (D-18), admitted to router V5's launch vault 2
-    v5 ? gloamV4Markets(v5.launchVault2, v5.premiumLaunchFactory).catch(() => []) : Promise.resolve([]),
-    GLOAM.ecosystemVault && GLOAM.router ? ecoMarkets(GLOAM.ecosystemVault).catch(() => []) : Promise.resolve([]),
+    // the baseline: one launch vault, its factory's launches all premium (below); else the first launch vault's
+    BASELINE ? Promise.resolve([]) : gloamV4Markets(GLOAM.launchVault),
+    // premium launches (D-18): the baseline's launch vault, or router V5's launch vault 2 before it
+    BASELINE && DEPLOYMENT ? gloamV4Markets(GLOAM.launchVault, DEPLOYMENT.factory).catch(() => []) : v5 ? gloamV4Markets(v5.launchVault2, v5.premiumLaunchFactory).catch(() => []) : Promise.resolve([]),
+    GLOAM.ecosystemVault && ROUTER ? ecoMarkets(GLOAM.ecosystemVault).catch(() => []) : Promise.resolve([]),
     assetMarkets().catch(() => []),
   ]);
   const data = [...premium, ...launch, ...eco, ...assets];
@@ -230,9 +231,9 @@ const TRADE_FEE = parseAbi(["function tradeFee(address assetIn, address assetOut
 
 /** Cloak's trade fee on a sale out of Cloak's vaults (a launch or outside token into HYPE or USDC), in the output. */
 export async function cloakFeeOn(from: Market | null, to: Market | null, gross: bigint): Promise<bigint> {
-  if (!GLOAM?.router || !from || gross <= 0n) return 0n;
+  if (!ROUTER || !from || gross <= 0n) return 0n;
   // the router trades go through (V5 where deployed), so the fee shown is the one charged
-  const [fee] = await publicClient.readContract({ address: GLOAM.v5?.router ?? GLOAM.router, abi: TRADE_FEE, functionName: "tradeFee", args: [from.token, to?.token ?? ZERO, gross] }).catch(() => [0n, ZERO] as const);
+  const [fee] = await publicClient.readContract({ address: ROUTER, abi: TRADE_FEE, functionName: "tradeFee", args: [from.token, to?.token ?? ZERO, gross] }).catch(() => [0n, ZERO] as const);
   return fee;
 }
 

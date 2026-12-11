@@ -350,7 +350,9 @@ export class Cloak {
    * A client for a network's launches, wired from the SDK's deployment record: the launch factory, and the premium
    * launch factory where the network has one (D-18), so new launches are premium by default.
    */
-  static forNetwork(publicClient: PublicClient, walletClient: Wallet | undefined, d: { factory?: Address; gloam?: { v5?: { premiumLaunchFactory?: Address; ramsesLaunchFactory?: Address } } }): Cloak {
+  static forNetwork(publicClient: PublicClient, walletClient: Wallet | undefined, d: { layout?: "baseline"; factory?: Address; gloam?: { v5?: { premiumLaunchFactory?: Address; ramsesLaunchFactory?: Address } } }): Cloak {
+    // the baseline has one launch factory, and it's the premium one
+    if (d.layout === "baseline") return new Cloak(publicClient, walletClient, d.factory, undefined, d.factory);
     return new Cloak(publicClient, walletClient, d.factory, undefined, d.gloam?.v5?.premiumLaunchFactory, d.gloam?.v5?.ramsesLaunchFactory);
   }
 
@@ -433,7 +435,8 @@ export class Cloak {
     const [premium, ramses, current, ...legacy] = await Promise.all([
       this.premiumFactory ? this.listCurrent(this.premiumFactory) : Promise.resolve([]),
       this.ramsesFactory ? this.listCurrent(this.ramsesFactory) : Promise.resolve([]),
-      this.listCurrent(),
+      // the factory itself, unless it's the premium one (the baseline's only factory): each launch listed once
+      this.premiumFactory && this.premiumFactory.toLowerCase() === this.factory.toLowerCase() ? Promise.resolve([]) : this.listCurrent(),
       ...this.legacyFactories.map((f) => this.listLegacy(f)),
     ]);
     return [...premium, ...ramses, ...current, ...legacy.flat()];

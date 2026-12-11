@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "../router";
 import { EXPLORER, GITHUB, Icon } from "../ui";
 import { WALKTHROUGH_URL, Walkthrough } from "../walkthrough";
-import { CHAIN_ID, DEPLOYMENT, GLOAM, IS_MAINNET, MAIN_VAULT, MAIN_VAULT_RUN_BY, MAIN_VAULT_SHORT, MEMO_BOARD, chain } from "../config";
+import { BASELINE, CHAIN_ID, DEPLOYMENT, ROUTER, GLOAM, IS_MAINNET, MAIN_VAULT, MAIN_VAULT_RUN_BY, MAIN_VAULT_SHORT, MEMO_BOARD, chain } from "../config";
 
 /** Cloak v2 on Gloam: the contracts and rules this build runs on. */
 const G = GLOAM;
@@ -242,18 +242,15 @@ export function Docs() {
           <p>Everything above is one package. See the <Link to="/sdk">SDK page</Link> for the full API.</p>
           <div className="code">
             <div className="code-head"><span>launch + private trading</span><span>TypeScript</span></div>
-            <pre>{`import { Cloak, GloamPrivate, deployments, gloamProvers, gloamRelaySubmitter } from "@cloakely/sdk";
+            <pre>{`import { Cloak, GloamPrivate, deployments, gloamRelaySubmitter, privateConfigFor, provingFor } from "@cloakely/sdk";
 
 const d = deployments[${CHAIN_ID}];
 const cloak = Cloak.forNetwork(publicClient, walletClient, d); // premium launches where the network has them
 const { auction } = await cloak.createLaunch({ name, symbol, saleSupply, minPrice, tickSize, commitEnd, revealEnd });
 await cloak.bid(auction, { maxPrice, quantity });
 
-const g = d.gloam;
 const priv = await GloamPrivate.unlock(walletClient, {
-  publicClient, chainId: ${CHAIN_ID}, payMemo: g.memoBoard, whype: g.whype,
-  gloamVault: { pool: g.gloamVault, poolBlock: g.block }, launchVault: { pool: g.launchVault, poolBlock: g.launchVaultBlock ?? g.block },
-  launchSwapV4: g.launchSwapV4, batcherV4: g.batcherV4, provers: gloamProvers(), submit: gloamRelaySubmitter(KEEPER),
+  ...privateConfigFor(d), publicClient, chainId: ${CHAIN_ID}, provers: provingFor(d), submit: gloamRelaySubmitter(KEEPER),
 });
 await priv.loadMarkets();
 await priv.shieldHype(walletClient, parseEther("1"));
@@ -277,24 +274,28 @@ await priv.batch(token, "buy", parseEther("0.37"));`}</pre>
             <>
               <table>
                 <tbody>
-                  <tr><td>{MAIN_VAULT}, run by {MAIN_VAULT_RUN_BY} ({G.router ? "HYPE, USDC" : "USDC"}{IS_MAINNET ? "" : ", Gloam's open-source code"})</td><td><a href={A(G.gloamVault)} target="_blank" rel="noreferrer"><code>{G.gloamVault}</code></a></td></tr>
+                  <tr><td>{MAIN_VAULT}, run by {MAIN_VAULT_RUN_BY} ({ROUTER ? "HYPE, USDC" : "USDC"}{IS_MAINNET ? "" : ", Gloam's open-source code"})</td><td><a href={A(G.gloamVault)} target="_blank" rel="noreferrer"><code>{G.gloamVault}</code></a></td></tr>
                   <tr><td>{MEMO_BOARD} (how a payment's recipient finds it)</td><td><a href={A(G.memoBoard)} target="_blank" rel="noreferrer"><code>{G.memoBoard}</code></a></td></tr>
-                  <tr><td>CloakLaunchVault, Cloak's own, run by Cloak ({G.router ? "launch tokens" : "HYPE and launch tokens"}, on Gloam's code and keys)</td><td><a href={A(G.launchVault)} target="_blank" rel="noreferrer"><code>{G.launchVault}</code></a></td></tr>
-                  {G.ecosystemVault && <tr><td>CloakEcosystemVault, Cloak's own, run by Cloak (other projects' tokens Cloak lists, on Gloam's code and keys)</td><td><a href={A(G.ecosystemVault)} target="_blank" rel="noreferrer"><code>{G.ecosystemVault}</code></a></td></tr>}
+                  <tr><td>CloakLaunchVault, Cloak's own, run by Cloak ({ROUTER ? "launch tokens" : "HYPE and launch tokens"}, on Gloam's code{BASELINE ? ", post-quantum proofs" : " and keys"})</td><td><a href={A(G.launchVault)} target="_blank" rel="noreferrer"><code>{G.launchVault}</code></a></td></tr>
+                  {G.ecosystemVault && <tr><td>CloakEcosystemVault, Cloak's own, run by Cloak (other projects' tokens Cloak lists, on Gloam's code{BASELINE ? ", post-quantum proofs" : " and keys"})</td><td><a href={A(G.ecosystemVault)} target="_blank" rel="noreferrer"><code>{G.ecosystemVault}</code></a></td></tr>}
+                  {BASELINE && <tr><td>CloakRouter (every private swap, between the vaults)</td><td><a href={A(BASELINE.router)} target="_blank" rel="noreferrer"><code>{BASELINE.router}</code></a></td></tr>}
+                  {BASELINE && <tr><td>CloakQuoter (quotes the router's routes)</td><td><a href={A(BASELINE.quoter)} target="_blank" rel="noreferrer"><code>{BASELINE.quoter}</code></a></td></tr>}
+                  {BASELINE && <tr><td>CloakTradeFee (Cloak's fee on sales, to the buyback)</td><td><a href={A(BASELINE.tradeFee)} target="_blank" rel="noreferrer"><code>{BASELINE.tradeFee}</code></a></td></tr>}
+                  {BASELINE && <tr><td>Move router (moves legacy vault notes into the post-quantum vault)</td><td><a href={A(BASELINE.moveRouter)} target="_blank" rel="noreferrer"><code>{BASELINE.moveRouter}</code></a></td></tr>}
                   {G.router && <tr><td>CloakRouterV4 (private swaps between the vaults)</td><td><a href={A(G.router)} target="_blank" rel="noreferrer"><code>{G.router}</code></a></td></tr>}
                   {G.launchSwapV4 && <tr><td>CloakLaunchSwapV4 (private swaps through launches' v4 pools)</td><td><a href={A(G.launchSwapV4)} target="_blank" rel="noreferrer"><code>{G.launchSwapV4}</code></a></td></tr>}
-                  {G.batcherV4 && <tr><td>CloakGloamBatcherV4 (batch rounds)</td><td><a href={A(G.batcherV4)} target="_blank" rel="noreferrer"><code>{G.batcherV4}</code></a></td></tr>}
+                  {G.batcherV4 && <tr><td>{BASELINE ? "CloakBatcher" : "CloakGloamBatcherV4"} (batch rounds)</td><td><a href={A(G.batcherV4)} target="_blank" rel="noreferrer"><code>{G.batcherV4}</code></a></td></tr>}
                   {G.batcher && <tr><td>CloakGloamBatcher (batch rounds, V2 pools)</td><td><a href={A(G.batcher)} target="_blank" rel="noreferrer"><code>{G.batcher}</code></a></td></tr>}
-                  {G.bids && <tr><td>CloakGloamBids (sealed bids from a private balance)</td><td><a href={A(G.bids)} target="_blank" rel="noreferrer"><code>{G.bids}</code></a></td></tr>}
-                  {G.receive && <tr><td>CloakGloamReceive (receive addresses)</td><td><a href={A(G.receive)} target="_blank" rel="noreferrer"><code>{G.receive}</code></a></td></tr>}
+                  {G.bids && <tr><td>{BASELINE ? "CloakBids" : "CloakGloamBids"} (sealed bids from a private balance)</td><td><a href={A(G.bids)} target="_blank" rel="noreferrer"><code>{G.bids}</code></a></td></tr>}
+                  {G.receive && <tr><td>{BASELINE ? "CloakReceive" : "CloakGloamReceive"} (receive addresses)</td><td><a href={A(G.receive)} target="_blank" rel="noreferrer"><code>{G.receive}</code></a></td></tr>}
                   {G.fundsGate && <tr><td>CloakFundsGate (allocation gates by proof of funds)</td><td><a href={A(G.fundsGate)} target="_blank" rel="noreferrer"><code>{G.fundsGate}</code></a></td></tr>}
                   {G.receiptCheck && <tr><td>CloakReceiptCheck (private payment receipts)</td><td><a href={A(G.receiptCheck)} target="_blank" rel="noreferrer"><code>{G.receiptCheck}</code></a></td></tr>}
-                  {DEPLOYMENT?.factory && <tr><td>CloakFactory (sealed launches into Uniswap v4 pools)</td><td><a href={A(DEPLOYMENT.factory)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.factory}</code></a></td></tr>}
+                  {DEPLOYMENT?.factory && <tr><td>CloakFactory (sealed launches into Uniswap v4 pools{BASELINE ? ", with premium bids" : ""})</td><td><a href={A(DEPLOYMENT.factory)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.factory}</code></a></td></tr>}
                   {DEPLOYMENT?.v4Hook && <tr><td>CloakV4Hook (seeds each pool, keeps the liquidity, creator fees)</td><td><a href={A(DEPLOYMENT.v4Hook)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.v4Hook}</code></a></td></tr>}
                   {DEPLOYMENT?.config && <tr><td>CloakConfig (launch fee, treasury and bid caps for v2's launches)</td><td><a href={A(DEPLOYMENT.config)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.config}</code></a></td></tr>}
                   {DEPLOYMENT?.poolManager && <tr><td>Uniswap v4 PoolManager</td><td><a href={A(DEPLOYMENT.poolManager)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.poolManager}</code></a></td></tr>}
-                  {DEPLOYMENT?.dropFactory && <tr><td>CloakDropFactory (sealed NFT drops)</td><td><a href={A(DEPLOYMENT.dropFactory)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.dropFactory}</code></a></td></tr>}
-                  {DEPLOYMENT?.escrowDropFactory && <tr><td>CloakEscrowDropFactory (auctions of existing NFTs)</td><td><a href={A(DEPLOYMENT.escrowDropFactory)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.escrowDropFactory}</code></a></td></tr>}
+                  {DEPLOYMENT?.dropFactory && <tr><td>CloakDropFactory (sealed NFT drops{BASELINE ? ", with premium bids" : ""})</td><td><a href={A(DEPLOYMENT.dropFactory)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.dropFactory}</code></a></td></tr>}
+                  {DEPLOYMENT?.escrowDropFactory && <tr><td>CloakEscrowDropFactory (auctions of existing NFTs{BASELINE ? ", with premium bids" : ""})</td><td><a href={A(DEPLOYMENT.escrowDropFactory)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.escrowDropFactory}</code></a></td></tr>}
                   {DEPLOYMENT?.spotBook && <tr><td>CloakSpotBook (WL spot sales)</td><td><a href={A(DEPLOYMENT.spotBook)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.spotBook}</code></a></td></tr>}
                 </tbody>
               </table>

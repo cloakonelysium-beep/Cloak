@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { every } from "../every";
 import { erc20Abi, formatEther, formatUnits, isAddress, type Address, type Hex } from "viem";
 import { checkPayee } from "@cloakely/sdk";
-import { ASSETS, CHAIN_ID, GLOAM, txLink } from "../config";
+import { ASSETS, BASELINE, CHAIN_ID, GLOAM, txLink } from "../config";
 import { publicClient } from "../wallet";
 import { toUnits, hype, tokens, usd } from "../format";
 import { useApp } from "../state";
@@ -115,6 +115,61 @@ function Locked({ title, sub, back }: { title: string; sub?: string; back?: bool
 
 // ───────────── the portfolio ─────────────
 
+/**
+ * Money still in a legacy vault (the network's vault before the post-quantum one): shown apart, with one button that
+ * moves every note into the post-quantum vault through Gloam's move router (the relay sends it, the wallet never shows).
+ * Hidden when there's nothing there.
+ */
+function LegacyMove({ onMoved }: { onMoved: () => void }) {
+  const { priv, toast } = useApp();
+  const [rows, setRows] = useState<{ vault: Address; asset: Address; amount: bigint; notes: number }[] | null>(null);
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const read = () => priv?.legacyBalances().then(setRows).catch(() => setRows([]));
+  useEffect(() => {
+    read();
+  }, [priv]);
+  if (!priv || !rows || !rows.some((r) => r.amount > 0n)) return null;
+  const label = (v: Address) => BASELINE?.legacyVaults.find((x) => x.pool.toLowerCase() === v.toLowerCase())?.label ?? "Legacy vault";
+  const symbol = (a: Address) => (/^0x0{40}$/i.test(a) ? "HYPE" : ASSETS.find((x) => x.token.toLowerCase() === a.toLowerCase())?.symbol ?? "tokens");
+  const decimals = (a: Address) => ASSETS.find((x) => x.token.toLowerCase() === a.toLowerCase())?.decimals ?? 18;
+  const move = async () => {
+    setErr("");
+    setBusy("Starting the move");
+    try {
+      const r = await priv.moveToPostQuantum(setBusy);
+      const n = r.moved.length;
+      toast(n ? `Moved ${n} note${n > 1 ? "s" : ""} to the post-quantum vault.` : "Nothing left to move.");
+      if (r.unlisted.length) setErr("Some tokens aren't listed in the post-quantum vault yet, so they stay where they are. You can still withdraw them.");
+      await read();
+      onMoved();
+    } catch (e) {
+      setErr(friendly(e));
+    } finally {
+      setBusy("");
+    }
+  };
+  return (
+    <div className="card" style={{ marginTop: 14 }}>
+      <div className="row-flex"><b>Legacy vault, move it</b><span className="pill">Legacy</span></div>
+      <p className="small mute" style={{ margin: "6px 0 10px" }}>
+        This money sits in the vault Cloak used before post-quantum sealing. Moving it keeps it private, the relay sends it,
+        and the old vault's fee comes off the amount.
+      </p>
+      {rows.filter((r) => r.amount > 0n).map((r) => (
+        <div key={r.vault + r.asset} className="row-flex small">
+          <span>{label(r.vault)}</span>
+          <span>{formatUnits(r.amount, decimals(r.asset))} {symbol(r.asset)}</span>
+        </div>
+      ))}
+      <div className="wallet-actions" style={{ marginTop: 10 }}>
+        <button className="btn btn-ink" disabled={!!busy} onClick={move}>{busy || "Move to post-quantum"}</button>
+      </div>
+      {err && <p className="xs" style={{ color: "var(--bad, #c33)" }}>{err}</p>}
+    </div>
+  );
+}
+
 export function Portfolio() {
   const { wallet, priv, privAddress, toast } = useApp();
   const assets = useAssets();
@@ -158,6 +213,7 @@ export function Portfolio() {
           <button className="btn btn-ghost" onClick={copy} title="Your cloak address, with post-quantum sealing"><Icon.copy size={16} />Copy cloak address</button>
         </div>
       </div>
+      {BASELINE && BASELINE.legacyVaults.length > 0 && <LegacyMove onMoved={refresh} />}
 
       <div className="grid">
         <div className="card">

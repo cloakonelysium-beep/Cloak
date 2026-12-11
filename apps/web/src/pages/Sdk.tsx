@@ -28,15 +28,13 @@ const bid = await cloak.bid(auction, {
 await cloak.revealAll(auction);
 await cloak.settle(auction);
 await cloak.claimAll(auction);`,
-  "Private trading": `import { GloamPrivate, deployments, gloamProvers, gloamRelaySubmitter } from "@cloakely/sdk";
+  "Private trading": `import { GloamPrivate, deployments, gloamRelaySubmitter, privateConfigFor, provingFor } from "@cloakely/sdk";
 
-const g = deployments[${CHAIN_ID}].gloam;
-// one signature opens both vaults (Gloam's and Cloak's launch vault): the same account on every device
+const d = deployments[${CHAIN_ID}];
+// one signature opens every vault the network has: the same account on every device
 const priv = await GloamPrivate.unlock(walletClient, {
-  publicClient, chainId: ${CHAIN_ID}, payMemo: g.memoBoard, whype: g.whype,
-  gloamVault: { pool: g.gloamVault, poolBlock: g.block }, launchVault: { pool: g.launchVault, poolBlock: g.launchVaultBlock ?? g.block },
-  launchSwapV4: g.launchSwapV4, batcherV4: g.batcherV4, receive: g.receive, bids: g.bids,
-  provers: gloamProvers(), submit: gloamRelaySubmitter(KEEPER_URL),
+  ...privateConfigFor(d), publicClient, chainId: ${CHAIN_ID},
+  provers: provingFor(d), submit: gloamRelaySubmitter(KEEPER_URL),
 });
 await priv.loadMarkets();
 
@@ -58,8 +56,8 @@ const link = new GloamPrivate({ ...config, spendReceived: true }, await openGloa
 await link.loadMarkets();
 await link.sweep(WHYPE, "0xFreshWallet…");                 // or a cloak: address to stay private`,
   Contracts: `// From Solidity: launch through the network's launch factory, with the project as creator.
-// FACTORY is the premium launch factory where the network has one (deploymentFor(chainId).gloam.v5.premiumLaunchFactory),
-// so $CLOAK holders' bids get the boost; same call either way.
+// FACTORY is the network's launch factory (deploymentFor(chainId).factory), whose launches take $CLOAK holders'
+// premium bids.
 CloakAuction.Params memory p = CloakAuction.Params({
   creator: project, saleSupply: 1_000_000e18, lpReserve: 1_000_000e18,
   minPrice: 1e12, tickSize: 1e12, numTicks: 100,
