@@ -88,11 +88,11 @@ try {
   assert(/limit|more than|per/i.test(refused), "the spending limit (5 HYPE a call) refuses a 6 HYPE shield");
 
   // a private buy of tCLOAK through CloakRouter, post-quantum proofs written in parts first
-  const token = D.cloak.token;
+  const token = "tCLOAK"; // by symbol, as an agent would ask
   const q = await agent("private_swap", { token, side: "buy", amount: "0.5", dry_run: true });
   assert(q.dryRun === true, `a swap dry run quotes and sends nothing (${q.wouldSwap ?? JSON.stringify(q).slice(0, 80)})`);
   const sw = await agent("private_swap", { token, side: "buy", amount: "0.5" });
-  assert(String(sw.sentBy ?? "").startsWith("the relayer"), `bought tCLOAK privately, sent by the relay (${sw.expected ?? ""})`);
+  assert(String(sw.sentBy ?? "").startsWith("the relayer"), `bought tCLOAK privately, sent by the relay (${sw.received} at least)`);
   const afterSwap = await agent("private_balance");
   assert(Number(afterSwap.balances.HYPE) > 2.4 && Number(afterSwap.balances.HYPE) < 2.6, `HYPE left after the buy and its buffer back: ${afterSwap.balances.HYPE}`);
 
@@ -105,14 +105,15 @@ try {
   // the same agent's retired classic address (gloamr1): still paid, and the result says to ask for the new one
   const { classicReceiveTag } = await import("@gloamtrade/sdk");
   const retired = await agent("private_send", { asset: "HYPE", to: `cloak:${classicReceiveTag(to.slice("cloak:".length))}`, amount: "0.1" });
-  assert(/retired address/.test(retired.warning ?? ""), `a send to a retired gloamr1 address goes through with a warning (${retired.warning})`);
+  assert(/isn.t post-quantum|gloamr2/.test(retired.warning ?? ""), `a send to a retired gloamr1 address goes through with a warning (${retired.warning})`);
   const ob2 = await other("private_balance");
   assert(ob2.balances.HYPE === "0.5", `and the 0.1 arrives (${ob2.balances.HYPE})`);
 
   // withdraw to a fresh address
   const dest = "0x000000000000000000000000000000000000c0de";
+  const destBefore = await pub.getBalance({ address: dest }); // a fork of testnet: the address may hold something already
   const w = await agent("withdraw", { asset: "HYPE", to: dest, amount: "1" });
-  assert(w.arrived === "0.995 HYPE" && (await pub.getBalance({ address: dest })) === parseEther("0.995"), `withdrew 1 HYPE, 0.995 arrived (the vault's 0.5%)`);
+  assert(w.arrived === "0.995 HYPE" && (await pub.getBalance({ address: dest })) - destBefore === parseEther("0.995"), `withdrew 1 HYPE, 0.995 arrived (the vault's 0.5%)`);
 
   // payment links: a locked link in 2 shares, claimed by the second agent into its private balance and to a wallet
   const made = await agent("create_payment_link", { asset: "HYPE", amount: "0.2", shares: 2, passcode: "open sesame", hint: "the magic words" });
@@ -128,8 +129,9 @@ try {
   const after = (await other("private_balance")).balances.HYPE;
   assert(Number(after) - Number(before) > 0.099, `its private balance went from ${before} to ${after} HYPE`);
   const wallet2 = "0x000000000000000000000000000000000000d00d";
+  const w2Before = await pub.getBalance({ address: wallet2 });
   const c2 = await other("claim_payment_link", { link: made.link, passcode: "open sesame", to: wallet2 });
-  assert((await pub.getBalance({ address: wallet2 })) === parseEther("0.0995"), `the other share went to a fresh wallet with no gas (${c2.claimed[0].claimed})`);
+  assert((await pub.getBalance({ address: wallet2 })) - w2Before === parseEther("0.0995"), `the other share went to a fresh wallet with no gas (${c2.claimed[0].claimed})`);
   const left = await other("check_payment_link", { link: made.link, passcode: "open sesame" });
   assert(left.empty && left.status === "claimed", "the link is empty once both shares are claimed");
 
