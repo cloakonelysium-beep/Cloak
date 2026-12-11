@@ -11,7 +11,40 @@ import { createGloamRelay } from "../services/keeper/gloam.mjs";
 import { ANVIL_KEYS, ELYSIUM_TESTNET_ID, ELYSIUM_TESTNET_RPC, clients, finalProver, rpc, startAnvil } from "./lib.mjs";
 
 export const D = deployments[ELYSIUM_TESTNET_ID];
-export const G = D.gloam;
+/**
+ * These runs (and governor part C, still being released) are on testnet's stack from before the post-quantum
+ * baseline: the test vault (now legacy), the first launch and ecosystem vaults, router V5 and the governor at GOVERNOR.
+ * The SDK's record is the baseline's now, so that stack is pinned here as it was (commit fd2654e^).
+ */
+export const G = {
+  gloamVault: "0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678",
+  memoBoard: "0x7612118bDE6e371a79A909dF6abCD981e5320cbC",
+  block: 28358841n,
+  launchVault: "0x0b7b1b12fb05fa433ec157d0d097f20fe1270f56",
+  launchVaultBlock: 28359290n,
+  launchSwapV4: "0x3a100249a9cd1757fedf7740ffa583cb0300c218",
+  router: "0x79da9a53d719e420b13d260e13061d85b6edc867",
+  ecosystemVault: "0x5235f1e5a1c3f284f67ba6361846b71e9f3ea336",
+  ecosystemVaultBlock: 28359290n,
+  batcherV4: "0x5f96d587364b90da6ef03704c19f688f43759baf",
+  receive: "0x11ef5ff51002f7dc1adb7d60b8c569d61486c9f6",
+  bids: "0xf356b11b723a2a497b4ffaf83ba2548dbc92bcfb",
+  fundsGate: "0xe2e5c9531348197e7913a0464961c7fdd2a23deb",
+  whype: "0xe44b27113D4b947c0B1bDf4a93878D0e115f4bdD",
+  v5: {
+    router: "0x2b6603ebcc685997b08e4d7d23206bae53172ed1",
+    routerBlock: 34486332n,
+    launchVault2: "0xde0ee791f0c9c89111bceedb54f1e767508709c2",
+    launchVault2Block: 33869579n,
+    ecosystemVault2: "0x65c8c9b2b4a1fc47ffc41910a97dea646efa1cc0",
+    ecosystemVault2Block: 33869609n,
+    premiumLaunchFactory: "0x4a862d6498d915231ab5b9e53731ca447df86f98",
+    premiumHook: "0x93EF85014e65C5F06E890d707F403C644251aA80",
+    premiumBids: "0x629ef526b0844c541940161d333ea1d85aa41156",
+    settings: "0xaaf2a38221cdc60679718561a0f891672530cb96",
+    tradeFee: "0xb9c2b863c4fbf2fb3badffce78b7cf73b33f04af",
+  },
+};
 export const V5 = G.v5;
 export const TCLOAK = D.cloak.token;
 export const OWNER = "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6";

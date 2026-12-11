@@ -482,6 +482,10 @@ function sendCached(req, res, { json, gz, etag }, extra = {}) {
 
 const ORIGINS = (process.env.CORS_ORIGINS ?? "https://oncloak.xyz,https://testnet.oncloak.xyz,http://localhost:5173,http://localhost:4173").split(",").map((s) => s.trim());
 const MAX_BODY = 64 * 1024;
+// a relayed vault call carries its proof: a post-quantum one is about 152 KB (twice that in hex), and the relay itself
+// takes calls of up to 600 KB (gloam.mjs MAX_CALL_BYTES), so its endpoint takes that much JSON; a schedule up to 4 of them
+const RELAY_MAX_BODY = 2 * 600_000 + 64 * 1024;
+const SCHEDULE_MAX_BODY = 4 * RELAY_MAX_BODY;
 const LIMIT = Number(process.env.RELAY_PER_MIN ?? 20); // relay requests per IP per minute
 const hits = new Map();
 setInterval(() => hits.clear(), 60_000).unref();
@@ -544,11 +548,18 @@ createServer((req, res) => {
     if (!gloamRelay) return send(req, res, 503, { error: "Gloam relay is off on this keeper" });
     if (limited(req)) return refused("gloam relay", 429, "rate limit"), send(req, res, 429, { error: "too many requests, try again in a minute" });
     let body = "";
+    let size = 0;
     req.on("data", (c) => {
+      size += c.length;
+      if (size > RELAY_MAX_BODY) {
+        if (!res.headersSent) send(req, res, 413, { error: "request too large" });
+        req.destroy();
+        return;
+      }
       body += c;
-      if (body.length > MAX_BODY) req.destroy();
     });
     req.on("end", async () => {
+      if (size > RELAY_MAX_BODY) return;
       try {
         let parsed;
         try {
@@ -597,7 +608,7 @@ createServer((req, res) => {
     let size = 0;
     req.on("data", (c) => {
       size += c.length;
-      if (size > MAX_BODY * 4) {
+      if (size > SCHEDULE_MAX_BODY) {
         send(req, res, 413, { error: "request too large" });
         req.destroy();
         return;
@@ -605,7 +616,7 @@ createServer((req, res) => {
       body += c;
     });
     req.on("end", async () => {
-      if (size > MAX_BODY * 4) return;
+      if (size > SCHEDULE_MAX_BODY) return;
       try {
         const ids = await schedule.add(JSON.parse(body), clientIp(req));
         send(req, res, 200, { ids });
