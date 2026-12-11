@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Select } from "../ui";
 import { getAddress, isAddress, parseEther, type Address } from "viem";
 import { DROP_LIST_MAX, ESCROW_MAX_TOKENS } from "@cloakely/sdk";
 import { collectionInfo, dropsClient, imageSrc, pct, tokenMetas, type ItemMeta } from "../drops";
@@ -203,7 +204,7 @@ export function EscrowCreate() {
         </label>
         <div className="field-row">
           <div className="field"><label><span>Your price (floor)</span><span>HYPE per token</span></label><input className="input" inputMode="decimal" value={f.price} onChange={(e) => set("price", e.target.value)} /></div>
-          <div className="field"><label><span>Max per bid</span></label><select className="input" value={f.maxPerBid} onChange={(e) => set("maxPerBid", e.target.value)}>{[1, 2, 3, 5, 10].map((n) => <option key={n} value={n}>{n}</option>)}</select></div>
+          <div className="field"><label><span>Max per bid</span></label><Select value={f.maxPerBid} onChange={(e) => set("maxPerBid", e.target.value)}>{[1, 2, 3, 5, 10].map((n) => <option key={n} value={n}>{n}</option>)}</Select></div>
         </div>
         <label className="check"><input type="checkbox" checked={f.wlOn} onChange={(e) => set("wlOn", e.target.checked)} /> A WL whose bids get a boost (holders, say)</label>
         {f.wlOn && (
@@ -212,7 +213,7 @@ export function EscrowCreate() {
             <div className="field"><label><span>WL bid boost</span><span className="mono">{f.boost}%</span></label><input type="range" min={0} max={30} value={f.boost} onChange={(e) => set("boost", Number(e.target.value))} style={{ width: "100%" }} /></div>
           </>
         )}
-        <div className="field"><label><span>Sealed bidding window</span><span>opens about a minute after you create</span></label><select className="input" value={f.biddingSecs} onChange={(e) => set("biddingSecs", Number(e.target.value))}>{DURATIONS.map(([l, s]) => <option key={s} value={s}>{l}</option>)}</select></div>
+        <div className="field"><label><span>Sealed bidding window</span><span>opens about a minute after you create</span></label><Select value={f.biddingSecs} onChange={(e) => set("biddingSecs", Number(e.target.value))}>{DURATIONS.map(([l, s]) => <option key={s} value={s}>{l}</option>)}</Select></div>
       </div>
 
       <div className="card">

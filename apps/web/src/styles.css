@@ -1343,3 +1343,20 @@ button.asset-row { cursor: pointer; }
 .gcomment { padding: 14px 0; border-top: 1px solid var(--line); }
 .gcomment-who { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--mute); margin-bottom: 5px; }
 .gcomment-text { font-size: 14.5px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
+
+/* Dec 11: the site's dropdown (ui.tsx Select), in place of the browser's */
+.sel { position: relative; }
+.sel-btn { display: flex; align-items: center; gap: 10px; text-align: left; cursor: pointer; font-family: var(--font-body); font-size: 15px; }
+.sel-btn:focus-visible { outline: none; border-color: var(--line-strong); }
+.sel.open .sel-btn { border-color: var(--line-strong); background: var(--raised); }
+.sel-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sel-icon { width: 20px; height: 20px; border-radius: 6px; object-fit: contain; flex: none; }
+.sel-chev { flex: none; color: var(--mute); transition: transform 0.15s; }
+.sel.open .sel-chev { transform: rotate(180deg); }
+.sel-menu { position: absolute; z-index: 40; left: 0; right: 0; top: calc(100% + 6px); margin: 0; padding: 6px; list-style: none; background: var(--raised); border: 1px solid var(--line); border-radius: var(--r-sm); box-shadow: var(--shadow); max-height: 280px; overflow-y: auto; }
+.sel-menu li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 9px; font-size: 14.5px; cursor: pointer; color: var(--text); }
+.sel-menu li.hi { background: var(--card); }
+.sel-menu li.on { font-weight: 500; }
+.sel-menu li.off { color: var(--faint); cursor: not-allowed; }
+.sel-tick { flex: none; color: var(--signal); }
+.sel.up .sel-menu { top: auto; bottom: calc(100% + 6px); }

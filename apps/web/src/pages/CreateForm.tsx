@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Select } from "../ui";
 import { parseEther, type Address } from "viem";
 import { Cloak, type LaunchFloors, type Wallet } from "@cloakely/sdk";
 import { FACTORY, PREMIUM_LAUNCH_FACTORY, RAMSES_LAUNCH_FACTORY, V4_HOOK } from "../config";
@@ -31,6 +32,8 @@ interface Form {
   minRaise: string; // HYPE: under it the launch fails and every deposit comes back ("" = Cloak's floor)
 }
 
+/** Ramses' mark, once Bob sends it (public/partners/ramses.*); until then the option shows its name alone. */
+const RAMSES_LOGO: string | undefined = undefined;
 const PRESETS: { id: string; name: string; blurb: string; f: Partial<Form> }[] = [
   { id: "quick", name: "Quick", blurb: "15 minutes of bidding. Good for a first launch or a community drop.", f: { sale: "1000000", start: "0.000001", ceiling: "0.0001", levels: "100", commitMin: "15", revealMin: "5" } },
   { id: "standard", name: "Standard", blurb: "6 hours of bidding, so people in every time zone can take part.", f: { sale: "10000000", start: "0.0000001", ceiling: "0.00001", levels: "100", commitMin: "360", revealMin: "10" } },
@@ -275,10 +278,10 @@ export function CreateForm({ wallet, onCreated }: { wallet: Wallet | null; onCre
           <div className="card-head"><h3 className="info-row">3. Liquidity <Info tip="What happens to the trading pool your launch opens. Part of the HYPE raised and matching tokens go into it at the clearing price." /></h3></div>
           <div className="field">
             <label><span>Pool <Info tip={VENUE_TIP[onRamses ? "ramses" : "v4"]} /></span></label>
-            <select className="input" value={onRamses ? "ramses" : "v4"} onChange={(e) => setVenue(e.target.value as "v4" | "ramses")}>
-              <option value="v4">Uniswap v4</option>
-              <option value="ramses" disabled={!RAMSES_LAUNCH_FACTORY}>{RAMSES_LAUNCH_FACTORY ? "Ramses" : "Ramses (coming soon)"}</option>
-            </select>
+            <Select value={onRamses ? "ramses" : "v4"} onChange={(e) => setVenue(e.target.value as "v4" | "ramses")}>
+              <option value="v4" data-icon="/partners/uniswap.svg">Uniswap v4</option>
+              <option value="ramses" data-icon={RAMSES_LOGO} disabled={!RAMSES_LAUNCH_FACTORY}>{RAMSES_LAUNCH_FACTORY ? "Ramses" : "Ramses (coming soon)"}</option>
+            </Select>
           </div>
           <div className="choice-list">
             <button type="button" className={`choice ${f.lp === "fees" ? "on" : ""}`} onClick={() => setF({ ...f, lp: "fees" })}>

@@ -9,7 +9,7 @@ import { friendly, Hint } from "./errors";
 import { markDone } from "./guide";
 import { compressImage, encodeMeta, loadAllMeta } from "./tokenMeta";
 import { Who } from "./who";
-import { More } from "./ui";
+import { More, Select } from "./ui";
 
 const WAD = 10n ** 18n;
 const errMsg = friendly;
@@ -733,11 +733,11 @@ export function CreateLaunch({ wallet, onCreated }: { wallet: Wallet | null; onC
       </div>
       <div className="field">
         <label>Liquidity</label>
-        <select className="input" value={f.lock} onChange={set("lock")}>
+        <Select value={f.lock} onChange={set("lock")}>
           <option value="burn">Burn LP shares (locked forever)</option>
           <option value="30">Lock LP 30 days</option>
           <option value="180">Lock LP 180 days</option>
-        </select>
+        </Select>
       </div>
       <button className="btn btn-primary btn-block" disabled={!FACTORY || (!!wallet && (busy || !f.name || !f.symbol))} onClick={wallet ? create : () => connect()}>
         {!FACTORY ? "Set VITE_FACTORY to enable" : !wallet ? "Connect a wallet" : busy ? "Deploying…" : "Create sealed-bid launch"}

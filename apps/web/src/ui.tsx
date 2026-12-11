@@ -1,5 +1,5 @@
 import { LOGO_BY_ADDRESS } from "./tokenLogos";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Children, isValidElement, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, useRoute } from "./router";
 import { useApp, type Theme } from "./state";
@@ -378,4 +378,85 @@ export function Section({ id, children, className = "" }: { id?: string; childre
 /** "Powered by …": who runs a deposit route (Cloak doesn't), with their logo. */
 export function Powered({ by, logo, extra }: { by: string; logo?: string; extra?: string }) {
   return <p className="by" style={{ margin: "14px 0 0" }}>{logo && <img src={logo} alt="" />}Powered by {by}{extra ? ` · ${extra}` : ""}</p>;
+}
+
+type SelectOption = { value: string; label: ReactNode; icon?: string; disabled?: boolean };
+
+/**
+ * The site's dropdown, in place of the browser's own: the same props as a <select> (value, onChange, and <option>
+ * children), so a page swaps one for the other and keeps its handler. An option can carry a logo with `data-icon`.
+ * Keyboard: Enter or Space opens, the arrows move, Enter picks, Escape closes.
+ */
+export function Select({ value, onChange, children, className = "", "aria-label": ariaLabel }: { value: string | number; onChange: (e: React.ChangeEvent<HTMLSelectElement>) => void; children: ReactNode; className?: string; "aria-label"?: string }) {
+  const opts: SelectOption[] = [];
+  Children.toArray(children).forEach((c) => {
+    if (!isValidElement(c)) return;
+    const p = c.props as { value?: string | number; children?: ReactNode; disabled?: boolean; "data-icon"?: string };
+    opts.push({ value: String(p.value ?? ""), label: p.children, icon: p["data-icon"], disabled: p.disabled });
+  });
+  const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(0);
+  const [up, setUp] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  /** Open, upwards when the list wouldn't fit below the field on screen. */
+  const show = () => {
+    const r = box.current?.getBoundingClientRect();
+    const want = Math.min(280, opts.length * 42 + 14);
+    setUp(!!r && window.innerHeight - r.bottom < want + 12 && r.top > window.innerHeight - r.bottom);
+    setHi(Math.max(0, opts.indexOf(cur)));
+    setOpen(true);
+  };
+  const cur = opts.find((o) => o.value === String(value)) ?? opts[0];
+  useEffect(() => {
+    if (!open) return;
+    const off = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("mousedown", off);
+    return () => document.removeEventListener("mousedown", off);
+  }, [open]);
+  const pick = (o: SelectOption) => {
+    if (o.disabled) return;
+    setOpen(false);
+    // pages read only e.target.value, as from a <select>
+    if (o.value !== String(value)) onChange({ target: { value: o.value }, currentTarget: { value: o.value } } as unknown as React.ChangeEvent<HTMLSelectElement>);
+  };
+  const move = (d: number) => {
+    let i = hi;
+    for (let n = 0; n < opts.length; n++) {
+      i = (i + d + opts.length) % opts.length;
+      if (!opts[i].disabled) return setHi(i);
+    }
+  };
+  const key = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") return setOpen(false);
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!open) return show();
+      return move(e.key === "ArrowDown" ? 1 : -1);
+    }
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (open && opts[hi]) pick(opts[hi]);
+      else show();
+    }
+  };
+  return (
+    <div className={`sel ${open ? "open" : ""} ${up ? "up" : ""} ${className}`} ref={box}>
+      <button type="button" className="input sel-btn" aria-haspopup="listbox" aria-expanded={open} aria-label={ariaLabel} onClick={() => (open ? setOpen(false) : show())} onKeyDown={key}>
+        {cur?.icon && <img className="sel-icon" src={cur.icon} alt="" />}
+        <span className="sel-label">{cur?.label}</span>
+        <svg className="sel-chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden><path d="M3 4.5 6 7.5l3-3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      </button>
+      {open && (
+        <ul className="sel-menu" role="listbox">
+          {opts.map((o, i) => (
+            <li key={o.value} role="option" aria-selected={o.value === cur?.value} aria-disabled={o.disabled} className={`${o.value === cur?.value ? "on" : ""} ${i === hi ? "hi" : ""} ${o.disabled ? "off" : ""}`} onMouseEnter={() => setHi(i)} onMouseDown={(e) => { e.preventDefault(); pick(o); }}>
+              {o.icon && <img className="sel-icon" src={o.icon} alt="" />}
+              <span className="sel-label">{o.label}</span>
+              {o.value === cur?.value && <svg className="sel-tick" width="12" height="12" viewBox="0 0 12 12" aria-hidden><path d="M2.5 6.5 5 9l4.5-6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 }

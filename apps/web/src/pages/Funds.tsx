@@ -7,7 +7,7 @@ import { publicClient } from "../wallet";
 import { useApp } from "../state";
 import { Link } from "../router";
 import { friendly } from "../errors";
-import { Icon } from "../ui";
+import { Icon, Select } from "../ui";
 import { QR } from "../qr";
 import { Gate } from "../gate";
 import { usePrivateBalances } from "../balances";
@@ -84,9 +84,9 @@ export function ProveFunds() {
           ) : !proof ? (
             <>
               <div className="field"><label><span>Token</span></label>
-                <select className="input" value={cur?.key ?? ""} onChange={(e) => setAsset(e.target.value)}>
+                <Select value={cur?.key ?? ""} onChange={(e) => setAsset(e.target.value)}>
                   {assets.map((a) => <option key={a.key} value={a.key}>{a.symbol}</option>)}
-                </select>
+                </Select>
               </div>
               <div className="field"><label><span>At least</span>{cur && <span>you hold {formatUnits(bals[cur.key] ?? 0n, cur.decimals)}</span>}</label>
                 <input className="input" value={amt} onChange={(e) => setAmt(e.target.value)} inputMode="decimal" placeholder="100" />
@@ -95,7 +95,7 @@ export function ProveFunds() {
                 <input className="input" value={label} maxLength={80} onChange={(e) => setLabel(e.target.value)} placeholder="OTC desk, Nov 7" />
               </div>
               <div className="field"><label><span>Valid for</span></label>
-                <select className="input" value={days} onChange={(e) => setDays(Number(e.target.value))}>{DAYS.map((d) => <option key={d} value={d}>{d} day{d > 1 ? "s" : ""}</option>)}</select>
+                <Select value={days} onChange={(e) => setDays(Number(e.target.value))}>{DAYS.map((d) => <option key={d} value={d}>{d} day{d > 1 ? "s" : ""}</option>)}</Select>
               </div>
               <button className="btn btn-ink btn-lg btn-block" disabled={!!busy || !cur} onClick={make}>{busy || "Create the proof"}</button>
               {err && <div className="err">{err}</div>}

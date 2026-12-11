@@ -9,7 +9,7 @@ import { useApp } from "../state";
 import { friendly, Hint } from "../errors";
 import { markDone } from "../guide";
 import { Link, navigate, useRoute } from "../router";
-import { Icon, TokenIcon } from "../ui";
+import { Icon, Select, TokenIcon } from "../ui";
 import { recipientNow } from "../names";
 import { RecipientNote, RetiredNote } from "../recipient";
 import { TokenPicker, type PickerOption } from "../tokenPicker";
@@ -449,11 +449,11 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
                     <span><b>Send it in pieces over time</b><span className="xs mute"> 3 pieces of different sizes at random times, so the amount coming out doesn't match anything that went in. Each piece pays the usual withdrawal fee, so it costs the same as one withdrawal</span></span>
                   </label>
                   {spread && (
-                    <select className="input" value={windowSecs} onChange={(e) => setWindowSecs(Number(e.target.value))} aria-label="Over how long">
+                    <Select value={windowSecs} onChange={(e) => setWindowSecs(Number(e.target.value))} aria-label="Over how long">
                       <option value={3600}>Over the next hour</option>
                       <option value={6 * 3600}>Over the next 6 hours</option>
                       <option value={24 * 3600}>Over the next 24 hours</option>
-                    </select>
+                    </Select>
                   )}
                 </div>
               )}

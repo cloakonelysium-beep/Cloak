@@ -9,7 +9,7 @@ import { checked, friendly, Hint } from "../errors";
 import { duration, hype, short } from "../format";
 import { Link } from "../router";
 import { useApp } from "../state";
-import { Icon } from "../ui";
+import { Icon, Select } from "../ui";
 import { coverStyle, DropArt, Verified, phaseBadge, phaseText, soldShare } from "./Drops";
 import { Who } from "../who";
 
@@ -420,7 +420,7 @@ export function Drop({ drop }: { drop: Address }) {
                   ) : gtdLeft > 0 ? (
                     <>
                       <p className="small">You have <b>{gtdLeft}</b> guaranteed spot{gtdLeft > 1 ? "s" : ""} at <b>{hype(s.gtdPrice)} HYPE</b> each.</p>
-                      <div className="field"><label><span>How many</span></label><select className="input" value={gtdQty} onChange={(e) => setGtdQty(Number(e.target.value))}>{Array.from({ length: gtdLeft }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select></div>
+                      <div className="field"><label><span>How many</span></label><Select value={gtdQty} onChange={(e) => setGtdQty(Number(e.target.value))}>{Array.from({ length: gtdLeft }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</Select></div>
                       <button className="btn btn-ink btn-lg btn-block" disabled={!!busy} onClick={act(`Minted ${gtdQty} GTD`, (w) => dropsClient(w).gtdMint(drop, gtdQty))}>{busy || `Mint ${gtdQty} for ${hype(s.gtdPrice * BigInt(gtdQty))} HYPE`}</button>
                     </>
                   ) : (
@@ -441,7 +441,7 @@ export function Drop({ drop }: { drop: Address }) {
                   {asHolder && s.holder && <p className="small mute" style={{ marginTop: 0 }}>Paid from your private HYPE through a one-time bid account. A proof shows that account holds the right to {tokens(s.holder.threshold)} private $CLOAK, without showing your balance or your wallet. Keep that $CLOAK where it is until the bids open, or the bid counts as a public one.</p>}
                   <div className="field-row">
                     <div className="field"><label><span>Most you'd pay, each</span><span>HYPE, at least {hype(s.floor)}</span></label><input className="input mono" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></div>
-                    <div className="field"><label><span>{sale ? "Spots" : "How many"}</span></label><select className="input" value={qty} onChange={(e) => setQty(Number(e.target.value))}>{Array.from({ length: s.maxPerBid }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select></div>
+                    <div className="field"><label><span>{sale ? "Spots" : "How many"}</span></label><Select value={qty} onChange={(e) => setQty(Number(e.target.value))}>{Array.from({ length: s.maxPerBid }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</Select></div>
                   </div>
                   {details.fields?.map((fd) => (
                     <div className="field" key={fd.label}>
