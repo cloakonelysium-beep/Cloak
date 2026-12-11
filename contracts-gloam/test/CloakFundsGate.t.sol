@@ -55,6 +55,10 @@ contract CloakFundsGateTest is Test {
     address constant HYPE = address(0);
     address w1 = address(0xA1);
     address w2 = address(0xA2);
+    uint256 constant PK1 = 0xB0B1;
+    uint256 constant PK2 = 0xB0B2;
+    address k1;
+    address k2;
     uint256 id;
     uint64 closes;
     bytes32 constant ROOT = bytes32(uint256(0x1234));
@@ -71,25 +75,42 @@ contract CloakFundsGateTest is Test {
         id = gate.createGate(HYPE, 10e18, closes);
         gv.root(ROOT);
         lv.root(ROOT);
+        k1 = vm.addr(PK1);
+        k2 = vm.addr(PK2);
     }
 
-    /// one note backs the proof (n0); n1 is the holder's other note, never part of it
-    function _pub(address vault, address wallet, uint256 n0, uint256 n1) internal view returns (uint256[5] memory p) {
-        n1;
+    /// a proof that note `n` holds at least `part`, made for (vault, wallet, key)
+    function _pub(address vault, address wallet, address key, uint256 n, uint256 part) internal view returns (uint256[5] memory p) {
         p[0] = uint256(ROOT);
         p[1] = uint256(uint160(HYPE));
-        p[2] = 10e18;
-        p[3] = gate.contextFor(id, vault, wallet);
-        p[4] = n0;
+        p[2] = part;
+        p[3] = gate.contextFor(id, vault, wallet, key);
+        p[4] = n;
+    }
+
+    function _sig(uint256 pk, uint256 gateId, address vault, address wallet, uint256 n) internal view returns (bytes memory) {
+        bytes32 d = keccak256(abi.encodePacked("\x19Ethereum Signed Message:\n32", gate.noteDigest(gateId, vault, wallet, bytes32(n))));
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(pk, d);
+        return abi.encodePacked(r, s, v);
+    }
+
+    /// one note of `part` from w1's key k1 in Gloam's vault
+    function _add(address wallet, uint256 n, uint256 part) internal {
+        gate.enter(id, address(gv), wallet, k1, proof, _pub(address(gv), wallet, k1, n, part), _sig(PK1, id, address(gv), wallet, n));
     }
 
     function test_verifierString() public view {
-        string memory s = gate.verifierString(id, address(0xABCD00000000000000000000000000000000eF12));
-        assertEq(s, string.concat("cloak.gate.v1:", vm.toLowercase(vm.toString(address(gate))), ":0:0xabcd00000000000000000000000000000000ef12"));
+        string memory s = gate.verifierString(id, address(0xABCD00000000000000000000000000000000eF12), address(0x00000000000000000000000000000000000000B0));
+        assertEq(
+            s,
+            string.concat(
+                "cloak.gate:", vm.toLowercase(vm.toString(address(gate))), ":0:0xabcd00000000000000000000000000000000ef12:0x00000000000000000000000000000000000000b0"
+            )
+        );
     }
 
     function test_enterAndConfirm() public {
-        gate.enter(id, address(gv), w1, proof, _pub(address(gv), w1, 11, 12));
+        _add(w1, 11, 10e18);
         assertTrue(gate.isEligible(id, w1));
         assertFalse(gate.isEligible(id, w2));
         vm.expectRevert(CloakFundsGate.NotClosed.selector);
@@ -108,20 +129,112 @@ contract CloakFundsGateTest is Test {
         assertEq(ws[0], w1);
     }
 
+    function test_severalNotesAddUp() public {
+        _add(w1, 11, 4e18);
+        assertFalse(gate.isEligible(id, w1));
+        assertEq(gate.wallets(id, 0, 10).length, 0);
+        _add(w1, 12, 3e18);
+        _add(w1, 13, 2e18);
+        assertFalse(gate.isEligible(id, w1));
+        _add(w1, 14, 1e18);
+        assertTrue(gate.isEligible(id, w1));
+        (address vault, address key, bool complete,, uint256 proven, bytes32[] memory ns) = gate.entryOf(id, w1);
+        assertEq(vault, address(gv));
+        assertEq(key, k1);
+        assertTrue(complete);
+        assertEq(proven, 10e18);
+        assertEq(ns.length, 4);
+        assertEq(ns[3], bytes32(uint256(14)));
+        // spending any one of them drops the wallet out
+        gv.spend(bytes32(uint256(13)));
+        assertFalse(gate.isEligible(id, w1));
+        vm.warp(closes + 1);
+        vm.expectRevert(CloakFundsGate.NotesSpent.selector);
+        gate.confirm(id, w1);
+    }
+
+    function test_atMostFourNotes() public {
+        _add(w1, 11, 1e18);
+        _add(w1, 12, 1e18);
+        _add(w1, 13, 1e18);
+        _add(w1, 14, 1e18);
+        uint256[5] memory p = _pub(address(gv), w1, k1, 15, 6e18);
+        bytes memory sg = _sig(PK1, id, address(gv), w1, 15);
+        vm.expectRevert(CloakFundsGate.TooManyNotes.selector);
+        gate.enter(id, address(gv), w1, k1, proof, p, sg);
+        // an unfinished entry never counts, even after the close
+        vm.warp(closes + 1);
+        assertFalse(gate.isEligible(id, w1));
+        vm.expectRevert(CloakFundsGate.NotIn.selector);
+        gate.confirm(id, w1);
+    }
+
+    function test_nobodyElseCanAddToAnEntry() public {
+        _add(w1, 11, 5e18);
+        // a stranger with their own key: the entry's key is k1
+        uint256[5] memory p = _pub(address(gv), w1, k2, 21, 5e18);
+        bytes memory sg = _sig(PK2, id, address(gv), w1, 21);
+        vm.expectRevert(CloakFundsGate.WrongKey.selector);
+        gate.enter(id, address(gv), w1, k2, proof, p, sg);
+        // a stranger naming k1 without k1's signature
+        p = _pub(address(gv), w1, k1, 21, 5e18);
+        vm.expectRevert(CloakFundsGate.BadSignature.selector);
+        gate.enter(id, address(gv), w1, k1, proof, p, sg);
+        // a signature for another note, gate or vault doesn't carry over
+        bytes memory other = _sig(PK1, id, address(gv), w1, 22);
+        vm.expectRevert(CloakFundsGate.BadSignature.selector);
+        gate.enter(id, address(gv), w1, k1, proof, p, other);
+        other = _sig(PK1, id + 1, address(gv), w1, 21);
+        vm.expectRevert(CloakFundsGate.BadSignature.selector);
+        gate.enter(id, address(gv), w1, k1, proof, p, other);
+        // the entry's notes all come from one vault
+        uint256[5] memory q = _pub(address(lv), w1, k1, 21, 5e18);
+        bytes memory sl = _sig(PK1, id, address(lv), w1, 21);
+        vm.expectRevert(CloakFundsGate.WrongKey.selector);
+        gate.enter(id, address(lv), w1, k1, proof, q, sl);
+        // a bad signature shape
+        vm.expectRevert(CloakFundsGate.BadSignature.selector);
+        gate.enter(id, address(gv), w1, k1, proof, p, hex"00");
+    }
+
+    function test_highSRefused() public {
+        uint256[5] memory p = _pub(address(gv), w1, k1, 11, 10e18);
+        bytes memory sg = _sig(PK1, id, address(gv), w1, 11);
+        bytes32 r;
+        bytes32 s;
+        uint8 v;
+        assembly {
+            r := mload(add(sg, 32))
+            s := mload(add(sg, 64))
+            v := byte(0, mload(add(sg, 96)))
+        }
+        uint256 n = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141;
+        bytes memory flipped = abi.encodePacked(r, bytes32(n - uint256(s)), v == 27 ? uint8(28) : uint8(27));
+        vm.expectRevert(CloakFundsGate.BadSignature.selector);
+        gate.enter(id, address(gv), w1, k1, proof, p, flipped);
+    }
+
     function test_launchVaultProofsCount() public {
-        gate.enter(id, address(lv), w1, proof, _pub(address(lv), w1, 11, 0));
+        gate.enter(id, address(lv), w1, k1, proof, _pub(address(lv), w1, k1, 11, 10e18), _sig(PK1, id, address(lv), w1, 11));
         assertTrue(gate.isEligible(id, w1));
     }
 
     function test_sameNotesCantQualifyTwoWallets() public {
-        gate.enter(id, address(gv), w1, proof, _pub(address(gv), w1, 11, 12));
-        uint256[5] memory q1 = _pub(address(gv), w2, 11, 0);
+        _add(w1, 11, 10e18);
+        uint256[5] memory q1 = _pub(address(gv), w2, k1, 11, 10e18);
+        bytes memory sg = _sig(PK1, id, address(gv), w2, 11);
         vm.expectRevert(CloakFundsGate.NotesUsed.selector);
-        gate.enter(id, address(gv), w2, proof, q1);
+        gate.enter(id, address(gv), w2, k1, proof, q1, sg);
+        // nor count twice in one entry
+        _add(w2, 21, 5e18);
+        q1 = _pub(address(gv), w2, k1, 21, 5e18);
+        sg = _sig(PK1, id, address(gv), w2, 21);
+        vm.expectRevert(CloakFundsGate.NotesUsed.selector);
+        gate.enter(id, address(gv), w2, k1, proof, q1, sg);
     }
 
     function test_movingTheNotesDropsTheWallet() public {
-        gate.enter(id, address(gv), w1, proof, _pub(address(gv), w1, 11, 12));
+        _add(w1, 11, 10e18);
         gv.spend(bytes32(uint256(12))); // another note of theirs: nothing changes
         assertTrue(gate.isEligible(id, w1));
         gv.spend(bytes32(uint256(11)));
@@ -131,70 +244,88 @@ contract CloakFundsGateTest is Test {
         gate.confirm(id, w1);
     }
 
-    function test_proofForAnotherWalletFails() public {
-        uint256[5] memory q2 = _pub(address(gv), w1, 11, 0);
+    function test_proofForAnotherWalletOrKeyFails() public {
+        uint256[5] memory q = _pub(address(gv), w1, k1, 11, 10e18);
+        bytes memory sg = _sig(PK1, id, address(gv), w2, 11);
         vm.expectRevert(CloakFundsGate.BadProof.selector);
-        gate.enter(id, address(gv), w2, proof, q2);
+        gate.enter(id, address(gv), w2, k1, proof, q, sg);
+        // made for k1, sent as k2's entry with k2's signature
+        sg = _sig(PK2, id, address(gv), w1, 11);
+        vm.expectRevert(CloakFundsGate.BadProof.selector);
+        gate.enter(id, address(gv), w1, k2, proof, q, sg);
     }
 
     function test_proofForAnotherVaultFails() public {
-        uint256[5] memory q3 = _pub(address(gv), w1, 11, 0);
+        uint256[5] memory q3 = _pub(address(gv), w1, k1, 11, 10e18);
+        bytes memory sg = _sig(PK1, id, address(lv), w1, 11);
         vm.expectRevert(CloakFundsGate.BadProof.selector);
-        gate.enter(id, address(lv), w1, proof, q3);
-        uint256[5] memory q4 = _pub(address(0xBAD), w1, 11, 0);
+        gate.enter(id, address(lv), w1, k1, proof, q3, sg);
+        uint256[5] memory q4 = _pub(address(0xBAD), w1, k1, 11, 10e18);
         vm.expectRevert(CloakFundsGate.BadVault.selector);
-        gate.enter(id, address(0xBAD), w1, proof, q4);
+        gate.enter(id, address(0xBAD), w1, k1, proof, q4, sg);
     }
 
     function test_proofForAnotherGateFails() public {
         uint256 id2 = gate.createGate(HYPE, 10e18, closes);
-        uint256[5] memory p = _pub(address(gv), w1, 11, 0);
+        uint256[5] memory p = _pub(address(gv), w1, k1, 11, 10e18);
+        bytes memory sg = _sig(PK1, id2, address(gv), w1, 11);
         vm.expectRevert(CloakFundsGate.BadProof.selector);
-        gate.enter(id2, address(gv), w1, proof, p);
+        gate.enter(id2, address(gv), w1, k1, proof, p, sg);
     }
 
     function test_checks() public {
-        uint256[5] memory p = _pub(address(gv), w1, 11, 0);
-        p[2] = 9e18;
+        bytes memory sg = _sig(PK1, id, address(gv), w1, 11);
+        uint256[5] memory p = _pub(address(gv), w1, k1, 11, 0);
         vm.expectRevert(CloakFundsGate.BadProof.selector);
-        gate.enter(id, address(gv), w1, proof, p);
-        p = _pub(address(gv), w1, 11, 0);
+        gate.enter(id, address(gv), w1, k1, proof, p, sg);
+        p = _pub(address(gv), w1, k1, 11, 10e18);
         p[1] = 1;
         vm.expectRevert(CloakFundsGate.BadProof.selector);
-        gate.enter(id, address(gv), w1, proof, p);
-        p = _pub(address(gv), w1, 11, 0);
+        gate.enter(id, address(gv), w1, k1, proof, p, sg);
+        p = _pub(address(gv), w1, k1, 11, 10e18);
         p[0] = 0xdead;
         vm.expectRevert(CloakFundsGate.BadProof.selector);
-        gate.enter(id, address(gv), w1, proof, p);
-        gv.spend(bytes32(uint256(11)));
-        uint256[5] memory q5 = _pub(address(gv), w1, 11, 0);
-        vm.expectRevert(CloakFundsGate.NotesSpent.selector);
-        gate.enter(id, address(gv), w1, proof, q5);
-        fv.set(false);
-        uint256[5] memory q6 = _pub(address(gv), w1, 13, 0);
+        gate.enter(id, address(gv), w1, k1, proof, p, sg);
+        p = _pub(address(gv), w1, k1, 11, 10e18);
         vm.expectRevert(CloakFundsGate.BadProof.selector);
-        gate.enter(id, address(gv), w1, proof, q6);
-        // a failed proof leaves its notes unused
+        gate.enter(id, address(gv), address(0), k1, proof, p, sg);
+        vm.expectRevert(CloakFundsGate.BadProof.selector);
+        gate.enter(id, address(gv), w1, address(0), proof, p, sg);
+        gv.spend(bytes32(uint256(11)));
+        vm.expectRevert(CloakFundsGate.NotesSpent.selector);
+        gate.enter(id, address(gv), w1, k1, proof, p, sg);
+        fv.set(false);
+        uint256[5] memory q6 = _pub(address(gv), w1, k1, 13, 10e18);
+        bytes memory s13 = _sig(PK1, id, address(gv), w1, 13);
+        vm.expectRevert(CloakFundsGate.BadProof.selector);
+        gate.enter(id, address(gv), w1, k1, proof, q6, s13);
+        // a failed proof leaves its note unused and the entry empty, so another key could still start it
         fv.set(true);
-        gate.enter(id, address(gv), w1, proof, _pub(address(gv), w1, 13, 0));
-        uint256[5] memory q7 = _pub(address(gv), w1, 14, 0);
+        (address v0, address key0,,,,) = gate.entryOf(id, w1);
+        assertEq(v0, address(0));
+        assertEq(key0, address(0));
+        _add(w1, 13, 10e18);
+        uint256[5] memory q7 = _pub(address(gv), w1, k1, 14, 1e18);
+        bytes memory s14 = _sig(PK1, id, address(gv), w1, 14);
         vm.expectRevert(CloakFundsGate.AlreadyIn.selector);
-        gate.enter(id, address(gv), w1, proof, q7);
+        gate.enter(id, address(gv), w1, k1, proof, q7, s14);
     }
 
     function test_closedGate() public {
         vm.warp(closes + 1);
-        uint256[5] memory p = _pub(address(gv), w1, 11, 0);
+        uint256[5] memory p = _pub(address(gv), w1, k1, 11, 10e18);
+        bytes memory sg = _sig(PK1, id, address(gv), w1, 11);
         vm.expectRevert(CloakFundsGate.Closed.selector);
-        gate.enter(id, address(gv), w1, proof, p);
+        gate.enter(id, address(gv), w1, k1, proof, p, sg);
         vm.expectRevert(CloakFundsGate.NotIn.selector);
         gate.confirm(id, w1);
     }
 
     function test_zeroNullifierRefused() public {
-        uint256[5] memory p = _pub(address(gv), w1, 0, 0);
+        uint256[5] memory p = _pub(address(gv), w1, k1, 0, 10e18);
+        bytes memory sg = _sig(PK1, id, address(gv), w1, 0);
         vm.expectRevert(CloakFundsGate.BadProof.selector);
-        gate.enter(id, address(gv), w1, proof, p);
+        gate.enter(id, address(gv), w1, k1, proof, p, sg);
     }
 
     function test_badGates() public {
@@ -204,7 +335,7 @@ contract CloakFundsGateTest is Test {
         gate.createGate(HYPE, 1, uint64(block.timestamp));
         uint256[5] memory p;
         vm.expectRevert(CloakFundsGate.BadGate.selector);
-        gate.enter(9, address(gv), w1, proof, p);
+        gate.enter(9, address(gv), w1, k1, proof, p, "");
     }
 }
 

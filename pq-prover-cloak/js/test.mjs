@@ -1,6 +1,6 @@
 // Node checks for the wasm build: same proof bytes as the native prover for the same seed, each
 // side verifies the other's proofs, negatives, the circom witness generator, and timings.
-// Run from packages/pq-prover after `cargo build --release` and the wasm build (see README):
+// Run from pq-prover-cloak after `cargo build --release` and the wasm build (see README):
 //   node js/test.mjs
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -11,6 +11,8 @@ import * as pq from "./index.mjs";
 
 const at = (p) => fileURLToPath(new URL(p, import.meta.url));
 const CLI = process.env.PQ_CLI || at("../target/release/pq-cli");
+// Gloam's three circuits keep their fixtures in vendor/gloam, Cloak's two in contracts-gloam.
+const fxDir = (c) => (c === "funds" || c === "receipt" ? "../../contracts-gloam/test/fixtures/pq" : "../../vendor/gloam/contracts/test/fixtures/pq");
 const RUNS = Number(process.env.PQ_RUNS || 3);
 let passed = 0;
 function ok(cond, what) {
@@ -58,7 +60,7 @@ try {
   const t0 = performance.now();
   await pq.init(readFileSync(at("./pq_prover.wasm")));
   const tInit = performance.now() - t0;
-  for (const c of ["shield", "transfer", "unshield"]) {
+  for (const c of ["shield", "transfer", "unshield", "funds", "receipt"]) {
     const blobPath = at(`../artifacts/${c}.pqc`);
     const wtnsPath = at(`../fixtures/${c}.wtns`);
     const blob = readFileSync(blobPath);
@@ -98,8 +100,8 @@ try {
     ok(res === "valid", `${c}: native verifies the wasm proof`);
 
     // wasm verifies the native fixture proof the Solidity tests use
-    const fx = readFileSync(at(`../../../contracts/test/fixtures/pq/${c}.proof`));
-    const pubBytes = readFileSync(at(`../../../contracts/test/fixtures/pq/${c}.pub`));
+    const fx = readFileSync(at(`${fxDir(c)}/${c}.proof`));
+    const pubBytes = readFileSync(at(`${fxDir(c)}/${c}.pub`));
     const pubs = [];
     for (let i = 0; i < pubBytes.length; i += 32) pubs.push(BigInt("0x" + hex(pubBytes.subarray(i, i + 32))));
     ok(await pq.verify(c, fx, pubs), `${c}: wasm verifies the Solidity fixture proof`);
@@ -131,7 +133,7 @@ try {
   ok(refused, "a blob that is not pinned is refused");
 
   // circom witness generator in JS == the .wtns fixture
-  const gen = readFileSync(at("../../../app/public/circuits/shield.wasm"));
+  const gen = readFileSync(at("../../vendor/gloam/app/public/circuits/shield.wasm"));
   const input = JSON.parse(readFileSync(at("../fixtures/shield-input.json"), "utf8"));
   const wjs = await pq.calculateWitness(gen, input);
   const wfx = parseWtns(readFileSync(at("../fixtures/shield.wtns")));

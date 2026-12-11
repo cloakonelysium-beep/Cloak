@@ -12,7 +12,7 @@ use crate::hash::keccak;
 use std::cell::RefCell;
 
 thread_local! {
-    static CIRCUITS: RefCell<[Option<Circuit>; 3]> = const { RefCell::new([None, None, None]) };
+    static CIRCUITS: RefCell<[Option<Circuit>; 5]> = const { RefCell::new([None, None, None, None, None]) };
     static OUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
 }
 
