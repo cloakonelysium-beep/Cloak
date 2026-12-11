@@ -419,6 +419,15 @@ there now. They ship to mainnet inside the baseline.
 | Bridge on Relay's quote v3 | Site | A bridge in and out |
 | `/security` page | Site | Every address and link |
 
+**Measured live on Elysium testnet (Dec 11, `e2e-gloam/live-pq-vault.mjs`, 8 of 8)** on Cloak's copy of Gloam's stack,
+Cloak's SDK and the keeper's relay: a post-quantum deposit 5.72M gas (one transaction, 61 KB proof); a private send
+9.74M and a cash out 8.38M, each after one write transaction of its proof's parts through GloamProofStage.
+
+**Elysium's real transaction size.** Elysium testnet's nodes refuse a signed transaction over 85,000 bytes
+("oversized data"), not the 95,000 Gloam's SDK has for Elysium. Cloak's planner (`cloakTxMaxBytes`) uses 85,000 on
+both Elysium networks: mainnet's limit couldn't be read without sending, and no staged send has landed there yet.
+To tell Gloam: their SDK's 95,000 would fail a staged send on Elysium testnet, and may on mainnet.
+
 ## 12b. Only on mainnet: what testnet can't test
 
 Some of what ships in the baseline can't run on Elysium testnet at all, because the contracts it talks to only exist
