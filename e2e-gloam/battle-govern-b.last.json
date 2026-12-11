@@ -1,12 +1,108 @@
 {
- "at": "2026-12-11T02:00:12.608Z",
+ "at": "2026-12-11T03:02:40.733Z",
  "governor": "0xde689841e8f3b17e4a3d08ae8f944a6b1f5ce663",
  "log": [
   {
-   "name": "run finished",
-   "ok": false,
-   "detail": "RPC Request failed.",
-   "at": "2026-12-11T02:00:12.607Z"
+   "name": "3 people hold tCLOAK privately",
+   "ok": true,
+   "detail": "",
+   "at": "2026-12-11T02:00:57.973Z"
+  },
+  {
+   "name": "2 proposals opened from private balances, sent by the relay, no person's wallet on them",
+   "ok": true,
+   "detail": "ids 0, 1",
+   "at": "2026-12-11T02:01:21.154Z"
+  },
+  {
+   "name": "each opening burned its 10,000 submission deposit (D-12)",
+   "ok": true,
+   "detail": "",
+   "at": "2026-12-11T02:01:21.320Z"
+  },
+  {
+   "name": "A's title and text are on chain and match its content hash",
+   "ok": true,
+   "detail": "",
+   "at": "2026-12-11T02:01:21.890Z"
+  },
+  {
+   "name": "a first seed counts toward the deposit and A still waits",
+   "ok": true,
+   "detail": "199000 of 500000",
+   "at": "2026-12-11T02:01:33.890Z"
+  },
+  {
+   "name": "a second seed fills it, only what was left counts, and A is deciding; B waits",
+   "ok": true,
+   "detail": "",
+   "at": "2026-12-11T02:01:46.467Z"
+  },
+  {
+   "name": "5 votes tallied at their weights (conviction 0 counts a tenth)",
+   "ok": true,
+   "detail": "ayes 7193850, nays 29850",
+   "at": "2026-12-11T02:02:46.405Z"
+  },
+  {
+   "name": "revote Nay to Abstain and a removal both counted",
+   "ok": true,
+   "detail": "ayes 7164000, nays 0",
+   "at": "2026-12-11T02:02:52.266Z"
+  },
+  {
+   "name": "a revote signed by another key is refused",
+   "ok": true,
+   "detail": "",
+   "at": "2026-12-11T02:02:52.938Z"
+  },
+  {
+   "name": "a revote with an old nonce is refused",
+   "ok": true,
+   "detail": "",
+   "at": "2026-12-11T02:02:53.107Z"
+  },
+  {
+   "name": "a revote signed for another chain is refused",
+   "ok": true,
+   "detail": "",
+   "at": "2026-12-11T02:02:53.281Z"
+  },
+  {
+   "name": "B, never given a decision deposit, expired",
+   "ok": true,
+   "detail": "",
+   "at": "2026-12-11T03:01:32.484Z"
+  },
+  {
+   "name": "A approved after its confirm period held",
+   "ok": true,
+   "detail": "",
+   "at": "2026-12-11T03:01:59.499Z"
+  },
+  {
+   "name": "the conviction-1 Ayes are locked one period after A finished",
+   "ok": true,
+   "detail": "",
+   "at": "2026-12-11T03:02:00.511Z"
+  },
+  {
+   "name": "the removed vote and the abstain are free",
+   "ok": true,
+   "detail": "",
+   "at": "2026-12-11T03:02:01.357Z"
+  },
+  {
+   "name": "releasing the locked vote early is refused",
+   "ok": true,
+   "detail": "",
+   "at": "2026-12-11T03:02:03.551Z"
+  },
+  {
+   "name": "everything already free released back into the vault",
+   "ok": true,
+   "detail": "6 of 9",
+   "at": "2026-12-11T03:02:40.732Z"
   }
  ]
 }
