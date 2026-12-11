@@ -22,23 +22,32 @@ Cloak v1 had its own vaults, circuits and verifiers. **v2 keeps none of them.** 
 - **`CloakLaunchVault`** (Cloak's own): Cloak launch tokens. It's Gloam's vault code, plus `admitLaunch` for a settled Cloak launch.
 - **`CloakEcosystemVault`** (Cloak's own): other projects' tokens Cloak lists, either from a launchpad whose code Cloak vetted or vetted on their own. The listing rules are fixed: a real pool, minimum liquidity and market cap, and caps relative to supply.
 
-Around the vaults sit small escrows that turn a Gloam proof into an action:
+Around the vaults sit small escrows that turn a Gloam proof into an action. These are the **post-quantum baseline**'s
+names (live on testnet since Dec 11; on mainnet at the post-quantum switch, [`docs/MAINNET-LAUNCH.md`](docs/MAINNET-LAUNCH.md)):
 
 | Contract | What it does |
 |---|---|
-| **CloakFactory** + **CloakV4Hook** | Sealed-bid launches. Each settled launch opens a Uniswap v4 pool at its clearing price. The hook keeps the liquidity forever, and splits trading fees 80% to the creator, 20% to Cloak |
-| **CloakRouterV4** | Private swaps between the three vaults, up to three pools (USDC to a launch token through HYPE). It takes Cloak's 0.25% trade fee in HYPE or USDC on sales out of Cloak's vaults (**CloakTradeFee**) |
-| **CloakGloamBatcherV4** | Batch rounds in standard sizes, so a trade's size is hidden too |
-| **CloakGloamBids** | Sealed bids paid from a private balance |
-| **CloakGloamReceive** | Receive addresses anyone can pay, shielded by the owner's app, and the landing spot for bridging in through Relay |
-| **CloakFundsGate**, **CloakReceiptCheck** | Allocation gates and receipts, proved with Gloam's own holder circuit |
+| **CloakFactory** + **CloakV4Hook** | Sealed-bid launches. Each settled launch opens a Uniswap v4 pool at its clearing price. The hook keeps the liquidity forever, and splits trading fees 80% to the creator, 20% to Cloak. Every new launch is premium: $CLOAK holders' bids rank 15% higher and pay 15% less (**CloakPremiumConfig**, D-18) |
+| **CloakRouter** (+ **CloakRoutePools**, **CloakRouterSettings**, **CloakQuoter**) | Private swaps between the vaults, up to three pools. It takes Cloak's 0.25% trade fee on sales out of Cloak's vaults (**CloakTradeFee**, to CloakBuyback) |
+| **CloakBatcher** | Batch rounds in standard sizes, so a trade's size is hidden too |
+| **CloakBids** | Sealed bids paid from a private balance |
+| **CloakReceive** | Receive addresses anyone can pay, shielded by the owner's app, and the landing spot for bridging in through Relay |
+| **CloakFundsGate**, **CloakReceiptCheck** | Holder gates and receipts, proved with Gloam's Groth16 holder circuit on its final keys |
+| **CloakBuyback**, **CloakGovernor** | $CLOAK: fees buy and burn $CLOAK; private conviction voting, where locked $CLOAK earns its HYPE (D-17) |
+| **CloakVaultMove** | Moves a note from an old Cloak vault into its new one (Gloam's `GloamVaultMigrate`, unchanged) |
 | **CloakWHYPE** | The routers' own fixed WHYPE (Elysium's is upgradeable) |
+
+Every vault checks Gloam's **post-quantum proofs**, and a spend too large for one transaction is written in parts
+through Gloam's `GloamProofStage` first. Mainnet runs the earlier names until the switch (CloakRouterV4,
+CloakGloamBatcherV4, CloakGloamBids, CloakGloamReceive); the switch replaces them and they become legacy.
 
 **Community:** [t.me/cloakdesk](https://t.me/cloakdesk) on Telegram, [@cloakonelysium](https://x.com/cloakonelysium) on X, [Cloak](https://www.linkedin.com/company/oncloak) on LinkedIn.
 
 ## Live on Elysium mainnet (chain `99901`)
 
 Cloak v2 runs on Elysium mainnet: privately from Nov 13, and public from Nov 16. It sits next to Gloam's own vault (`0x89d3…2164`), on the memo board shared with Gloam, and every new feature goes to mainnet first. Before going live, the whole deploy was rehearsed against Gloam's real vault on a fork of mainnet, with real proofs and real pools (`e2e-gloam/part22-mainnet-fork.mjs`).
+
+**These are mainnet's contracts until the post-quantum switch.** The switch deploys the baseline on Gloam's post-quantum vault (`0x10c4…87e1`), already rehearsed on a mainnet fork (`e2e-gloam/deploy-baseline-mainnet.mjs`, 16 of 16 checks; every flow, 29 of 29, in `e2e-gloam/mainnet-baseline-flows.mjs`). The vaults and escrows below then become legacy, open only for moving out and withdrawing. CloakConfig, CloakFactory, CloakV4Hook, the drop contracts and the PoolManager stay. The steps: [`docs/MAINNET-LAUNCH.md`](docs/MAINNET-LAUNCH.md).
 
 | Contract | Address |
 |---|---|
@@ -73,76 +82,68 @@ The rest:
 
 ## Also on Elysium testnet (chain `99801`)
 
-v2 has **its own launch factory** (redeployed Nov 13 with the GLOAK audit fixes, from the testnet main wallet), apart from Cloak v1's. Its rules are copied from v1's: launch fee 1.5%, auctions capped at 100 HYPE per bid and 10,000 HYPE in total. Testnet runs **Cloak's test vault**: Cloak's own copy of Gloam's open-source (MIT) vault, unmodified, taking HYPE, USDC and a test KNTQ with mainnet's limits. It's run by Cloak, for testnet only, and it isn't Gloam's vault. On mainnet, Cloak uses Gloam's own vault. It's deployed and run by the testnet main wallet (since Nov 13). Cloak's launch vault and escrows are deployed around it.
-
-**Since Dec 4 every new testnet launch is a premium launch** ($CLOAK holders' bids rank 15% higher and pay 15% less,
-D-18), and private trades go through router V5. The contracts marked **Legacy** below were replaced: they stay on chain
-(nothing can switch a contract off) and keep serving what was made with them, such as earlier launches' tokens and
-pools, but nothing new is made through them.
+**Since Dec 11 testnet runs the post-quantum baseline**, every contract new under its plain name, on **Cloak's copy of
+Gloam's post-quantum stack**: byte for byte Gloam's mainnet post-quantum vault (apart from its PoseidonT3 address), run
+by Cloak for testnet only ([`deployments/elysium-testnet-pq.json`](deployments/elysium-testnet-pq.json)). Every
+contract below is source-verified on the testnet explorer. Testnet started anew: every earlier testnet contract was
+cleared from the app, and only the two HYPE vaults are kept, marked **Legacy**, because their money moves into the
+post-quantum vault.
 
 | Contract | Address |
 |---|---|
-| CloakPremiumFactory (every new launch) / its CloakConfig | `0x4a862d6498d915231ab5b9e53731ca447df86f98` / `0xe344b57d179402d6cca0ba4c911d0a4fec3f139e` |
-| CloakV4Hook (premium launch pools) | `0x93EF85014e65C5F06E890d707F403C644251aA80` |
-| CloakPremiumConfig (15% for 1M tCLOAK) | `0x6ff2fd609eb06e85ecd024f891df8f12e30371ca` |
-| CloakRouterV5 / CloakRouterSettings / CloakTradeFee (V5) | `0xfd04912b8f244ff6b87fa98adab56e979e76c254` / `0x54f79d57a7dd2d4bde20ddd528a0b9cac074ea6e` / `0xb9c2b863c4fbf2fb3badffce78b7cf73b33f04af` |
-| CloakLaunchVault2 (premium launches' tokens) / its guard | `0xde0ee791f0c9c89111bceedb54f1e767508709c2` / `0x5b4fdf0d92889c9e66698a0bbb0f128a66ea8f45` |
-| CloakEcosystemVault2 (new outside-token listings) / its guard | `0x65c8c9b2b4a1fc47ffc41910a97dea646efa1cc0` / `0xf0503ea87ed8faa300f91a2a8872eed044782d40` |
-| CloakGloamBids on launch vault 2 (private bids on premium launches) | `0x629ef526b0844c541940161d333ea1d85aa41156` |
-| CloakConfig (v2), **Legacy**: replaced by the premium launch config | `0x716eb18ec96b21a134b8affe0daa6fa968bbb1a3` |
-| CloakFactory (v2), from block 28280297, **Legacy**: replaced by CloakPremiumFactory | `0x395db13360cf54d3dbc583a68ca956a407aef4d4` |
-| CloakV4Hook (v2), **Legacy**: runs earlier launches' pools | `0x04295229378E13f8bddE3014089b2C6625806A80` |
-| Cloak's test vault, from block 28358841 | `0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678` |
-| Its guard / memo board | `0x8660964d071B9FD6f8aB3E63b368bd8aab911cCD` / `0x7612118bDE6e371a79A909dF6abCD981e5320cbC` |
-| Test KNTQ (anyone can mint) | `0x2bd92af06c47a8ad26101a7e2084aff66b5f2c1f` |
-| CloakLaunchVault, from block 28359290 / its guard, **Legacy**: holds earlier launches' tokens | `0x0b7b1b12fb05fa433ec157d0d097f20fe1270f56` / `0x84ec184502aad6db28c18f1c3fcf00c551885680` |
-| CloakLaunchSwapV4 / CloakRouterV4, **Legacy**: replaced by CloakRouterV5 | `0x3a100249a9cd1757fedf7740ffa583cb0300c218` / `0x79da9a53d719e420b13d260e13061d85b6edc867` |
-| CloakEcosystemVault / its guard, **Legacy**: keeps its listings (KNTQ), new ones go to vault 2 | `0x5235f1e5a1c3f284f67ba6361846b71e9f3ea336` / `0x84a5d21941b8777860ae4c148ee93971faf05827` |
-| CloakTradeFee (router V4), **Legacy** | `0x55bf468538eeeb4e422bca8f5abf3da8a104f08c` |
-| CloakGloamBatcherV4 | `0x5f96d587364b90da6ef03704c19f688f43759baf` |
-| CloakGloamBids (private bids on NFT drops, and on earlier launches) | `0xf356b11b723a2a497b4ffaf83ba2548dbc92bcfb` |
-| CloakGloamReceive | `0x11ef5ff51002f7dc1adb7d60b8c569d61486c9f6` |
-| CloakFundsGate / CloakReceiptCheck | `0xe2e5c9531348197e7913a0464961c7fdd2a23deb` / `0xa25ad83921e85d4a6490fb1fc82eeffcaa1162d4` |
+| Cloak's post-quantum test vault, from block 35722977 / its move router (from the test vault) | `0x7D52280545E1Ba80A057E7AA48d09567559Cc093` / `0x75751594F620A26b5Bb3B1626E5E570876654191` |
+| GloamProofStage (spends written in parts) / memo board | `0x2c00706190Ea23f8c56Fe6f8706e83b5F9D177d2` / `0x7612118bDE6e371a79A909dF6abCD981e5320cbC` |
+| CloakFactory (every launch premium), from block 35775431 / CloakConfig / CloakV4Hook | `0x7d8f788cdfeab0180410ce03600526619006314a` / `0x6cb407dc84fe1b9af402fefd8042f6064aeb8098` / `0xee04B45343b7da5212f8e206Fe57A65cDa556a80` |
+| CloakPremiumConfig (15% for 1M tCLOAK) | `0x9bfc63bdff5223ed1f0b60e356c1f01016c7b7fe` |
+| CloakLaunchVault / its guard | `0xbf261e0811f13dd8216fc1e29ecc2de89c266cc1` / `0x154b127f0138e131194fc4009c35c151d4e78ea1` |
+| CloakEcosystemVault / its guard | `0x4a584c5718f98b350075b458d621c49cc92b9ded` / `0x5f9fc26ee7053aab97181094cd1f503c6fbb893d` |
+| CloakRouter / CloakRouterSettings / CloakTradeFee / CloakQuoter | `0xdb273648647d8d42f79d4807ee1751cadb1a9a22` / `0x2409e3adadceffe1e9f52555d43799d62179af72` / `0x4ef34db07a3edeb4d05e819fc74d0e5be439ea9e` / `0x4d7eb44e930be7a570ca5c499534ecd36f94bf80` |
+| CloakBatcher / CloakBids / CloakReceive | `0x649d7ce6a1c2d704c1a05c15cd1429c7b6487e6c` / `0x03a4563a71a2c2c0397e4183211b8424cc719400` / `0x0b18720cd4f0a4a7308ae27bf932d3a9be8f30be` |
+| CloakFundsGate / CloakReceiptCheck | `0xfa6fc879788f4a447a791f8803b958ac929eb924` / `0x5b0c1155d9d9d8574c8dc9038891c6eb67a01eb0` |
+| CloakDropFactory / CloakEscrowDropFactory (premium) | `0x7b8234af92bee858348d92b7a1bf612c61d943d9` / `0x81620fb7b74e711ca9042cb4ff0149442f6d0b48` |
+| tCLOAK / CloakBurner / CloakBuyback / CloakGovernor | `0xf1d464a1588f2ecf0be4e83516f15bbc207b2c3d` / `0x17d958f94d5cfaf4536d4646c26d12b3b2f3237f` / `0x6c5ddaee0e48d6386f8517f701e2c51739b84b57` / `0x5043997e59ece60402cb4e176bfb885cf68341a8` |
+| Cloak OTC: token list / sale factory / deal links / wanted posts | `0x6c4927ee0fcfcbfb44974888db9a9cbb790d3fbd` / `0xba6b3518ba4a766668b6d65880e2b20e8f19c102` / `0xc021b387fb87f7a4f5fe7ca6867c63b9b758b133` / `0x4143da124c840694c5318b0013147a0ae0d1c106` |
+| Cloak's test vault (v2), **Legacy**: moves into the post-quantum vault | `0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678` |
+| Cloak v1's HYPE pool, **Legacy**: withdraws to a receive address, then moves in | `0x3ACB22829bb422446caaDd8546e65ab530A53031` |
 | PoolManager (Uniswap v4 on testnet) | `0x51027076df8416e42ea8438b27a0c433d9662e68` |
 
-The full record: [`deployments/elysium-testnet-gloam.json`](deployments/elysium-testnet-gloam.json) and [`deployments/elysium-testnet-v2-factory.json`](deployments/elysium-testnet-v2-factory.json). The SDK carries the same addresses (`deploymentFor(99801)`). Every rule, with its number: [`docs/RULES.md`](docs/RULES.md). As on mainnet (where it's Gloam's vault), HYPE, USDC and KNTQ sit in the main vault and launch tokens in Cloak's launch vault, with the router trading between them, plus the ecosystem vault for outside tokens.
+The full record: [`deployments/elysium-testnet.json`](deployments/elysium-testnet.json). The SDK carries the same
+addresses (`deploymentFor(99801)`), and `privateConfigFor` turns them into a private account's settings. Every rule,
+with its number: [`docs/RULES.md`](docs/RULES.md).
 
 ## Layout
 
 ```
 contracts/          Foundry: the launch side (CloakConfig, CloakFactory, CloakAuction, CloakToken, CloakVesting, drops)
 contracts-gloam/    Cloak's contracts around Gloam's vault: the launch and ecosystem vaults, the router, the trade fee and the escrows
-contracts-v4/       The v4 side: CloakV4Hook, CloakLaunchSwapV4, CloakGloamBatcherV4, tested on the real PoolManager
+contracts-v4/       The v4 side: CloakV4Hook and CloakV4Market, tested on the real PoolManager
 vendor/gloam/       Gloam's repository, pinned. Never edited
 packages/sdk/       @cloakely/sdk: launches (Cloak) and private balances (GloamPrivate)
 packages/mcp/       @cloakely/mcp: an MCP server so agents can launch, bid and trade privately
 services/keeper/    Reveals and settles launches, relays private actions (POST /gloam/relay), runs batch rounds,
                     holds split withdrawals (POST /schedule) and serves the vaults' leaf lists (GET /leaves)
 apps/web/           The site (Vite + React), on Vercel
-e2e-gloam/          End-to-end runs: anvil, forks of testnet and live
+e2e-gloam/          End-to-end runs: anvil, forks of testnet and mainnet, and live (retired ones in e2e-gloam/RETIRED.md)
 ```
 
 ## For launchpads: `@cloakely/sdk`
 
 ```ts
-import { Cloak, GloamPrivate, deploymentFor, gloamProvers, gloamRelaySubmitter } from "@cloakely/sdk";
+import { Cloak, GloamPrivate, deploymentFor, gloamRelaySubmitter, privateConfigFor, provingFor } from "@cloakely/sdk";
 const d = deploymentFor(99801);
 const cloak = Cloak.forNetwork(publicClient, walletClient, d); // premium launches where the network has them
 
 await cloak.createLaunch({ name: "Shade", symbol: "SHADE", /* sale, ticks, windows */ });
 await cloak.bid(auction, { maxPrice, quantity }); // a hash and a drand ciphertext on chain, nothing else
 
-const g = d.gloam;
+// every vault, router and escrow from the record, with the provers its vaults need (post-quantum on the baseline)
 const priv = await GloamPrivate.unlock(walletClient, {
-  publicClient, chainId: 99801, payMemo: g.memoBoard, whype: g.whype,
-  gloamVault: { pool: g.gloamVault, poolBlock: g.block },
-  launchVault: { pool: g.launchVault, poolBlock: g.launchVaultBlock ?? g.block },
-  launchSwapV4: g.launchSwapV4, batcherV4: g.batcherV4, receive: g.receive, bids: g.bids,
-  provers: gloamProvers(), submit: gloamRelaySubmitter(KEEPER_URL),
+  ...privateConfigFor(d), publicClient, chainId: 99801,
+  provers: provingFor(d), submit: gloamRelaySubmitter(d.relayerUrl),
 });
-await priv.shieldHype(walletClient, parseEther("1")); // the one public step
-await priv.buy(token, parseEther("0.25"));            // the relay sends it, your wallet never shows
-await priv.batch(token, "buy", parseEther("0.37"));   // size hidden too
+await priv.shieldHype(walletClient, parseEther("1"));           // the one public step
+await priv.trade(d.whype, token, parseEther("0.25"));          // the relay sends it, your wallet never shows
+await priv.batch(token, "buy", parseEther("0.37"));            // size hidden too
 ```
 
 ## Run it
@@ -152,7 +153,7 @@ Prerequisites: Node 22, pnpm, Foundry. In a container, Node's `fetch` needs `NOD
 ```bash
 pnpm install && pnpm build
 pnpm test                       # forge (contracts, contracts-gloam, contracts-v4) and the SDK tests
-node e2e-gloam/part7-adapter.mjs  # the site's backend end to end on anvil, real proofs
+node e2e-gloam/baseline-links.mjs  # payment links on a testnet fork, real post-quantum proofs
 ```
 
 The full list of end-to-end runs is in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (weekly, or by hand).
@@ -161,8 +162,8 @@ The full list of end-to-end runs is in [`.github/workflows/ci.yml`](.github/work
 
 | Part | Where | Notes |
 |---|---|---|
-| Site | Vercel, root `apps/web`, one project for both networks | The network comes from the address the site is opened at (oncloak.xyz is mainnet, testnet.oncloak.xyz testnet). Env per network: `VITE_RPC_URL_99901`, `VITE_RPC_BACKUP_99901` (and `_99801`). Never set `VITE_CHAIN_ID` there: it pins both addresses to one network. Addresses and the keeper's URL come from the SDK, never from env |
-| Keeper | Render free plan, one service per network ([`render.yaml`](render.yaml)): `cloak-mainnet-keeper.onrender.com` and `cloak-testnet-keeper.onrender.com` | `KEEPER_PK` and `RPC_BACKUP` in Render's dashboard. Sleeps when idle and wakes on the site's first request. See [docs/WHITEPAPER.md](docs/WHITEPAPER.md), section 11 |
+| Site | Vercel, root `apps/web`, one project per network: `cloak` builds `main` for oncloak.xyz, `cloak-testnet` (`CLOAK_SITE=testnet`) builds `continuous-innovation` for testnet.oncloak.xyz. Work branches (`claude/*`, `postquantum`) build no previews (`apps/web/scripts/vercel-ignore.sh`) | Env per network: `VITE_RPC_URL_99901`, `VITE_RPC_BACKUP_99901` (and `_99801`). Addresses and the keeper's URL come from the SDK, never from env |
+| Keeper | Render free plan, one service per network ([`render.yaml`](render.yaml)): `cloak-mainnet-keeper.onrender.com` and `cloak-testnet-keeper.onrender.com` | Settings from the deploy records: `node scripts/keeper-env.mjs mainnet` (or `testnet`). `KEEPER_PK`, `RPC_BACKUP` and, on mainnet, `GLOAM_API_KEY` in Render's dashboard only. Sleeps when idle and wakes on the site's first request. See [docs/WHITEPAPER.md](docs/WHITEPAPER.md), section 11 |
 
 ## Honest limits
 

@@ -1,5 +1,8 @@
 # Handover: switching testnet to the post-quantum baseline
 
+> **Done Dec 11.** Testnet runs the baseline: `continuous-innovation` pushed, the Render keeper on the baseline's settings
+> (and its relay endpoint fixed for post-quantum request sizes), the testnet site deployed. Kept as the record of how it was done.
+
 Written Dec 11 2026 for the session that picks this up. Everything below is on `postquantum`.
 
 ## Rules that still hold

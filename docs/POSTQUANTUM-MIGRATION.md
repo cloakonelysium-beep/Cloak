@@ -100,7 +100,7 @@ Gloam's own relay already does all of this for its vault, its move router and it
 ## 1. The baseline names
 
 Every contract in the new system takes the plain name on the left. The Solidity is renamed to match (allowed now,
-nothing is frozen). The old sources move to `legacy/` folders so the contracts live on mainnet today stay buildable and
+nothing is frozen). The old sources were removed (readable at commit `0d450b0`), so the contracts live on mainnet today stay buildable and
 verifiable.
 
 | Baseline name | Built from today's | What it does |
@@ -124,7 +124,7 @@ verifiable.
 | CloakV4Hook, CloakV4Market, CloakSeeder, CloakRamsesSeeder, CloakSpotBook, CloakWHYPE, CloakDelayed, CloakLaunchpadCheck | unchanged | |
 | CloakBurner, CloakBuyback, CloakGovernor | unchanged | $CLOAK |
 
-Retired, not in the baseline, and removed from the repo once nothing holds money in them (rule 8): `CloakRouterV4`, `CloakRouterV4Montra`, `CloakLaunchSwap`, `CloakLaunchSwapV4`,
+Retired, not in the baseline, and removed from the repo (done Dec 11; mainnet's deployed copies stay on chain as legacy, rule 8): `CloakRouterV4`, `CloakRouterV4Montra`, `CloakLaunchSwap`, `CloakLaunchSwapV4`,
 `CloakGloamBatcher`, `CloakV2PairSwap` (if the router's V2 kind covers it), `GloamFundsCheck` and the two
 `Gloam…VerifierFinal` (Groth16). **To check while renaming:** that `CloakRouter` covers everything `CloakLaunchSwapV4`
 and `CloakV2PairSwap` do today. If it doesn't, they stay under plain names.
@@ -301,7 +301,7 @@ is split or redesigned before it ships.
 ## 9. The deploy plan
 
 One script per network deploys the whole baseline in a fixed order: `e2e-gloam/deploy-baseline.mjs`. It replaces the
-many `deploy-*.mjs` scripts (kept in `e2e-gloam/legacy/`). It runs in three modes, like today's scripts:
+many `deploy-*.mjs` scripts (removed; listed in `e2e-gloam/RETIRED.md`). Mainnet's version is `e2e-gloam/deploy-baseline-mainnet.mjs`. It runs in three modes, like today's scripts:
 
 ```bash
 node e2e-gloam/deploy-baseline.mjs --rehearse    # a fork of the target network, as the owner wallet, writes nothing
@@ -452,10 +452,10 @@ feature stays switched off on the site until it's fixed.
 |---|---|---|---|
 | Gloam's own post-quantum vault and the moves out of its old vault | Testnet runs Cloak's copy of the stack (section 12c), not Gloam's real vault and its real old-vault money | Cloak's testnet copy and mainnet forks with real post-quantum proofs (Phase 1) | Shield, send and cash out 1 HYPE each. Move a small balance out of each old vault, Gloam's and Cloak's |
 | Gloam partner relay (cash outs credited to Cloak) | It only serves Gloam's post-quantum vault | The keeper code, against a stand-in | One small cash out, seen on Gloam's partner dashboard (Phase 2) |
-| Ramses pools and launches into Ramses | Ramses is only on mainnet, with no testnet factory | `part32-ramses-launch.mjs` and the router runs on a mainnet fork | A small private buy and sell through a Ramses pool, then one small launch into Ramses. Ramses reaches mainnet only with the baseline (Bob, Dec 7) |
+| Ramses pools and launches into Ramses | Ramses is only on mainnet, with no testnet factory | `part32-ramses-launch.mjs` (retired with router V5, `e2e-gloam/RETIRED.md`) and the router runs on a mainnet fork; the baseline's Ramses factory is deployed in the mainnet rehearsal | A small private buy and sell through a Ramses pool, then one small launch into Ramses. Ramses reaches mainnet only with the baseline (Bob, Dec 7) |
 | Private $CLOAK trading through Montra's hook | Montra and $CLOAK's real pool are only on mainnet | Router runs on a mainnet fork through Montra's real hook | A private buy and sell of a little $CLOAK |
 | CloakBuyback against $CLOAK's real pool | The real pool, its price history and Montra's fee only exist on mainnet. Testnet has no USDC pool, so the USDC sweep was never run | The instant checks on testnet, the USDC sweep and real pool on a mainnet fork | One small buy from the keeper's weekly round, the 75% burn seen on chain, then a small USDC sweep |
-| $CLOAK holder rewards forwarded by the governor | Only the real $CLOAK pays holder rewards | A stand-in token in the unit tests | `forwardHolderRewards` once the governor holds locked $CLOAK, HYPE seen arriving at the buyback |
+| $CLOAK holder rewards earned by lockers (D-17) | Only the real $CLOAK pays holder rewards | A stand-in token in the unit tests; HYPE sent to the governor on testnet and on a mainnet fork | `collectHolderRewards` once the governor holds locked $CLOAK, then a release paying its HYPE as a private note |
 | Solana deposits and the bridge (Relay) | Relay only routes to Elysium mainnet | Quotes only, the key on the server | One small USDC deposit from Solana, one small bridge in and out |
 | Gloam back pay and the monthly partner report | It reads mainnet history | Read-only runs against mainnet | Run it for the first month after the switch and send it to Gloam |
 | Comments | Each network has its own store | The API against a stand-in store (8 of 8) | One comment posted and read back (section 8) |

@@ -1,84 +1,70 @@
 # Cloak on Elysium testnet: contract addresses
 
 Elysium testnet, chain id 99801. Explorer: https://elysium.kinetiq.xyz/testnet-explorer. Everything here is testnet
-only, and none of it holds real money. The source of truth is `deployments/` and the SDK's testnet entry
-(`packages/sdk/src/deployments.ts`, chain 99801). This list is copied from them on Dec 4, 2026.
+only, and none of it holds real money. The source of truth is `deployments/elysium-testnet.json` (the baseline),
+`deployments/elysium-testnet-pq.json` (Cloak's copy of Gloam's post-quantum stack) and the SDK's testnet entry
+(`packages/sdk/src/deployments.ts`, chain 99801). This list is copied from them on Dec 11, 2026.
 
-**Legacy** marks a contract that was replaced: it stays on chain (nothing can switch a contract off) and keeps serving
-what was made with it, such as earlier launches' tokens and pools, but nothing new is made through it. Since Dec 4
-every new launch is a premium launch, and private trades go through router V5.
+**Since Dec 11 testnet runs the post-quantum baseline.** Every contract is new under its plain name and source-verified
+on the explorer. Testnet started anew: every earlier contract was cleared from the app, and only the two HYPE vaults are
+kept, marked **Legacy**, because their money moves into the post-quantum vault. The contracts from before Dec 11 (router
+V4 and V5, launch vault 2, ecosystem vault 2, the Gloam-named escrows, the earlier factories and governor) stay on chain,
+since nothing can switch a contract off, but nothing points at them.
 
 ## Wallets
 
 | Role | Address |
 |---|---|
-| Main wallet (deployer, owner, treasury, guard controller, governor guardian) | `0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6` |
-| Keeper and relayer (Render), the buyback's keeper since Dec 4 | `0x04B675C9994e5936Bff2571b8739D41224fCB474` |
+| Main wallet (deployer, owner, treasury, guard controller, governor guardian, the buyback's keeper) | `0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6` |
+| Keeper and relayer (Render) | `0x04B675C9994e5936Bff2571b8739D41224fCB474` |
+
+## Gloam's post-quantum stack (Cloak's testnet copy)
+
+| Contract | Address |
+|---|---|
+| Post-quantum test vault, from block 35722977 / its guard | `0x7D52280545E1Ba80A057E7AA48d09567559Cc093` / `0x3945E399a0705d5776666ef469d7E65f31891889` |
+| Move router (the test vault into the post-quantum vault) | `0x75751594F620A26b5Bb3B1626E5E570876654191` |
+| DualProofVerifier / shield check | `0x76F57bEf84F45072bBffd41ec5500ac9522AD028` / `0x542E63B57cA88E4702392a81165dC8E85F41a428` |
+| GloamProofStage (spends written in parts, the same address as mainnet's) | `0x2c00706190Ea23f8c56Fe6f8706e83b5F9D177d2` |
+| Memo board | `0x7612118bDE6e371a79A909dF6abCD981e5320cbC` |
+
+## Cloak's baseline
+
+| Contract | Address |
+|---|---|
+| CloakFactory (every launch premium), from block 35775431 / CloakConfig / CloakV4Hook | `0x7d8f788cdfeab0180410ce03600526619006314a` / `0x6cb407dc84fe1b9af402fefd8042f6064aeb8098` / `0xee04B45343b7da5212f8e206Fe57A65cDa556a80` |
+| CloakPremiumConfig (15% for 1M tCLOAK) | `0x9bfc63bdff5223ed1f0b60e356c1f01016c7b7fe` |
+| CloakLaunchVault / its guard | `0xbf261e0811f13dd8216fc1e29ecc2de89c266cc1` / `0x154b127f0138e131194fc4009c35c151d4e78ea1` |
+| CloakEcosystemVault / its guard | `0x4a584c5718f98b350075b458d621c49cc92b9ded` / `0x5f9fc26ee7053aab97181094cd1f503c6fbb893d` |
+| CloakRouter / CloakRouterSettings / CloakTradeFee / CloakQuoter | `0xdb273648647d8d42f79d4807ee1751cadb1a9a22` / `0x2409e3adadceffe1e9f52555d43799d62179af72` / `0x4ef34db07a3edeb4d05e819fc74d0e5be439ea9e` / `0x4d7eb44e930be7a570ca5c499534ecd36f94bf80` |
+| CloakBatcher / CloakBids / CloakReceive | `0x649d7ce6a1c2d704c1a05c15cd1429c7b6487e6c` / `0x03a4563a71a2c2c0397e4183211b8424cc719400` / `0x0b18720cd4f0a4a7308ae27bf932d3a9be8f30be` |
+| CloakFundsGate / CloakReceiptCheck | `0xfa6fc879788f4a447a791f8803b958ac929eb924` / `0x5b0c1155d9d9d8574c8dc9038891c6eb67a01eb0` |
+| CloakDropFactory / CloakEscrowDropFactory (premium) | `0x7b8234af92bee858348d92b7a1bf612c61d943d9` / `0x81620fb7b74e711ca9042cb4ff0149442f6d0b48` |
+| Cloak OTC: token list / sale factory / deal links / wanted posts | `0x6c4927ee0fcfcbfb44974888db9a9cbb790d3fbd` / `0xba6b3518ba4a766668b6d65880e2b20e8f19c102` / `0xc021b387fb87f7a4f5fe7ca6867c63b9b758b133` / `0x4143da124c840694c5318b0013147a0ae0d1c106` |
 
 ## $CLOAK (test)
 
 | Contract | Address |
 |---|---|
-| TestCloak (tCLOAK) | `0xf1d464a1588f2ecf0be4e83516f15bbc207b2c3d` |
-| CloakBuyback | `0x3af8fd3dd678671990e80bbfc57d9eacdbfa522f` |
-| CloakBurner | `0x17d958f94d5cfaf4536d4646c26d12b3b2f3237f` |
-| CloakGovernor | `0xde689841e8f3b17e4a3d08ae8f944a6b1f5ce663` |
-| CloakPremiumConfig (15% for 1M tCLOAK) | `0x6ff2fd609eb06e85ecd024f891df8f12e30371ca` |
+| TestCloak (tCLOAK), kept | `0xf1d464a1588f2ecf0be4e83516f15bbc207b2c3d` |
+| CloakBurner, kept | `0x17d958f94d5cfaf4536d4646c26d12b3b2f3237f` |
+| CloakBuyback | `0x6c5ddaee0e48d6386f8517f701e2c51739b84b57` |
+| CloakGovernor (lockers earn HYPE, D-17) | `0x5043997e59ece60402cb4e176bfb885cf68341a8` |
 | HYPE / tCLOAK pool | PoolManager `0x51027076df8416e42ea8438b27a0c433d9662e68`, 0.3%, tick spacing 60, no hook |
 
-## Vaults
+The governor from before the baseline (`0xde689841e8f3b17e4a3d08ae8f944a6b1f5ce663`) still holds part C's last
+conviction locks until they're released on Dec 12; nothing new goes to it.
 
-| Contract | Address |
-|---|---|
-| Cloak's test vault (Gloam's open-source vault, run by Cloak: HYPE, USDC, KNTQ, tCLOAK from Dec 6) | `0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678` |
-| CloakLaunchVault (**Legacy**: earlier launches' tokens) | `0x0b7b1b12fb05fa433ec157d0d097f20fe1270f56` |
-| CloakLaunchVault2 (premium launches) | `0xde0ee791f0c9c89111bceedb54f1e767508709c2` |
-| CloakEcosystemVault (**Legacy**: keeps KNTQ; new listings go to vault 2) | `0x5235f1e5a1c3f284f67ba6361846b71e9f3ea336` |
-| CloakEcosystemVault2 | `0x65c8c9b2b4a1fc47ffc41910a97dea646efa1cc0` |
-| Memo board | `0x7612118bDE6e371a79A909dF6abCD981e5320cbC` |
+## Legacy
 
-## Trading
+| Contract | Address | Its money |
+|---|---|---|
+| Cloak's test vault (v2) | `0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678` | Moves into the post-quantum vault through the move router (the Portfolio card) |
+| Cloak v1's HYPE pool | `0x3ACB22829bb422446caaDd8546e65ab530A53031` | Withdraws to a fresh receive address, then into the post-quantum vault (`MIGRATION-V1.md`) |
 
-| Contract | Address |
-|---|---|
-| CloakRouterV5 (the app's private trades, with the CL route since Dec 6) | `0x2b6603ebcc685997b08e4d7d23206bae53172ed1` |
-| CloakRouterSettings | `0xaaf2a38221cdc60679718561a0f891672530cb96` |
-| CloakRoutePools (router V5's linked library) | `0x3d204433907ad01df5377077346a129023ea705a` |
-| CloakRouterV5, first (**Legacy**: replaced Dec 6) | `0xfd04912b8f244ff6b87fa98adab56e979e76c254` |
-| CloakTradeFee (0.25%, paid to the buyback) | `0xb9c2b863c4fbf2fb3badffce78b7cf73b33f04af` |
-| CloakRouterV4 (**Legacy**: replaced by router V5) | `0x79da9a53d719e420b13d260e13061d85b6edc867` |
-| CloakLaunchSwapV4 (**Legacy**: replaced by router V5) | `0x3a100249a9cd1757fedf7740ffa583cb0300c218` |
-| CloakGloamBatcherV4 | `0x5f96d587364b90da6ef03704c19f688f43759baf` |
-
-## Launches and drops
-
-| Contract | Address |
-|---|---|
-| Launch factory (v2) (**Legacy**: replaced by CloakPremiumFactory) | `0x395db13360cf54d3dbc583a68ca956a407aef4d4` |
-| Launch config (**Legacy**) | `0x716eb18ec96b21a134b8affe0daa6fa968bbb1a3` |
-| CloakV4Hook (**Legacy**: earlier launches' pools) | `0x04295229378E13f8bddE3014089b2C6625806A80` |
-| CloakPremiumFactory (premium launches) | `0x4a862d6498d915231ab5b9e53731ca447df86f98` |
-| CloakV4Hook (premium launch pools) | `0x93EF85014e65C5F06E890d707F403C644251aA80` |
-| Premium drop factory (every new NFT drop) | `0x9a66137517c1951da295c97c85cc61eb72262539` |
-| Drop factory (WL spot sales only: the spot book accepts only its drops; **Legacy** for NFT drops) | `0x7981e75475ede391153adcbee7ff876923afefe5` |
-| Premium escrow drop factory (every new auction of existing NFTs) | `0x0d0fb64120ac78ec281b2a42b96e14ede628bc10` |
-| Escrow drop factory (**Legacy**: replaced by the premium escrow drop factory) | `0xac4cc1fe9dd62a9a8101fa763a11f3a4530a3ec3` |
-| Spot book (WL spot sales) | `0x8da43271d9fd55c6bebc03372f17dc0d021175f7` |
-
-## Private actions
-
-| Contract | Address |
-|---|---|
-| CloakGloamBids (private bids on NFT drops and earlier launches) | `0xf356b11b723a2a497b4ffaf83ba2548dbc92bcfb` |
-| CloakGloamBids on launch vault 2 (premium launches) | `0x629ef526b0844c541940161d333ea1d85aa41156` |
-| CloakFundsGate (holder and allocation gates) | `0xe2e5c9531348197e7913a0464961c7fdd2a23deb` |
-| CloakReceiptCheck | `0xa25ad83921e85d4a6490fb1fc82eeffcaa1162d4` |
-| CloakGloamReceive (receive addresses) | `0x11ef5ff51002f7dc1adb7d60b8c569d61486c9f6` |
-
-## Tokens
+## Test assets
 
 | Token | Address |
 |---|---|
-| WHYPE (testnet) | `0xe44b27113D4b947c0B1bDf4a93878D0e115f4bdD` |
-| USDC (testnet) | `0x7D29d8047B905000459c0E80c34a26CeedcB47b2` |
-| KNTQ (test) | `0x2bd92af06c47a8ad26101a7e2084aff66b5f2c1f` |
+| USDC (Elysium testnet) | `0x7D29d8047B905000459c0E80c34a26CeedcB47b2` |
+| KNTQ (test, anyone can mint) | `0x2bd92af06c47a8ad26101a7e2084aff66b5f2c1f` |

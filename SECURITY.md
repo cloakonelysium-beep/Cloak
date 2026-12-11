@@ -5,6 +5,13 @@ top of Gloam's shielded vault. It is beta software. Gloam's vault has its own au
 around it are not externally audited yet**, so mainnet runs with deposit caps that stay on until an external audit of
 Cloak's contracts is done.
 
+**The post-quantum baseline.** Since Dec 11 testnet runs Cloak's post-quantum baseline: every vault checks Gloam's
+post-quantum proofs, and the contracts have their plain names (CloakRouter, CloakBatcher, CloakBids, CloakReceive in place
+of CloakRouterV4 and V5, CloakGloamBatcherV4, CloakGloamBids, CloakGloamReceive). Mainnet moves to it at the
+post-quantum switch (`docs/MAINNET-LAUNCH.md`); until then mainnet runs the earlier contracts named below. Its review:
+[`docs/SECURITY-REVIEW-DEC11.md`](docs/SECURITY-REVIEW-DEC11.md). The review log below keeps each report as it was
+written, under the names of its day.
+
 Cloak v1 (its own vaults and circuits) lives in its own repository with its own `SECURITY.md` and review history.
 
 ## Reporting a vulnerability
@@ -32,6 +39,13 @@ Please report it privately. Don't open a public issue until a fix ships.
   ends. Tightening one is instant.
 
 ## Review log
+
+**Dec 11, 2026, the post-quantum baseline** ([`docs/SECURITY-REVIEW-DEC11.md`](docs/SECURITY-REVIEW-DEC11.md)). The
+baseline's contracts as deployed on testnet and rehearsed on a mainnet fork, the D-17 governor's HYPE, the keeper's relay
+endpoint, the SDK's move and link paths, the MCP server and the mainnet deploy script. Five found and fixed: the relay's
+64 KB body limit stopped every post-quantum spend; link and MCP accounts proved with the wrong system; moves assumed one
+destination vault; split pieces could come out equal. Checked live on testnet through the live keeper, and every flow on a
+mainnet fork with real post-quantum proofs, 29 of 29.
 
 **Nov 6, 2026, KupiaSec (external report, on v1's batcher).** In a quiet round the average price could cover only a
 few seconds, so a price held that long could set the crossing price. v2's batchers (`CloakGloamBatcher`,
@@ -135,9 +149,9 @@ Cloak's code only (Gloam's vault and circuits are audited separately). Counted w
 | Launches | CloakConfig, CloakFactory, CloakAuction, CloakToken, CloakVesting | about 950 |
 | Uniswap v4 | CloakV4Hook, CloakV4Market | about 420 |
 | NFT drops | CloakDrop and CloakDropFactory (sealed NFT drops), CloakEscrowDrop and CloakEscrowDropFactory (sealed auctions of NFTs that already exist), CloakSpotBook (whitelist spot sales on drops) | about 1,180 |
-| On Gloam's vault | CloakLaunchVault (our one addition to Gloam's vault code), CloakEcosystemVault (outside tokens: Gloam's vault code plus rule-checked listing from vetted launchpads), CloakLaunchpadCheck (asks a launchpad's registry whether it made a token), CloakLaunchSwap base and V4, CloakRouterV4 (buys and sells across the three vaults, and Cloak's trade fee on sales), CloakTradeFee (the trade fee's rate and treasury, timelocked), CloakGloamBatcher base and V4, CloakGloamBids, CloakGloamReceive, CloakFundsGate, CloakReceiptCheck, CloakWHYPE (the routers' fixed WHYPE, a WETH9 port) | about 1,900 |
-| Deployment and roles | `deploy-v2-factory.mjs`, `deploy-partner.mjs`, the guard, pauser and Safe handover | included |
-| **Total** | | **about 4,450** |
+| On Gloam's vault | CloakLaunchVault (our one addition to Gloam's vault code: launch admission from listed factories), CloakEcosystemVault (outside tokens: Gloam's vault code plus fixed listing checks), CloakLaunchpadCheck, CloakSwapBase and CloakSwapV4, CloakRouter with CloakRoutePools, CloakRouterSettings and CloakQuoter (buys and sells across the vaults, and Cloak's trade fee on sales), CloakTradeFee (the rate and treasury, timelocked), CloakBatcherBase and CloakBatcher, CloakBids, CloakReceive, CloakFundsGate, CloakReceiptCheck, CloakBuyback, CloakGovernor, CloakDelayed, CloakWHYPE (the routers' fixed WHYPE, a WETH9 port). The post-quantum baseline's names; mainnet runs the earlier ones until the switch | the baseline's sources in `contracts-gloam/src` |
+| Deployment and roles | `deploy-baseline-mainnet.mjs` (mainnet) and `deploy-baseline.mjs` (testnet), the guard, pauser and Safe handover | included |
+| **Total** | | **about 4,450** before the baseline; recounted on the commit the audit freezes |
 
 Not shipped to mainnet, so not in scope: the Uniswap V2 path (`CloakPair`, `CloakSeeder`, `CloakV2Market`,
 `CloakFeeLocker`, `CloakV2PairSwap`) and `TestToken`.
@@ -201,7 +215,7 @@ All 12 findings were handled in Cloak v1 on Nov 7 (v1's `SECURITY.md`). The cont
 - **Tests:**
   - `contracts-gloam`, 121 of 121, with 4 new tests: a 1.5% push in the settling transaction doesn't set the price; a push in the first order's block doesn't pin it; a real move held through the round does set it; the window always covers a whole round. Plus the earlier 10% push refused, then cancelled, with `TooLate` after the window.
   - `contracts-v4`, 65 of 65.
-  - The fork run on real launches (`part14-batch-v4.mjs`) and parts 5, 7 and 16 pass.
+  - The fork run on real launches (`part14-batch-v4.mjs`) and parts 5, 7 and 16 passed (retired since: `e2e-gloam/RETIRED.md`; today's batch tests are `contracts-gloam/test/CloakBatcherRounds.t.sol` and the mainnet fork run).
 - **One effect to know:** on a thin pool, a round that lands right after another round's net trade waits until its own average catches up with the new pool price. The keeper retries every tick, so it can take a few minutes, or the round is refunded after `refundAfter`.
 
 ### Follow-ups after the replies (Nov 8)

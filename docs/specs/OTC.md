@@ -1,5 +1,7 @@
 # Cloak OTC: spec
 
+> **Names (Dec 11).** Written before the post-quantum baseline, under the names of its day. The baseline renames them: `CloakRouterV4`/`CloakRouterV5` → `CloakRouter`, `CloakLaunchVault2` → `CloakLaunchVault`, `CloakEcosystemVault2` → `CloakEcosystemVault`, `CloakGloamBatcherV4` → `CloakBatcher`, `CloakGloamBids` → `CloakBids`, `CloakGloamReceive` → `CloakReceive` (`docs/POSTQUANTUM-MIGRATION.md`, section 1).
+
 Status: draft for the team. Nothing here is built yet. It describes a new **OTC** page where anyone can sell a block of tokens, WL or GTD spots and (later) pre-market allocations in a sealed auction or a private deal, paid from a public wallet or a private balance. NFTs keep their own page (decision 2 below, Bob, Dec 4).
 
 > **Bob's decisions, Dec 4:**

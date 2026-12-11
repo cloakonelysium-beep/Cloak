@@ -1,14 +1,16 @@
 # The new stack on a fork of Elysium mainnet
 
+> **Names (Dec 11).** Written before the post-quantum baseline, under the names of its day. The baseline renames them: `CloakRouterV4`/`CloakRouterV5` → `CloakRouter`, `CloakLaunchVault2` → `CloakLaunchVault`, `CloakEcosystemVault2` → `CloakEcosystemVault`, `CloakGloamBatcherV4` → `CloakBatcher`, `CloakGloamBids` → `CloakBids`, `CloakGloamReceive` → `CloakReceive` (`docs/POSTQUANTUM-MIGRATION.md`, section 1).
+
 Status: **passes** (Dec 4, 2026, branch `continuous-innovation`). Nothing here touched mainnet: every run is a local
 anvil fork of mainnet, with real Groth16 proofs, real drand rounds, Gloam's real vault and Montra's real $CLOAK pool.
 
 Scripts, in `e2e-gloam/`:
-- `mainnet-v5-stack.mjs` deploys the new stack with the settings planned for mainnet (below) and reads every setting
+- `mainnet-v5-stack.mjs` (retired, `e2e-gloam/RETIRED.md`) deploys the new stack with the settings planned for mainnet (below) and reads every setting
   back.
-- `part30-mainnet-v5.mjs` is the rehearsal: one person through every path.
+- `part30-mainnet-v5.mjs` (retired, `e2e-gloam/RETIRED.md`) is the rehearsal: one person through every path.
 - `part30b-buyback-montra.mjs` covers the buyback's limits on Montra's pool.
-- `part31-mainnet-stress.mjs` is the stress run: 8 people at once through one relay.
+- `part31-mainnet-stress.mjs` (retired, `e2e-gloam/RETIRED.md`) is the stress run: 8 people at once through one relay.
 
 Run them with `node e2e-gloam/<script>`. They need anvil (Foundry) and the public mainnet RPC.
 

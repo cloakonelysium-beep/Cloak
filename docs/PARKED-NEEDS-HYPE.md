@@ -48,4 +48,4 @@ Lost: 0.015 HYPE on the first link run, whose throwaway key was kept in memory o
 keys and records to disk before funding anything. One holder bid from the first launch run lost its record the same
 way; it exits to its fallback 30 days after its reveal.
 
-Still parked: the post-quantum stress run (task 44), 0.1 to 0.3 HYPE.
+The post-quantum stress run passed too, after Bob topped up (5 accounts at once through the live relay, every balance exact). Nothing is parked now.

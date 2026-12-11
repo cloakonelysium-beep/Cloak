@@ -1,5 +1,7 @@
 # Launches into Ramses pools: spec
 
+> **Names (Dec 11).** Written before the post-quantum baseline, under the names of its day. The baseline renames them: `CloakRouterV4`/`CloakRouterV5` → `CloakRouter`, `CloakLaunchVault2` → `CloakLaunchVault`, `CloakEcosystemVault2` → `CloakEcosystemVault`, `CloakGloamBatcherV4` → `CloakBatcher`, `CloakGloamBids` → `CloakBids`, `CloakGloamReceive` → `CloakReceive` (`docs/POSTQUANTUM-MIGRATION.md`, section 1).
+
 Status: **spec, nothing built yet** (branch `ramses`, Dec 4, 2026; corrected Dec 5 from Ramses' docs and the chain). Decision (Bob, Dec 4): the first Ramses
 integration is launches. A Cloak launch can settle into a Ramses concentrated-liquidity pool instead of Cloak's own
 Uniswap v4 pool, and Cloak and Ramses can market it together to new projects. Other privacy tooling for Ramses comes
@@ -21,7 +23,7 @@ Testnet first, then mainnet only with Bob's approval (D-05, D-08).
   the seeder, and trade privately (market from the seeder, quotes from Ramses' QuoterV2, router kind 2). Keeper:
   `RAMSES_LAUNCH_FACTORY` opened, settled and admitted like premium launches. Site: the create page's Pool dropdown
   (Uniswap v4 by default, or Ramses, with an i on each), and a Ramses launch's chart, pool card and labels.
-- `e2e-gloam/part32-ramses-launch.mjs` passes on a mainnet fork (362 s): a private holder bid through the relay, drand
+- `e2e-gloam/part32-ramses-launch.mjs` (retired, `e2e-gloam/RETIRED.md`) passes on a mainnet fork (362 s): a private holder bid through the relay, drand
   reveals, settlement into the 2% pool at the clearing price, the keeper's admission, the bid finished into launch vault
   2, private trades both ways through Ramses with the trade fee to the buyback, public claims, the creator's fees
   (80 / 20), and a pool made early moved to the clearing price.
@@ -155,7 +157,7 @@ Dec 5). Only if all four fail does it settle without a market. Ramses' admin can
   - the creator's claim when its address refuses a transfer.
 - Router V5 with the CL kind: the existing V5 tests, plus exact-output CL routes and a CL route between a Ramses-launched
   token and $CLOAK on Montra (two kinds, so two swaps, as the app does).
-- **End to end on the mainnet fork** (like `part30-mainnet-v5.mjs`): a premium launch into Ramses with a private holder
+- **End to end on the mainnet fork** (like `part30-mainnet-v5.mjs` (retired, `e2e-gloam/RETIRED.md`)): a premium launch into Ramses with a private holder
   bid, settled by the keeper, admitted to launch vault 2, traded privately through the router.
 - **Testnet:** Ramses' contracts exist only on Elysium mainnet (Ramses confirmed, Dec 7), and their licence rules out
   deploying their code ourselves. So the parts that call Ramses run on a fork of mainnet, against Ramses' real

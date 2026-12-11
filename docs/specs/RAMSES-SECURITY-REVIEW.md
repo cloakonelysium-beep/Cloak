@@ -1,5 +1,7 @@
 # Launches into Ramses: security review
 
+> **Names (Dec 11).** Written before the post-quantum baseline, under the names of its day. The baseline renames them: `CloakRouterV4`/`CloakRouterV5` → `CloakRouter`, `CloakLaunchVault2` → `CloakLaunchVault`, `CloakEcosystemVault2` → `CloakEcosystemVault`, `CloakGloamBatcherV4` → `CloakBatcher`, `CloakGloamBids` → `CloakBids`, `CloakGloamReceive` → `CloakReceive` (`docs/POSTQUANTUM-MIGRATION.md`, section 1).
+
 Branch `ramses`, Dec 5, 2026. Reviewer: Claude (internal review, not an audit). Step 3 of the pipeline (D-21): built
 and tested on the branch, reviewed on the branch, then testnet and a testnet review, then mainnet only with Bob's
 approval.
@@ -21,7 +23,7 @@ approval.
 - `contracts/test/CloakRamsesSeeder.t.sol`: 19 tests.
 - `contracts/test/RamsesLaunch.t.sol`: 4.
 - `contracts-gloam/test/RouterV5Ramses.t.sol`: 40, including the 29 router tests run against Ramses.
-- `e2e-gloam/part32-ramses-launch.mjs`: the whole public and private flow, on a fork of Elysium mainnet against Ramses'
+- `e2e-gloam/part32-ramses-launch.mjs` (retired, `e2e-gloam/RETIRED.md`): the whole public and private flow, on a fork of Elysium mainnet against Ramses'
   real contracts.
 
 All contract suites pass on the branch:

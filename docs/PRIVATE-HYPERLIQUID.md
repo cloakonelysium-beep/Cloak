@@ -1,5 +1,7 @@
 # Private Hyperliquid accounts, powered by seats (design note)
 
+> **Names (Dec 11).** Written before the post-quantum baseline, under the names of its day. The baseline renames them: `CloakRouterV4`/`CloakRouterV5` → `CloakRouter`, `CloakLaunchVault2` → `CloakLaunchVault`, `CloakEcosystemVault2` → `CloakEcosystemVault`, `CloakGloamBatcherV4` → `CloakBatcher`, `CloakGloamBids` → `CloakBids`, `CloakGloamReceive` → `CloakReceive` (`docs/POSTQUANTUM-MIGRATION.md`, section 1).
+
 Nov 27. A roadmap item, not built. It waits on Elysium's HyperCore upgrade: Kinetiq's docs say the HyperCore market-data precompile and the `ElysiumCoreWriter` predeploy arrive in an ArbOS upgrade about four weeks after mainnet (Nov 9), so around early December. As of today no address or interface (ABI) is published, and calls to HyperEVM's addresses on Elysium return nothing. **Everything below the "What we need from Kinetiq" section is a plan to check against that interface, not a promise.**
 
 ## In one paragraph
