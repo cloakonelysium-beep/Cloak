@@ -18,3 +18,6 @@ from before the baseline.
 stress/stress-loop, stress-relay, stress-sync, stress-http, stress-mcp, web-flows) need moving onto a forked baseline,
 which comes with the post-quantum stress run. The gloak files (gloak*.mjs, deploy-gloak.mjs, deploy-partner.mjs,
 part23-gloak-fork.mjs) are left as they are.
+
+Checked after the cleanup, on anvil with Gloam's final keys: part4 (launch relay), part6 (gates and receipts), part9 and
+part33 (links), part10 (fragmentation), part11 (receive addresses), part15 (split withdrawals) all pass.

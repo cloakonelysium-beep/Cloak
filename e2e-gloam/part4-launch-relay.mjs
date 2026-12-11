@@ -13,7 +13,7 @@ const LV_ABI = parseAbi([
   "function turnOnDepositLimits()",
   "function setDepositLimit(address asset, uint128 perDeposit, uint128 total)",
   "function endSetup()",
-  "function admitLaunch(uint256 launchIndex) returns (address)",
+  "function admitLaunch(address factory, uint256 launchIndex) returns (address)",
   "function isLaunchToken(address) view returns (bool)",
   "function feesOwed(address) view returns (uint256)",
   "function deposited(address) view returns (uint256)",
@@ -58,7 +58,7 @@ try {
   await write(lv, LV_ABI, "setDepositLimit", [zeroAddress, 10n ** 21n, 10n ** 23n]); // HYPE, listed in setup
   await write(lv, LV_ABI, "endSetup");
   assert(!(await pub.readContract({ address: lv, abi: LV_ABI, functionName: "setupMode" })), "setup ended: from here every change waits 3 days");
-  await sendAndLog(pub, "admitLaunch", bob.wallet.writeContract({ address: lv, abi: LV_ABI, functionName: "admitLaunch", args: [0n] }));
+  await sendAndLog(pub, "admitLaunch", bob.wallet.writeContract({ address: lv, abi: LV_ABI, functionName: "admitLaunch", args: [factory, 0n] }));
   assert(await pub.readContract({ address: lv, abi: LV_ABI, functionName: "isLaunchToken", args: [launch] }), "anyone admits a settled launch at once");
   const lvBlock = await pub.getBlockNumber();
 
@@ -98,8 +98,9 @@ try {
   // 2. memos only for payments in a served vault, once each
   const memoLogs = await pub.getLogs({ address: stack.payMemo, event: parseAbiItem("event PaymentMemo(bytes32 indexed paymentCommitment, bytes memo)"), fromBlock: lvBlock });
   assert(memoLogs.length >= 1, "the send's memo went through the relay");
-  const memo = (c) => encodeFunctionData({ abi: parseAbi(["function postMemo(bytes32,bytes)"]), functionName: "postMemo", args: [c, "0x" + "ab".repeat(64)] });
-  const e1 = await refused(relay({ to: stack.payMemo, data: memo(memoLogs[0].args.paymentCommitment) }), "a second memo for the same payment is refused");
+  const memo = (c, body = "0x" + "ab".repeat(64)) => encodeFunctionData({ abi: parseAbi(["function postMemo(bytes32,bytes)"]), functionName: "postMemo", args: [c, body] });
+  // a memo can come in several posts (up to 8 distinct ones per payment); an exact repeat is refused
+  const e1 = await refused(relay({ to: stack.payMemo, data: memo(memoLogs[0].args.paymentCommitment, memoLogs[0].args.memo) }), "the same memo twice for one payment is refused");
   assert(e1.status === 409, "with 409");
   const e2 = await refused(relay({ to: stack.payMemo, data: memo("0x" + "77".repeat(32)) }), "a memo for a payment in no served vault is refused");
   assert(e2.status === 400, "with 400, so memo spam costs the relay nothing");
