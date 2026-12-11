@@ -182,6 +182,42 @@ reliability alone. Nothing reverts:
 Already built this way (`services/keeper/gloamPartner.mjs`, off until `GLOAM_API_KEY` and `GLOAM_PARTNER_VAULT` are
 set, with the keeper as fallback). It switches on with the post-quantum baseline.
 
+## Counting at month end, without double counting (Dec 11)
+
+**The one fact everything rests on:** every withdrawal is one transaction, sent once, by one sender. So each is
+counted by its transaction hash, once, whichever list it appears in.
+
+**Who sends what, and which list it lands in:**
+
+| Route | When | On Gloam's dashboard | Found by Cloak's script (the rule) |
+|---|---|---|---|
+| A. Gloam's partner relay, with Cloak's key | Plain cash outs from Gloam's post-quantum vault, first choice | Yes, Gloam's relay counts it to Cloak | No: Gloam's relayer sent it and it calls Gloam's vault, not a Cloak contract |
+| B. Cloak's keeper, after Gloam's relay **refused** a cash out | Gloam answered with an error (a limit, its relay off, a check). A refusal sends nothing | No | Yes: sent by Cloak's keeper |
+| C. Gloam's relay **didn't answer** (timeout, network) | The keeper can't know if Gloam sent it, so it sends nothing and the app tries again. The retry finds the note spent if Gloam's send landed, or goes by route A or B | Whichever route finally sent it | Whichever route finally sent it |
+| D. Cloak's keeper, every call to a Cloak contract | Swaps, batches, bids, governance, payments, and everything from the old vault | No | Yes: sent by Cloak's keeper, and it calls a Cloak contract |
+| E. Gloam's relay calling a Cloak contract | Only once Gloam adds Cloak's redeployed routers to its relay | Yes | Yes: it calls a Cloak contract. **The only overlap.** Counted once by hash |
+| F. A user's own wallet calling a Cloak contract | Rare (the site sends through the keeper), allowed | No | Yes: it calls a Cloak contract |
+
+A note can only be spent once on chain, so the same withdrawal can never land twice by two routes. The only way one
+transaction shows in both lists is route E, and the merge counts it once.
+
+**How a staged post-quantum send is matched:** its last transaction goes to `GloamProofStage.forward(target, …)`. The
+script reads `target` and counts it under that contract. The write transactions before it move no money and aren't
+counted by anyone.
+
+**At month end (the 1st, for the month before):**
+1. Export the month from Gloam's partner dashboard (Reports) as CSV.
+2. Run `node scripts/gloam-partner-report.mjs --month 2026-12 --dashboard <the export>.csv`. It:
+   - finds every withdrawal the rule counts (routes B, D, E, F), from the chain;
+   - reads every transaction hash in Gloam's export, checks each on chain, adds those the rule didn't find (route A),
+     and marks those both found (route E) as counted once;
+   - takes every fee from the vault's own `WithdrawFee` record, in the asset it was taken in, never from either list.
+3. Send Gloam the `.md` (the totals per asset and Cloak's half), the `.csv` (every transaction once, with its route)
+   and the command. Gloam reruns it against its own export and the chain and gets the same rows.
+
+**What the keeper keeps for checking:** its counters of Gloam sends, refusals and no-answers (`/health` →
+`partner`), never the key.
+
 ## Order
 
 1. Bob: partner account, approval of the name "Cloak", Cloak's Elysium Gloam address for fees, a live key and a test

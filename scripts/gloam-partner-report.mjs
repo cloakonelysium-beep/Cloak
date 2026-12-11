@@ -11,6 +11,13 @@
 //   node scripts/gloam-partner-report.mjs --month 2026-12                 # one calendar month (UTC)
 //   node scripts/gloam-partner-report.mjs --from 6038202 --to 20799724    # any block range
 //   ... --rpc https://rpc.elysium.kinetiq.xyz                             # another RPC (default: Elysium's public one)
+//   ... --dashboard gloam-export.csv                                      # merge Gloam's dashboard export (month end)
+//
+// Month end, without double counting (docs/specs/GLOAM-PARTNER-FEES.md, "Counting at month end"): every withdrawal is
+// one transaction, and each is counted once by its hash. The rule finds what Cloak's keeper sent and what called
+// Cloak's contracts. Gloam's dashboard has what Gloam's partner relay sent with Cloak's key. --dashboard reads any CSV
+// export of it (the column holding 0x + 64 hex transaction hashes), checks each of those transactions on chain, adds
+// the ones the rule didn't already find (route "Gloam's relay"), and marks the ones both found (counted once).
 //
 // Writes reports/gloam-partner/<period>.csv and <period>.md (the totals), and prints the totals.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -145,6 +152,39 @@ for (const v of CFG.gloamVaults) {
 }
 rows.sort((x, y) => (x.block < y.block ? -1 : x.block > y.block ? 1 : 0));
 
+// Gloam's dashboard export: each of its transactions is checked on chain and counted once (rows are keyed by hash)
+const DASH = arg("--dashboard");
+let dashOnly = 0;
+let dashBoth = 0;
+if (DASH) {
+  const text = readFileSync(DASH, "utf8");
+  const hashes = [...new Set((text.match(/0x[0-9a-fA-F]{64}/g) ?? []).map(lc))];
+  const seen = new Set(rows.map((r) => lc(r.tx)));
+  const vaults = new Map(CFG.gloamVaults.map((v) => [lc(v.address), v.name]));
+  for (const h of hashes) {
+    if (seen.has(h)) {
+      dashBoth++;
+      for (const r of rows) if (lc(r.tx) === h) r.why += ", also on Gloam's dashboard (counted once)";
+      continue;
+    }
+    const rc = await rpc("eth_getTransactionReceipt", [h]);
+    if (!rc || rc.status !== "0x1") continue;
+    const block = BigInt(rc.blockNumber);
+    if (block < from || block > to) continue; // another period's
+    for (const l of rc.logs) {
+      const vault = vaults.get(lc(l.address));
+      if (!vault || l.topics[0] !== TOPIC_UNSHIELDED) continue;
+      const fee = rc.logs.find((f) => lc(f.address) === lc(l.address) && f.topics[0] === TOPIC_FEE && f.topics[1] === l.topics[1]);
+      const feeAmt = fee ? BigInt(fee.data) : 0n;
+      const asset = lc(`0x${l.topics[2].slice(26)}`);
+      rows.push({ vault, block, time: await blockTime(block), tx: rc.transactionHash, why: "sent by Gloam's partner relay (on Gloam's dashboard)", asset, amount: BigInt(`0x${l.data.slice(2, 66)}`), fee: feeAmt, half: feeAmt / 2n });
+      dashOnly++;
+    }
+  }
+  rows.sort((x, y) => (x.block < y.block ? -1 : x.block > y.block ? 1 : 0));
+  console.log(`Gloam's dashboard: ${hashes.length} transactions, ${dashOnly} withdrawals added, ${dashBoth} already counted by the rule (counted once)`);
+}
+
 const sym = (a) => assets.get(a)?.symbol ?? a;
 const dec = (a) => assets.get(a)?.decimals ?? 18;
 const totals = new Map();
@@ -180,6 +220,7 @@ const lines = [
   ...(totals.size ? [] : ["| none | 0 | | | |"]),
   "",
   "Paid in the asset each fee was taken in. Every row, with its transaction, is in the CSV next to this file.",
+  ...(DASH ? ["", `Gloam's dashboard export merged: ${dashOnly} withdrawals sent by Gloam's partner relay added, ${dashBoth} found by both and counted once. Every transaction appears once.`] : []),
   "",
   "## For context: other withdrawals in the same blocks (not counted)",
   "",
