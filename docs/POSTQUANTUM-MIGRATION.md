@@ -362,10 +362,10 @@ Every contract is source-verified on the Elysium explorer as part of its deploy,
 - [x] Merge every branch's real work into `continuous-innovation` (Dec 9: `postquantum`, `Migration`, the Ramses
       proposal)
 - [x] Gloam partner relay in the keeper, off until switched on (Dec 9)
-- [ ] Gloam partner report script and back pay (`GLOAM-PARTNER-FEES.md`, Plan 1)
-- [ ] Rename to the baseline names (section 1), old sources to `legacy/`, all tests passing
-- [ ] One deployment record per network, with the baseline keys
-- [ ] `e2e-gloam/deploy-baseline.mjs` (section 9), `e2e-gloam/verify.mjs` and compiler settings in every deploy
+- [x] Gloam partner report script and back pay (`GLOAM-PARTNER-FEES.md`, Plan 1). Dec 11: `scripts/gloam-partner-report.mjs`, fees agreed, back pay to block 22,095,174 counted (0.132 HYPE, 0.019 USDC, 0.0128 KNTQ)
+- [x] Rename to the baseline names (section 1), all tests passing. Old sources removed rather than moved to `legacy/` (readable at `0d450b0`); the last test copies of retired contracts deleted Dec 11
+- [ ] One deployment record per network, with the baseline keys. Dec 11: testnet done (`layout: "baseline"`); mainnet comes with its deploy
+- [x] `e2e-gloam/deploy-baseline.mjs` (section 9), `e2e-gloam/verify-baseline.mjs` and compiler settings in every deploy (Dec 11)
 - [ ] Move `vendor/gloam` and `@gloamtrade/sdk` to 0.15.0 or later (section 6). Dec 11: vendor/gloam at 5e82e3c (0.15.0), the npm SDK at 0.14.1 (the newest published). Measure every flow's gas on a mainnet
       fork against Gloam's new vault, staged parts included (sections 2b and 5)
 - [ ] Staged sends in the keeper relay and the SDK, through `GloamProofStage` (section 2b), tested on a fork with
@@ -374,7 +374,7 @@ Every contract is source-verified on the Elysium explorer as part of its deploy,
 - [x] Cloak's funds and receipt proofs: stay on Gloam's Groth16 final keys, as Gloam keeps its shareable proofs (section 4, Dec 11)
 - [ ] The move flow in the SDK and site, tested on a fork. Dec 11: in the SDK (`legacyVaults`, `legacyBalances`,
       `moveToPostQuantum`) and live on testnet from the old test vault, 7 of 7 (`e2e-gloam/live-pq-move.mjs`, about
-      6.06M gas a note). The site's move button and Cloak v1's HYPE pool still to do
+      6.06M gas a note). The site's move card is built (Portfolio, "Legacy vault, move it"); Cloak v1's HYPE pool still to do
 
 **Phase 1, testnet (Cloak's copy of Gloam's stack, section 12c) and mainnet forks**
 - [x] Deploy the copy of Gloam's post-quantum stack on Elysium testnet (section 12c), every step read back. Dec 11:
@@ -382,9 +382,12 @@ Every contract is source-verified on the Elysium explorer as part of its deploy,
       GloamProofStage at its mainnet address. Circuit check ALL OK; the vault's code equals Gloam's mainnet vault
       byte for byte except PoseidonT3, the verifiers equal mainnet's outside their data addresses; all source-verified.
       Gloam's swap router (step 5) not deployed: Cloak's swaps go through CloakRouter
-- [ ] Deploy the baseline on testnet against it, verified, and point testnet.oncloak.xyz and the testnet keeper at it
+- [x] Deploy the baseline on testnet against it, verified, and point testnet.oncloak.xyz and the testnet keeper at it (Dec 11: 25 contracts plus OTC source-verified; site and keeper switched; the keeper's relay endpoint fixed for post-quantum request sizes)
 - [ ] Every flow on testnet with real waiting: shield, send, cash out (staged), swap, batch, bid (premium), receive,
-      governance, buyback, OTC, and the move out of each old test vault
+      governance, buyback, OTC, and the move out of each old test vault. Dec 11, live through the live keeper: shield, send,
+      cash out (a link claimed to a gasless wallet), payment links, swap both ways, premium launch and drop with private
+      holder bids, governance with HYPE rewards, the move from the old test vault, the post-quantum stress run. Still:
+      batch, receive addresses, buyback, OTC
 - [ ] `deploy-baseline.mjs --rehearse` on a mainnet fork, clean
 - [ ] Every flow on the fork with real post-quantum proofs: shield, send, cash out, swap, batch, bid (premium), receive,
       governance, buyback, and the move from each old vault
