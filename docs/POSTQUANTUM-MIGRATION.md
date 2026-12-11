@@ -362,15 +362,20 @@ Every contract is source-verified on the Elysium explorer as part of its deploy,
 - [ ] Rename to the baseline names (section 1), old sources to `legacy/`, all tests passing
 - [ ] One deployment record per network, with the baseline keys
 - [ ] `e2e-gloam/deploy-baseline.mjs` (section 9), `e2e-gloam/verify.mjs` and compiler settings in every deploy
-- [ ] Move `vendor/gloam` and `@gloamtrade/sdk` to 0.15.0 or later (section 6). Measure every flow's gas on a mainnet
+- [ ] Move `vendor/gloam` and `@gloamtrade/sdk` to 0.15.0 or later (section 6). Dec 11: vendor/gloam at 5e82e3c (0.15.0), the npm SDK at 0.14.1 (the newest published). Measure every flow's gas on a mainnet
       fork against Gloam's new vault, staged parts included (sections 2b and 5)
 - [ ] Staged sends in the keeper relay and the SDK, through `GloamProofStage` (section 2b), tested on a fork with
-      every Cloak contract as the target
+      every Cloak contract as the target. Dec 11: the keeper relay and Cloak's own planner (`cloakStagePlan`) done and tested against
+      GloamProofStage's real code; the SDK's own-wallet path and the fork run with each Cloak contract still to do
 - [ ] Cloak's post-quantum funds and receipt circuits (section 4)
 - [ ] The move flow in the SDK and site, tested on a fork
 
 **Phase 1, testnet (Cloak's copy of Gloam's stack, section 12c) and mainnet forks**
-- [ ] Deploy the copy of Gloam's post-quantum stack on Elysium testnet (section 12c), every step read back
+- [x] Deploy the copy of Gloam's post-quantum stack on Elysium testnet (section 12c), every step read back. Dec 11:
+      `deployments/elysium-testnet-pq.json`, vault `0x7D52…C093`, move router from the old test vault `0x7575…4191`,
+      GloamProofStage at its mainnet address. Circuit check ALL OK; the vault's code equals Gloam's mainnet vault
+      byte for byte except PoseidonT3, the verifiers equal mainnet's outside their data addresses; all source-verified.
+      Gloam's swap router (step 5) not deployed: Cloak's swaps go through CloakRouter
 - [ ] Deploy the baseline on testnet against it, verified, and point testnet.oncloak.xyz and the testnet keeper at it
 - [ ] Every flow on testnet with real waiting: shield, send, cash out (staged), swap, batch, bid (premium), receive,
       governance, buyback, OTC, and the move out of each old test vault
