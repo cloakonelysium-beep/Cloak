@@ -368,7 +368,9 @@ Every contract is source-verified on the Elysium explorer as part of its deploy,
       every Cloak contract as the target. Dec 11: the keeper relay and Cloak's own planner (`cloakStagePlan`) done and tested against
       GloamProofStage's real code; the SDK's own-wallet path and the fork run with each Cloak contract still to do
 - [ ] Cloak's post-quantum funds and receipt circuits (section 4)
-- [ ] The move flow in the SDK and site, tested on a fork
+- [ ] The move flow in the SDK and site, tested on a fork. Dec 11: in the SDK (`legacyVaults`, `legacyBalances`,
+      `moveToPostQuantum`) and live on testnet from the old test vault, 7 of 7 (`e2e-gloam/live-pq-move.mjs`, about
+      6.06M gas a note). The site's move button and Cloak v1's HYPE pool still to do
 
 **Phase 1, testnet (Cloak's copy of Gloam's stack, section 12c) and mainnet forks**
 - [x] Deploy the copy of Gloam's post-quantum stack on Elysium testnet (section 12c), every step read back. Dec 11:
