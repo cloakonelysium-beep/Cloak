@@ -43,6 +43,9 @@ import {
   isRetiredAddress,
   RETIRED_ADDRESS_WARNING,
   gloamProvers,
+  isBaseline,
+  privateConfigFor,
+  provingFor,
   gloamRelaySubmitter,
   GLOAM_CIRCUITS_CDN,
   GLOAM_CIRCUITS_CDN_OLD,
@@ -141,7 +144,7 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
   const account = settings.privateKey ? privateKeyToAccount(settings.privateKey) : undefined;
   const wallet = account ? (createWalletClient({ chain: settings.chain, transport: http(settings.rpcUrl), account }) as Wallet) : undefined;
   // premium launches (D-18) where the network has them: listed with the others, and every new launch is made there
-  const premiumLaunchFactory = d.gloam?.v5?.premiumLaunchFactory;
+  const premiumLaunchFactory = isBaseline(d) ? d.factory : d.gloam?.v5?.premiumLaunchFactory;
   const cloak = new Cloak(pub, wallet, d.factory, undefined, premiumLaunchFactory);
   /** Where to start scanning a launch's bids: the factory's first block. */
   const bidsFrom = async (_auction: Address) => d.factoryBlock;
@@ -176,21 +179,10 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
       const p = await GloamPrivate.unlock(wallet, {
         publicClient: pub,
         chainId: settings.chain.id,
-        gloamVault: { pool: g.gloamVault, poolBlock: g.block },
-        launchVault: { pool: g.launchVault, poolBlock: g.launchVaultBlock ?? g.block },
-        payMemo: g.memoBoard,
-        provers: gloamProvers(sources),
+        // the record's vaults, routers and escrows (post-quantum on the baseline, the legacy vaults read for moves)
+        ...privateConfigFor(d, { legacyProvers: gloamProvers(sources) }),
+        provers: provingFor(d, sources),
         submit: gloamRelaySubmitter(d.relayerUrl),
-        whype: g.whype,
-        launchSwap: g.launchSwap,
-        launchSwapV4: g.launchSwapV4,
-        router: g.router,
-        poolManager: d.poolManager,
-        ecosystemVault: g.ecosystemVault ? { pool: g.ecosystemVault, poolBlock: g.ecosystemVaultBlock ?? g.block } : undefined,
-        batcher: g.batcher,
-        batcherV4: g.batcherV4,
-        receive: g.receive,
-        bids: g.bids,
         records,
         // reads and dry runs send nothing: received payments are swept at the start of each write instead (O-11)
         autoSweep: false,
@@ -402,7 +394,7 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
         ...(opts.hosted
           ? {}
           : { dryRun: settings.dryRun ? "on for every write (CLOAK_DRY_RUN=1)" : "off (pass dry_run: true on any write to preview it)", wallet, limits: spending?.summary() ?? null }),
-        contracts: { factory: d.factory, gloamVault: G.gloamVault, launchVault: G.launchVault, launchSwap: G.launchSwapV4 ?? null, batchRounds: G.batcherV4 ?? null },
+        contracts: { factory: d.factory, gloamVault: G.gloamVault, launchVault: G.launchVault, router: G.baseline?.router ?? G.v5?.router ?? G.launchSwapV4 ?? null, batchRounds: G.batcherV4 ?? null },
         relayer: d.relayerUrl,
         ...(settings.network === "testnet" ? { faucet: "https://elysium.kinetiq.xyz/testnet-faucet", note: "Testnet: play money only." } : {}),
       };
@@ -1012,7 +1004,7 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
       const { spending } = needWallet();
       const dest = await resolveRecipient(pub, to); // a .ely name resolves now: names expire and change hands
       // where money would stop or be lost, refused before anything is proved, dry runs included (review O-12)
-      const stops = [zeroAddress, d.whype, ...[G.gloamVault, G.launchVault, G.memoBoard, G.launchSwapV4, G.batcherV4, G.batcher, G.receive, G.bids].filter(Boolean)].map((x) => String(x).toLowerCase());
+      const stops = [zeroAddress, d.whype, ...[G.gloamVault, G.launchVault, G.ecosystemVault, G.memoBoard, G.launchSwapV4, G.batcherV4, G.batcher, G.receive, G.bids, G.baseline?.router, G.baseline?.proofStage, G.baseline?.moveRouter, ...(G.baseline?.legacyVaults ?? []).map((v) => v.pool)].filter(Boolean)].map((x) => String(x).toLowerCase());
       if (stops.includes(dest.address.toLowerCase())) throw new Error("That address can't take a withdrawal: the money would stop there. Use a normal wallet address.");
       const named = dest.name ? `${dest.name} (${dest.address})` : dest.address;
       to = dest.address;
@@ -1043,6 +1035,8 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
     if (a.kind === "token") throw new Error("Payment links carry HYPE, USDC or $CLOAK (where a vault lists it).");
     return a;
   }
+  /** A claim link's account spends from the vaults only: the record's vaults and memo board, no routers or escrows. */
+  const linkVaults = (c: ReturnType<typeof privateConfigFor>) => ({ gloamVault: c.gloamVault, launchVault: c.launchVault, payMemo: c.payMemo, whype: c.whype });
   /** A wallet-less client for the private account a claim link opens. */
   async function linkClient(url: string, passcode?: string) {
     const l = parseClaimLink(url);
@@ -1051,7 +1045,7 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
       // the link's own account: spends what it received directly, through the relay, with no wallet
       const sources = settings.gloamCircuitsDir ? [`file://${settings.gloamCircuitsDir}`] : [GLOAM_CIRCUITS_CDN, GLOAM_CIRCUITS_CDN_OLD];
       const g = new GloamPrivate(
-        { publicClient: pub, chainId: settings.chain.id, gloamVault: { pool: G.gloamVault, poolBlock: G.block }, launchVault: { pool: G.launchVault, poolBlock: G.launchVaultBlock ?? G.block }, payMemo: G.memoBoard, provers: gloamProvers(sources), submit: gloamRelaySubmitter(d.relayerUrl), whype: G.whype, spendReceived: true, logChunk: 1_000_000n },
+        { publicClient: pub, chainId: settings.chain.id, ...linkVaults(privateConfigFor(d)), provers: provingFor(d, sources), submit: gloamRelaySubmitter(d.relayerUrl), spendReceived: true, logChunk: 1_000_000n },
         await openGloamLinkKeys(l, passcode),
       );
       await g.loadMarkets();

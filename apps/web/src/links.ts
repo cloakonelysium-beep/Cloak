@@ -1,8 +1,12 @@
 import { GloamPrivate, LINK_TOKEN_DECIMALS, LINK_TOKENS, gloamLinkAddress, gloamLinkCheck, gloamLinkKeys, gloamRelaySubmitter, linkV2Keys, linkV2Notes, linkV2State, openGloamLinkKeys, openLinkV2, type ClaimLink, type LinkToken, type LinkV2Note, type LinkV2ShareState } from "@cloakely/sdk";
 import { keccak256, concat, toBytes, formatUnits, parseAbi, toHex, zeroAddress, type Address, type Hex } from "viem";
-import { ASSETS, GLOAM, RELAYER_URL, chain } from "./config";
+import { ASSETS, BASELINE, GLOAM, RELAYER_URL, chain } from "./config";
 import { cloakAsset, cloakAssetReady, cloakVault } from "./cloakAsset";
-import { gloamProvers } from "./gloam";
+import { gloamPqProvers, gloamProvers } from "./gloam";
+
+/** A link's account proves for the vaults it spends from: post-quantum on the baseline, Groth16 before it. */
+const linkProvers = () => (BASELINE ? gloamPqProvers() : gloamProvers());
+const pq = BASELINE ? { pq: true } : {};
 import type { Priv } from "./state";
 import { publicClient } from "./wallet";
 import { Hint } from "./errors";
@@ -44,10 +48,10 @@ async function gloamLinkAccount(keys: Awaited<ReturnType<typeof gloamLinkKeys>>)
     {
       publicClient,
       chainId: chain.id,
-      gloamVault: { pool: GLOAM.gloamVault, poolBlock: GLOAM.block },
-      ecosystemVault: eco ? { pool: GLOAM.ecosystemVault!, poolBlock: GLOAM.ecosystemVaultBlock ?? GLOAM.block } : undefined,
+      gloamVault: { pool: GLOAM.gloamVault, poolBlock: GLOAM.block, ...pq },
+      ecosystemVault: eco ? { pool: GLOAM.ecosystemVault!, poolBlock: GLOAM.ecosystemVaultBlock ?? GLOAM.block, ...pq } : undefined,
       payMemo: GLOAM.memoBoard,
-      provers: gloamProvers(),
+      provers: linkProvers(),
       submit: gloamRelaySubmitter(RELAYER_URL),
       whype: GLOAM.whype,
       spendReceived: true,
@@ -349,7 +353,7 @@ export async function openLinkV2Account(link: ClaimLink, passcode?: string): Pro
   const vault = linkVault(link.token);
   const asset = linkAsset(link.token);
   const acct = new GloamPrivate(
-    { publicClient, chainId: chain.id, gloamVault: vault, payMemo: GLOAM.memoBoard, provers: gloamProvers(), submit: gloamRelaySubmitter(RELAYER_URL), whype: GLOAM.whype, spendReceived: true, logChunk: 1_000_000n },
+    { publicClient, chainId: chain.id, gloamVault: { ...vault, ...pq }, payMemo: GLOAM.memoBoard, provers: linkProvers(), submit: gloamRelaySubmitter(RELAYER_URL), whype: GLOAM.whype, spendReceived: true, logChunk: 1_000_000n },
     linkV2Keys(base),
   );
   return { notes: await linkV2Notes(base, link.shares ?? 1, link.each, asset), vault: vault.pool, asset, acct };
