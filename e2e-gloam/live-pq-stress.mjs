@@ -24,7 +24,7 @@ const G = D.gloam;
 const kntq = D.assets.find((a) => a.symbol === "KNTQ").token; // the test KNTQ, listed in the post-quantum vault
 const relayUrl = D.relayerUrl;
 const chain = { id: ELYSIUM_TESTNET_ID, name: "Elysium testnet", nativeCurrency: { name: "HYPE", symbol: "HYPE", decimals: 18 }, rpcUrls: { default: { http: [RPC] } } };
-const pub = createPublicClient({ chain, transport: http(RPC, { retryCount: 5, retryDelay: 1500, timeout: 30_000 }) });
+const pub = createPublicClient({ chain, transport: http(RPC, { retryCount: 12, retryDelay: 3000, timeout: 30_000 }) });
 const walletOf = (pk) => createWalletClient({ chain, account: privateKeyToAccount(pk), transport: http(RPC, { timeout: 30_000 }) });
 const fpk = process.env.TESTNET_KEEPER_PK;
 if (!fpk) throw new Error("TESTNET_KEEPER_PK is not set");
