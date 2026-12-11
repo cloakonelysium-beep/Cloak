@@ -121,9 +121,9 @@ try {
     const rc = await pub.getTransactionReceipt({ hash: r.txHash });
     return (await pub.getContractEvents({ address: GOVERNOR, abi: GOV, eventName: "Proposed", fromBlock: rc.blockNumber, toBlock: rc.blockNumber })).find((e) => same(e.args.account, r.account)).args.id;
   };
-  const docA = proposalDoc({ title: "Live part B: proposal A", body: "A test proposal on testnet. Its title and text travel on chain with it.", link: "ipfs://cloak-gov-b-a" });
+  const docA = proposalDoc({ title: "Live part B: proposal A", body: "A test proposal on testnet. Its title and text travel on chain with it." }); // no "also published" link: a test has nowhere real to point
   const pa = keep(0, await govPropose(core(0), { ...base, amount: SUB, ...docA }), SUB);
-  const pb = keep(1, await govPropose(core(1), { ...base, amount: SUB, text: "Live part B: proposal B", uri: "ipfs://cloak-gov-b-b" }), SUB);
+  const pb = keep(1, await govPropose(core(1), { ...base, amount: SUB, text: "Live part B: proposal B", uri: "" }), SUB); // the old way: no text on chain, and no link
   const A = await idOf(pa);
   const B = await idOf(pb);
   const txs = await Promise.all([pa, pb].map((r) => pub.getTransaction({ hash: r.txHash })));
