@@ -115,6 +115,23 @@
      "at": "2026-12-11T13:31:30.323Z"
     }
    ]
+  },
+  {
+   "at": "2026-12-11T21:31:10.380Z",
+   "log": [
+    {
+     "name": "P1 aye c5: released after its lock, 1194000 back as notes",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T21:31:09.482Z"
+    },
+    {
+     "name": "P1 aye c6: still locked until 2026-12-12T13:25:49.000Z, release refused",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T21:31:10.379Z"
+    }
+   ]
   }
  ]
 }
