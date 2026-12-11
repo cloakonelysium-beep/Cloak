@@ -1509,3 +1509,24 @@ button.asset-row { cursor: pointer; }
 body:has(.pk) { background: #070b0d; }
 @media print { .pk .tk-flute { backdrop-filter: none; -webkit-backdrop-filter: none; } }
 @media (max-width: 900px) { .pk-stats-3 .pk-stat:first-child { grid-column: 1 / -1; } .pk-stat b { overflow-wrap: normal; } }
+/* the 3D coin, still, on the $CLOAK slide only: a fixed canvas drawn at the spot's place (Bob, Dec 11) */
+.pk-coin { z-index: 2; }
+.pk-cloak .slide-in { position: static; }
+.pk-cloak .slide-in > :not(.pk-coin-spot) { position: relative; z-index: 3; }
+.pk-coin-spot { position: absolute; pointer-events: none; aspect-ratio: 1; right: 3vw; top: 50%; transform: translateY(-50%); width: min(26vw, 40vh); }
+.pk-cover .slide-in { max-width: 1120px; }
+.pk-cover .p-title { max-width: 640px; }
+.pk-flow2 { margin-top: 40px; }
+.pk-flow2 svg { width: 100%; height: auto; display: block; overflow: visible; font-family: var(--font-body); }
+.pk-flow2 .p { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.pk-model-foot { margin-top: 30px; display: grid; gap: 8px; color: var(--mute); font-size: 14px; line-height: 1.5; }
+.pk-model-foot p { margin: 0; }
+.pk-model-foot b { color: var(--text); font-weight: 500; margin-right: 8px; }
+.pk-cloak .slide-in { padding-right: min(22vw, 300px); }
+@media (max-width: 900px) {
+  .pk-coin-spot { right: 16px; top: 66px; transform: none; width: 76px; }
+  .pk-cloak .p-h { padding-right: 84px; }
+  .pk-cloak .slide-in { padding-right: 20px; }
+  .pk-flow2 { overflow-x: auto; margin-inline: -20px; padding-inline: 20px; }
+  .pk-flow2 svg { min-width: 760px; }
+}

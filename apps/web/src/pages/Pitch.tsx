@@ -5,6 +5,7 @@ import { Link } from "../router";
 import { GITHUB, Icon, Logo } from "../ui";
 import { publicClient } from "../wallet";
 import { readToken, type TokenData } from "./token/chain";
+import { startCoin } from "./token/coin";
 import { loadStats, type Stats } from "./Volume";
 import "./token/token.css";
 
@@ -40,18 +41,66 @@ function Stat({ v, k }: { v: ReactNode; k: string }) {
 const whole = (v: bigint) => Number(v / 10n ** 18n);
 const compact = (n: number) => new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n);
 
+/** Where Cloak's money comes from and where it goes, drawn like the token page's flow. */
+function RevenueFlow() {
+  const src: [string, string, number, boolean?][] = [
+    ["Token launches", "1.5% of raises · 20% of pool fees", 40],
+    ["NFT drops", "1.5% of every sale", 120],
+    ["Private trading", "0.25% on sales out of Cloak's vaults", 200],
+    ["Gloam partnership", "Half of Gloam's 0.5% exit fee", 280],
+    ["OTC", "1% block sales · 0.5% deal links", 360, true],
+  ];
+  return (
+    <div className="pk-flow2">
+      <svg viewBox="0 0 1240 420" role="img" aria-label="Launches, NFT drops, private trading, the Gloam partnership and OTC all pay Cloak. All revenue goes to the buyback. 40 percent runs Cloak. 60 percent buys CLOAK, of which 75 percent is burned and 25 percent goes to the treasury.">
+        <defs>
+          <linearGradient id="pkfs" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#6cb6cb" stopOpacity=".12" /><stop offset="1" stopColor="#6cb6cb" stopOpacity=".55" /></linearGradient>
+          <linearGradient id="pkft" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#2d7388" stopOpacity=".25" /><stop offset="1" stopColor="#6cb6cb" /></linearGradient>
+          <linearGradient id="pkfe" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#6cb6cb" stopOpacity=".3" /><stop offset="1" stopColor="#ff7a2f" /></linearGradient>
+          <linearGradient id="pkfc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#f3f4f1" stopOpacity=".06" /><stop offset="1" stopColor="#f3f4f1" stopOpacity=".4" /></linearGradient>
+        </defs>
+        {src.map(([, , y], i) => <path key={i} className="p" pathLength={1} d={`M300 ${y + 14} C 390 ${y + 14}, 390 214, 470 214`} fill="none" stroke="url(#pkfs)" strokeWidth={i === 4 ? 5 : 9} strokeDasharray={i === 4 ? "0.02 0.015" : undefined} />)}
+        {src.map(([name, fee, y, soon]) => (
+          <g key={name} className="n">
+            <line x1="0" y1={y - 16} x2="290" y2={y - 16} stroke="rgba(243,244,241,.16)" />
+            <text x="0" y={y + 10} fill="#f3f4f1" fontSize="22">{name}{soon ? "  ·  testnet" : ""}</text>
+            <text x="0" y={y + 34} fill="rgba(243,244,241,.6)" fontSize="15.5">{fee}</text>
+          </g>
+        ))}
+        <g className="n"><line x1="480" y1="176" x2="630" y2="176" stroke="rgba(243,244,241,.22)" /><text x="480" y="210" fill="#f3f4f1" fontSize="20">All revenue</text><text x="480" y="236" fill="rgba(243,244,241,.5)" fontSize="13.5">to the buyback</text></g>
+        <path className="p p2" pathLength={1} d="M640 214 C 720 214, 730 104, 810 104" fill="none" stroke="url(#pkfc)" strokeWidth="22" />
+        <path className="p p2" pathLength={1} d="M640 214 C 720 214, 730 304, 810 304" fill="none" stroke="url(#pkft)" strokeWidth="33" />
+        <g className="n n2"><line x1="820" y1="70" x2="960" y2="70" stroke="rgba(243,244,241,.22)" /><text x="820" y="110" fill="#f3f4f1" fontSize="32" fontWeight="300">40%</text><text x="820" y="134" fill="rgba(243,244,241,.5)" fontSize="13.5">runs Cloak</text></g>
+        <g className="n n2"><line x1="820" y1="268" x2="960" y2="268" stroke="rgba(108,182,203,.6)" /><text x="820" y="310" fill="#a9dbe7" fontSize="32" fontWeight="300">60%</text><text x="820" y="334" fill="rgba(243,244,241,.5)" fontSize="13.5">buys $CLOAK</text></g>
+        <path className="p p3" pathLength={1} d="M960 304 C 1010 304, 1020 250, 1070 250" fill="none" stroke="url(#pkfe)" strokeWidth="25" />
+        <path className="p p3" pathLength={1} d="M960 304 C 1010 304, 1020 360, 1070 360" fill="none" stroke="url(#pkfc)" strokeWidth="9" />
+        <g className="n n3"><line x1="1080" y1="214" x2="1240" y2="214" stroke="rgba(255,122,47,.7)" /><text x="1080" y="254" fill="#ffb27a" fontSize="30" fontWeight="300">75% burned</text><text x="1080" y="278" fill="rgba(243,244,241,.5)" fontSize="13.5">gone for good</text></g>
+        <g className="n n3"><line x1="1080" y1="336" x2="1240" y2="336" stroke="rgba(243,244,241,.22)" /><text x="1080" y="366" fill="rgba(243,244,241,.75)" fontSize="17">25% treasury</text></g>
+      </svg>
+    </div>
+  );
+}
+
 export function Pitch() {
   const [cur, setCur] = useState(0);
   const [stats, setStats] = useState<Stats | null>(null);
   const [token, setToken] = useState<TokenData | null>(null);
   const [days, setDays] = useState<number | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const coinCanvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     loadStats().then(setStats).catch(() => {});
     const cfg = CLOAK_TOKEN;
     if (cfg) readToken(cfg, [cfg.treasury, cfg.burner, ...(cfg.buyback ? [cfg.buyback] : []), ...(cfg.governor ? [cfg.governor] : [])]).then(setToken).catch(() => {});
     if (GLOAM) publicClient.getBlock({ blockNumber: GLOAM.block }).then((b) => setDays(Math.max(1, Math.floor((Date.now() / 1000 - Number(b.timestamp)) / 86_400)))).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!coinCanvas.current || !root.current) return;
+    let coin: ReturnType<typeof startCoin> | null = null;
+    try { coin = startCoin(coinCanvas.current, root.current, { still: true }); } catch { coinCanvas.current.style.display = "none"; }
+    return () => coin?.stop();
   }, []);
 
   useEffect(() => {
@@ -92,6 +141,7 @@ export function Pitch() {
         </nav>
         {/* the token page's stage behind every slide: a teal aura with our fluted glass in front (Bob, Dec 11) */}
         <div className="tk-aura pk-aura" aria-hidden><span className="tk-flute" /><i /></div>
+        <canvas className="tk-coin pk-coin" ref={coinCanvas} aria-hidden />
 
         <Slide i={0} className="pk-cover">
           <div className="pk-cover-in">
@@ -160,33 +210,19 @@ export function Pitch() {
 
         <Slide i={6}>
           <h2 className="p-h">Every product earns, and the token gets the upside</h2>
-          <div className="pk-model">
-            <div className="pk-streams">
-              <div className="pk-stream"><h3>Launches</h3><div><b>1.5%</b><span>of every token raise, only if it fills</span></div><div><b>20%</b><span>of the launch pool's trading fees, forever</span></div></div>
-              <div className="pk-stream"><h3>NFT drops</h3><div><b>1.5%</b><span>of every sale</span></div></div>
-              <div className="pk-stream"><h3>Private trading</h3><div><b>0.25%</b><span>on sales out of Cloak's vaults</span></div><div><b>50%</b><span>of Gloam's 0.5% exit fee on Cloak's flow</span></div></div>
-              <div className="pk-stream"><h3>OTC <span className="pk-chip">Testnet</span></h3><div><b>1%</b><span>of block sales</span></div><div><b>0.5%</b><span>of deal links</span></div></div>
-            </div>
-            <div className="pk-split">
-              <p className="pk-split-k">All revenue goes to the buyback</p>
-              <div className="pk-bars">
-                <div className="ops"><b>40%</b><span>runs Cloak</span></div>
-                <div className="buy"><b>60%</b><span>buys $CLOAK in its own pool</span></div>
-                <div className="pk-bars-sub"><div className="burn"><b>75%</b><span>burned</span></div><div className="tre"><b>25%</b><span>treasury</span></div></div>
-              </div>
-              <div className="pk-sinks">
-                <h3>Burned without revenue</h3>
-                <p>Bid penalties on bids never opened · 10,000 $CLOAK on every proposal · decision deposits on rejected proposals</p>
-              </div>
-            </div>
+          <RevenueFlow />
+          <div className="pk-model-foot">
+            <p><b>Burned without revenue</b> Bid penalties on bids never opened · 10,000 $CLOAK on every proposal · decision deposits on rejected proposals</p>
+            <p>Every fee is capped in the contracts. Raising one waits a public 3 day delay.</p>
           </div>
-          <p className="pk-note">Every fee is capped in the contracts. Raising one waits a public 3 day delay.</p>
         </Slide>
 
-        <Slide i={7} >
+        <Slide i={7} className="pk-cloak">
+          {/* the 3D coin, held still, only on this slide (Bob, Dec 11) */}
+          <div className="pk-coin-spot" data-coin='{"spin":-16,"tilt":-30,"roll":4}' aria-hidden />
           <h2 className="p-h">The more Cloak is used, the less $CLOAK there is</h2>
           <div className="pk-stats pk-stats-3">
-            <Stat v="1,000,001,010" k="total supply" />
+            <Stat v="1B" k="total supply, 1,000,001,010 exactly" />
             <Stat v={burned !== null ? compact(burned) : "…"} k="$CLOAK burned so far" />
             <Stat v={token ? token.holders.length.toLocaleString() : "…"} k="holders" />
           </div>
