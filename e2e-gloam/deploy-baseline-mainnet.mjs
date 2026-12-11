@@ -58,9 +58,9 @@ const OLD = { launchVault: GM.launchVault, ecosystemVault: GM.ecosystemVault, la
 const WITHDRAW_FEE_BPS = 0; // mainnet: Cloak's own vaults charge nothing (docs/RULES.md)
 const ONE = 10n ** 18n;
 const PREMIUM = { boostBps: 1500, threshold: 1_000_000n * ONE };
-// TO CONFIRM (docs/GOVERNANCE.md's rules; maxLocked as on testnet)
+// docs/GOVERNANCE.md's rules (Bob, Dec 11: they look right); the cap on what the governor holds: 30% of $CLOAK's 1B supply (Bob)
 const GOV = { submissionDeposit: 10_000n * ONE, decisionDeposit: 500_000n * ONE, decideTimeout: 3 * 86400, votingPeriod: 7 * 86400, confirmPeriod: 86400, enactDelay: 86400, lockPeriod: 7 * 86400, maxDeciding: 3, minApprovalBps: 5000, minSupportBps: 100 };
-const GOV_MAX_LOCKED = 50_000_000n * ONE;
+const GOV_MAX_LOCKED = 300_000_000n * ONE;
 // TO CONFIRM (docs/token/BUYBACK.md: "set from the pool's depth at launch")
 const BUYBACK = { maxPerBuy: parseEther("0.1"), maxPerDay: parseEther("0.5"), minGap: 3600, maxImpactBps: 50, maxDeviationBps: 100, maxSlippageBps: 300, obsGap: 300, window: 1800, minObs: 4 };
 const ROUNDS = GM.batcherV4Rounds ?? { roundSecs: 60, maxSlippageBps: 200, refundAfter: 600 };
