@@ -44,14 +44,14 @@ try {
 
   // a settled Cloak launch (stand-ins for CloakFactory and CloakAuction, the same launches() and settled())
   const launch = (await sendAndLog(pub, "deploy launch token", dep.deployContract({ ...L.tok, args: ["Launch", "LNCH", 18] }))).contractAddress;
-  const auction = (await sendAndLog(pub, "deploy auction", dep.deployContract({ ...ourArtifact("CloakLaunchVault.t.sol", "FakeAuction") }))).contractAddress;
-  const factory = (await sendAndLog(pub, "deploy factory", dep.deployContract({ ...ourArtifact("CloakLaunchVault.t.sol", "FakeFactory") }))).contractAddress;
+  const auction = (await sendAndLog(pub, "deploy auction", dep.deployContract({ ...ourArtifact("Mocks.sol", "FakeAuction") }))).contractAddress;
+  const factory = (await sendAndLog(pub, "deploy factory", dep.deployContract({ ...ourArtifact("Mocks.sol", "FakeFactory") }))).contractAddress;
   await write(factory, FAKE_ABI, "add", [auction, launch]);
   await write(auction, FAKE_ABI, "settle");
 
   // Cloak's launch vault, wired to the same final-key verifiers Gloam's deploy made (stateless, so shared)
   const lvArt = ourArtifact("CloakLaunchVault.sol", "CloakLaunchVault");
-  const lv = (await sendAndLog(pub, "deploy CloakLaunchVault", dep.deployContract({ ...lvArt, args: [L.poseidon, stack.dual, factory, 10n ** 24n, 10n ** 26n, zeroAddress] }))).contractAddress;
+  const lv = (await sendAndLog(pub, "deploy CloakLaunchVault", dep.deployContract({ ...lvArt, args: [L.poseidon, stack.dual, dep.account.address, zeroAddress, [factory], 10n ** 24n, 10n ** 26n, 10n ** 25n, 10n ** 27n] }))).contractAddress;
   await write(lv, LV_ABI, "setShieldVerifier", [stack.shieldVerifier]);
   await write(lv, LV_ABI, "setWithdrawFee", [50, keeper.account.address]); // Cloak's fee, paid to the relay's wallet
   await write(lv, LV_ABI, "turnOnDepositLimits");

@@ -41,7 +41,7 @@ try {
   const poseidon = await deployPoseidon(dep);
   const stack = await deployGloamStack({ rpcUrl, pk: ANVIL_KEYS[0], poseidon, assets: [{ address: ELYSIUM_TESTNET_USDC, perDeposit: 500n * 10n ** 6n, total: 25_000n * 10n ** 6n }], feeBps: 50, feeRecipient: addr, controller: addr });
   const caps = [parseEther("1000000000"), parseEther("100000000000")];
-  const lv = await deploy("CloakLaunchVault", ourArtifact("CloakLaunchVault.sol", "CloakLaunchVault"), [poseidon, stack.dual, D.factory, ...caps, addr]);
+  const lv = await deploy("CloakLaunchVault", ourArtifact("CloakLaunchVault.sol", "CloakLaunchVault"), [poseidon, stack.dual, addr, addr, [D.factory], ...caps, caps[0] * 10n, caps[1] * 10n]);
   await write(lv, LV_ABI, "setShieldVerifier", [stack.shieldVerifier]);
   await write(lv, LV_ABI, "setWithdrawFee", [50, addr]);
   await write(lv, LV_ABI, "turnOnDepositLimits");
@@ -52,7 +52,7 @@ try {
   await write(lv, LV_ABI, "transferOwnership", [guard]);
   await write(guard, guardArt.abi, "acceptVaultOwnership");
   await checkLaunchVault(pub, lv, { guard, dual: stack.dual, shieldVerifier: stack.shieldVerifier, factory: D.factory, feeRecipient: addr, pauser: addr, caps });
-  const bids = await deploy("CloakGloamBids", ourArtifact("CloakGloamBids.sol", "CloakGloamBids"), [lv, zeroAddress]);
+  const bids = await deploy("CloakBids", ourArtifact("CloakBids.sol", "CloakBids"), [lv, zeroAddress]);
   const block = await pub.getBlockNumber();
 
   const relay = createGloamRelay({ publicClient: pub, walletClient: keeper.wallet, vault: stack.pool, launchVault: lv, memoBoard: stack.payMemo, escrows: [bids], hourlySpendWei: parseEther("5") });

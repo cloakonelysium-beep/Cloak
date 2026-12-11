@@ -65,7 +65,7 @@ try {
   const gate = await deploy("CloakFundsGate", ourArtifact("CloakFundsGate.sol", "CloakFundsGate"), [fv, stack.pool, deployments[99801].gloam.gloamVault]);
   const premium = await deploy("CloakPremiumConfig", v1("CloakPremiumConfig.sol", "CloakPremiumConfig"), [TCLOAK, gate, L.dep.account.address, P.boostBps, BigInt(P.threshold)]);
   const premiumFactory = await deploy("CloakPremiumDropFactory", v1("CloakDropPremium.sol", "CloakPremiumDropFactory"), [P.dropsConfig, premium, P.defaultBaseURI]);
-  const BIDS = await deploy("CloakGloamBids", ourArtifact("CloakGloamBids.sol", "CloakGloamBids"), [stack.pool, zeroAddress]);
+  const BIDS = await deploy("CloakBids", ourArtifact("CloakBids.sol", "CloakBids"), [stack.pool, zeroAddress]);
 
   // Alice gets 1.5M tCLOAK from the treasury (impersonated on the fork) and holds it privately, with some HYPE
   await rpc(rpcUrl, "anvil_impersonateAccount", [TREASURY]);
