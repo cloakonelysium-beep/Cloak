@@ -79,28 +79,40 @@ fresh wallet that holds nothing special.
 - [x] Propose from a private balance (the relay sends it; no wallet shown). Part B, Dec 11.
 - [x] Decision deposit from private balances, seeded by two people (D-16): the first share leaves it waiting, the
       second fills it, only what was left counts, and the proposal starts deciding. Part B, Dec 11.
-- [ ] A fourth proposal queues while three are deciding (not run live yet; passed on the fork Dec 6).
+- [x] A fourth proposal queues while three are deciding (maxDeciding 3), and starts in the slot a cancelled one frees.
+      Part C, Dec 11.
 - [ ] Votes at every conviction, Aye, Nay and Abstain; a revote and a removal signed by the owner key. Live Dec 11:
-      conviction 0 and 1, Aye, Nay and Abstain, a revote and a removal, tallies exact. Convictions 2 to 6 not yet live.
-- [ ] Revote, remove, release and exit with a wrong signature, an old nonce, or another chain's signature: refused.
-      Live Dec 11: revote with each of the three, refused. Remove, release and exit not yet live.
-- [ ] Every proposal burns its submission deposit through `CloakBurner` when it opens (D-12). A proposal passes
+      conviction 0 and 1, Aye, Nay and Abstain, a revote and a removal, tallies exact (part B). Convictions 2 to 6
+      counted at 2x to 6x, each winning vote locked exactly 2, 4, 8, 16 and 32 lock periods after the end, release
+      refused by the SDK and by the governor before then (part C). Ticked once the last lock (Dec 12, 13:25 UTC) is
+      released and the books checked (`PHASE=2`).
+- [x] Revote, remove, release and exit with a wrong signature, an old nonce, or another chain's signature: refused.
+      Revote in part B; removeVote, release and exit in part C, the right signature going through after. One real
+      exit in the clear to a fresh address. Dec 11.
+- [x] Every proposal burns its submission deposit through `CloakBurner` when it opens (D-12). A proposal passes
       (confirm period held, decision deposit back), one is rejected (decision deposit burned), one expires, one is
-      cancelled (decision deposit and votes back), one is killed (decision deposit burned).
+      cancelled (decision deposit and votes back), one is killed (decision deposit burned). Expired and passed in
+      part B; in part C one approved, one rejected (its two seeds' counted parts, 500,000 together, burned by
+      `burnForfeited`), one cancelled (two seeds and a vote back whole), one killed (500,000 burned, the 485 above it
+      back; a second `burnForfeited` refused). Dec 11.
 - [x] Winning votes stay locked for their conviction's periods; losing and no-conviction votes are free at the end;
       `release` before then is refused. Part B, Dec 11.
 - [x] `release` back into the vault as new notes: all 9 positions, and every person's private tCLOAK equals start
       less the vault's 0.5% per action and their burned deposits, to the wei. Part B, Dec 11.
 - [x] Wrong role calls `cancel`, `kill`, `queueParams`, `lowerMaxLocked`, `offerGuardian`: refused.
 - [ ] `queueParams`, then `applyParams` before 3 days: refused; after: applied (Dec 9, tx `0xb754…064b`), and only new proposals use it (checked in part B).
-- [ ] Lower the cap; an action above it is refused; nothing held moves.
+- [x] Lower the cap; an action above it is refused; nothing held moves. Part C, Dec 11: the guardian lowered it to
+      8,811,334 (1M above what was held); the total held, the governor's balance and every position stayed the same;
+      a 2,500,000 action answered `OverCap`; raising the cap at once refused. The old 50,000,000 is queued back with
+      `queueParams` and applies after 3 days (Dec 14, 05:27 UTC); until then actions up to about 1.8M fit.
 - [x] Guardian handover to a second wallet and back.
 
 ### The app (testnet.oncloak.xyz/app/govern)
 - [x] The governor's address and block are in the SDK's testnet entry (`token.governor`, `token.governorBlock`), and the
       keeper's relay allowlist takes the governor (Bob set `GLOAM_ESCROWS` on Render, Dec 11).
 - [ ] Propose, place a decision deposit, vote at each lock, take a vote back, and bring free $CLOAK back, all from the
-      page, with no wallet shown on any transaction.
+      page, with no wallet shown on any transaction. By hand (Bob): Vercel's bot checkpoint keeps automated browsers
+      off the live site. Keep each action under about 1.8M tCLOAK until the cap's queued raise applies (Dec 14).
 - [ ] "Your locks" survives a reload, and a second device with the same wallet can bring the $CLOAK back.
 
 ### Everything together
@@ -185,6 +197,8 @@ router stays in the allowlist so swaps already started on it can finish.
 | Dec 9, 2026 | governor: the rules queued Dec 6 apply after 3 days, the same numbers | `0xb7546bce54d0400fa7e8d1007fe39174a01fa4cb150f9bec9a33241283ce064b` | passed |
 | Dec 11, 2026 | governor `0xde689841…e663` with seeding (D-16), part B phase 1 on live testnet (`e2e-gloam/battle-govern-b.mjs`): proposals from private balances, D-12 burns, A's title and text on chain, a deposit seeded by two people, 5 weighted votes, revote and removal, three bad revote signatures refused, B expired, A passed, locks held, early release refused, 6 free positions released | `e2e-gloam/battle-govern-b.last.json` | 17 of 17 passed |
 | Dec 11, 2026 | the same, phase 2: the locked votes released after their hour, every person's private tCLOAK exact to the wei | `e2e-gloam/battle-govern-b2.last.json` | 2 of 2 passed (the first try's books check hit a passing RPC error after the releases, and the rerun passed) |
+| Dec 11, 2026 | part C phase 1 on live testnet (`e2e-gloam/battle-govern-c.mjs`, 7 people): a fourth proposal queued while three decided and started when one was cancelled; Aye votes at convictions 2 to 6 counted 2x to 6x; bad signatures on removeVote, release and exit refused; a real exit in the clear; cancel (all back whole), kill and reject (counted seed parts burned by `burnForfeited`, 500,000 each); approved after its confirm period; locks of 2 to 32 periods exact, early release refused by the SDK and the governor; the cap lowered, nothing held moved, a larger action answered `OverCap`, the old cap queued back; 12 free positions released | `e2e-gloam/battle-govern-c.last.json` | 34 of 34 governor checks passed (the first run's script crashed printing an error, fixed and resumed; the relay hides custom errors, so `OverCap` was read with an eth_call) |
+| Dec 11 to 12, 2026 | part C phase 2: each locked vote released as its lock ends (2, 4, 8, 16 and 32 hours), then every person's private tCLOAK to the wei | `e2e-gloam/battle-govern-c2.last.json` | running |
 
 Dec 6, stress on a fork of live testnet (`e2e-gloam/stressB-*.mjs`; deployed contracts, real proofs, the keeper's
 relay run locally, nothing sent to the live chain): payment links v2 under load 12 of 12 (10 senders, 30 shares,
