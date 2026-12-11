@@ -6,7 +6,7 @@ import {ShieldPoolPayments} from "gloam/ShieldPoolPayments.sol";
 import {CloakGovernor} from "../src/CloakGovernor.sol";
 import {TestToken, TestBurnable} from "../src/TestToken.sol";
 import {CloakBurner} from "../src/CloakBurner.sol";
-import {AcceptVerifier, ToBindingVerifier} from "./CloakV2PairSwap.t.sol";
+import {AcceptVerifier, ToBindingVerifier} from "./helpers/Mocks.sol";
 
 /// Drives the governor with random actions from many private owners. The invariants check its books after each.
 contract GovHandler is Test {

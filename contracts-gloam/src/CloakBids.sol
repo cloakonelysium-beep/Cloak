@@ -39,7 +39,7 @@ contract BidAccount {
 }
 
 /**
- * @title CloakGloamBids
+ * @title CloakBids
  * @notice Sealed bids on Cloak launches (CloakAuction) and drops paid from a Gloam private balance, following Gloam's
  *         escrow pattern: one note leaves the vault to a one-time account bound to everything about the bid, the
  *         account bids, and what the auction pays back comes back into the vault as new notes.
@@ -71,7 +71,7 @@ interface IFeeBps {
     function withdrawFeeBps() external view returns (uint16);
 }
 
-contract CloakGloamBids {
+contract CloakBids {
     struct Spend {
         bytes proof;
         bytes32 root;

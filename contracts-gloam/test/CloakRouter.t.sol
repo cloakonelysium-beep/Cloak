@@ -5,17 +5,17 @@ import {Test, stdJson} from "forge-std/Test.sol";
 import {ShieldPoolCore} from "gloam/ShieldPoolCore.sol";
 import {ShieldPoolPayments} from "gloam/ShieldPoolPayments.sol";
 import {ChangeTimelock} from "gloam/lib/ChangeTimelock.sol";
+import {CloakLaunchVaultV1} from "./harness/CloakLaunchVaultV1.sol";
 import {CloakLaunchVault} from "../src/CloakLaunchVault.sol";
-import {CloakLaunchVault2} from "../src/CloakLaunchVault2.sol";
-import {CloakEcosystemVault2} from "../src/CloakEcosystemVault2.sol";
-import {CloakRouterV5} from "../src/CloakRouterV5.sol";
+import {CloakEcosystemVault} from "../src/CloakEcosystemVault.sol";
+import {CloakRouter} from "../src/CloakRouter.sol";
 import {CloakRouterSettings} from "../src/CloakRouterSettings.sol";
 import {CloakDelayed} from "../src/CloakDelayed.sol";
-import {CloakLaunchSwapBase} from "../src/CloakLaunchSwap.sol";
+import {CloakSwapBase} from "./harness/CloakLaunchSwap.sol";
 import {CloakTradeFee} from "../src/CloakTradeFee.sol";
 import {TestToken} from "../src/TestToken.sol";
-import {YesVerifier, ToVerifier, FakeAuction, FakeFactory} from "./CloakLaunchVault.t.sol";
-import {WETH9} from "./CloakV2PairSwap.t.sol";
+import {YesVerifier, ToVerifier, FakeAuction, FakeFactory} from "./helpers/Mocks.sol";
+import {WETH9} from "./helpers/Mocks.sol";
 
 /// Uniswap V2's pair cut to the swap, with its factory and a fee in bps (30 is Uniswap's 0.3%).
 contract V2PairF {
@@ -100,10 +100,10 @@ contract CloakRouterV5Test is Test {
     using stdJson for string;
 
     ShieldPoolPayments gv; // Gloam's vault
-    CloakLaunchVault lv; // Cloak's first launch vault
-    CloakLaunchVault2 lv2;
-    CloakEcosystemVault2 ev2;
-    CloakRouterV5 rv;
+    CloakLaunchVaultV1 lv; // Cloak's first launch vault
+    CloakLaunchVault lv2;
+    CloakEcosystemVault ev2;
+    CloakRouter rv;
     CloakRouterSettings st;
     WETH9 weth;
     V2FactoryF uni; // 0.3%
@@ -144,7 +144,7 @@ contract CloakRouterV5Test is Test {
         FakeAuction a1 = new FakeAuction();
         f1.add(address(a1), address(t1));
         a1.settle();
-        lv = new CloakLaunchVault(pos, address(new ToVerifier()), address(f1), 1_000_000e18, 50_000_000e18, address(0));
+        lv = new CloakLaunchVaultV1(pos, address(new ToVerifier()), address(f1), 1_000_000e18, 50_000_000e18, address(0));
         _wire(lv);
         lv.admitLaunch(0);
 
@@ -155,11 +155,11 @@ contract CloakRouterV5Test is Test {
         address[] memory fs = new address[](2);
         fs[0] = address(f1);
         fs[1] = address(f2);
-        lv2 = new CloakLaunchVault2(pos, address(new ToVerifier()), admin, pauser, fs, 1_000_000e18, 50_000_000e18, 5_000_000e18, 500_000_000e18);
+        lv2 = new CloakLaunchVault(pos, address(new ToVerifier()), admin, pauser, fs, 1_000_000e18, 50_000_000e18, 5_000_000e18, 500_000_000e18);
         _wire(lv2);
         lv2.admitLaunch(address(f2), 0);
 
-        ev2 = new CloakEcosystemVault2(pos, address(new ToVerifier()), address(lv), address(lv2), address(0), address(gv), pauser);
+        ev2 = new CloakEcosystemVault(pos, address(new ToVerifier()), address(lv), address(lv2), address(0), address(gv), pauser);
         _wire(ev2);
         eco.mint(address(0xE5), 1_000_000e18);
         _listEco(address(eco), 100_000e18, 1_000_000e18);
@@ -173,8 +173,8 @@ contract CloakRouterV5Test is Test {
         fees[0] = 30;
         st = new CloakRouterSettings(admin, hooks, v2f, fees, new address[](0), new uint8[](0), new address[](0));
         CloakTradeFee tf = new CloakTradeFee(admin, buyback, 25);
-        rv = new CloakRouterV5(
-            CloakRouterV5.Vaults(address(lv), address(lv2), address(0), address(ev2), address(gv)),
+        rv = new CloakRouter(
+            CloakRouter.Vaults(address(lv), address(lv2), address(0), address(ev2), address(gv)),
             address(0xF00D), // no v4 here: contracts-v4 tests the v4 kind against the real PoolManager
             address(weth),
             address(0),
@@ -238,8 +238,8 @@ contract CloakRouterV5Test is Test {
     }
 
     struct Call {
-        CloakLaunchSwapBase.Spend s;
-        CloakLaunchSwapBase.Deposit d;
+        CloakSwapBase.Spend s;
+        CloakSwapBase.Deposit d;
         bytes route;
         uint256 deadline;
     }
@@ -252,8 +252,8 @@ contract CloakRouterV5Test is Test {
         c.route = route;
         c.deadline = block.timestamp + 600;
         ShieldPoolCore vin = ShieldPoolCore(payable(address(rv.vaultFor(assetIn))));
-        c.s = CloakLaunchSwapBase.Spend(hex"", vin.currentRoot(), n, assetIn, amountIn);
-        c.d = CloakLaunchSwapBase.Deposit(hex"00", keccak256(abi.encode(n, "out")), assetOut, amountOut);
+        c.s = CloakSwapBase.Spend(hex"", vin.currentRoot(), n, assetIn, amountIn);
+        c.d = CloakSwapBase.Deposit(hex"00", keccak256(abi.encode(n, "out")), assetOut, amountOut);
         c.s.proof = abi.encode(rv.escrowFor(rv.keyOf(c.s, c.d, c.route, ownerKey, c.deadline)));
     }
 
@@ -277,7 +277,7 @@ contract CloakRouterV5Test is Test {
 
     function test_unlistedAssetIsRefusedUpFront() public {
         address junk = address(new TestToken("Junk", "J", 18));
-        vm.expectRevert(abi.encodeWithSelector(CloakRouterV5.NotListed.selector, junk));
+        vm.expectRevert(abi.encodeWithSelector(CloakRouter.NotListed.selector, junk));
         rv.vaultFor(junk);
     }
 
@@ -331,7 +331,7 @@ contract CloakRouterV5Test is Test {
     function test_v2_unapprovedFactoryIsRefused() public {
         address pair = _pair(other, address(weth), address(t1));
         Call memory c = _prep(bytes32(uint256(0xE0)), address(0), NOTE, address(t1), 1_000e18, _v2(_one(pair)));
-        vm.expectRevert(abi.encodeWithSelector(CloakRouterV5.PairNotApproved.selector, pair));
+        vm.expectRevert(abi.encodeWithSelector(CloakRouter.PairNotApproved.selector, pair));
         _go(c);
         assertFalse(gv.isSpent(c.s.nullifier), "nothing left the vault");
     }
@@ -339,20 +339,20 @@ contract CloakRouterV5Test is Test {
     function test_v2_pairThatLiesAboutItsFactoryIsRefused() public {
         LyingPair lp = new LyingPair(address(uni), address(weth), address(t2));
         Call memory c = _prep(bytes32(uint256(0xE0)), address(0), NOTE, address(t2), 1_000e18, _v2(_one(address(lp))));
-        vm.expectRevert(abi.encodeWithSelector(CloakRouterV5.PairNotApproved.selector, address(lp)));
+        vm.expectRevert(abi.encodeWithSelector(CloakRouter.PairNotApproved.selector, address(lp)));
         _go(c);
     }
 
     function test_v2_wrongEndsAndUnknownKindsAreRefused() public {
         address pair = _pair(uni, address(weth), address(eco));
         Call memory c = _prep(bytes32(uint256(0xE0)), address(0), NOTE, address(t2), 1_000e18, _v2(_one(pair)));
-        vm.expectRevert(CloakLaunchSwapBase.BadRoute.selector);
+        vm.expectRevert(CloakSwapBase.BadRoute.selector);
         _go(c);
         c = _prep(bytes32(uint256(0xE0)), address(0), NOTE, address(t2), 1_000e18, bytes.concat(bytes1(uint8(7)), abi.encode(_one(pair))));
-        vm.expectRevert(CloakLaunchSwapBase.BadRoute.selector);
+        vm.expectRevert(CloakSwapBase.BadRoute.selector);
         _go(c);
         c = _prep(bytes32(uint256(0xE0)), address(0), NOTE, address(t2), 1_000e18, hex"");
-        vm.expectRevert(CloakLaunchSwapBase.BadRoute.selector);
+        vm.expectRevert(CloakSwapBase.BadRoute.selector);
         _go(c);
     }
 
@@ -378,7 +378,7 @@ contract CloakRouterV5Test is Test {
         address[4] memory vs = [address(gv), address(lv), address(lv2), address(ev2)];
         for (uint256 i = 0; i < 4; i++) {
             (uint8 v, bytes32 r, bytes32 s) = vm.sign(ownerPk, rv.exitDigest(id, vs[i]));
-            vm.expectRevert(CloakLaunchSwapBase.BadExit.selector);
+            vm.expectRevert(CloakSwapBase.BadExit.selector);
             rv.exit(id, vs[i], abi.encodePacked(r, s, v));
         }
     }
@@ -449,7 +449,7 @@ contract CloakRouterV5Test is Test {
         vm.prank(admin);
         st.removeV2Factory(address(uni));
         Call memory c = _prep(bytes32(uint256(0xE0)), address(0), NOTE, address(t2), 9_000e18, _v2(_one(pair)));
-        vm.expectRevert(abi.encodeWithSelector(CloakRouterV5.PairNotApproved.selector, pair));
+        vm.expectRevert(abi.encodeWithSelector(CloakRouter.PairNotApproved.selector, pair));
         _go(c);
     }
 
@@ -463,7 +463,7 @@ contract CloakRouterV5Test is Test {
         eco.approve(address(ev2), type(uint256).max);
         ev2.shieldBound(address(eco), 1_000e18, bytes32(uint256(0xEC)), hex"00");
         Call memory c = _prep(bytes32(uint256(0xEC)), address(eco), 1_000e18, address(t2), 5_000e18, _v2(ps));
-        vm.expectRevert(CloakLaunchSwapBase.BadRoute.selector);
+        vm.expectRevert(CloakSwapBase.BadRoute.selector);
         _go(c);
         // raising waits 3 days
         bytes memory call = abi.encodeCall(CloakRouterSettings.setMaxHops, (2));
@@ -531,11 +531,11 @@ contract CloakRouterV5Test is Test {
         FakeFactory f3 = new FakeFactory();
         FakeAuction a3 = new FakeAuction();
         f3.add(address(a3), address(new TestToken("Three", "THR", 18)));
-        vm.expectRevert(CloakLaunchVault2.NotFactory.selector);
+        vm.expectRevert(CloakLaunchVault.NotFactory.selector);
         lv2.admitLaunch(address(f3), 0);
         FakeAuction a4 = new FakeAuction();
         f2.add(address(a4), address(new TestToken("Four", "FR", 18)));
-        vm.expectRevert(CloakLaunchVault2.NotSettled.selector);
+        vm.expectRevert(CloakLaunchVault.NotSettled.selector);
         lv2.admitLaunch(address(f2), 1);
     }
 
@@ -545,7 +545,7 @@ contract CloakRouterV5Test is Test {
         TestToken t3 = new TestToken("Three", "THR", 18);
         f3.add(address(a3), address(t3));
         a3.settle();
-        bytes memory call = abi.encodeCall(CloakLaunchVault2.addFactory, (address(f3)));
+        bytes memory call = abi.encodeCall(CloakLaunchVault.addFactory, (address(f3)));
         vm.prank(admin);
         lv2.queueSetting(call);
         vm.expectRevert(CloakDelayed.SettingNotReady.selector);
@@ -561,21 +561,21 @@ contract CloakRouterV5Test is Test {
         FakeAuction a5 = new FakeAuction();
         f2.add(address(a5), address(new TestToken("Five", "FV", 18)));
         a5.settle();
-        vm.expectRevert(CloakLaunchVault2.NotFactory.selector);
+        vm.expectRevert(CloakLaunchVault.NotFactory.selector);
         lv2.admitLaunch(address(f2), 1);
         assertTrue(lv2.isLaunchToken(address(t2)), "tokens already in stay");
     }
 
     function test_lv2_capsAreSettingsWithinHardBounds() public {
         vm.startPrank(admin);
-        vm.expectRevert(CloakLaunchVault2.BadLaunchCaps.selector);
-        lv2.queueSetting(abi.encodeCall(CloakLaunchVault2.setLaunchCaps, (6_000_000e18, 60_000_000e18)));
-        vm.expectRevert(CloakLaunchVault2.BadLaunchCaps.selector);
-        lv2.queueSetting(abi.encodeCall(CloakLaunchVault2.setLaunchCaps, (1e18, 600_000_000e18)));
-        bytes memory call = abi.encodeCall(CloakLaunchVault2.setLaunchCaps, (2_000_000e18, 100_000_000e18));
+        vm.expectRevert(CloakLaunchVault.BadLaunchCaps.selector);
+        lv2.queueSetting(abi.encodeCall(CloakLaunchVault.setLaunchCaps, (6_000_000e18, 60_000_000e18)));
+        vm.expectRevert(CloakLaunchVault.BadLaunchCaps.selector);
+        lv2.queueSetting(abi.encodeCall(CloakLaunchVault.setLaunchCaps, (1e18, 600_000_000e18)));
+        bytes memory call = abi.encodeCall(CloakLaunchVault.setLaunchCaps, (2_000_000e18, 100_000_000e18));
         lv2.queueSetting(call);
         lv2.lowerLaunchCaps(500_000e18, 10_000_000e18); // lowering is instant
-        vm.expectRevert(CloakLaunchVault2.BadLaunchCaps.selector);
+        vm.expectRevert(CloakLaunchVault.BadLaunchCaps.selector);
         lv2.lowerLaunchCaps(600_000e18, 10_000_000e18);
         vm.stopPrank();
         assertEq(lv2.launchPerDeposit(), 500_000e18);
@@ -591,24 +591,24 @@ contract CloakRouterV5Test is Test {
         f2.add(address(a5), address(t5));
         a5.settle();
         vm.prank(mallory);
-        vm.expectRevert(CloakLaunchVault2.NotPauser.selector);
+        vm.expectRevert(CloakLaunchVault.NotPauser.selector);
         lv2.pauseAdmissions(true);
         vm.prank(pauser);
         lv2.blockLaunch(address(t5), true);
-        vm.expectRevert(CloakLaunchVault2.AdmissionStopped.selector);
+        vm.expectRevert(CloakLaunchVault.AdmissionStopped.selector);
         lv2.admitLaunch(address(f2), 1);
         vm.prank(pauser);
         lv2.blockLaunch(address(t5), false);
         vm.prank(pauser);
         lv2.pauseAdmissions(true);
-        vm.expectRevert(CloakLaunchVault2.AdmissionStopped.selector);
+        vm.expectRevert(CloakLaunchVault.AdmissionStopped.selector);
         lv2.admitLaunch(address(f2), 1);
     }
 
     function test_lv2_vaultOwnerTimelockIsSeparate() public {
         // the vault's own (Gloam) timelock can't queue the admin's settings, and the admin can't touch the vault's
         vm.expectRevert(ChangeTimelock.UnknownChange.selector);
-        lv2.queueChange(abi.encodeCall(CloakLaunchVault2.addFactory, (address(f1))));
+        lv2.queueChange(abi.encodeCall(CloakLaunchVault.addFactory, (address(f1))));
         vm.prank(admin);
         vm.expectRevert(CloakDelayed.UnknownSetting.selector);
         lv2.queueSetting(abi.encodeCall(ShieldPoolCore.setDepositLimit, (address(t2), 1, 1)));
@@ -626,7 +626,7 @@ contract CloakRouterV5Test is Test {
         ev2.queueChange(call);
         vm.expectRevert(ChangeTimelock.ChangeNotReady.selector);
         ev2.executeChange(call);
-        vm.expectRevert(abi.encodeWithSelector(CloakRouterV5.NotListed.selector, address(k)));
+        vm.expectRevert(abi.encodeWithSelector(CloakRouter.NotListed.selector, address(k)));
         rv.vaultFor(address(k));
         vm.warp(block.timestamp + 3 days);
         ev2.executeChange(call);
@@ -638,17 +638,17 @@ contract CloakRouterV5Test is Test {
     function test_ev2_oneHomePerToken() public {
         t1.mint(address(1), 1e18);
         usdc.mint(address(1), 1e6);
-        vm.expectRevert(CloakEcosystemVault2.HomeElsewhere.selector);
+        vm.expectRevert(CloakEcosystemVault.HomeElsewhere.selector);
         ev2.checkListable(address(t1));
-        vm.expectRevert(CloakEcosystemVault2.HomeElsewhere.selector);
+        vm.expectRevert(CloakEcosystemVault.HomeElsewhere.selector);
         ev2.checkListable(address(t2));
-        vm.expectRevert(CloakEcosystemVault2.HomeElsewhere.selector);
+        vm.expectRevert(CloakEcosystemVault.HomeElsewhere.selector);
         ev2.checkListable(address(usdc));
         // and executing such a listing fails, leaving it queued for cancelling
         bytes memory call = abi.encodeCall(ShieldPoolCore.setDepositLimit, (address(usdc), 1e6, 10e6));
         ev2.queueChange(call);
         vm.warp(block.timestamp + 3 days);
-        vm.expectRevert(CloakEcosystemVault2.HomeElsewhere.selector);
+        vm.expectRevert(CloakEcosystemVault.HomeElsewhere.selector);
         ev2.executeChange(call);
         assertFalse(ev2.isEcosystemToken(address(usdc)));
         ev2.cancelChange(call);
@@ -658,21 +658,21 @@ contract CloakRouterV5Test is Test {
         Token4 four = new Token4();
         four.mint(address(1), 1e4);
         TestToken empty = new TestToken("Empty", "E", 18);
-        vm.expectRevert(CloakEcosystemVault2.BadToken.selector);
+        vm.expectRevert(CloakEcosystemVault.BadToken.selector);
         ev2.checkListable(address(four)); // 4 decimals
-        vm.expectRevert(CloakEcosystemVault2.BadToken.selector);
+        vm.expectRevert(CloakEcosystemVault.BadToken.selector);
         ev2.checkListable(address(0xC0DE)); // no code
-        vm.expectRevert(CloakEcosystemVault2.BadToken.selector);
+        vm.expectRevert(CloakEcosystemVault.BadToken.selector);
         ev2.checkListable(address(empty)); // no supply
         TestToken k = new TestToken("Kay", "K", 18);
         k.mint(address(1), 1);
         ev2.checkListable(address(k));
         vm.prank(mallory);
-        vm.expectRevert(CloakEcosystemVault2.NotPauser.selector);
+        vm.expectRevert(CloakEcosystemVault.NotPauser.selector);
         ev2.pauseListings(true);
         vm.prank(pauser);
         ev2.pauseListings(true);
-        vm.expectRevert(CloakEcosystemVault2.ListingsStopped.selector);
+        vm.expectRevert(CloakEcosystemVault.ListingsStopped.selector);
         ev2.checkListable(address(k));
     }
 

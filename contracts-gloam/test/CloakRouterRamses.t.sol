@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import {CloakRouterV5Test} from "./CloakRouterV5.t.sol";
-import {CloakRouterV5} from "../src/CloakRouterV5.sol";
+import {CloakRouterV5Test} from "./CloakRouter.t.sol";
+import {CloakRouter} from "../src/CloakRouter.sol";
 import {CloakRouterSettings} from "../src/CloakRouterSettings.sol";
 import {CloakDelayed} from "../src/CloakDelayed.sol";
-import {CloakLaunchSwapBase} from "../src/CloakLaunchSwap.sol";
+import {CloakSwapBase} from "./harness/CloakLaunchSwap.sol";
 import {CloakRoutePools} from "../src/CloakRoutePools.sol";
 import {CloakTradeFee} from "../src/CloakTradeFee.sol";
 import {TestToken} from "../src/TestToken.sol";
@@ -71,8 +71,8 @@ contract RouterV5RamsesTest is CloakRouterV5Test {
         address[] memory wrapped = new address[](1);
         wrapped[0] = address(WHYPE);
         st = new CloakRouterSettings(admin, new address[](0), v2f, fees, cl, lookups, wrapped);
-        rv = new CloakRouterV5(
-            CloakRouterV5.Vaults(address(lv), address(lv2), address(0), address(ev2), address(gv)),
+        rv = new CloakRouter(
+            CloakRouter.Vaults(address(lv), address(lv2), address(0), address(ev2), address(gv)),
             address(0xF00D),
             address(weth),
             address(0),
@@ -210,12 +210,12 @@ contract RouterV5RamsesTest is CloakRouterV5Test {
         uint8[] memory lookups = new uint8[](1);
         lookups[0] = 1;
         st = new CloakRouterSettings(admin, new address[](0), new address[](0), new uint16[](0), cl, lookups, new address[](1));
-        rv = new CloakRouterV5(
-            CloakRouterV5.Vaults(address(lv), address(lv2), address(0), address(ev2), address(gv)),
+        rv = new CloakRouter(
+            CloakRouter.Vaults(address(lv), address(lv2), address(0), address(ev2), address(gv)),
             address(0xF00D), address(weth), address(0), address(new CloakTradeFee(admin, buyback, 25)), address(st)
         );
         Call memory c = _prep(bytes32(uint256(0xE0)), address(0), NOTE, address(t2), 1_000e18, _cl(_pools(pTwo)));
-        vm.expectRevert(CloakLaunchSwapBase.BadRoute.selector);
+        vm.expectRevert(CloakSwapBase.BadRoute.selector);
         _go(c);
     }
 

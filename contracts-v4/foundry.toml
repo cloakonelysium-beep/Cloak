@@ -19,6 +19,7 @@ remappings = [
   "forge-std/=../contracts/lib/forge-std/src/",
   "gloam/=../vendor/gloam/contracts/src/",
   "cloak-gloam/=../contracts-gloam/src/",
+  "cloak-gloam-test/=../contracts-gloam/test/",
 ]
 # Cloak v2 on Gloam's v4 venue is tested here against the real PoolManager (test/CloakLaunchSwapV4.t.sol)
 allow_paths = ["../contracts", "../vendor", "../contracts-gloam"]

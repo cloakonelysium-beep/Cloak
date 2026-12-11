@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import {CloakGloamBatcherBase} from "./CloakGloamBatcher.sol";
+import {CloakBatcherBase} from "./CloakBatcherBase.sol";
 import {IGloamVault} from "gloam/GloamVaultSwap.sol";
 
 interface ILaunchFactoryB {
@@ -35,15 +35,15 @@ interface ITradeFeeB {
 }
 
 /**
- * @title CloakGloamBatcherV4
- * @notice The Uniswap v4 venue for CloakGloamBatcherBase: batch rounds on Cloak's v4 launches. A token's market is its
+ * @title CloakBatcher
+ * @notice The Uniswap v4 venue for CloakBatcherBase: batch rounds on Cloak's v4 launches. A token's market is its
  *         launch's CloakV4Market (auction.pair()), which prices the round and trades the net with native HYPE.
  *
  *         The markets come from Cloak's launch factory (the one the launch vault admits from) and are recorded by
  *         register(), which anyone may call for a settled launch (the keeper loop does), the way admitLaunch does for
  *         the vault. So no owner chooses a market, and a market can't be swapped once recorded.
  */
-contract CloakGloamBatcherV4 is CloakGloamBatcherBase {
+contract CloakBatcher is CloakBatcherBase {
     ILaunchFactoryB public immutable launchFactory;
     /// @notice A launch token's market (its auction's CloakV4Market). 0 until registered.
     mapping(address => ICloakV4Market) public marketOf;
@@ -59,7 +59,7 @@ contract CloakGloamBatcherV4 is CloakGloamBatcherBase {
     ITradeFeeB public immutable tradeFees;
 
     constructor(address vault_, address hypeVault_, address launchFactory_, uint256 roundSecs_, uint256 maxSlippageBps_, uint256 refundAfter_, address tradeFees_)
-        CloakGloamBatcherBase(vault_, roundSecs_, maxSlippageBps_, refundAfter_)
+        CloakBatcherBase(vault_, roundSecs_, maxSlippageBps_, refundAfter_)
     {
         require(launchFactory_ != address(0), "factory");
         launchFactory = ILaunchFactoryB(launchFactory_);

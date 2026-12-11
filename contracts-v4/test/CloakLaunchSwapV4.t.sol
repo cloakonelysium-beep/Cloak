@@ -8,9 +8,9 @@ import {IHooks} from "v4-core/interfaces/IHooks.sol";
 import {ShieldPoolCore} from "gloam/ShieldPoolCore.sol";
 import {IVerifier} from "gloam/interfaces/IVerifier.sol";
 import {PoolKey} from "gloam/GloamVaultSwapV4.sol";
-import {CloakLaunchVault} from "cloak-gloam/CloakLaunchVault.sol";
-import {CloakLaunchSwapBase} from "cloak-gloam/CloakLaunchSwap.sol";
-import {CloakLaunchSwapV4} from "cloak-gloam/CloakLaunchSwapV4.sol";
+import {CloakLaunchVaultV1} from "cloak-gloam-test/harness/CloakLaunchVaultV1.sol";
+import {CloakSwapBase} from "cloak-gloam-test/harness/CloakLaunchSwap.sol";
+import {CloakSwapV4} from "cloak-gloam-test/harness/CloakRouterV4.sol";
 import {CloakV4Test} from "./CloakV4.t.sol";
 
 contract YesV is IVerifier {
@@ -47,15 +47,15 @@ contract WHYPE {
 }
 
 /**
- * CloakLaunchSwapV4 on the real v4 PoolManager, on a real Cloak launch: the factory opens the launch's pool behind
- * Cloak's own hook when the auction settles, CloakLaunchVault admits the token, and notes trade privately through
+ * CloakSwapV4 on the real v4 PoolManager, on a real Cloak launch: the factory opens the launch's pool behind
+ * Cloak's own hook when the auction settles, CloakLaunchVaultV1 admits the token, and notes trade privately through
  * that hooked pool. Inherits CloakV4Test's launch setup (its own tests run here too).
  */
 contract CloakLaunchSwapV4Test is CloakV4Test {
     using stdJson for string;
 
-    CloakLaunchVault lv;
-    CloakLaunchSwapV4 router;
+    CloakLaunchVaultV1 lv;
+    CloakSwapV4 router;
     WHYPE whype;
     address owner = address(0x0A11CE);
     uint256 ownerPk = 0x0A11CE;
@@ -72,14 +72,14 @@ contract CloakLaunchSwapV4Test is CloakV4Test {
         _launch(0);
         _bidAndSettle();
         whype = new WHYPE();
-        lv = new CloakLaunchVault(_poseidon(), address(new ToV()), address(factory), 1e30, 1e32, address(0));
+        lv = new CloakLaunchVaultV1(_poseidon(), address(new ToV()), address(factory), 1e30, 1e32, address(0));
         lv.setShieldVerifier(address(new YesV()));
         lv.setWithdrawFee(50, address(0xFEE));
         lv.turnOnDepositLimits();
         lv.setDepositLimit(address(0), 1_000 ether, 100_000 ether);
         lv.endSetup();
         lv.admitLaunch(0);
-        router = new CloakLaunchSwapV4(address(lv), address(pm), address(whype), address(hook));
+        router = new CloakSwapV4(address(lv), address(pm), address(whype), address(hook));
         // notes: 5 x 1 HYPE, and one of 2,000 launch tokens
         vm.deal(address(this), 100 ether);
         for (uint256 i = 0; i < 5; i++) lv.shieldBound{value: 1 ether}(address(0), 1 ether, bytes32(0xE0 + i), hex"00");
@@ -103,8 +103,8 @@ contract CloakLaunchSwapV4Test is CloakV4Test {
         internal
         returns (bytes32 id, uint256 left)
     {
-        CloakLaunchSwapBase.Spend memory s = CloakLaunchSwapBase.Spend(hex"", lv.currentRoot(), n, assetIn, amountIn);
-        CloakLaunchSwapBase.Deposit memory d = CloakLaunchSwapBase.Deposit(hex"00", keccak256(abi.encode(n, "out")), assetOut, amountOut);
+        CloakSwapBase.Spend memory s = CloakSwapBase.Spend(hex"", lv.currentRoot(), n, assetIn, amountIn);
+        CloakSwapBase.Deposit memory d = CloakSwapBase.Deposit(hex"00", keccak256(abi.encode(n, "out")), assetOut, amountOut);
         uint256 deadline = block.timestamp + 600;
         s.proof = abi.encode(router.escrowFor(router.keyOf(s, d, route, owner, deadline)));
         return router.swap(s, d, route, owner, deadline);
@@ -142,11 +142,11 @@ contract CloakLaunchSwapV4Test is CloakV4Test {
         bad.hooks = address(0xBAD);
         assertFalse(router.poolAllowed(bad));
         bytes memory route = _route(bad);
-        CloakLaunchSwapBase.Spend memory s = CloakLaunchSwapBase.Spend(hex"", lv.currentRoot(), bytes32(uint256(2)), address(0), 1 ether);
-        CloakLaunchSwapBase.Deposit memory d = CloakLaunchSwapBase.Deposit(hex"00", bytes32(uint256(0xD2)), address(token), 300e18);
+        CloakSwapBase.Spend memory s = CloakSwapBase.Spend(hex"", lv.currentRoot(), bytes32(uint256(2)), address(0), 1 ether);
+        CloakSwapBase.Deposit memory d = CloakSwapBase.Deposit(hex"00", bytes32(uint256(0xD2)), address(token), 300e18);
         uint256 deadline = block.timestamp + 600;
         s.proof = abi.encode(router.escrowFor(router.keyOf(s, d, route, owner, deadline)));
-        vm.expectRevert(abi.encodeWithSelector(CloakLaunchSwapV4.HookNotAllowed.selector, address(0xBAD)));
+        vm.expectRevert(abi.encodeWithSelector(CloakSwapV4.HookNotAllowed.selector, address(0xBAD)));
         router.swap(s, d, route, owner, deadline);
         PoolKey memory plain = _key();
         plain.hooks = address(0);
@@ -159,8 +159,8 @@ contract CloakLaunchSwapV4Test is CloakV4Test {
     function test_greedyBuyRevertsWhole() public {
         _setUpVault();
         bytes memory route = _route(_key());
-        CloakLaunchSwapBase.Spend memory s = CloakLaunchSwapBase.Spend(hex"", lv.currentRoot(), bytes32(uint256(3)), address(0), 1 ether);
-        CloakLaunchSwapBase.Deposit memory d = CloakLaunchSwapBase.Deposit(hex"00", bytes32(uint256(0xD3)), address(token), 900e18);
+        CloakSwapBase.Spend memory s = CloakSwapBase.Spend(hex"", lv.currentRoot(), bytes32(uint256(3)), address(0), 1 ether);
+        CloakSwapBase.Deposit memory d = CloakSwapBase.Deposit(hex"00", bytes32(uint256(0xD3)), address(token), 900e18);
         uint256 deadline = block.timestamp + 600;
         s.proof = abi.encode(router.escrowFor(router.keyOf(s, d, route, owner, deadline)));
         vm.expectRevert();
@@ -170,7 +170,7 @@ contract CloakLaunchSwapV4Test is CloakV4Test {
 
     function test_onlyThePoolManagerCallsBack() public {
         _setUpVault();
-        vm.expectRevert(CloakLaunchSwapV4.NotPoolManager.selector);
+        vm.expectRevert(CloakSwapV4.NotPoolManager.selector);
         router.unlockCallback("");
     }
 
@@ -178,7 +178,7 @@ contract CloakLaunchSwapV4Test is CloakV4Test {
         _setUpVault();
         (bytes32 id,) = _swap(bytes32(uint256(1)), address(0), 1 ether, address(token), 300e18, _route(_key()));
         (uint8 v, bytes32 r, bytes32 s2) = vm.sign(ownerPk, router.exitDigest(id, address(pm)));
-        vm.expectRevert(CloakLaunchSwapBase.BadExit.selector);
+        vm.expectRevert(CloakSwapBase.BadExit.selector);
         router.exit(id, address(pm), abi.encodePacked(r, s2, v));
     }
 

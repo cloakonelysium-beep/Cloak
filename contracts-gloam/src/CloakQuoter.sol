@@ -4,14 +4,14 @@ pragma solidity ^0.8.24;
 import {PoolKey, SwapParams, IPoolManagerSwap} from "gloam/GloamVaultSwapV4.sol";
 
 /**
- * @title CloakQuoterV5
- * @notice Quotes CloakRouterV5's v4 routes the way the router runs them: exact output, from the last pool back, each
+ * @title CloakQuoter
+ * @notice Quotes CloakRouter's v4 routes the way the router runs them: exact output, from the last pool back, each
  *         pool's hook and fee included. It runs the swaps inside the PoolManager and then reverts with the input they
  *         need, so nothing is ever kept or settled. Read it with eth_call (deployed, or as code in a state override).
  *
- * @dev The same walk as CloakLaunchSwapV4.unlockCallback, without the paying. Holds nothing and has no owner.
+ * @dev The same walk as CloakSwapV4.unlockCallback, without the paying. Holds nothing and has no owner.
  */
-contract CloakQuoterV5 {
+contract CloakQuoter {
     IPoolManagerSwap public immutable poolManager;
 
     uint160 internal constant MIN_SQRT_PRICE = 4295128739;

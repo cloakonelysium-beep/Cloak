@@ -4,12 +4,12 @@ pragma solidity ^0.8.26;
 import {Test, Vm, stdJson} from "forge-std/Test.sol";
 import {ShieldPoolPayments} from "gloam/ShieldPoolPayments.sol";
 import {PoolKey} from "gloam/GloamVaultSwapV4.sol";
-import {CloakLaunchSwapBase} from "cloak-gloam/CloakLaunchSwap.sol";
-import {CloakLaunchSwapV4} from "cloak-gloam/CloakLaunchSwapV4.sol";
-import {CloakRouterV5} from "cloak-gloam/CloakRouterV5.sol";
+import {CloakSwapBase} from "cloak-gloam-test/harness/CloakLaunchSwap.sol";
+import {CloakSwapV4} from "cloak-gloam-test/harness/CloakRouterV4.sol";
+import {CloakRouter} from "cloak-gloam/CloakRouter.sol";
 import {CloakRouterSettings} from "cloak-gloam/CloakRouterSettings.sol";
 import {CloakTradeFee} from "cloak-gloam/CloakTradeFee.sol";
-import {CloakQuoterV5} from "cloak-gloam/CloakQuoterV5.sol";
+import {CloakQuoter} from "cloak-gloam/CloakQuoter.sol";
 import {CloakLaunchSwapV4Test, ToV, YesV} from "./CloakLaunchSwapV4.t.sol";
 
 /// Router V5's linked CloakRoutePools at the address foundry.toml links it to (forge can't link it from ../contracts-gloam).
@@ -18,12 +18,12 @@ function _routePools(Vm vm_) {
 }
 
 /**
- * CloakRouterV5's v4 kind against the real Uniswap v4 PoolManager and CloakV4Hook: a launch token in Cloak's launch
+ * CloakRouter's v4 kind against the real Uniswap v4 PoolManager and CloakV4Hook: a launch token in Cloak's launch
  * vault, HYPE in Gloam's vault (Gloam's ShieldPoolPayments), hooks approved through CloakRouterSettings.
  */
 contract CloakRouterV5V4Test is CloakLaunchSwapV4Test {
     ShieldPoolPayments gv;
-    CloakRouterV5 rv;
+    CloakRouter rv;
     CloakRouterSettings st;
     address admin = address(0xAD);
     address buyback = address(0xB0B);
@@ -41,8 +41,8 @@ contract CloakRouterV5V4Test is CloakLaunchSwapV4Test {
         st = new CloakRouterSettings(admin, new address[](0), new address[](0), new uint16[](0), new address[](0), new uint8[](0), new address[](0));
         address fees = feeBps == 0 ? address(0) : address(new CloakTradeFee(admin, buyback, feeBps));
         if (feeBps != 0) lv.lowerWithdrawFee(0);
-        rv = new CloakRouterV5(
-            CloakRouterV5.Vaults(address(lv), address(0), address(0), address(0), address(gv)), address(pm), address(whype), address(hook), fees, address(st)
+        rv = new CloakRouter(
+            CloakRouter.Vaults(address(lv), address(0), address(0), address(0), address(gv)), address(pm), address(whype), address(hook), fees, address(st)
         );
         for (uint256 i = 0; i < 3; i++) gv.shieldBound{value: 1 ether}(address(0), 1 ether, bytes32(0xA0 + i), hex"00");
     }
@@ -57,8 +57,8 @@ contract CloakRouterV5V4Test is CloakLaunchSwapV4Test {
         internal
         returns (bytes32 id, uint256 left)
     {
-        CloakLaunchSwapBase.Spend memory s = CloakLaunchSwapBase.Spend(hex"", address(rv.vaultFor(assetIn)) == address(gv) ? gv.currentRoot() : lv.currentRoot(), n, assetIn, amountIn);
-        CloakLaunchSwapBase.Deposit memory d = CloakLaunchSwapBase.Deposit(hex"00", keccak256(abi.encode(n, "out")), assetOut, amountOut);
+        CloakSwapBase.Spend memory s = CloakSwapBase.Spend(hex"", address(rv.vaultFor(assetIn)) == address(gv) ? gv.currentRoot() : lv.currentRoot(), n, assetIn, amountIn);
+        CloakSwapBase.Deposit memory d = CloakSwapBase.Deposit(hex"00", keccak256(abi.encode(n, "out")), assetOut, amountOut);
         uint256 deadline = block.timestamp + 600;
         s.proof = abi.encode(rv.escrowFor(rv.keyOf(s, d, route, owner, deadline)));
         return rv.swap(s, d, route, owner, deadline);
@@ -97,7 +97,7 @@ contract CloakRouterV5V4Test is CloakLaunchSwapV4Test {
         address other = address(whype); // stands in for another launchpad's hook (any contract)
         k.hooks = other;
         assertFalse(rv.poolAllowed(k), "not approved yet");
-        vm.expectRevert(abi.encodeWithSelector(CloakLaunchSwapV4.HookNotAllowed.selector, other));
+        vm.expectRevert(abi.encodeWithSelector(CloakSwapV4.HookNotAllowed.selector, other));
         this.goExternal(bytes32(uint256(0xA0)), address(0), 1 ether, address(token), 300e18, _v4(k));
 
         bytes memory call = abi.encodeCall(CloakRouterSettings.addHook, (other));
@@ -114,7 +114,7 @@ contract CloakRouterV5V4Test is CloakLaunchSwapV4Test {
     /// The quoter's input is exactly what the router then spends: the trader's buffer is the rest.
     function test_v5_quoterMatchesTheRouter() public {
         _setUpV5(0);
-        CloakQuoterV5 q = new CloakQuoterV5(address(pm));
+        CloakQuoter q = new CloakQuoter(address(pm));
         PoolKey[] memory hops = new PoolKey[](1);
         hops[0] = _key();
         bool[] memory z = new bool[](1);
@@ -131,7 +131,7 @@ contract CloakRouterV5V4Test is CloakLaunchSwapV4Test {
         PoolKey[] memory hops = new PoolKey[](2);
         hops[0] = _key();
         hops[1] = _key();
-        vm.expectRevert(CloakLaunchSwapBase.BadRoute.selector);
+        vm.expectRevert(CloakSwapBase.BadRoute.selector);
         this.goExternal(bytes32(uint256(0xA0)), address(0), 1 ether, address(token), 300e18, bytes.concat(bytes1(uint8(0)), abi.encode(hops)));
     }
 
@@ -161,7 +161,7 @@ interface IMontraRouter5 {
 }
 
 /**
- * CloakRouterV5 on a fork of Elysium mainnet, through Montra's real hook (approved in CloakRouterSettings, no router
+ * CloakRouter on a fork of Elysium mainnet, through Montra's real hook (approved in CloakRouterSettings, no router
  * code for it), Uniswap's real PoolManager and Cloak's real launch vault. Skipped unless MAINNET_RPC is set:
  *   MAINNET_RPC=https://rpc.elysium.kinetiq.xyz forge test --match-contract CloakRouterV5Montra -vv
  */
@@ -178,7 +178,7 @@ contract CloakRouterV5MontraTest is Test {
     address constant USDC = 0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65;
 
     ShieldPoolPayments gv;
-    CloakRouterV5 rv;
+    CloakRouter rv;
     CloakRouterSettings st;
     PoolKey key;
     address montraHook;
@@ -214,8 +214,8 @@ contract CloakRouterV5MontraTest is Test {
         address[] memory hooks = new address[](1);
         hooks[0] = montraHook;
         st = new CloakRouterSettings(admin, hooks, new address[](0), new uint16[](0), new address[](0), new uint8[](0), new address[](0));
-        rv = new CloakRouterV5(
-            CloakRouterV5.Vaults(LAUNCH_VAULT, address(0), address(0), address(0), address(gv)), PM, WHYPE, CLOAK_HOOK, address(0), address(st)
+        rv = new CloakRouter(
+            CloakRouter.Vaults(LAUNCH_VAULT, address(0), address(0), address(0), address(gv)), PM, WHYPE, CLOAK_HOOK, address(0), address(st)
         );
         vm.deal(address(this), 100 ether);
         gv.shieldBound{value: 2 ether}(address(0), 2 ether, bytes32(uint256(0xA1)), hex"00");
@@ -232,8 +232,8 @@ contract CloakRouterV5MontraTest is Test {
         returns (bytes32 id, uint256 left)
     {
         uint256 deadline = block.timestamp + 600;
-        CloakLaunchSwapBase.Spend memory s = CloakLaunchSwapBase.Spend(hex"", gv.currentRoot(), n, assetIn, amountIn);
-        CloakLaunchSwapBase.Deposit memory d = CloakLaunchSwapBase.Deposit(hex"00", keccak256(abi.encode(n, "out")), assetOut, amountOut);
+        CloakSwapBase.Spend memory s = CloakSwapBase.Spend(hex"", gv.currentRoot(), n, assetIn, amountIn);
+        CloakSwapBase.Deposit memory d = CloakSwapBase.Deposit(hex"00", keccak256(abi.encode(n, "out")), assetOut, amountOut);
         s.proof = abi.encode(rv.escrowFor(rv.keyOf(s, d, route, owner, deadline)));
         return rv.swap(s, d, route, owner, deadline);
     }
@@ -244,7 +244,7 @@ contract CloakRouterV5MontraTest is Test {
 
     function test_montra_quoterMatchesTheRouter() public {
         if (!live) return;
-        CloakQuoterV5 q = new CloakQuoterV5(PM);
+        CloakQuoter q = new CloakQuoter(PM);
         PoolKey[] memory hops = new PoolKey[](1);
         hops[0] = key;
         bool[] memory z = new bool[](1);
@@ -295,7 +295,7 @@ contract CloakRouterV5MontraTest is Test {
         vm.prank(admin);
         st.removeHook(montraHook);
         assertFalse(rv.poolAllowed(key));
-        vm.expectRevert(abi.encodeWithSelector(CloakLaunchSwapV4.HookNotAllowed.selector, montraHook));
+        vm.expectRevert(abi.encodeWithSelector(CloakSwapV4.HookNotAllowed.selector, montraHook));
         this.swapExternal(bytes32(uint256(0xA1)), address(0), 2 ether, TOKEN, 1e18, _route(key));
     }
 

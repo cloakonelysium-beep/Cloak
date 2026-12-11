@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 /**
  * @title CloakTradeFee
- * @notice Cloak's fee on private trades out of its own vaults, read by CloakRouterV4 and CloakGloamBatcherV4. When a
+ * @notice Cloak's fee on private trades out of its own vaults, read by CloakRouterV4 and CloakBatcher. When a
  *         Cloak launch token or an ecosystem token is sold privately into Gloam's vault, the router (or a batch round)
  *         takes `feeBps` of what the sale brings, in HYPE (or USDC), and sends it to `treasury`. Cloak's own vaults then
  *         charge no withdrawal fee, so Cloak never holds launch or outside tokens as revenue.

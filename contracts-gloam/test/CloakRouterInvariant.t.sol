@@ -3,14 +3,14 @@ pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
 import {ShieldPoolCore} from "gloam/ShieldPoolCore.sol";
-import {CloakRouterV5} from "../src/CloakRouterV5.sol";
-import {CloakLaunchSwapBase} from "../src/CloakLaunchSwap.sol";
+import {CloakRouter} from "../src/CloakRouter.sol";
+import {CloakSwapBase} from "./harness/CloakLaunchSwap.sol";
 import {TestToken} from "../src/TestToken.sol";
-import {CloakRouterV5Test} from "./CloakRouterV5.t.sol";
+import {CloakRouterV5Test} from "./CloakRouter.t.sol";
 
-/// Random buys, sells, claims, exits and rescues through CloakRouterV5's V2 kind.
+/// Random buys, sells, claims, exits and rescues through CloakRouter's V2 kind.
 contract V5Handler is Test {
-    CloakRouterV5 rv;
+    CloakRouter rv;
     ShieldPoolCore gv;
     ShieldPoolCore lv2;
     TestToken t2;
@@ -22,7 +22,7 @@ contract V5Handler is Test {
     bytes32[] public ids;
     uint256 public swaps;
 
-    constructor(CloakRouterV5 rv_, ShieldPoolCore gv_, ShieldPoolCore lv2_, TestToken t2_, address pair_, uint256 pk) {
+    constructor(CloakRouter rv_, ShieldPoolCore gv_, ShieldPoolCore lv2_, TestToken t2_, address pair_, uint256 pk) {
         rv = rv_;
         gv = gv_;
         lv2 = lv2_;
@@ -54,8 +54,8 @@ contract V5Handler is Test {
             lv2.shieldBound(address(t2), amountIn, nul, hex"00");
         }
         ShieldPoolCore vin = assetIn == address(0) ? gv : lv2;
-        CloakLaunchSwapBase.Spend memory s = CloakLaunchSwapBase.Spend(hex"", vin.currentRoot(), nul, assetIn, amountIn);
-        CloakLaunchSwapBase.Deposit memory d = CloakLaunchSwapBase.Deposit(hex"00", keccak256(abi.encode(nul, "o")), assetOut, out);
+        CloakSwapBase.Spend memory s = CloakSwapBase.Spend(hex"", vin.currentRoot(), nul, assetIn, amountIn);
+        CloakSwapBase.Deposit memory d = CloakSwapBase.Deposit(hex"00", keccak256(abi.encode(nul, "o")), assetOut, out);
         bytes memory route = _route();
         uint256 deadline = block.timestamp + 600;
         s.proof = abi.encode(rv.escrowFor(rv.keyOf(s, d, route, ownerKey, deadline)));
@@ -84,7 +84,7 @@ contract V5Handler is Test {
         if (amount == 0) return;
         bytes32 c = keccak256(abi.encode(id, "claim"));
         (uint8 v, bytes32 r, bytes32 s2) = vm.sign(ownerPk, rv.claimDigest(id, c));
-        rv.claim(id, CloakLaunchSwapBase.Deposit(hex"00", c, asset, amount), abi.encodePacked(r, s2, v));
+        rv.claim(id, CloakSwapBase.Deposit(hex"00", c, asset, amount), abi.encodePacked(r, s2, v));
     }
 
     function exit(uint256 i) external {

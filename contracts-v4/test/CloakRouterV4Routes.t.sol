@@ -6,11 +6,11 @@ import {Currency} from "v4-core/types/Currency.sol";
 import {IHooks} from "v4-core/interfaces/IHooks.sol";
 import {ShieldPoolPayments} from "gloam/ShieldPoolPayments.sol";
 import {PoolKey} from "gloam/GloamVaultSwapV4.sol";
-import {CloakLaunchSwapBase} from "cloak-gloam/CloakLaunchSwap.sol";
-import {CloakRouterV4} from "cloak-gloam/CloakLaunchSwapV4.sol";
+import {CloakSwapBase} from "cloak-gloam-test/harness/CloakLaunchSwap.sol";
+import {CloakRouterV4} from "cloak-gloam-test/harness/CloakRouterV4.sol";
 import {TestToken} from "cloak-gloam/TestToken.sol";
 import {CloakLaunchSwapV4Test, ToV, YesV} from "./CloakLaunchSwapV4.t.sol";
-import {PlainLp} from "./CloakEcosystemVault.t.sol";
+import {PlainLp} from "./helpers/PlainLp.sol";
 
 /**
  * CloakRouterV4's two-pool routes: USDC (in Gloam's vault, with a plain HYPE pool) to a Cloak launch token (in the
@@ -64,8 +64,8 @@ contract CloakRouterV4RoutesTest is CloakLaunchSwapV4Test {
     }
 
     struct Call {
-        CloakLaunchSwapBase.Spend s;
-        CloakLaunchSwapBase.Deposit d;
+        CloakSwapBase.Spend s;
+        CloakSwapBase.Deposit d;
         bytes route;
         uint256 deadline;
     }
@@ -73,8 +73,8 @@ contract CloakRouterV4RoutesTest is CloakLaunchSwapV4Test {
     function _prep(bytes32 n, address assetIn, uint256 amountIn, address assetOut, uint256 amountOut, bytes memory route) internal view returns (Call memory c) {
         c.route = route;
         c.deadline = block.timestamp + 600;
-        c.s = CloakLaunchSwapBase.Spend(hex"", address(rv.vaultFor(assetIn)) == address(gv) ? gv.currentRoot() : lv.currentRoot(), n, assetIn, amountIn);
-        c.d = CloakLaunchSwapBase.Deposit(hex"00", keccak256(abi.encode(n, "out")), assetOut, amountOut);
+        c.s = CloakSwapBase.Spend(hex"", address(rv.vaultFor(assetIn)) == address(gv) ? gv.currentRoot() : lv.currentRoot(), n, assetIn, amountIn);
+        c.d = CloakSwapBase.Deposit(hex"00", keccak256(abi.encode(n, "out")), assetOut, amountOut);
         c.s.proof = abi.encode(rv.escrowFor(rv.keyOf(c.s, c.d, c.route, owner, c.deadline)));
     }
 

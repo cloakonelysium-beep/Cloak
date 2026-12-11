@@ -2,8 +2,8 @@
 pragma solidity ^0.8.26;
 
 import {console2} from "forge-std/Test.sol";
-import {CloakGloamBatcherBase} from "cloak-gloam/CloakGloamBatcher.sol";
-import {CloakGloamBatcherV4Test} from "../CloakGloamBatcherV4.t.sol";
+import {CloakBatcherBase} from "cloak-gloam-test/harness/CloakGloamBatcher.sol";
+import {CloakGloamBatcherV4Test} from "../CloakBatcher.t.sol";
 
 /**
  * Stress tests for the v4 batcher on a real Cloak launch and the real PoolManager (the launch's own CloakV4Market,
@@ -32,12 +32,12 @@ contract BatcherV4StressTest is CloakGloamBatcherV4Test {
 
     /// 1 wei of HYPE paid straight to an order's escrow, placed with a nullifier someone else spent.
     function _outsideBuy(uint256 salt) internal {
-        CloakGloamBatcherBase.OrderKey memory k = CloakGloamBatcherBase.OrderKey(SPENT, address(token), true, 1, vm.addr(0x1000 + salt), attacker);
+        CloakBatcherBase.OrderKey memory k = CloakBatcherBase.OrderKey(SPENT, address(token), true, 1, vm.addr(0x1000 + salt), attacker);
         address escrow = batcher.escrowFor(k);
         vm.startPrank(attacker);
         (bool ok, ) = escrow.call{value: 1}("");
         require(ok);
-        batcher.place(CloakGloamBatcherBase.Spend(hex"", bytes32(0), SPENT, address(0), 1), k);
+        batcher.place(CloakBatcherBase.Spend(hex"", bytes32(0), SPENT, address(0), 1), k);
         vm.stopPrank();
     }
 
@@ -53,12 +53,12 @@ contract BatcherV4StressTest is CloakGloamBatcherV4Test {
         vm.stopPrank();
     }
 
-    function _claimAmount(CloakGloamBatcherBase.OrderKey memory k, uint256 c) internal returns (uint256 amount) {
+    function _claimAmount(CloakBatcherBase.OrderKey memory k, uint256 c) internal returns (uint256 amount) {
         bytes32 id = batcher.idOf(k);
         address asset;
         (asset, amount) = batcher.owed(id);
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(ownerPk, batcher.claimDigest(id, bytes32(c)));
-        batcher.claim(k, CloakGloamBatcherBase.Deposit(hex"00", bytes32(c), asset, amount), abi.encodePacked(r, s, v));
+        batcher.claim(k, CloakBatcherBase.Deposit(hex"00", bytes32(c), asset, amount), abi.encodePacked(r, s, v));
     }
 
     /// C-01 on the real v4 pool, fixed: push ~3%, the attacker's own small first order, push back. The round still
@@ -73,8 +73,8 @@ contract BatcherV4StressTest is CloakGloamBatcherV4Test {
         _place(bytes32(uint256(0xA1)), true, 0.001 ether); // the attacker's first order: a real note now
         _attackerSell(tokens);
         vm.warp(block.timestamp + 5);
-        (CloakGloamBatcherBase.OrderKey memory kb, ) = _place(bytes32(uint256(0xB1)), true, 1 ether);
-        (CloakGloamBatcherBase.OrderKey memory ks, ) = _place(bytes32(uint256(0xB2)), false, 2_000e18);
+        (CloakBatcherBase.OrderKey memory kb, ) = _place(bytes32(uint256(0xB1)), true, 1 ether);
+        (CloakBatcherBase.OrderKey memory ks, ) = _place(bytes32(uint256(0xB2)), false, 2_000e18);
         vm.warp(batcher.settleOpens(address(token), round));
         batcher.settle(address(token), round);
         assertGt(_claimAmount(kb, 0xC1), 0);
@@ -90,7 +90,7 @@ contract BatcherV4StressTest is CloakGloamBatcherV4Test {
         uint64 round = batcher.currentRound();
         vm.warp(batcher.settleOpens(address(token), round));
         _attackerBuy(9 ether);
-        vm.expectRevert(CloakGloamBatcherBase.Slipped.selector);
+        vm.expectRevert(CloakBatcherBase.Slipped.selector);
         batcher.settle(address(token), round);
     }
 }

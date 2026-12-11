@@ -2,8 +2,8 @@
 pragma solidity ^0.8.26;
 
 import {ShieldPoolPayments} from "gloam/ShieldPoolPayments.sol";
-import {CloakLaunchSwapBase} from "cloak-gloam/CloakLaunchSwap.sol";
-import {CloakRouterV4} from "cloak-gloam/CloakLaunchSwapV4.sol";
+import {CloakSwapBase} from "cloak-gloam-test/harness/CloakLaunchSwap.sol";
+import {CloakRouterV4} from "cloak-gloam-test/harness/CloakRouterV4.sol";
 import {CloakTradeFee} from "cloak-gloam/CloakTradeFee.sol";
 import {CloakLaunchSwapV4Test, ToV, YesV} from "./CloakLaunchSwapV4.t.sol";
 
@@ -30,8 +30,8 @@ contract CloakRouterV4Test is CloakLaunchSwapV4Test {
     }
 
     struct Call {
-        CloakLaunchSwapBase.Spend s;
-        CloakLaunchSwapBase.Deposit d;
+        CloakSwapBase.Spend s;
+        CloakSwapBase.Deposit d;
         bytes route;
         uint256 deadline;
     }
@@ -40,8 +40,8 @@ contract CloakRouterV4Test is CloakLaunchSwapV4Test {
     function _prep(bytes32 n, address assetIn, uint256 amountIn, address assetOut, uint256 amountOut) internal view returns (Call memory c) {
         c.route = _route(_key());
         c.deadline = block.timestamp + 600;
-        c.s = CloakLaunchSwapBase.Spend(hex"", address(rv.vaultFor(assetIn)) == address(gv) ? gv.currentRoot() : lv.currentRoot(), n, assetIn, amountIn);
-        c.d = CloakLaunchSwapBase.Deposit(hex"00", keccak256(abi.encode(n, "out")), assetOut, amountOut);
+        c.s = CloakSwapBase.Spend(hex"", address(rv.vaultFor(assetIn)) == address(gv) ? gv.currentRoot() : lv.currentRoot(), n, assetIn, amountIn);
+        c.d = CloakSwapBase.Deposit(hex"00", keccak256(abi.encode(n, "out")), assetOut, amountOut);
         c.s.proof = abi.encode(rv.escrowFor(rv.keyOf(c.s, c.d, c.route, owner, c.deadline)));
     }
 
@@ -74,7 +74,7 @@ contract CloakRouterV4Test is CloakLaunchSwapV4Test {
         assertGt(left, 0, "a buffer is left");
 
         // the buffer is HYPE, so it goes back into Gloam's vault
-        CloakLaunchSwapBase.Deposit memory back = CloakLaunchSwapBase.Deposit(hex"00", bytes32(uint256(0xB0)), address(0), left);
+        CloakSwapBase.Deposit memory back = CloakSwapBase.Deposit(hex"00", bytes32(uint256(0xB0)), address(0), left);
         bytes memory sig = _sig(rv.claimDigest(id, back.commitment));
         uint256 g1 = gv.deposited(address(0));
         rv.claim(id, back, sig);
@@ -171,17 +171,17 @@ contract CloakRouterV4Test is CloakLaunchSwapV4Test {
     function test_router_spendSentAloneIsRescuedBackIntoGloamsVault() public {
         _setUpBoth();
         Call memory c = _prep(bytes32(uint256(0xA0)), address(0), 1 ether, address(token), 300e18);
-        CloakLaunchSwapBase.SwapKey memory k = rv.keyOf(c.s, c.d, c.route, owner, c.deadline);
+        CloakSwapBase.SwapKey memory k = rv.keyOf(c.s, c.d, c.route, owner, c.deadline);
         address escrow = rv.escrowFor(k);
         // someone copies the spend out of the call and sends it alone: the money waits at the escrow
         gv.unshield(c.s.proof, c.s.root, c.s.nullifier, address(0), escrow, 1 ether);
-        vm.expectRevert(CloakLaunchSwapBase.NotYet.selector);
+        vm.expectRevert(CloakSwapBase.NotYet.selector);
         rv.rescue(k);
         vm.warp(c.deadline + 1);
         uint256 amount = rv.rescue(k);
         assertEq(amount, 0.995 ether, "after the deadline anyone rescues it: the whole input is owed");
         bytes32 id = rv.idOf(k);
-        CloakLaunchSwapBase.Deposit memory back = CloakLaunchSwapBase.Deposit(hex"00", bytes32(uint256(0xB1)), address(0), amount);
+        CloakSwapBase.Deposit memory back = CloakSwapBase.Deposit(hex"00", bytes32(uint256(0xB1)), address(0), amount);
         bytes memory sig = _sig(rv.claimDigest(id, back.commitment));
         uint256 g1 = gv.deposited(address(0));
         rv.claim(id, back, sig);
@@ -193,9 +193,9 @@ contract CloakRouterV4Test is CloakLaunchSwapV4Test {
         (bytes32 id,) = _go(_prep(bytes32(uint256(0xA0)), address(0), 1 ether, address(token), 300e18));
         bytes memory sg = _sig(rv.exitDigest(id, address(gv)));
         bytes memory sl = _sig(rv.exitDigest(id, address(lv)));
-        vm.expectRevert(CloakLaunchSwapBase.BadExit.selector);
+        vm.expectRevert(CloakSwapBase.BadExit.selector);
         rv.exit(id, address(gv), sg);
-        vm.expectRevert(CloakLaunchSwapBase.BadExit.selector);
+        vm.expectRevert(CloakSwapBase.BadExit.selector);
         rv.exit(id, address(lv), sl);
         address to = address(0xE717);
         bytes memory st = _sig(rv.exitDigest(id, to));
@@ -205,9 +205,9 @@ contract CloakRouterV4Test is CloakLaunchSwapV4Test {
 
     function test_router_vaultsAreFixedAndDistinct() public {
         _setUpBoth();
-        vm.expectRevert(CloakLaunchSwapBase.ZeroAddress.selector);
+        vm.expectRevert(CloakSwapBase.ZeroAddress.selector);
         new CloakRouterV4(address(lv), address(0), address(0), address(pm), address(whype), address(hook), address(0));
-        vm.expectRevert(CloakLaunchSwapBase.ZeroAddress.selector);
+        vm.expectRevert(CloakSwapBase.ZeroAddress.selector);
         new CloakRouterV4(address(lv), address(lv), address(0), address(pm), address(whype), address(hook), address(0));
         assertEq(address(rv.gloamVault()), address(gv));
         assertEq(address(rv.vault()), address(lv));

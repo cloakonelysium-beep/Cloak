@@ -49,7 +49,7 @@ contract ReceiveBox {
 }
 
 /**
- * @title CloakGloamReceive
+ * @title CloakReceive
  * @notice Receive addresses for Cloak v2 on Gloam: a public address anyone can pay, whose money its owner moves into
  *         a private balance.
  *
@@ -63,7 +63,7 @@ contract ReceiveBox {
  *         the note does afterwards. A payment over the vault's per-deposit cap is moved in several deposits.
  * @dev No owner, no fee, nothing kept here between calls. A failed deposit reverts whole, and the money stays in its box.
  */
-contract CloakGloamReceive {
+contract CloakReceive {
     /// @notice The vaults deposits may go into (Gloam's vault and Cloak's launch vault).
     address public immutable vaultA;
     address public immutable vaultB;

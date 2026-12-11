@@ -6,7 +6,7 @@ import {ShieldPoolPayments} from "gloam/ShieldPoolPayments.sol";
 import {CloakGovernor, GovAccount} from "../src/CloakGovernor.sol";
 import {TestToken} from "../src/TestToken.sol";
 import {CloakBurner} from "../src/CloakBurner.sol";
-import {AcceptVerifier, ToBindingVerifier} from "./CloakV2PairSwap.t.sol";
+import {AcceptVerifier, ToBindingVerifier} from "./helpers/Mocks.sol";
 
 /// CloakGovernor on Gloam's real vault code (ShieldPoolPayments with its 0.5% fee and deposit limits). The unshield
 /// verifier stands in for a Groth16 proof that binds `to`, as in the other escrow tests.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import {CloakLaunchSwapV4, ITradeFee} from "./CloakLaunchSwapV4.sol";
+import {CloakSwapV4, ITradeFee} from "./CloakSwapV4.sol";
 import {PoolKey} from "gloam/GloamVaultSwapV4.sol";
 import {IGloamVault} from "gloam/GloamVaultSwap.sol";
 import {CloakRoutePools} from "./CloakRoutePools.sol";
@@ -25,13 +25,13 @@ interface IRouterSettings5 {
 }
 
 /**
- * @title CloakRouterV5
+ * @title CloakRouter
  * @notice One router for every pool and all of Cloak's vaults (docs/specs/VAULTS-AND-ROUTER.md section 3). The escrows,
  *         notes, refunds, exits and the trade fee are CloakRouterV4's, unchanged. Two things are new.
  *
  * Which vault an asset lives in, read from the vaults, in this order (native HYPE is always Gloam's):
- *  1. Cloak's launch vaults (the first one, then CloakLaunchVault2, which admits premium launches too);
- *  2. Cloak's ecosystem vaults (the first one, then CloakEcosystemVault2);
+ *  1. Cloak's launch vaults (the first one, then CloakLaunchVault, which admits premium launches too);
+ *  2. Cloak's ecosystem vaults (the first one, then CloakEcosystemVault);
  *  3. Gloam's vault, if it lists the asset (a deposit limit above zero);
  *  4. otherwise the swap is refused up front (NotListed).
  * Every vault is fixed at deploy, and none of them ever unlists a token, so nobody can point a swap at another vault.
@@ -50,7 +50,7 @@ interface IRouterSettings5 {
  * never passes what the note brought in, the router sends no calldata it is handed, so a bad pool or hook can at most
  * make a swap revert or keep the small price buffer the trader allowed.
  */
-contract CloakRouterV5 is CloakLaunchSwapV4 {
+contract CloakRouter is CloakSwapV4 {
     uint8 public constant KIND_V4 = 0;
     uint8 public constant KIND_V2 = 1;
     uint8 public constant KIND_CL = 2;
@@ -77,7 +77,7 @@ contract CloakRouterV5 is CloakLaunchSwapV4 {
     error PairNotApproved(address pair);
 
     constructor(Vaults memory v, address poolManager_, address weth_, address cloakHook_, address tradeFees_, address settings_)
-        CloakLaunchSwapV4(v.launchVault, poolManager_, weth_, cloakHook_)
+        CloakSwapV4(v.launchVault, poolManager_, weth_, cloakHook_)
     {
         if (v.gloamVault == address(0) || v.gloamVault == v.launchVault || settings_ == address(0)) revert ZeroAddress();
         gloamVault = IGloamVault(v.gloamVault);
@@ -139,7 +139,7 @@ contract CloakRouterV5 is CloakLaunchSwapV4 {
         return CloakRoutePools.clPool(address(settings), pool);
     }
 
-    /// @notice HYPE comes in as CloakLaunchSwapV4 takes it, and also, during a CL route's final unwrap only, from the
+    /// @notice HYPE comes in as CloakSwapV4 takes it, and also, during a CL route's final unwrap only, from the
     ///         wrapped HYPE that route's pools use (Ramses pairs with Elysium's WHYPE, not the router's own).
     receive() external payable override {
         if (_opening()) return;

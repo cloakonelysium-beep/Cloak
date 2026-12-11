@@ -4,17 +4,17 @@ pragma solidity ^0.8.24;
 import {Test, stdJson} from "forge-std/Test.sol";
 import {ShieldPoolPayments} from "gloam/ShieldPoolPayments.sol";
 import {ShieldPoolCore} from "gloam/ShieldPoolCore.sol";
-import {CloakGloamReceive} from "../src/CloakGloamReceive.sol";
+import {CloakReceive} from "../src/CloakReceive.sol";
 import {TestToken} from "../src/TestToken.sol";
-import {YesVerifier} from "./CloakLaunchVault.t.sol";
-import {FeeToken} from "./CloakV2PairSwap.t.sol";
+import {YesVerifier} from "./helpers/Mocks.sol";
+import {FeeToken} from "./helpers/Mocks.sol";
 
 contract CloakGloamReceiveTest is Test {
     using stdJson for string;
 
     ShieldPoolPayments va;
     ShieldPoolPayments vb;
-    CloakGloamReceive rx;
+    CloakReceive rx;
     TestToken usd;
     uint256 ownerPk = 0x0BEEF;
     address ownerKey;
@@ -30,7 +30,7 @@ contract CloakGloamReceiveTest is Test {
         va.setDepositLimit(address(usd), 500e6, 25_000e6);
         va.endSetup();
         vb.endSetup();
-        rx = new CloakGloamReceive(address(va), address(vb));
+        rx = new CloakReceive(address(va), address(vb));
         vm.deal(payer, 100e18);
         usd.mint(payer, 10_000e6);
     }
@@ -85,17 +85,17 @@ contract CloakGloamReceiveTest is Test {
         address box = rx.boxOf(ownerKey, 0);
         _pay(box, 1e18);
         bytes memory sig = _sig(box, address(va), address(0), 1e18, bytes32(uint256(1)));
-        vm.expectRevert(CloakGloamReceive.BadSignature.selector);
+        vm.expectRevert(CloakReceive.BadSignature.selector);
         rx.shield(ownerKey, 0, address(va), address(0), 1e18, bytes32(uint256(0xBAD)), hex"00", sig);
-        vm.expectRevert(CloakGloamReceive.BadSignature.selector);
+        vm.expectRevert(CloakReceive.BadSignature.selector);
         rx.shield(ownerKey, 0, address(vb), address(0), 1e18, bytes32(uint256(1)), hex"00", sig);
-        vm.expectRevert(CloakGloamReceive.BadSignature.selector);
+        vm.expectRevert(CloakReceive.BadSignature.selector);
         rx.shield(ownerKey, 0, address(va), address(0), 1e17, bytes32(uint256(1)), hex"00", sig);
         // another key can't sign for this box
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(0xBAD, rx.shieldDigest(box, address(va), address(0), 1e18, bytes32(uint256(1))));
-        vm.expectRevert(CloakGloamReceive.BadSignature.selector);
+        vm.expectRevert(CloakReceive.BadSignature.selector);
         rx.shield(ownerKey, 0, address(va), address(0), 1e18, bytes32(uint256(1)), hex"00", abi.encodePacked(r, s, v));
-        vm.expectRevert(CloakGloamReceive.BadVault.selector);
+        vm.expectRevert(CloakReceive.BadVault.selector);
         rx.shield(ownerKey, 0, address(0xBAD), address(0), 1e18, bytes32(uint256(1)), hex"00", sig);
     }
 
@@ -131,7 +131,7 @@ contract CloakGloamReceiveTest is Test {
         address box = rx.boxOf(ownerKey, 3);
         bytes32 c = bytes32(uint256(5));
         bytes memory sigA = _sig(box, address(va), address(0), 1e18, c);
-        vm.expectRevert(CloakGloamReceive.NothingThere.selector);
+        vm.expectRevert(CloakReceive.NothingThere.selector);
         rx.shield(ownerKey, 3, address(va), address(0), 1e18, c, hex"00", sigA);
         _pay(box, 1e18);
         // vb lists nothing: the deposit is refused and the money waits in the box
