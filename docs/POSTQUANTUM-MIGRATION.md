@@ -396,7 +396,7 @@ Every contract is source-verified on the Elysium explorer as part of its deploy,
       there; the old ecosystem vault is empty), a premium launch with a private holder bid admitted and finished by the
       keeper's loop, a batch round on it, a proposal's whole life with HYPE rewards, the buyback's split, buy and burn
 - [x] Gas of every flow recorded (section 5). Dec 11, mainnet fork at 0.5 gwei: shield 5.7M gas (0.0028 HYPE), send 9.7M (0.0049), cash out 8.3M (0.0042), $CLOAK buy or sell 13.7M (0.0069), receive 6.0M (0.0030), move from Gloam's old vault 6.0M (0.0030), propose + deposit + vote 26.5M in 3 txs (0.0133), release 11.2M in 2 (0.0056), buyback buy 0.4M (0.0002), premium holder bid 8.8M (0.0044), a batch sale of 6 standard-size orders 51.3M (0.0257), move from Cloak's old launch vault 6.1M (0.0031). In `e2e-gloam/mainnet-baseline-flows.last.json`
-- [ ] Security review of everything changed, findings fixed
+- [x] Security review of everything changed, findings fixed (Dec 11: `docs/SECURITY-REVIEW-DEC11.md`, 5 found and fixed, launch-day notes on Gloam's vault caps and the relay's budget)
 
 **Phase 2, mainnet (Bob's sign-off)**
 - [ ] Deploy the baseline on mainnet, verified
