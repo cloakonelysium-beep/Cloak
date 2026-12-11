@@ -156,6 +156,17 @@ export interface GloamDeployment {
     moveRouter: Address;
     /** Old vaults, for moving out only. `moveRouter`: the move router for this vault (default: `moveRouter`). */
     legacyVaults: { pool: Address; poolBlock: bigint; label: string; moveRouter?: Address }[];
+    /**
+     * Where the baseline keeps an earlier launch factory (mainnet): `factory` is that one (its launches stay listed and
+     * admitted), and new launches go to `premiumLaunchFactory` (and `ramsesLaunchFactory`, into 2% Ramses pools). On
+     * testnet the one factory is premium and these are absent.
+     */
+    premiumLaunchFactory?: Address;
+    premiumLaunchFactoryBlock?: bigint;
+    ramsesLaunchFactory?: Address;
+    ramsesSeeder?: Address;
+    ramsesQuoter?: Address;
+    ramsesWhype?: Address;
   };
   /** The WHYPE the launch swap trades through. */
   whype: Address;

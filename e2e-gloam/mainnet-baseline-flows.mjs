@@ -18,6 +18,7 @@ import { createPublicClient, createWalletClient, formatEther, http, parseAbi, pa
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { Cloak, GloamPrivate, GovChoice, deployments, drandRoundTime, gloamPqProvers, govRewards, privateConfigFor } from "@cloakely/sdk";
 import { createGloamLoop } from "../services/keeper/gloamLoop.mjs";
+import { buildMainnetRecord } from "../scripts/mainnet-record.mjs";
 import { createGloamRelay } from "../services/keeper/gloam.mjs";
 import { ANVIL_KEYS, CIRCUITS, GLOAM, REPO, assert, chainFor, clients, finalProver, rpc, sendAndLog, startAnvil } from "./lib.mjs";
 
@@ -48,28 +49,9 @@ try {
   console.log(`  deployed: CloakRouter ${R.CloakRouter}, launch vault ${R.CloakLaunchVault}, governor ${R.CloakGovernor}`);
   const M = deployments[CHAIN];
   const GM = JSON.parse(readFileSync(join(REPO, "deployments/elysium-mainnet-gloam.json"), "utf8"));
-  // the mainnet record in the baseline layout, from the deploy's output (what deployments.ts will say after the switch)
-  const D = {
-    ...M,
-    layout: "baseline",
-    factory: R.CloakFactoryPremium,
-    factoryBlock: BigInt(R.CloakFactoryPremiumBlock),
-    token: { governor: R.CloakGovernor, governorBlock: BigInt(R.CloakGovernorBlock), buyback: R.CloakBuyback, burner: R.CloakBurner },
-    gloam: {
-      gloamVault: R.gloamVault, memoBoard: M.gloam.memoBoard, block: BigInt(R.gloamVaultBlock),
-      launchVault: R.CloakLaunchVault, launchVaultBlock: BigInt(R.CloakLaunchVaultBlock), ecosystemVault: R.CloakEcosystemVault, ecosystemVaultBlock: BigInt(R.CloakEcosystemVaultBlock),
-      batcherV4: R.CloakBatcher, receive: R.CloakReceive, bids: R.CloakBids, fundsGate: R.CloakFundsGate, receiptCheck: R.CloakReceiptCheck, whype: M.whype,
-      baseline: {
-        router: R.CloakRouter, routerBlock: BigInt(R.CloakRouterBlock), settings: R.CloakRouterSettings, tradeFee: R.CloakTradeFee, quoter: R.CloakQuoter,
-        launchHook: R.CloakV4HookPremium, proofStage: R.proofStage, moveRouter: R.moveRouter,
-        legacyVaults: [
-          { pool: M.gloam.gloamVault, poolBlock: M.gloam.block, label: "Gloam's old vault", moveRouter: R.moveRouter },
-          { pool: R.legacy.launchVault, poolBlock: M.gloam.launchVaultBlock, label: "Cloak's old launch vault", moveRouter: R.CloakVaultMove.launchVault },
-          { pool: R.legacy.ecosystemVault, poolBlock: M.gloam.ecosystemVaultBlock, label: "Cloak's old ecosystem vault", moveRouter: R.CloakVaultMove.ecosystemVault },
-        ],
-      },
-    },
-  };
+  // the mainnet record in the baseline layout, built from the deploy's output by the same function launch day uses
+  // (scripts/mainnet-record.mjs), so what's tested here is what goes into the SDK
+  const D = buildMainnetRecord(R, M, GM);
   const who = (i) => clients(rpcUrl, ANVIL_KEYS[i], CHAIN);
   const [alice, bob, keeper] = [who(1), who(2), who(8)];
   pub = alice.pub;
@@ -173,7 +155,7 @@ try {
   {
     const creatorW = who(4);
     const creator = Cloak.forNetwork(pub, creatorW.wallet, D);
-    const loop = createGloamLoop({ publicClient: pub, account: keeper.account, send: async (c) => (await sendAndLog(pub, c.functionName, keeper.wallet.writeContract(c))).transactionHash, launchVault2: R.CloakLaunchVault, launchVault2Factories: [R.CloakFactoryPremium], batcherV4: R.CloakBatcher, batcherV4Block: BigInt(R.CloakBatcherBlock) });
+    const loop = createGloamLoop({ publicClient: pub, account: keeper.account, send: async (c) => (await sendAndLog(pub, c.functionName, keeper.wallet.writeContract(c))).transactionHash, launchVault2: R.CloakLaunchVault, launchVault2Factories: [R.CloakFactoryPremium, R.CloakFactoryRamses, R.CloakFactory], batcherV4: R.CloakBatcher, batcherV4Block: BigInt(R.CloakBatcherBlock) });
     const mine = () => rpc(rpcUrl, "evm_mine");
     const waitChain = async (t) => {
       while (Number((await pub.getBlock()).timestamp) < t) (await mine(), await sleep(1000));

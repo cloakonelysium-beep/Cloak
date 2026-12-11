@@ -72,9 +72,9 @@ export const PREMIUM_DROP_FACTORY = (D?.premiumDropFactory || undefined) as Addr
 /** Premium auctions of existing NFTs (D-19): every new one is made here where it exists. */
 export const PREMIUM_ESCROW_DROP_FACTORY = (D?.premiumEscrowDropFactory || undefined) as Address | undefined;
 /** CloakPremiumFactory (router V5's stack): every new launch is made here where it exists (D-18). */
-export const PREMIUM_LAUNCH_FACTORY = ((D?.layout === "baseline" ? D.factory : D?.gloam?.v5?.premiumLaunchFactory) || undefined) as Address | undefined;
+export const PREMIUM_LAUNCH_FACTORY = ((D?.layout === "baseline" ? (D.gloam.baseline?.premiumLaunchFactory ?? D.factory) : D?.gloam?.v5?.premiumLaunchFactory) || undefined) as Address | undefined;
 /** The premium factory whose launches settle into a 2% Ramses pool. The create page offers it where it's deployed. */
-export const RAMSES_LAUNCH_FACTORY = (D?.gloam?.v5?.ramsesLaunchFactory || undefined) as Address | undefined;
+export const RAMSES_LAUNCH_FACTORY = ((D?.layout === "baseline" ? D.gloam.baseline?.ramsesLaunchFactory : D?.gloam?.v5?.ramsesLaunchFactory) || undefined) as Address | undefined;
 /**
  * A launch made before premium launches, on a network that has them (testnet since Dec 4): shown as Legacy. It still
  * trades and claims as before; nothing new is made that way. Never on a network without premium launches (mainnet

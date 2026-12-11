@@ -2,6 +2,7 @@
 //   node scripts/keeper-env.mjs mainnet      # KEY=value lines for the mainnet keeper (Render)
 //   node scripts/keeper-env.mjs testnet
 //   node scripts/keeper-env.mjs mainnet --json
+//   node scripts/keeper-env.mjs mainnet --from deployments/elysium-mainnet-baseline.rehearsal.json   # a rehearsal's
 // Secrets (KEEPER_PK, RPC_BACKUP) are never here: they go in Render's dashboard only.
 import { existsSync, readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
@@ -17,37 +18,47 @@ const read = (f) => {
 };
 const name = `elysium-${net}`;
 // Cloak's post-quantum baseline (deployments/elysium-<net>.json, deploy-baseline.mjs) when the network has it
-const baseline = existsSync(join(REPO, "deployments", `${name}.json`)) ? read(`${name}.json`) : null;
+const FROM = process.argv.includes("--from") ? process.argv[process.argv.indexOf("--from") + 1].replace(/^deployments\//, "") : `${name}.json`;
+const baseline = existsSync(join(REPO, "deployments", FROM)) ? read(FROM) : null;
 if (baseline) {
   const B = baseline;
+  // mainnet's baseline keeps the earlier launch factory and drop contracts beside the premium ones, and has three
+  // old vaults to move out of (Gloam's, and Cloak's launch and ecosystem vaults), each with its own move router
+  const mainnet = net === "mainnet";
+  const GM = mainnet ? read("elysium-mainnet-gloam.json") : null;
+  const V2M = mainnet ? read("elysium-mainnet-v2-factory.json") : null;
+  const DM = mainnet ? read("elysium-mainnet-drops.json") : null;
   const env = {
     NODE_VERSION: "22",
     CHAIN_ID: String(B.chainId),
     ...(net === "mainnet" ? { RPC_URL: "https://rpc.elysium.kinetiq.xyz" } : {}),
     FACTORY: B.CloakFactory,
-    START_BLOCK: String(B.CloakFactoryBlock),
+    START_BLOCK: String(B.CloakFactoryBlock ?? V2M?.factoryBlock),
     CORS_ORIGINS: net === "mainnet" ? "https://oncloak.xyz,https://www.oncloak.xyz" : "https://testnet.oncloak.xyz,http://localhost:5173",
     TRUSTED_PROXY_HOPS: "1",
     DROPS: "1",
-    DROP_FACTORY: B.CloakDropFactory,
-    DROP_FACTORY_BLOCK: String(B.CloakDropFactoryBlock),
-    ESCROW_DROP_FACTORY: B.CloakEscrowDropFactory,
+    DROP_FACTORY: mainnet ? DM.dropFactory : B.CloakDropFactory,
+    DROP_FACTORY_BLOCK: String(mainnet ? DM.dropFactoryBlock : B.CloakDropFactoryBlock),
+    ESCROW_DROP_FACTORY: mainnet ? DM.escrowDropFactory : B.CloakEscrowDropFactory,
     PREMIUM_DROP_FACTORY: B.CloakDropFactory,
     PREMIUM_ESCROW_DROP_FACTORY: B.CloakEscrowDropFactory,
-    PREMIUM_LAUNCH_FACTORY: B.CloakFactory,
+    PREMIUM_LAUNCH_FACTORY: B.CloakFactoryPremium ?? B.CloakFactory,
+    ...(B.CloakFactoryRamses ? { RAMSES_LAUNCH_FACTORY: B.CloakFactoryRamses } : {}),
     GLOAM_VAULT: B.gloamVault,
     GLOAM_VAULT_BLOCK: String(B.gloamVaultBlock),
     GLOAM_LAUNCH_VAULT: B.CloakLaunchVault,
     GLOAM_LAUNCH_VAULT_BLOCK: String(B.CloakLaunchVaultBlock),
     GLOAM_ECOSYSTEM_VAULT: B.CloakEcosystemVault,
     GLOAM_ECOSYSTEM_VAULT_BLOCK: String(B.CloakEcosystemVaultBlock),
-    GLOAM_MEMO: B.memoBoard,
+    GLOAM_MEMO: B.memoBoard ?? GM?.memoBoard,
     // Cloak's escrows the relay sends for: the router, batch rounds, bids, receive addresses, the funds gate, the governor
     GLOAM_ESCROWS: [B.CloakRouter, B.CloakBatcher, B.CloakBids, B.CloakReceive, B.CloakFundsGate, B.CloakGovernor].join(","),
     // Gloam's own: the move router (legacy vault to the post-quantum vault) and the proof stage (a spend in parts)
-    GLOAM_ROUTERS: [B.moveRouter, B.proofStage].join(","),
-    // the legacy vault, for moves and withdrawals only
-    GLOAM_EXTRA_VAULTS: B.legacy.testVault,
+    GLOAM_ROUTERS: [B.moveRouter, ...Object.values(B.CloakVaultMove ?? {}), B.proofStage].join(","),
+    // the legacy vaults, for moves and withdrawals only
+    GLOAM_EXTRA_VAULTS: mainnet ? [B.legacy.gloamOldVault, B.legacy.launchVault, B.legacy.ecosystemVault].join(",") : B.legacy.testVault,
+    // Gloam's partner relay for plain cash outs (its key, GLOAM_API_KEY, goes in Render as a secret)
+    ...(mainnet ? { GLOAM_PARTNER_VAULT: B.gloamVault } : {}),
     GLOAM_BATCHER_V4: B.CloakBatcher,
     GLOAM_BATCHER_V4_BLOCK: String(B.CloakBatcherBlock),
     GLOAM_FUNDS_GATE: B.CloakFundsGate,
@@ -55,7 +66,7 @@ if (baseline) {
   for (const [k, v] of Object.entries(env)) if (!v || v === "undefined") throw new Error(`${k} has no value in the records`);
   if (process.argv.includes("--json")) console.log(JSON.stringify(env, null, 2));
   else for (const [k, v] of Object.entries(env)) console.log(`${k}=${v}`);
-  console.error("Secrets go in Render's dashboard only: KEEPER_PK (the keeper wallet's key) and RPC_BACKUP (the keyed backup RPC).");
+  console.error(`Secrets go in Render's dashboard only: KEEPER_PK (the keeper wallet's key) and RPC_BACKUP (the keyed backup RPC)${mainnet ? ", and GLOAM_API_KEY (Gloam's partner relay)" : ""}.`);
   console.error("Remove from the service if set: GLOAM_LAUNCH_VAULT2, GLOAM_ECOSYSTEM_VAULT2 and their _BLOCK (the router-era vaults).");
   process.exit(0);
 }

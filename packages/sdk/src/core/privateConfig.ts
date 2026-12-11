@@ -80,8 +80,10 @@ export function privateConfigFor(d: CloakDeployment, o: { legacyProvers?: GloamC
       routerV5: B.router,
       // the one launch vault is the router's: its tokens' pools come from the launch hook
       launchVault2: launchVault,
-      launchHooks: [B.launchHook],
+      // the premium hook, and the earlier factory's hook where the network keeps one (mainnet's earlier launches)
+      launchHooks: d.v4Hook && d.v4Hook.toLowerCase() !== B.launchHook.toLowerCase() ? [B.launchHook, d.v4Hook] : [B.launchHook],
       premiumBids: g.bids,
+      ...(B.ramsesSeeder ? { ramsesSeeders: [B.ramsesSeeder], ramsesQuoter: B.ramsesQuoter, ramsesWhype: B.ramsesWhype } : {}),
       legacyVaults: B.legacyVaults.map((v) => ({ pool: v.pool, poolBlock: v.poolBlock, router: v.moveRouter ?? B.moveRouter, provers: legacyProvers })),
     };
   }
