@@ -48,10 +48,15 @@ const topUp = async (c, want, label) => {
 
 console.log(`Live premium launch on the baseline, through ${D.relayerUrl}. Main wallet ${formatEther(await pub.getBalance({ address: main.account.address }))} HYPE. Keys in ${KEYS}`);
 await topUp(alice, parseEther("0.012"), "Alice");
-await topUp(bob, parseEther("0.005"), "Bob");
+await topUp(bob, parseEther("0.008"), "Bob"); // a public bid deposits its cost rounded up to a bucket (0.005 here), plus gas
 
 // Alice's private account, as the app opens it, through the live relay
-let saved = [];
+// the app's records (a bid's one-time account and secrets) kept on disk: without them a private bid can only exit to the
+// fallback 30 days after its reveal
+const RECORDS = process.env.LAUNCH_RECORDS ?? "/tmp/cloak-live-launch-records.json";
+const b2s = (_k, v) => (typeof v === "bigint" ? { __b: v.toString() } : v);
+const s2b = (_k, v) => (v && typeof v === "object" && "__b" in v ? BigInt(v.__b) : v);
+let saved = existsSync(RECORDS) ? JSON.parse(readFileSync(RECORDS, "utf8"), s2b) : [];
 const A = await GloamPrivate.unlock(alice.wallet, {
   ...privateConfigFor(D),
   publicClient: pub,
@@ -59,7 +64,7 @@ const A = await GloamPrivate.unlock(alice.wallet, {
   provers: gloamPqProvers([`file://${GLOAM}/app/public/circuits`]),
   submit: gloamRelaySubmitter(D.relayerUrl),
   logChunk: 2_000_000n,
-  records: { load: () => saved, save: (x) => (saved = x) },
+  records: { load: () => saved, save: (x) => ((saved = x), writeFileSync(RECORDS, JSON.stringify(x, b2s), { mode: 0o600 })) },
 }, { checkStable: false, search: false });
 await A.loadMarkets();
 A.addAsset({ symbol: "tCLOAK", token: TCLOAK, decimals: 18, pool: { fee: D.cloak.pool.fee, tickSpacing: D.cloak.pool.tickSpacing } });
@@ -77,12 +82,14 @@ if ((await held(G.gloamVault, TCLOAK)) < HOLD) {
 if ((await held(G.gloamVault, zeroAddress)) < parseEther("0.005")) await A.shieldHype(alice.wallet, parseEther("0.006"));
 assert((await held(G.gloamVault, TCLOAK)) >= HOLD, "Alice holds 1.5M tCLOAK privately in the post-quantum vault");
 
-// a premium launch, as the create page makes one
+// a premium launch, as the create page makes one. RESUME=auction,token,block picks up a launch whose bids are in
 const creator = Cloak.forNetwork(pub, main.wallet, D);
 const now = await chainNow();
 const unit = 10n ** 9n;
-const l = await creator.createLaunch({ premium: true, name: "Live Baseline", symbol: "LBASE", saleSupply: 1_000_000n * ONE, minPrice: unit, tickSize: unit, numTicks: 50, commitEnd: now + 240, revealEnd: now + 560, lpBps: 8000 });
+const RESUME = process.env.RESUME?.split(",");
+const l = RESUME ? { auction: RESUME[0], token: RESUME[1], block: BigInt(RESUME[2]) } : await creator.createLaunch({ premium: true, name: "Live Baseline", symbol: "LBASE", saleSupply: 1_000_000n * ONE, minPrice: unit, tickSize: unit, numTicks: 50, commitEnd: now + 240, revealEnd: now + 560, lpBps: 8000 });
 console.log(`  launch ${l.auction}, token ${l.token}`);
+if (!RESUME) {
 const terms = await creator.holderTerms(l.auction);
 assert(terms && terms.gate.toLowerCase() === G.fundsGate.toLowerCase(), `the launch is premium, on the baseline's funds gate (${terms?.boostBps / 100}% for ${formatEther(terms?.threshold ?? 0n)} tCLOAK)`);
 
@@ -98,6 +105,7 @@ assert(!notUs.includes(placed.from.toLowerCase()), `Alice's holder bid was sent 
 const bid0 = await creator.readBid(l.auction, 0n);
 assert(bid0.holder && bid0.bidder.toLowerCase() === r.bidWallet.toLowerCase(), "bid 0 is a holder bid from a one-time bid account");
 await new Cloak(pub, bob.wallet).bid(l.auction, { maxPrice: unit * 11n, quantity: 300_000n * ONE });
+}
 
 // opening, settling, admitting: the live keeper's loop does it; this steps in only if it hasn't
 const s = await creator.getAuction(l.auction);
@@ -122,6 +130,15 @@ if (!keeperAdmitted) {
 }
 assert(await pub.readContract({ address: G.launchVault, abi: LV, functionName: "isLaunchToken", args: [l.token] }), `admitted to CloakLaunchVault (${keeperAdmitted ? "by the live keeper" : "by this script"})`);
 
+const bobC = new Cloak(pub, bob.wallet);
+const ALLOC0 = parseAbi(["function allocationOf(uint256) view returns (uint256 tokens, uint256 refund, uint256 penalty)"]);
+const [bobTokens, bobRefund] = await pub.readContract({ address: l.auction, abi: ALLOC0, functionName: "allocationOf", args: [1n] });
+assert(bobTokens > 0n, `Bob's public bid won ${formatEther(bobTokens)} LBASE (refund ${formatEther(bobRefund)} HYPE)`);
+if (!saved.some((x) => x.kind === "bid")) {
+  console.log("  Alice's bid record was lost (an earlier run kept it in memory only): her bid exits to her receive address 30 days after the reveal. Stopping before her part.");
+  writeMeasurements("live-launch", { auction: l.auction, token: l.token, keeperOpened, keeperSettled, keeperAdmitted, aliceRecordLost: true, seconds: Math.round((performance.now() - t0) / 1000) });
+  process.exit(0);
+}
 // Alice's app finishes the bid: tokens into CloakLaunchVault, refund as HYPE
 const ALLOC = parseAbi(["function allocationOf(uint256) view returns (uint256 tokens, uint256 refund, uint256 penalty)"]);
 const [aliceTokens] = await pub.readContract({ address: l.auction, abi: ALLOC, functionName: "allocationOf", args: [0n] });
