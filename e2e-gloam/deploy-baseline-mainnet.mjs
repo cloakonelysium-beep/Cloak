@@ -25,7 +25,7 @@
 //   node e2e-gloam/deploy-baseline-mainnet.mjs --rehearse   # a fork of mainnet, impersonating the wallets, writes a rehearsal record
 //   The real deploy needs Bob's go-ahead, his key in DEPLOYER_PK and CLOAK_MAINNET_GO=1, after a clean rehearsal.
 //
-// Values marked TO CONFIRM are proposals for Bob (the governor's mainnet rules, the buyback's limits): the rehearsal uses them.
+// The governor's rules, the 300M lockable cap, the buyback's limits and batch rounds for new launches: confirmed by Bob, Dec 11.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createWalletClient, encodeFunctionData, formatEther, getContractAddress, http, parseAbi, parseEther, zeroAddress } from "viem";
@@ -61,7 +61,7 @@ const PREMIUM = { boostBps: 1500, threshold: 1_000_000n * ONE };
 // docs/GOVERNANCE.md's rules (Bob, Dec 11: they look right); the cap on what the governor holds: 30% of $CLOAK's 1B supply (Bob)
 const GOV = { submissionDeposit: 10_000n * ONE, decisionDeposit: 500_000n * ONE, decideTimeout: 3 * 86400, votingPeriod: 7 * 86400, confirmPeriod: 86400, enactDelay: 86400, lockPeriod: 7 * 86400, maxDeciding: 3, minApprovalBps: 5000, minSupportBps: 100 };
 const GOV_MAX_LOCKED = 300_000_000n * ONE;
-// TO CONFIRM (docs/token/BUYBACK.md: "set from the pool's depth at launch")
+// confirmed by Bob, Dec 11 (small pieces against a shallow pool; docs/token/BUYBACK.md)
 const BUYBACK = { maxPerBuy: parseEther("0.1"), maxPerDay: parseEther("0.5"), minGap: 3600, maxImpactBps: 50, maxDeviationBps: 100, maxSlippageBps: 300, obsGap: 300, window: 1800, minObs: 4 };
 const ROUNDS = GM.batcherV4Rounds ?? { roundSecs: 60, maxSlippageBps: 200, refundAfter: 600 };
 const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
@@ -97,8 +97,8 @@ if (PLAN) {
     vaults: { withdrawFeeBps: WITHDRAW_FEE_BPS, launchVaultFactories: ["today's CloakFactory", "CloakFactory (premium)", "CloakFactory (Ramses)"], ecosystemVault: { launchVault2: "the old launch vault", ecosystemVault1: "the old ecosystem vault" } },
     moves: { CloakVaultMove: ["old launch vault -> new", "old ecosystem vault -> new"], treasury: TREASURY },
     premium: { ...PREMIUM, threshold: String(PREMIUM.threshold), token: CLOAK, rulesFrom: V2.config },
-    governor: { vault: PQ.vault, ...Object.fromEntries(Object.entries(GOV).map(([k, v]) => [k, String(v)])), maxLocked: String(GOV_MAX_LOCKED), status: "TO CONFIRM" },
-    buyback: { pool: "Montra", ...Object.fromEntries(Object.entries(BUYBACK).map(([k, v]) => [k, String(v)])), status: "TO CONFIRM" },
+    governor: { vault: PQ.vault, ...Object.fromEntries(Object.entries(GOV).map(([k, v]) => [k, String(v)])), maxLocked: String(GOV_MAX_LOCKED), status: "confirmed (Bob, Dec 11)" },
+    buyback: { pool: "Montra", ...Object.fromEntries(Object.entries(BUYBACK).map(([k, v]) => [k, String(v)])), status: "confirmed (Bob, Dec 11)" },
     router: { gloamVault: PQ.vault, hooks: ["premium", "today's v4 hook", "Montra"], ramses: RAMSES.factory, tradeFeeBps: 25, tradeFeeTo: "CloakBuyback" },
     batcher: { ...ROUNDS, launchFactory: "CloakFactory (premium)" },
   }, null, 1));
@@ -303,8 +303,8 @@ try {
     CloakRouter: router, CloakRouterBlock: Number(routerR.blockNumber), CloakRoutePools: routePools, CloakRouterSettings: settings, CloakQuoter: quoter, CloakTradeFee: tradeFee,
     CloakBatcher: batcherR.contractAddress, CloakBatcherBlock: Number(batcherR.blockNumber), batcherRounds: ROUNDS, CloakReceive: receive, CloakBids: bids,
     cloak: CLOAK, CloakBurner: BURNER.burner, CloakBuyback: buyback, CloakGovernor: governor, CloakGovernorBlock: Number(govR.blockNumber),
-    governorRules: { ...Object.fromEntries(Object.entries(GOV).map(([k, v]) => [k, String(v)])), maxLocked: String(GOV_MAX_LOCKED), status: "TO CONFIRM" },
-    buybackLimits: { ...Object.fromEntries(Object.entries(BUYBACK).map(([k, v]) => [k, String(v)])), status: "TO CONFIRM" },
+    governorRules: { ...Object.fromEntries(Object.entries(GOV).map(([k, v]) => [k, String(v)])), maxLocked: String(GOV_MAX_LOCKED), status: "confirmed (Bob, Dec 11)" },
+    buybackLimits: { ...Object.fromEntries(Object.entries(BUYBACK).map(([k, v]) => [k, String(v)])), status: "confirmed (Bob, Dec 11)" },
     legacy: { gloamOldVault: PQ.oldVault, launchVault: OLD.launchVault, ecosystemVault: OLD.ecosystemVault },
     ownerStillToAccept: own ? [] : pendingForOwner,
     costHype: formatEther(start - (await pub.getBalance({ address: DEPLOYER }))),
