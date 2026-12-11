@@ -134,6 +134,35 @@ try {
   await gasOf("move from Gloam's old vault", mv.moved.map((x) => x.txHash));
   assert(mv.moved.length === 1 && (await held(A, zeroAddress)) - h0 === mv.moved[0].amountOut, `moved into Gloam's post-quantum vault through Gloam's move router: ${formatEther(mv.moved[0].amountOut)} HYPE arrived`);
 
+  // ── 4b. the move out of Cloak's old launch vault: ECASH, the one launch token users hold there on mainnet ────
+  {
+    const ECASH = "0x9d86bC3A54D257C3705737E290B9B4854C2C8608";
+    const FA = parseAbi(["function launches(uint256) view returns (address auction, address token, address creator, address launchpad, uint256 creatorAlloc, address vesting)", "function launchesCount() view returns (uint256)"]);
+    const n = Number(await pub.readContract({ address: M.factory, abi: FA, functionName: "launchesCount" }));
+    let idx = -1;
+    for (let i = 0; i < n && idx < 0; i++) if ((await pub.readContract({ address: M.factory, abi: FA, functionName: "launches", args: [BigInt(i)] }))[1].toLowerCase() === ECASH.toLowerCase()) idx = i;
+    assert(idx >= 0, `ECASH is launch ${idx} of today's CloakFactory`);
+    await rpc(rpcUrl, "anvil_impersonateAccount", [M.poolManager]);
+    await rpc(rpcUrl, "anvil_setBalance", [M.poolManager, "0x" + parseEther("10").toString(16)]);
+    const pm0 = createWalletClient({ chain: chainFor(rpcUrl, CHAIN), account: M.poolManager, transport: http(rpcUrl) });
+    const E = parseAbi(["function transfer(address,uint256) returns (bool)", "function balanceOf(address) view returns (uint256)", "function approve(address,uint256) returns (bool)"]);
+    await sendAndLog(pub, "ECASH to Alice (fork only)", pm0.writeContract({ address: ECASH, abi: E, functionName: "transfer", args: [alice.account.address, parseEther("5")] }));
+    const oldLv = A.legacy.find((l) => l.core.config.pool.toLowerCase() === R.legacy.launchVault.toLowerCase()).core;
+    await sendAndLog(pub, "approve", alice.wallet.writeContract({ address: ECASH, abi: E, functionName: "approve", args: [R.legacy.launchVault, parseEther("5")] }));
+    await oldLv.shield(alice.wallet, ECASH, parseEther("5"));
+    assert((await A.legacyBalances()).some((x) => x.vault.toLowerCase() === R.legacy.launchVault.toLowerCase() && x.amount === parseEther("5")), "5 ECASH in Cloak's old launch vault (a Groth16 note), shown as a legacy balance");
+    // the new launch vault lists today's factory: anyone admits ECASH (the keeper's loop does it for every settled launch)
+    const LVA = parseAbi(["function admitLaunch(address factory, uint256 launchIndex) returns (address)", "function isLaunchToken(address) view returns (bool)"]);
+    await sendAndLog(pub, "admitLaunch ECASH", keeper.wallet.writeContract({ address: R.CloakLaunchVault, abi: LVA, functionName: "admitLaunch", args: [M.factory, BigInt(idx)] }));
+    assert(await pub.readContract({ address: R.CloakLaunchVault, abi: LVA, functionName: "isLaunchToken", args: [ECASH] }), "ECASH admitted to the new launch vault");
+    const mv2 = await A.moveToPostQuantum(() => {}, { vault: R.legacy.launchVault });
+    await gasOf("move from Cloak's old launch vault", mv2.moved.map((x) => x.txHash));
+    const lvCore = core(A, R.CloakLaunchVault);
+    await lvCore.sync();
+    const inNew = lvCore.ownNotes(ECASH).reduce((a, x) => a + x.amount, 0n);
+    assert(mv2.moved.length === 1 && inNew === parseEther("5"), `moved into the new launch vault through CloakVaultMove: ${formatEther(inNew)} ECASH (the old vault's fee is 0)`);
+  }
+
   // ── 5. governance, the whole life of a proposal ─────────────────────────────────────────────────────────
   const ONE = 10n ** 18n;
   await rpc(rpcUrl, "anvil_impersonateAccount", [M.poolManager]);
