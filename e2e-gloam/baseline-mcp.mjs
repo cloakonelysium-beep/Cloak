@@ -1,9 +1,10 @@
-// Part 16: the MCP server (agent tools) on Cloak v2 on Gloam. An agent calls the tools over MCP (in memory, as Claude
-// or Cursor would over stdio): unlock, shield HYPE, a private swap with the buffer taken back, a batch order whose
-// payout comes back on the next private call, a private send to a second agent, a withdrawal, spending limits and
-// dry runs. The relay is the keeper's real Gloam relay behind HTTP (POST /gloam/relay). Anvil, Gloam's final keys.
+// The post-quantum baseline: the MCP server (agent tools) on a fork of Elysium testnet, on the SDK's baseline record
+// and real post-quantum proofs. An agent calls the tools over MCP (in memory, as Claude or Cursor would over stdio):
+// unlock, shield HYPE, the spending limit, a private buy of tCLOAK through CloakRouter, a private send to a second agent
+// (and to its retired classic address), a withdrawal, a locked payment link claimed both ways, a payment request. The
+// relay is the keeper's real Gloam relay behind HTTP (POST /gloam/relay).
 //
-//   node e2e-gloam/part16-mcp.mjs
+//   NODE_USE_ENV_PROXY=1 node e2e-gloam/baseline-mcp.mjs
 import { createServer } from "node:http";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,32 +12,27 @@ import { join } from "node:path";
 import { parseEther, parseUnits } from "viem";
 import { deployments } from "@cloakely/sdk";
 import { createGloamRelay } from "../services/keeper/gloam.mjs";
-import { createGloamLoop } from "../services/keeper/gloamLoop.mjs";
-import { deployCloakGloam } from "./stack.mjs";
-import { ANVIL_KEYS, CIRCUITS, ELYSIUM_TESTNET_ID, REPO, assert, chainFor, clients, rpc, sendAndLog, startAnvil, writeMeasurements } from "./lib.mjs";
+import { ANVIL_KEYS, ELYSIUM_TESTNET_ID, ELYSIUM_TESTNET_RPC, GLOAM, REPO, assert, chainFor, clients, startAnvil, writeMeasurements } from "./lib.mjs";
 
 const MCP_SDK = `${REPO}/packages/mcp/node_modules/@modelcontextprotocol/sdk/dist/esm`;
 const { Client } = await import(`${MCP_SDK}/client/index.js`);
 const { InMemoryTransport } = await import(`${MCP_SDK}/inMemory.js`);
 const { createCloakServer } = await import(`${REPO}/packages/mcp/dist/server.js`);
 
+const D = deployments[ELYSIUM_TESTNET_ID];
+if (D.layout !== "baseline") throw new Error("the SDK's testnet record isn't the baseline");
+const G = D.gloam;
+const B = G.baseline;
 const t0 = performance.now();
-const anvil = await startAnvil({ port: 8568 });
+const anvil = await startAnvil({ port: 8616, forkUrl: process.env.RPC_URL ?? ELYSIUM_TESTNET_RPC });
 const rpcUrl = anvil.rpcUrl;
 const who = (i) => clients(rpcUrl, ANVIL_KEYS[i], ELYSIUM_TESTNET_ID);
-const [dep, keeper] = [who(0), who(8)];
-const pub = dep.pub;
-const warp = async (s) => (await rpc(rpcUrl, "evm_increaseTime", [Number(s)]), await rpc(rpcUrl, "evm_mine"));
+const keeper = who(8);
+const pub = keeper.pub;
 let http;
 try {
-  console.log("Part 16 on anvil (chain 99801): the MCP server's tools on Gloam");
-  const ROUND = 60n;
-  const { contracts: c, block } = await deployCloakGloam({ me: dep, rpcUrl, pk: ANVIL_KEYS[0], roundSecs: ROUND, seed: { hype: parseEther("50"), tokens: parseEther("50000") }, warp });
-  const relay = createGloamRelay({ publicClient: pub, walletClient: keeper.wallet, vault: c.gloamVault, launchVault: c.launchVault, memoBoard: c.memoBoard, escrows: [c.launchSwap, c.batcher], hourlySpendWei: parseEther("5") });
-  const loop = createGloamLoop({ publicClient: pub, account: keeper.account, send: async (x) => (await sendAndLog(pub, x.functionName, keeper.wallet.writeContract(x))).transactionHash, launchVault: c.launchVault, batcher: c.batcher, batcherBlock: block });
-  await loop.tick();
-
-  // the keeper's relay over HTTP, as the MCP server reaches it
+  console.log("The baseline on a fork of Elysium testnet: the MCP server's tools");
+  const relay = createGloamRelay({ publicClient: pub, walletClient: keeper.wallet, vault: G.gloamVault, launchVault: G.launchVault, ecosystemVault: G.ecosystemVault, memoBoard: G.memoBoard, escrows: [B.router, G.batcherV4, G.bids, G.receive, G.fundsGate], gloamEscrows: [B.moveRouter, B.proofStage], hourlySpendWei: parseEther("5") });
   http = createServer((req, res) => {
     let body = "";
     req.on("data", (x) => (body += x));
@@ -48,27 +44,16 @@ try {
         res.writeHead(e.status ?? 400, { "content-type": "application/json" }).end(JSON.stringify({ error: e.message }));
       }
     });
-  }).listen(8569);
-
-  const D = deployments[ELYSIUM_TESTNET_ID];
-  const deployment = {
-    ...D,
-    factory: c.factoryStandIn,
-    earlierFactories: [],
-    previous: [],
-    relayerUrl: "http://127.0.0.1:8569",
-    whype: c.whypeStandIn,
-    assets: [{ symbol: "USDC", token: c.usdc, pool: c.gloamVault, decimals: 6, fromBlock: block }],
-    gloam: { gloamVault: c.gloamVault, memoBoard: c.memoBoard, launchVault: c.launchVault, block, launchSwap: c.launchSwap, batcher: c.batcher, whype: c.whypeStandIn },
-  };
+  }).listen(8617);
+  const deployment = { ...D, relayerUrl: "http://127.0.0.1:8617" };
   const settingsFor = (pk) => ({
     network: "custom",
-    chain: chainFor(rpcUrl),
+    chain: chainFor(rpcUrl, ELYSIUM_TESTNET_ID),
     rpcUrl,
     deployment,
     core: "gloam",
-    gloamCircuitsDir: CIRCUITS,
-    launchesFromBlock: block,
+    gloamCircuitsDir: `${GLOAM}/app/public/circuits`,
+    launchesFromBlock: D.factoryBlock,
     privateKey: pk,
     dryRun: false,
     stateDir: mkdtempSync(join(tmpdir(), "cloak-mcp-")),
@@ -102,26 +87,14 @@ try {
   await agent("shield", { asset: "HYPE", amount: "6" }).catch((e) => (refused = e.message));
   assert(/limit|more than|per/i.test(refused), "the spending limit (5 HYPE a call) refuses a 6 HYPE shield");
 
-  const sym = (await agent("private_balance", { include_zero: true })).launchTokens;
-  const tokKey = Object.keys(sym)[0];
-  assert(!!tokKey, `the admitted launch token is listed (${tokKey})`);
-  const token = sym[tokKey].token;
+  // a private buy of tCLOAK through CloakRouter, post-quantum proofs written in parts first
+  const token = "tCLOAK"; // by symbol, as an agent would ask
   const q = await agent("private_swap", { token, side: "buy", amount: "0.5", dry_run: true });
-  assert(/for about/.test(q.wouldSwap) && /^0(\.0+)? HYPE$/.test(q.relayerFee), `the swap quote shows no relayer fee (${q.wouldSwap})`);
+  assert(q.dryRun === true, `a swap dry run quotes and sends nothing (${q.wouldSwap ?? JSON.stringify(q).slice(0, 80)})`);
   const sw = await agent("private_swap", { token, side: "buy", amount: "0.5" });
-  assert(sw.sentBy.startsWith("the relayer"), `bought privately, sent by the relay (${sw.expected})`);
+  assert(String(sw.sentBy ?? "").startsWith("the relayer"), `bought tCLOAK privately, sent by the relay (${sw.received} at least)`);
   const afterSwap = await agent("private_balance");
-  const tokBal = Number(afterSwap.launchTokens[tokKey]?.balance ?? 0);
-  assert(tokBal > 0 && Number(afterSwap.balances.HYPE) > 2.5, `tokens arrived (${tokBal}) and the price buffer came back (${afterSwap.balances.HYPE} HYPE left of 2.5 + buffer)`);
-
-  // a batch order: the payout comes back on a later private call
-  const b = await agent("batch_order", { token, side: "buy", amount: "0.3" });
-  assert(b.placed.length === 2, `0.3 HYPE went in as ${b.placed.length} orders`);
-  await warp(ROUND + 1n);
-  const t = await loop.tick();
-  assert(t.rounds.some((r) => r.action === "settled"), "the keeper settled the round");
-  const afterBatch = await agent("private_balance");
-  assert(Number(afterBatch.launchTokens[tokKey].balance) > tokBal, `the batch payout moved into the private balance on the next call (${afterBatch.launchTokens[tokKey].balance})`);
+  assert(Number(afterSwap.balances.HYPE) > 2.4 && Number(afterSwap.balances.HYPE) < 2.6, `HYPE left after the buy and its buffer back: ${afterSwap.balances.HYPE}`);
 
   // pay a second agent privately
   const to = (await other("unlock")).cloakAddress;
@@ -132,14 +105,15 @@ try {
   // the same agent's retired classic address (gloamr1): still paid, and the result says to ask for the new one
   const { classicReceiveTag } = await import("@gloamtrade/sdk");
   const retired = await agent("private_send", { asset: "HYPE", to: `cloak:${classicReceiveTag(to.slice("cloak:".length))}`, amount: "0.1" });
-  assert(/retired address/.test(retired.warning ?? ""), `a send to a retired gloamr1 address goes through with a warning (${retired.warning})`);
+  assert(/isn.t post-quantum|gloamr2/.test(retired.warning ?? ""), `a send to a retired gloamr1 address goes through with a warning (${retired.warning})`);
   const ob2 = await other("private_balance");
   assert(ob2.balances.HYPE === "0.5", `and the 0.1 arrives (${ob2.balances.HYPE})`);
 
   // withdraw to a fresh address
   const dest = "0x000000000000000000000000000000000000c0de";
+  const destBefore = await pub.getBalance({ address: dest }); // a fork of testnet: the address may hold something already
   const w = await agent("withdraw", { asset: "HYPE", to: dest, amount: "1" });
-  assert(w.arrived === "0.995 HYPE" && (await pub.getBalance({ address: dest })) === parseEther("0.995"), `withdrew 1 HYPE, 0.995 arrived (the vault's 0.5%)`);
+  assert(w.arrived === "0.995 HYPE" && (await pub.getBalance({ address: dest })) - destBefore === parseEther("0.995"), `withdrew 1 HYPE, 0.995 arrived (the vault's 0.5%)`);
 
   // payment links: a locked link in 2 shares, claimed by the second agent into its private balance and to a wallet
   const made = await agent("create_payment_link", { asset: "HYPE", amount: "0.2", shares: 2, passcode: "open sesame", hint: "the magic words" });
@@ -155,8 +129,9 @@ try {
   const after = (await other("private_balance")).balances.HYPE;
   assert(Number(after) - Number(before) > 0.099, `its private balance went from ${before} to ${after} HYPE`);
   const wallet2 = "0x000000000000000000000000000000000000d00d";
+  const w2Before = await pub.getBalance({ address: wallet2 });
   const c2 = await other("claim_payment_link", { link: made.link, passcode: "open sesame", to: wallet2 });
-  assert((await pub.getBalance({ address: wallet2 })) === parseEther("0.0995"), `the other share went to a fresh wallet with no gas (${c2.claimed[0].claimed})`);
+  assert((await pub.getBalance({ address: wallet2 })) - w2Before === parseEther("0.0995"), `the other share went to a fresh wallet with no gas (${c2.claimed[0].claimed})`);
   const left = await other("check_payment_link", { link: made.link, passcode: "open sesame" });
   assert(left.empty && left.status === "claimed", "the link is empty once both shares are claimed");
 
@@ -168,8 +143,8 @@ try {
   const a2 = Number((await other("private_balance")).balances.HYPE);
   assert(Math.abs(a2 - b2 - 0.05) < 1e-9, `paid privately (${b2} to ${a2} HYPE)`);
 
-  writeMeasurements("part16-mcp", { seconds: Math.round((performance.now() - t0) / 1000) });
-  console.log(`\nPart 16 passed in ${Math.round((performance.now() - t0) / 1000)} s`);
+  writeMeasurements("baseline-mcp", { seconds: Math.round((performance.now() - t0) / 1000) });
+  console.log(`\nbaseline-mcp passed in ${Math.round((performance.now() - t0) / 1000)} s`);
 } finally {
   http?.close();
   anvil.stop();

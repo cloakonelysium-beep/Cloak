@@ -86,6 +86,9 @@ type Asset =
   | { kind: "token"; symbol: string; token: Address; pool: Address; pair: Address; decimals: number };
 
 const LAUNCH_VAULT = parseAbi(["function isLaunchToken(address) view returns (bool)", "function factory() view returns (address)", "function admitLaunch(uint256 launchIndex) returns (address)"]);
+/** The baseline's launch vault: several factories, and an admission names its factory. */
+const LAUNCH_VAULT_MULTI = parseAbi(["function isFactory(address) view returns (bool)", "function admitLaunch(address factory, uint256 launchIndex) returns (address)"]);
+const DEPOSIT_LIMIT = parseAbi(["function depositLimit(address) view returns (uint128 perDeposit, uint128 total)"]);
 
 const j = (x: unknown) => JSON.stringify(x, (_k, v) => (typeof v === "bigint" ? v.toString() : v), 2);
 const reply = (x: unknown) => ({ content: [{ type: "text" as const, text: j(x) }] });
@@ -206,6 +209,8 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
         logChunk: 1_000_000n,
       }, { checkStable: false, search: false });
       for (const a of d.assets ?? []) p.addAsset(a);
+      const ca = await cloakAsset();
+      if (ca) p.addAsset(ca);
       return p;
     })().catch((e) => {
       gloamP = undefined;
@@ -214,6 +219,8 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
     const p = await gloamP;
     await p.loadMarkets();
     for (const a of d.assets ?? []) p.addAsset(a);
+    const ca = await cloakAsset();
+    if (ca) p.addAsset(ca);
     // like the app on open: swap buffers, batch payouts and bids that can finish now
     await p.finishPending().catch(() => {});
     return p;
@@ -251,12 +258,36 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
   }
 
   /** Every asset with a private vault: HYPE, USDC-like assets, and every launch token with a private market. */
+  /**
+   * $CLOAK (tCLOAK on testnet) as a private asset, once Gloam's vault or the ecosystem vault lists it, as the site's
+   * cloakAsset does: a plain HYPE pool trades through the router, a hooked one through router V5 or the baseline router.
+   */
+  let cloakA: Promise<{ symbol: string; token: Address; decimals: number; pool?: { fee: number; tickSpacing: number; hooks?: Address } } | null> | undefined;
+  function cloakAsset() {
+    return (cloakA ??= (async () => {
+      const C = d.cloak;
+      if (!C || !G) return null;
+      const vs = [G.gloamVault, G.ecosystemVault].filter((v): v is Address => !!v);
+      const listed = await Promise.all(vs.map((v) => pub.readContract({ address: v, abi: DEPOSIT_LIMIT, functionName: "depositLimit", args: [C.token] }).then(([, total]) => total > 0n, () => false)));
+      if (!listed.some(Boolean)) {
+        cloakA = undefined; // ask again next time: the listing may execute later
+        return null;
+      }
+      const plain = /^0x0{40}$/i.test(C.pool.hooks);
+      const pool = plain ? { fee: C.pool.fee, tickSpacing: C.pool.tickSpacing } : G.v5 || G.baseline ? { fee: C.pool.fee, tickSpacing: C.pool.tickSpacing, hooks: C.pool.hooks as Address } : undefined;
+      return { symbol: settings.network === "testnet" || settings.chain.id === 99801 ? "tCLOAK" : "CLOAK", token: C.token, decimals: C.decimals, pool };
+    })());
+  }
+
   async function vaults(): Promise<Asset[]> {
     {
       // HYPE and every admitted launch with a market (the launch vault), and the deployment's assets (Gloam's vault)
       const p = await gloamPriv();
       const out: Asset[] = [{ kind: "hype", symbol: "HYPE", token: p.hypeMarket.token, pool: p.hypeMarket.pool, decimals: 18 }];
       for (const a of d.assets ?? []) out.push({ kind: "asset", symbol: a.symbol, token: a.token, pool: p.market(a.token).pool, decimals: a.decimals });
+      // $CLOAK once a vault lists it: priced in HYPE through its pool, like a launch token
+      const ca = await cloakAsset();
+      if (ca && !out.some((a) => a.token.toLowerCase() === ca.token.toLowerCase())) out.push({ kind: "token", symbol: ca.symbol, token: ca.token, pool: p.market(ca.token).pool, pair: ca.token, decimals: ca.decimals });
       for (const m of p.markets) {
         // launch tokens with their market, and outside tokens in the ecosystem vault (their plain HYPE pool)
         if (!(m.pair || m.ecoKey) || out.some((a) => a.token.toLowerCase() === m.token.toLowerCase())) continue;
@@ -817,11 +848,16 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
       const l = (await cloak.listLaunches()).find((x) => x.auction.toLowerCase() === s.address.toLowerCase());
       if (!l) throw new Error("This launch isn't from a Cloak factory, so it can't get a private vault.");
       // the launch vault admits a settled launch of its own factory, anyone may ask (the keeper does it too)
-      const factory = await pub.readContract({ address: G.launchVault, abi: LAUNCH_VAULT, functionName: "factory" });
-      if (factory.toLowerCase() !== l.factory.toLowerCase()) throw new Error("This launch is from another factory, which Cloak's launch vault doesn't take.");
+      const multi = isBaseline(d);
+      const takes = multi
+        ? await pub.readContract({ address: G.launchVault, abi: LAUNCH_VAULT_MULTI, functionName: "isFactory", args: [l.factory] })
+        : (await pub.readContract({ address: G.launchVault, abi: LAUNCH_VAULT, functionName: "factory" })).toLowerCase() === l.factory.toLowerCase();
+      if (!takes) throw new Error("This launch is from another factory, which Cloak's launch vault doesn't take.");
       if (isDry(dry_run)) return { dryRun: true, wouldEnable: s.tokenSymbol, launchIndex: l.index };
       return exclusive(async () => {
-        const h = await wallet.writeContract({ address: G.launchVault, abi: LAUNCH_VAULT, functionName: "admitLaunch", args: [BigInt(l.index)] });
+        const h = multi
+          ? await wallet.writeContract({ address: G.launchVault, abi: LAUNCH_VAULT_MULTI, functionName: "admitLaunch", args: [l.factory, BigInt(l.index)] })
+          : await wallet.writeContract({ address: G.launchVault, abi: LAUNCH_VAULT, functionName: "admitLaunch", args: [BigInt(l.index)] });
         await receipt(h);
         return { enabled: true, token: s.token, vault: G.launchVault, tx: link(h) };
       });
