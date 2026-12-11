@@ -395,6 +395,7 @@ Every contract is source-verified on the Elysium explorer as part of its deploy,
 **Phase 3, after**
 - [ ] The audit, on the baseline's commit
 - [ ] Retire the old receive contract once old receive addresses go quiet
+- [ ] Rework and update the pitch page (`apps/web/src/pages/Pitch.tsx`) for the post-quantum build: the baseline contracts and names, post-quantum vaults and sealing, the move from the legacy vaults, figures read from the chain (Bob, Dec 11). The last task.
 
 ## 12. Testnet meanwhile: the features built since mainnet launch
 
