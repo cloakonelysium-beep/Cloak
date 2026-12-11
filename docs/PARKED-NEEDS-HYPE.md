@@ -40,7 +40,7 @@ post-quantum spend failed with a 502 (f4a8077).
 |---|---|
 | Payment link (LIVE=1 baseline-links.mjs) | 8 of 8 |
 | Private tCLOAK buy and sell (LIVE_RELAY=1 live-baseline.mjs) | 7 of 7 |
-| Governor (live-govern.mjs) | phase 1 passed, phase 2 after voting ends |
+| Governor (live-govern.mjs) | passed: proposal, deposit and vote sent by the keeper; HYPE shared by holding; rejected, seed burned keeping its HYPE; vote released with its tCLOAK and HYPE as private notes |
 | Premium launch with a private holder bid (live-launch.mjs) | passed: keeper opened, settled, admitted; bid finished into the launch vault; part sold |
 | Premium drop with a private holder bid (live-drop.mjs) | passed: keeper opened and settled; NFT delivered, refund back as a note |
 

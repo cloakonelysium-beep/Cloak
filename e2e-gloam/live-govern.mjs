@@ -11,7 +11,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { formatEther, parseAbi, parseEther } from "viem";
 import { generatePrivateKey } from "viem/accounts";
-import { GloamPrivate, GovChoice, deployments, gloamPqProvers, gloamRelaySubmitter, govDecide, govPropose, govRelease, govRewards, govVote, privateConfigFor } from "@cloakely/sdk";
+import { GOV_MIN_HYPE_NOTE, GloamPrivate, GovChoice, deployments, gloamPqProvers, gloamRelaySubmitter, govDecide, govPropose, govRelease, govRewards, govVote, privateConfigFor } from "@cloakely/sdk";
 import { ELYSIUM_TESTNET_ID, ELYSIUM_TESTNET_RPC, GLOAM, assert, clients, sendAndLog, writeMeasurements } from "./lib.mjs";
 
 const D = deployments[ELYSIUM_TESTNET_ID];
@@ -114,6 +114,8 @@ if (PHASE === 1) {
   const [cloak0, hype0, gov0] = [await held(TCLOAK), await held(HYPE), await pub.getBalance({ address: GOVERNOR })];
   const voteOwed = await govRewards(pub, state.vote);
   const voteHeld = (await rd("positionOf", [state.vote.account])).amount;
+  if (voteHeld === 0n && voteOwed === 0n) console.log("  the vote was released in an earlier run");
+  else {
   const r = await govRelease(core, state.vote);
   const [cloak1, hype1, gov1] = [await held(TCLOAK), await held(HYPE), await pub.getBalance({ address: GOVERNOR })];
   assert(cloak1 - cloak0 === voteHeld, `the vote's ${formatEther(voteHeld)} tCLOAK is back as private notes`);
@@ -121,11 +123,15 @@ if (PHASE === 1) {
   assert(gov0 - gov1 === voteOwed && (await govRewards(pub, state.vote)) === 0n, "the governor's HYPE fell by exactly that");
   const rel = await pub.getTransaction({ hash: r[0] });
   assert(!notUs.includes(rel.from.toLowerCase()), `the release was sent by the live keeper (${rel.from})`);
+  }
   const propOwed = await govRewards(pub, state.prop);
-  const hype2 = await held(HYPE);
-  await govRelease(core, state.prop);
-  assert((await held(HYPE)) - hype2 === propOwed, `the proposer's ${formatEther(propOwed)} HYPE back too`);
-  writeMeasurements("live-govern", { id: String(state.id), voteOwed: formatEther(voteOwed), propOwed: formatEther(propOwed), seconds: Math.round((performance.now() - t0) / 1000) });
+  const propHeld = (await rd("positionOf", [state.prop.account])).amount;
+  const [hype2, cloak2] = [await held(HYPE), await held(TCLOAK)];
+  if (propHeld > 0n || propOwed >= GOV_MIN_HYPE_NOTE) await govRelease(core, state.prop);
+  if (propOwed >= GOV_MIN_HYPE_NOTE) assert((await held(HYPE)) - hype2 === propOwed, `the proposer's ${formatEther(propOwed)} HYPE back too`);
+  else assert((await govRewards(pub, state.prop)) === propOwed && (await rd("positionOf", [state.prop.account])).amount === 0n, `the proposer's tCLOAK is back; its ${formatEther(propOwed)} HYPE is under the smallest note (${formatEther(GOV_MIN_HYPE_NOTE)}), so it stays owed for a later release`);
+  if (propHeld > 0n) assert((await held(TCLOAK)) - cloak2 === propHeld, `the proposer's ${formatEther(propHeld)} tCLOAK back as notes`);
+  writeMeasurements("live-govern", { id: String(state.id), voteOwed: formatEther(voteOwed ?? 0n), propOwed: formatEther(propOwed), seconds: Math.round((performance.now() - t0) / 1000) });
   console.log(`\nPhase 2 passed in ${Math.round((performance.now() - t0) / 1000)} s`);
 }
 process.exit(0);
