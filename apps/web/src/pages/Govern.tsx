@@ -729,6 +729,7 @@ function VotePanel({ p, governor, onDone }: { p: GovProposal; governor: Address;
       {choice !== GovChoice.Abstain && (
         <>
           <div className="gmrow" style={{ marginTop: 4 }}><span>Lock it for more votes</span><span>if your side wins</span></div>
+          {!IS_MAINNET && <p className="note" style={{ marginTop: 0, marginBottom: 10 }}>Testnet locks run in hours so they can be tried quickly. On mainnet each step is a week, from 1 to 32 weeks.</p>}
           <div className="glocks">
             {CONVICTIONS.map((c) => (
               <button key={c} className={conviction === c ? "on" : ""} onClick={() => setConviction(c)}>
