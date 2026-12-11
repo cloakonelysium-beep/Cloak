@@ -163,21 +163,20 @@ names as keys, replacing the many `-gloam`, `-v2-factory`, `-router-v5`, `-premi
 | Cloak's old launch vault (launch tokens) | CloakVaultMove for the launch vault | The old launch vault's own fee, which is Cloak's. Not waived for now: decided after seeing how Gloam handles its own (Bob, Dec 9) |
 | Cloak's old ecosystem vault | CloakVaultMove for the ecosystem vault | Same |
 
-**On testnet** there are five old vaults, not three, and every one moves (Bob, Dec 11). A move router goes from one old
-vault to one new vault, so testnet gets four CloakVaultMove instances plus the move router of Cloak's copy of Gloam's
-stack (section 12c):
+**On testnet** there are five old vaults. After the move there is still exactly one launch vault and one ecosystem
+vault, the new ones. What each old one holds was read from the chain on Dec 11, and only the ones holding money get a
+move contract (a move contract is tied to one old vault and holds nothing itself):
 
-| Old testnet vault | Address | Moves into | Through |
+| Old testnet vault | Address | Holds (Dec 11) | What happens |
 |---|---|---|---|
-| Cloak's copy of Gloam's old vault (test vault) | `0xA5eb…1678` | the post-quantum test vault (section 12c) | that copy's `GloamVaultMigrate` |
-| CloakLaunchVault (v1) | `0x0b7b…0f56` | the new CloakLaunchVault | CloakVaultMove (launch v1) |
-| CloakLaunchVault2 | `0xde0e…09c2` | the new CloakLaunchVault | CloakVaultMove (launch 2) |
-| CloakEcosystemVault (v1) | `0x5235…a336` | the new CloakEcosystemVault | CloakVaultMove (ecosystem v1) |
-| CloakEcosystemVault2 | `0x65c8…1cc0` | the new CloakEcosystemVault | CloakVaultMove (ecosystem 2) |
+| Cloak's copy of Gloam's old vault (test vault) | `0xA5eb…1678` | 0.18 HYPE, tCLOAK, test USDC, test KNTQ | Moves into the post-quantum test vault through that copy's `GloamVaultMigrate` (section 12c). Legacy until empty |
+| CloakLaunchVault (v1) | `0x0b7b…0f56` | 5,151 HALO | Moves into the new CloakLaunchVault through one CloakVaultMove. Legacy until empty, then both go |
+| CloakLaunchVault2 | `0xde0e…09c2` | nothing, no launch ever admitted | Removed outright (rule 8), no move contract |
+| CloakEcosystemVault (v1) | `0x5235…a336` | nothing, no token ever listed | Removed outright |
+| CloakEcosystemVault2 | `0x65c8…1cc0` | nothing, no token ever listed | Removed outright |
 
-All five keep withdrawals and moves open, get deposit limits of zero, and are labelled legacy on `/security`, the
-Volume page and in the app. The app's launches, trades and premium bids point only at the baseline contracts; an old
-contract is shown only while it holds something to move, release or refund.
+Read again just before the switch: anything that arrived since gets a move contract too. The app's launches, trades
+and premium bids point only at the baseline contracts.
 
 The site's "Move to the new vault" flow:
 - shows every old-vault balance, one button per note or one for all;
