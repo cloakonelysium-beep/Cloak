@@ -2,24 +2,74 @@
   "chainId": 99901,
   "note": "What counts as Cloak's activity in Gloam's vaults for the partner fee share (docs/specs/GLOAM-PARTNER-FEES.md, Plan 1). Read by scripts/gloam-partner-report.mjs. Add a keeper wallet or a Cloak contract here the day it goes live, with that day's block.",
   "launchBlock": 6038202,
+  "payoutAddress": "gloamr1.MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEnRp8IEoUV8We-HMgRTUlxz1v4J-xD9-KVbO0ISFCKQy1u533xbH5vwt7eeAbpZsFwHVSacmMjtuLpXjGpo2drQ",
+  "payoutNote": "Cloak's Gloam address on Elysium for Gloam's monthly fee-share payments (Bob, Dec 11). A gloamr1 address: it upgrades to gloamr2 by itself, with the same key, when Gloam switches post-quantum addresses on.",
   "gloamVaults": [
-    { "name": "Gloam's vault (legacy)", "address": "0x89d3042390204f57b8b4F8949D3c2203E4002164", "fromBlock": 3248495 },
-    { "name": "Gloam's vault (post-quantum)", "address": "0x10c4b04c78c9d4713877f36f0ded13ac61f487e1", "fromBlock": 20559329 }
+    {
+      "name": "Gloam's vault (legacy)",
+      "address": "0x89d3042390204f57b8b4F8949D3c2203E4002164",
+      "fromBlock": 3248495
+    },
+    {
+      "name": "Gloam's vault (post-quantum)",
+      "address": "0x10c4b04c78c9d4713877f36f0ded13ac61f487e1",
+      "fromBlock": 20559329
+    }
   ],
   "keepers": [
-    { "name": "mainnet keeper", "address": "0x4039f9dd5198108e417a6e568d53b4a8fd0f5442", "fromBlock": 6038202 }
+    {
+      "name": "mainnet keeper",
+      "address": "0x4039f9dd5198108e417a6e568d53b4a8fd0f5442",
+      "fromBlock": 6038202
+    }
   ],
   "contracts": [
-    { "name": "router (CloakRouterV4)", "address": "0x13de29b8801fcaba9d476c68869a4286cf3203b3", "fromBlock": 6038202 },
-    { "name": "launch swap (CloakLaunchSwapV4)", "address": "0xa0aed21d694809ade5b001d413c826ca63247818", "fromBlock": 6038202 },
-    { "name": "batcher (CloakGloamBatcherV4)", "address": "0xabc13cb154e5c708600d54622bc37fb4ec14b16a", "fromBlock": 6038202 },
-    { "name": "bids (CloakGloamBids)", "address": "0x03344099637832bb26922dca9178675244271758", "fromBlock": 6038202 },
-    { "name": "receive (CloakGloamReceive)", "address": "0xe2a8af9c67e63b7be92c3d1cc308496ba5c8ef9e", "fromBlock": 6038202 }
+    {
+      "name": "router (CloakRouterV4)",
+      "address": "0x13de29b8801fcaba9d476c68869a4286cf3203b3",
+      "fromBlock": 6038202
+    },
+    {
+      "name": "launch swap (CloakLaunchSwapV4)",
+      "address": "0xa0aed21d694809ade5b001d413c826ca63247818",
+      "fromBlock": 6038202
+    },
+    {
+      "name": "batcher (CloakGloamBatcherV4)",
+      "address": "0xabc13cb154e5c708600d54622bc37fb4ec14b16a",
+      "fromBlock": 6038202
+    },
+    {
+      "name": "bids (CloakGloamBids)",
+      "address": "0x03344099637832bb26922dca9178675244271758",
+      "fromBlock": 6038202
+    },
+    {
+      "name": "receive (CloakGloamReceive)",
+      "address": "0xe2a8af9c67e63b7be92c3d1cc308496ba5c8ef9e",
+      "fromBlock": 6038202
+    }
   ],
   "assets": [
-    { "symbol": "HYPE", "address": "0x0000000000000000000000000000000000000000", "decimals": 18 },
-    { "symbol": "USDC", "address": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65", "decimals": 6 },
-    { "symbol": "KNTQ", "address": "0xe45a355d9e9cAd2aD85F2d03E3eE3102A036acF0", "decimals": 18 },
-    { "symbol": "CLOAK", "address": "0x5ded55d1b995088658fd9cd7c4df7d7005a8d877", "decimals": 18 }
+    {
+      "symbol": "HYPE",
+      "address": "0x0000000000000000000000000000000000000000",
+      "decimals": 18
+    },
+    {
+      "symbol": "USDC",
+      "address": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+      "decimals": 6
+    },
+    {
+      "symbol": "KNTQ",
+      "address": "0xe45a355d9e9cAd2aD85F2d03E3eE3102A036acF0",
+      "decimals": 18
+    },
+    {
+      "symbol": "CLOAK",
+      "address": "0x5ded55d1b995088658fd9cd7c4df7d7005a8d877",
+      "decimals": 18
+    }
   ]
 }

@@ -89,9 +89,14 @@ every step checkable.
 > paying the $GLOAM from your treasury (where it ends up anyway). Refund to their private balance if it doesn't land
 > in 15 minutes. Names would sell on every chain you run, partners earn their fee, and nobody leaves their chain. We'd
 > build the Cloak side the day it's there. Happy to go through it.
+>
+> Also, when will post-quantum addresses be switched on in the app (`NEXT_PUBLIC_PQ_ADDRESSES`)? Cloak shows
+> only gloamr2 addresses, and gloam.trade still hands out gloamr1, so names and addresses going post-quantum together
+> would line up nicely on our side.
 
 ## Open questions
 
 1. Duke's answer to the idea above.
-2. When `GloamNamesPQ` goes live on mainnet.
+2. When `GloamNamesPQ` goes live on mainnet, and when gloam.trade switches post-quantum addresses on
+   (`NEXT_PUBLIC_PQ_ADDRESSES`, off on Dec 11: Gloam's Receive page still shows `gloamr1.`).
 3. Cloak's frontend fee on a name, once buying is possible on Elysium.

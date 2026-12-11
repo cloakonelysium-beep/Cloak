@@ -14,6 +14,10 @@ anyone can run it against any Elysium RPC and get the same rows. The rule and th
 
 Paid in the asset each fee was taken in. Every row, with its transaction, is in the CSV next to this file.
 
+**Pay Cloak's half to Cloak's Gloam address on Elysium:**
+
+`gloamr1.MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEnRp8IEoUV8We-HMgRTUlxz1v4J-xD9-KVbO0ISFCKQy1u533xbH5vwt7eeAbpZsFwHVSacmMjtuLpXjGpo2drQ`
+
 ## For context: other withdrawals in the same blocks (not counted)
 
 | Asset | Withdrawals | Amount | Gloam's fee |

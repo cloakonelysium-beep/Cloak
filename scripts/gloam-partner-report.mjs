@@ -220,6 +220,7 @@ const lines = [
   ...(totals.size ? [] : ["| none | 0 | | | |"]),
   "",
   "Paid in the asset each fee was taken in. Every row, with its transaction, is in the CSV next to this file.",
+  ...(CFG.payoutAddress ? ["", "**Pay Cloak's half to Cloak's Gloam address on Elysium:**", "", "`" + CFG.payoutAddress + "`"] : []),
   ...(DASH ? ["", `Gloam's dashboard export merged: ${dashOnly} withdrawals sent by Gloam's partner relay added, ${dashBoth} found by both and counted once. Every transaction appears once.`] : []),
   "",
   "## For context: other withdrawals in the same blocks (not counted)",

@@ -231,4 +231,6 @@ counted by anyone.
 
 ## Open questions
 
-None with Gloam (all answered Dec 11). For Bob: which of Cloak's Gloam addresses on Elysium receives the payments.
+None with Gloam (all answered Dec 11). Cloak's payout address (Bob, Dec 11) is in `deployments/elysium-mainnet-partner.json` (`payoutAddress`) and printed in every report:
+
+`gloamr1.MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEnRp8IEoUV8We-HMgRTUlxz1v4J-xD9-KVbO0ISFCKQy1u533xbH5vwt7eeAbpZsFwHVSacmMjtuLpXjGpo2drQ`
