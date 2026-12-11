@@ -11,3 +11,4 @@ export * from "./gloamTree.js";
 export * from "./gloamGovern.js";
 export * from "./routerV5.js";
 export * from "./sigForms.js";
+export * from "./proofStage.js";

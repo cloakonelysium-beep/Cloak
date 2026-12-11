@@ -21,6 +21,11 @@
 //     memos have their own budget (8% of the hour's), so free memo posts can't use up what sends need;
 //   - per-IP rate limits, in the keeper's HTTP layer (RELAY_PER_MIN).
 //
+// Staged sends (docs/POSTQUANTUM-MIGRATION.md 2b): a call too large for one transaction (a post-quantum proof is about
+// 152 KB, Elysium takes 95,000 bytes) goes through Gloam's GloamProofStage. The whole call is simulated first (an
+// estimate has no size limit), then its parts are written, each waited for, then forward() is estimated again and
+// sent. Parts that landed stay for a retry. Their cost counts against the same budgets as the send.
+//
 // Paid from the launch vault's fee. When the relay's wallet is the launch vault's fee recipient, the relay collects the
 // vault's HYPE fees (collectFees, anyone may call it, the destination is fixed) once they pass a threshold, and that
 // income becomes extra budget for calls about Cloak's own contracts (the launch vault and Cloak's escrows). Calls to
@@ -30,6 +35,7 @@
 //   POST /gloam/relay {kind, to, data} -> {txHash}
 import { makeQueue } from "./sendQueue.mjs";
 import { decodeFunctionData, keccak256, parseAbi, parseEther, toFunctionSelector, zeroAddress } from "viem";
+import { PROOF_STAGE_NOT_READY_MESSAGE, cloakStagePlan, proofStageReady, remainingWrites, writtenParts } from "@cloakely/sdk";
 
 const VAULT_ABI = parseAbi([
   "function transfer(bytes proof, bytes32 root, bytes32 nullifier, bytes32[2] newCommitments)",
@@ -46,6 +52,10 @@ const MAX_MEMOS_REMEMBERED = 100_000;
 // memos one payment may have: tickets that don't fit the board's 8,192 bytes go in several (a bid or a governance
 // release returning many notes, each post-quantum ticket about 2.3 KB). 8 memos hold about 28 tickets.
 const MAX_MEMOS_PER_PAYMENT = 8;
+/** The largest call relayed, in bytes: three post-quantum proofs and their call. Larger is sent in parts anyway. */
+const MAX_CALL_BYTES = 600_000;
+/** How long a staged part's receipt is waited for before the call is refused (parts that land are kept). */
+const STAGE_RECEIPT_MS = 120_000;
 
 // Budget shares, in percent of the hour's budget (Gloam's relay uses the same split). Settable per relay (`shares`).
 const SHARES = { newSends: 80n, other: 92n, sender: 60n, back: 60n, memo: 8n, reverts: 10n };
@@ -194,7 +204,8 @@ export function createGloamRelay({
     if (!body || typeof body !== "object" || typeof body.to !== "string" || typeof body.data !== "string" || !/^0x[0-9a-fA-F]*$/.test(body.data)) throw fail(400, "malformed request");
     const t = targets.get(lc(body.to));
     if (!t) throw fail(400, "not a contract this relay serves");
-    if (body.data.length > 2 + 2 * 20_000) throw fail(413, "request too large");
+    // a post-quantum spend carries a proof of about 152 KB, and a two-note action two of them
+    if (body.data.length > 2 + 2 * (t.role === "memo" ? 20_000 : MAX_CALL_BYTES)) throw fail(413, "request too large");
 
     let spendKey = null;
     let memoKey = null;
@@ -337,6 +348,7 @@ export function createGloamRelay({
     }
     let sent = false;
     let reverted = false;
+    const staged = { wei: 0n, parts: 0 }; // a staged send's part writes that landed, and their cost
     try {
       // simulate: a call that would revert is refused before it costs anything
       let gas;
@@ -345,11 +357,25 @@ export function createGloamRelay({
       } catch (e) {
         throw fail(400, `this call would fail: ${e.shortMessage ?? e.message}`);
       }
+      // too large for one transaction: the parts not written yet go first, then forward() (staged sends, above)
+      let plan = null;
+      let writes = [];
+      try {
+        plan = cloakStagePlan(walletClient.chain?.id ?? (await publicClient.getChainId()), body.to, body.data);
+      } catch {
+        throw fail(413, "this call is too large to send even in parts");
+      }
+      if (plan) {
+        if (!(await proofStageReady(publicClient, plan.stage))) throw fail(503, PROOF_STAGE_NOT_READY_MESSAGE);
+        const left = remainingWrites(plan, await writtenParts(publicClient, plan));
+        writes = await Promise.all(left.map(async (w) => ({ data: w.data, gas: await publicClient.estimateGas({ account: walletClient.account, to: plan.stage, data: w.data }) })));
+      }
+      const writeGas = writes.reduce((a, w) => a + (w.gas * 12n) / 10n, 0n);
       // now that the cost is known, hold it all and check again (no await between the two): calls arriving together
       // can't all pass on a guess
       if (reserved) {
         const price = await publicClient.getGasPrice().catch(() => 0n);
-        const est = (gas * 12n * price) / 10n;
+        const est = ((gas * 12n) / 10n + writeGas) * price;
         if (est > reserved.amount) {
           const extra = est - reserved.amount;
           const limitPct = (pct) => (hourlySpendWei * pct) / 100n;
@@ -376,7 +402,23 @@ export function createGloamRelay({
         } catch (e) {
           throw fail(409, `this call would fail now (a price may have moved while it waited): ${e.shortMessage ?? e.message}`);
         }
-        return walletClient.sendTransaction({ account: walletClient.account, chain: walletClient.chain, to: body.to, data: body.data, gas: (gas * 12n) / 10n });
+        if (!plan) return walletClient.sendTransaction({ account: walletClient.account, chain: walletClient.chain, to: body.to, data: body.data, gas: (gas * 12n) / 10n });
+        // the parts first, each waited for (forward() reads them); what landed is paid for and kept for a retry
+        for (const w of writes) {
+          const h = await walletClient.sendTransaction({ account: walletClient.account, chain: walletClient.chain, to: plan.stage, data: w.data, gas: (w.gas * 12n) / 10n });
+          const wr = await publicClient.waitForTransactionReceipt({ hash: h, timeout: STAGE_RECEIPT_MS }).catch(() => null);
+          if (wr) staged.wei += wr.gasUsed * wr.effectiveGasPrice;
+          if (!wr) throw fail(504, "writing this call's parts is taking longer than usual, try again in a minute");
+          if (wr.status !== "success") throw fail(502, `writing this call's parts failed (${h}), try again`);
+          staged.parts++;
+        }
+        let fgas;
+        try {
+          fgas = await publicClient.estimateGas({ account: walletClient.account, to: plan.stage, data: plan.forward });
+        } catch (e) {
+          throw fail(409, `this call would fail now: ${e.shortMessage ?? e.message}`);
+        }
+        return walletClient.sendTransaction({ account: walletClient.account, chain: walletClient.chain, to: plan.stage, data: plan.forward, gas: (fgas * 12n) / 10n });
       });
       sent = true;
       // what was sent for this spend, kept a day: a later request for it waits until this send can no longer land
@@ -384,7 +426,8 @@ export function createGloamRelay({
       if (spendKey) sends.set(spendKey, { hash, nonce, at: Date.now() });
       const r = await publicClient.waitForTransactionReceipt({ hash });
       reverted = r.status !== "success";
-      const cost = r.gasUsed * r.effectiveGasPrice;
+      const cost = r.gasUsed * r.effectiveGasPrice + staged.wei;
+      staged.wei = 0n; // counted here, not again below
       lastCost.set(cls, cost);
       release();
       if (fromFees) {
@@ -410,10 +453,20 @@ export function createGloamRelay({
       }
       if (reverted) mine.reverted += cost;
       bySender.set(sender, mine);
-      log(`[gloam relay] ${t.role}${cloakCall ? " (cloak)" : ""} ${hash} gas ${r.gasUsed}${fromFees ? " paid from fees" : ""}`);
+      log(`[gloam relay] ${t.role}${cloakCall ? " (cloak)" : ""} ${hash} gas ${r.gasUsed}${staged.parts ? ` after ${staged.parts} staged part writes` : ""}${fromFees ? " paid from fees" : ""}`);
       if (reverted) throw fail(400, `reverted on chain (${hash})`);
       return hash;
     } catch (e) {
+      // parts written for a send that never went out were still paid for: they count, against the sender's failures too
+      if (staged.wei > 0n) {
+        roll();
+        spentWei += staged.wei;
+        if (mine) {
+          mine.base += staged.wei;
+          mine.reverted += staged.wei;
+          bySender.set(sender, mine);
+        }
+      }
       // a memo that never went out may be tried again
       if (memoKey && !sent) {
         memoed.delete(memoKey);
