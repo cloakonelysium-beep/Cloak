@@ -25,7 +25,7 @@ import { createGloamLoop } from "./gloamLoop.mjs";
 import { createBuybackJob } from "./buyback.mjs";
 import { createGovUpkeep } from "./govUpkeep.mjs";
 import { createSaleCheck } from "./sales.mjs";
-import { inTurn } from "./sendQueue.mjs";
+import { inTurn, makeQueue } from "./sendQueue.mjs";
 import { createPublicClient, createWalletClient, encodeFunctionData, fallback, formatEther, http, keccak256, parseEther } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { Cloak, CloakDrops, anvilLocal, deploymentFor, elysium, elysiumTestnet, drandRoundTime, cloakAuctionAbi, cloakDropFactoryAbi, cloakFactoryAbi } from "@cloakely/sdk";
@@ -153,12 +153,7 @@ const schedule = startSchedule({
 
 // One wallet sends everything (reveals, settles, payouts and relays, which arrive at any time), so its transactions go
 // out one at a time, each mined before the next: two sends can never pick the same nonce.
-let queue = Promise.resolve();
-const serial = (fn) => {
-  const run = queue.then(fn, fn);
-  queue = run.catch(() => {});
-  return run;
-};
+const serial = makeQueue();
 /**
  * A contract call, signed here first so its hash is known before it goes out. If the node drops the reply, the same
  * signed bytes are looked up and, if missing, sent again: identical bytes carry the same nonce, so they can land once
@@ -447,11 +442,13 @@ if (GOVERNOR && GOV_UPKEEP_MIN > 0) {
     governor: GOVERNOR,
     account,
     now: () => chainClock(),
-    send: (c) => serial(async () => {
+    // walletClient.writeContract is already in the one-at-a-time queue (above): wrapping it in serial again made the
+    // first upkeep send wait on itself, and the keeper stopped sending anything (final sweep FS-O-1)
+    send: async (c) => {
       const hash = await walletClient.writeContract({ ...c, account });
       await publicClient.waitForTransactionReceipt({ hash });
       return hash;
-    }),
+    },
     log: (m) => log(GOVERNOR, m),
   });
   setInterval(() => upkeep.tick().catch((e) => log(GOVERNOR, `governor upkeep error: ${e.shortMessage ?? e.message}`)), GOV_UPKEEP_MIN * 60_000).unref();

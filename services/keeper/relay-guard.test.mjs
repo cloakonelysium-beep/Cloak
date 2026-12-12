@@ -202,3 +202,39 @@ test("calls arriving together can't all pass the reserve: sends still going out 
   assert.equal(out.filter((x) => x === "sent").length, 1, out.join(", "));
   assert.equal(out.filter((x) => x === "reserve").length, 4, out.join(", "));
 });
+
+// final sweep FS-O-2: memo slots are counted per caller, so a stranger's junk memos can't lock out the payer's own
+test("a stranger filling a payment's memo slots doesn't block the payer's memo", async () => {
+  const VAULT = "0x0000000000000000000000000000000000000a11";
+  const BOARD = "0x0000000000000000000000000000000000000b0a";
+  const c = clients();
+  const read = c.publicClient.readContract;
+  c.publicClient.readContract = async (q) => (q.functionName === "commitmentSeen" ? true : read(q));
+  c.publicClient.waitForTransactionReceipt = async () => ({ status: "success", gasUsed: 50_000n, effectiveGasPrice: 100_000_000n });
+  c.publicClient.getTransaction = async () => ({ nonce: 0 });
+  c.publicClient.getTransactionCount = async () => 0;
+  const r = relayOf(c, { vault: VAULT, memoBoard: BOARD, hourlySpendWei: parseEther("100") });
+  const commitment = toHex(7n, { size: 32 });
+  const memo = (i) => encodeFunctionData({ abi: parseAbi(["function postMemo(bytes32,bytes)"]), functionName: "postMemo", args: [commitment, toHex(`memo ${i}`)] });
+  for (let i = 0; i < 8; i++) await r({ to: BOARD, data: memo(`junk ${i}`) }, { sender: "stranger" });
+  await assert.rejects(r({ to: BOARD, data: memo("junk 9") }, { sender: "stranger" }), (e) => e.status === 409);
+  await r({ to: BOARD, data: memo("the payer's real memo") }, { sender: "payer" });
+  assert.equal(c.sent.length, 9);
+});
+
+// F-26: calls that carry no proof are relayed only up to 3M gas; the proof-carrying ones have no cap
+test("an owner call or exit over 3M gas is refused with 'send it yourself'; a real-sized one goes out", async () => {
+  const run = async (gas, data) => {
+    const c = clients({ bid: { placed: true }, gov: { amount: 5n }, balance: parseEther("10") });
+    c.publicClient.estimateGas = async () => gas;
+    c.publicClient.waitForTransactionReceipt = async () => ({ status: "success", gasUsed: gas, effectiveGasPrice: 100_000_000n });
+    c.publicClient.getTransaction = async () => ({ nonce: 0 });
+    c.publicClient.getTransactionCount = async () => 0;
+    await relayOf(c, { hourlySpendWei: parseEther("100") })({ to: ESCROW, data }, { sender: "a" });
+    return c.sent.length;
+  };
+  for (const data of [ownerCall(AUCTION), bidExit, govExit]) {
+    await assert.rejects(run(26_000_000n, data), (e) => e.status === 413 && /send it yourself/.test(e.message));
+    assert.equal(await run(1_300_000n, data), 1);
+  }
+});

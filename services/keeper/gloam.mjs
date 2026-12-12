@@ -12,7 +12,7 @@
 //     again while that send could still land, and its lock goes only when nothing was sent or the send reverted;
 //   - no cash out to the zero address, the token itself, a vault, the memo board or an escrow;
 //   - failed sends count against their sender, capped (10% of the hour's budget each);
-//   - memos only for a payment commitment already in a vault this relay serves, at most one per commitment, and bodies
+//   - memos only for a payment commitment already in a vault this relay serves, at most 8 per payment from each caller, and bodies
 //     capped at the board's own 8 KB;
 //   - an hourly HYPE budget (GLOAM_RELAY_HOURLY_SPEND, default 1 HYPE, Gloam's own default), after which it answers 429,
 //     shared the way Gloam's relay shares its own: new sends may use up to 80% of it and refunds and exits all of it,
@@ -170,9 +170,12 @@ const PER_ACCOUNT_DAY = new Map([
   [BID_OWNER_CALL, 40],
   [BID_SIGNED_EXIT, 4],
 ]);
-// No gas caps on these: a real drop win claims up to 20 NFTs in one call (about 1.3M gas), and a timeout exit claims
-// first, so a cap sized for small wins refused big ones. Each now needs a real bid on one of Cloak's sales, so a loop
-// costs real money, and the per-account limits below bound what's left (keeper audit, Dec 12)
+// The calls above that carry no proof (owner calls and exits) are relayed only up to NO_PROOF_GAS_CAP. The biggest real
+// one, a drop win claiming 20 NFTs, uses about 1.3M gas, so 3M leaves more than twice that; a call above it is one a
+// sale's own contracts made costly on purpose, and its sender is told to send it themselves. place and finish carry the
+// proofs, which cost what they cost, so they have no cap.
+const NO_PROOF_GAS_CAP = BigInt(process.env.GLOAM_RELAY_NO_PROOF_GAS_CAP ?? 3_000_000);
+const NO_PROOF = new Set([BID_EXIT, BID_OWNER_CALL, BID_SIGNED_EXIT, GOV_EXIT]);
 
 /**
  * @param vault Gloam's vault (base budget only), or omit it
@@ -237,7 +240,7 @@ export function createGloamRelay({
   const sendInTurn = makeQueue();
   let memoSpentWei = 0n; // the memo budget spent this hour
   const memoed = new Set(); // commitment:hash of each memo relayed, so the same memo never goes twice
-  const memosPer = new Map(); // commitment -> memos relayed for it
+  const memosPer = new Map(); // commitment:caller -> memos relayed for it
   let windowStart = Date.now();
   let spentWei = 0n; // from the base budget this hour
   // calls checked but not yet paid for: held against the budgets at once, so calls arriving together can't all pass
@@ -340,7 +343,10 @@ export function createGloamRelay({
       memoCommit = lc(commitment);
       memoKey = `${memoCommit}:${keccak256(memo)}`;
       if (memoed.has(memoKey)) throw fail(409, "a memo for this payment was already relayed");
-      if ((memosPer.get(memoCommit) ?? 0) >= MAX_MEMOS_PER_PAYMENT) throw fail(409, "this payment has all the memos this relay posts for one payment");
+      // counted per payment and per caller: a stranger filling a payment's slots with junk can't lock out its payer
+      // (final sweep FS-O-2); the memo budget below still bounds what anyone's posts cost
+      memoCommit = `${memoCommit}:${String(ctx.sender ?? "anonymous")}`;
+      if ((memosPer.get(memoCommit) ?? 0) >= MAX_MEMOS_PER_PAYMENT) throw fail(409, "you've posted all the memos this relay posts for one payment");
       let seenIn = null;
       for (const v of vaults) if (!seenIn && (await read(v.address, "commitmentSeen", [commitment]))) seenIn = v;
       if (!seenIn) throw fail(400, "no payment with this commitment in the vaults this relay serves");
@@ -532,6 +538,9 @@ export function createGloamRelay({
         gas = await publicClient.estimateGas({ account: walletClient.account, to: body.to, data: body.data });
       } catch (e) {
         throw fail(400, `this call would fail: ${e.shortMessage ?? e.message}`);
+      }
+      if (t.role === "escrow" && NO_PROOF.has(body.data.slice(0, 10).toLowerCase()) && gas > NO_PROOF_GAS_CAP) {
+        throw fail(413, "this call needs more gas than the relay pays for this kind of call, send it yourself");
       }
       // too large for one transaction: the parts not written yet go first, then forward() (staged sends, above)
       let plan = null;
