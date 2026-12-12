@@ -1,4 +1,4 @@
-// The weekly $CLOAK buyback round (D-17): on Saturday (UTC), at an hour nobody outside the keeper can know in advance,
+// The weekly $CLOAK buyback round (D-24): on Saturday (UTC), at an hour nobody outside the keeper can know in advance,
 // and only when the budget is at least a minimum. CloakBuyback itself bounds every buy (per buy, per day, impact, the
 // price against its recent median, slippage); this job only picks when.
 //

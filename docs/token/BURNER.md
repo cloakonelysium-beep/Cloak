@@ -49,6 +49,10 @@ The $CLOAK total supply falls by exactly that amount, `burnedFromSupply` and `to
 `Burned(caller, fromSupply, toDead)` event records it. Rehearsed on a mainnet fork on Dec 3, 2026: 0.5% of the supply
 (5,000,005.05 $CLOAK) sent and burned, supply 1,000,001,010 → 995,001,004.95, nothing to the dead address.
 
+**The burns so far (read Dec 12):** one round, on Dec 3, 2026 at 16:55 UTC. The treasury sent 10,000,100 $CLOAK (1% of
+the launch supply) and called `burn()` (tx `0x5bf8554d6b5299492110a48597dbfea95710d12fb6770a4852defad9bea9c2b7`).
+`burnedFromSupply` reads 10,000,100, `sentToDead` 0, `rounds` 1. Total supply 990,000,909.999999999999998804.
+
 $CLOAK's own `burn(amount)` also works from any wallet, but that burn isn't counted by the burner.
 
 Deploy: `node e2e-gloam/deploy-burner-mainnet.mjs --rehearse`, then

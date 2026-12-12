@@ -211,8 +211,9 @@ Everything lands at one of the account's receive addresses on Elysium, never at 
 - **Cloak's vaults charge no withdrawal fee** on mainnet. Cloak's fee is taken in HYPE or USDC by the router and batch
   rounds instead, so Cloak never holds launch or outside tokens.
 - **The relay is free for users.** Cloak pays the gas from fee income.
-- **Revenue is meant to fund a $CLOAK buyback** (`docs/CLOAK.md`): half to the treasury, half buying $CLOAK, of which
-  half is burned. Not built yet.
+- **Revenue funds the $CLOAK buyback** (`CloakBuyback`, `docs/token/BUYBACK.md`): 40% to the treasury, 60% buying
+  $CLOAK, of which 75% is burned. Live on testnet, on mainnet with the post-quantum switch. Until launch fees are
+  pointed at it, they go to the treasury (`docs/token/CLOAK-TOKEN.md`, section 5).
 
 ## 9. Keys, roles and governance
 

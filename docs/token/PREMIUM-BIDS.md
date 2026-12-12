@@ -2,8 +2,7 @@
 
 > **Names (Dec 11).** Written before the post-quantum baseline, under the names of its day. The baseline renames them: `CloakRouterV4`/`CloakRouterV5` → `CloakRouter`, `CloakLaunchVault2` → `CloakLaunchVault`, `CloakEcosystemVault2` → `CloakEcosystemVault`, `CloakGloamBatcherV4` → `CloakBatcher`, `CloakGloamBids` → `CloakBids`, `CloakGloamReceive` → `CloakReceive` (`docs/POSTQUANTUM-MIGRATION.md`, section 1).
 
-Status: **built and tested, drops and launches. Not deployed.** Testnet first (D-05), battle-tested before `main`
-(D-08). Decision: D-02 (15% boost for holders of at least 1,000,000 $CLOAK, proven privately, on token launches and NFT
+Status: **live on testnet** (launches and drops, the post-quantum baseline). **Mainnet with the post-quantum switch.** Decision: D-02 (15% boost for holders of at least 1,000,000 $CLOAK, proven privately, on token launches and NFT
 drops; contracts cap the boost at 30%; every delicate number behind a 3-day public timelock).
 
 ## 1. What a holder gets

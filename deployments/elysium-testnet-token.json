@@ -35,9 +35,9 @@
   {
    "address": "0x31ffd5cce54aaa6d4c2d2c17cd2214d9e3851478",
    "block": 33663192,
-   "why": "one decision depositor, 2 h voting (replaced Dec 11 for seeding, D-16)"
+   "why": "one decision depositor, 2 h voting (replaced Dec 11 for seeding, D-23)"
   }
  ],
- "governorRules": "D-12, D-16",
+ "governorRules": "D-12, D-23",
  "priceMover": "0x7ac7c8a83eb88dc699bce9c0d34338e36ae5d28c"
 }

@@ -290,7 +290,7 @@ is split or redesigned before it ships.
   same label on each vault in `/security`, and on each balance in the app ("Legacy vault, move it" with the move
   button). Once a legacy vault is empty, its line says "Legacy vaults: empty" and stays, so the history reads right.
 - `/security` lists every baseline contract with its address, its explorer link and "source verified".
-- **Proposal comments switched on** (D-16, Bob Dec 9). `/api/comments` keeps them in a Redis store and is off until
+- **Proposal comments switched on** (D-23, Bob Dec 9). `/api/comments` keeps them in a Redis store and is off until
   the store exists. On the mainnet Vercel project (`cloak`): add the Upstash Redis integration from Storage, which sets
   `KV_REST_API_URL` and `KV_REST_API_TOKEN`, and set `GOVERNORS_99901` to the baseline CloakGovernor's address, so
   comments are only taken for Cloak's own governor. The testnet project (`cloak-testnet`) gets its own store, so
@@ -504,7 +504,7 @@ scripts and settings, run by the person holding the testnet key:**
   locker's private balance as a HYPE note next to the $CLOAK notes. `forwardHolderRewards` and `rewardsTo` go.
   Tests: rewards split exactly among locks of different sizes and lengths, nothing lost to rounding beyond a known
   dust bound, a lock that exits early gets only what it earned, the invariants add "HYPE held = HYPE owed to locks".
-- **Gloam's vault and $CLOAK's rewards** (D-18): nothing for Cloak to build. When the buyback is deployed, send its
+- **Gloam's vault and $CLOAK's rewards** (D-25): nothing for Cloak to build. When the buyback is deployed, send its
   address to Gloam for the claim hook in Gloam's next Elysium vault.
 - **Voting with liquidity** (D-17) is not in the baseline. It's on the roadmap for later.
 

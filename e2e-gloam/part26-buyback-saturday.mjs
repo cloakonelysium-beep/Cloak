@@ -1,4 +1,4 @@
-// Part 26: the keeper's weekly buyback round (services/keeper/buyback.mjs, D-17) against the live CloakBuyback on a fork
+// Part 26: the keeper's weekly buyback round (services/keeper/buyback.mjs, D-24) against the live CloakBuyback on a fork
 // of Elysium testnet, as its keeper (anvil impersonates the main wallet, no key). Time moves 5 minutes a step:
 //   - a Friday does nothing;
 //   - a Saturday with the budget under the minimum is skipped, and the budget waits;
