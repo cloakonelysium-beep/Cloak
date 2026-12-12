@@ -1,0 +1,160 @@
+{
+  "note": "Mainnet before the post-quantum switch, read from the chain. Reads only. docs/MAINNET-REVERT.md",
+  "readAt": "2026-12-12T14:38:57.148Z",
+  "block": "23257375",
+  "launches": {
+    "ECASH": {
+      "auction": "0x04E4CA02c6c4a17ffb71ef5C3d4f2B6656B6Bea9",
+      "token": "0x9d86bC3A54D257C3705737E290B9B4854C2C8608",
+      "pair": "0x4e9bE88c00fC4Ddf860FE6d0b6FfEfc47e850B93",
+      "settled": true
+    },
+    "GLOAK": {
+      "auction": "0x6a9b7a6a2b512bfDF870df060B34D124b04DD1d1",
+      "token": "0x651c0ba599Ce5D2402a6C6A7509169EB60037687",
+      "pair": "0x0000000000000000000000000000000000000000",
+      "settled": true
+    },
+    "RLY": {
+      "auction": "0x549ED5B2A8c3307F9fC5f9269d2f0a7b52397797",
+      "token": "0x07caaF277BAEA813FFF9f1cBb973a1E5C4fD3a26",
+      "pair": "0xe1061566c369e0ab0204EB38116d0EFd6d721e69",
+      "settled": true
+    },
+    "CCAT": {
+      "auction": "0x7385C30b6254a72C917cC177d65b2174140211CF",
+      "token": "0xb225474C5B9a048981978fF45F50632b5BAB32A5",
+      "pair": "0x0000000000000000000000000000000000000000",
+      "settled": true
+    }
+  },
+  "oldLaunchVault": {
+    "address": "0x849097aa6081aa9977ceaf30b6d1cd8467b01726",
+    "owner": "0x025b3A8e880b1413FeBa153800239764b3087a51",
+    "limits": {
+      "ECASH": {
+        "asset": "0x9d86bC3A54D257C3705737E290B9B4854C2C8608",
+        "perDeposit": "1000000000000000000000000000",
+        "total": "100000000000000000000000000000",
+        "deposited": "10020643738690018809"
+      },
+      "GLOAK": {
+        "asset": "0x651c0ba599Ce5D2402a6C6A7509169EB60037687",
+        "perDeposit": "1000000000000000000000000000",
+        "total": "100000000000000000000000000000",
+        "deposited": "0"
+      },
+      "RLY": {
+        "asset": "0x07caaF277BAEA813FFF9f1cBb973a1E5C4fD3a26",
+        "perDeposit": "1000000000000000000000000000",
+        "total": "100000000000000000000000000000",
+        "deposited": "0"
+      },
+      "CCAT": {
+        "asset": "0xb225474C5B9a048981978fF45F50632b5BAB32A5",
+        "perDeposit": "1000000000000000000000000000",
+        "total": "100000000000000000000000000000",
+        "deposited": "0"
+      },
+      "HYPE": {
+        "asset": "0x0000000000000000000000000000000000000000",
+        "perDeposit": "0",
+        "total": "0",
+        "deposited": "0"
+      },
+      "USDC": {
+        "asset": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "perDeposit": "0",
+        "total": "0",
+        "deposited": "0"
+      },
+      "KNTQ": {
+        "asset": "0xe45a355d9e9cAd2aD85F2d03E3eE3102A036acF0",
+        "perDeposit": "0",
+        "total": "0",
+        "deposited": "0"
+      },
+      "CLOAK": {
+        "asset": "0x5ded55d1b995088658fd9cd7c4df7d7005a8d877",
+        "perDeposit": "0",
+        "total": "0",
+        "deposited": "0"
+      }
+    }
+  },
+  "oldEcosystemVault": {
+    "address": "0x5ab0ecc7cc6654cf1bfc7247cfeee1ab2887046d",
+    "owner": "0xCEa11C29B77734EE712996AD6fD6481cd548fA41",
+    "limits": {
+      "HYPE": {
+        "asset": "0x0000000000000000000000000000000000000000",
+        "perDeposit": "0",
+        "total": "0",
+        "deposited": "0"
+      },
+      "USDC": {
+        "asset": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "perDeposit": "0",
+        "total": "0",
+        "deposited": "0"
+      },
+      "KNTQ": {
+        "asset": "0xe45a355d9e9cAd2aD85F2d03E3eE3102A036acF0",
+        "perDeposit": "0",
+        "total": "0",
+        "deposited": "0"
+      },
+      "CLOAK": {
+        "asset": "0x5ded55d1b995088658fd9cd7c4df7d7005a8d877",
+        "perDeposit": "0",
+        "total": "0",
+        "deposited": "0"
+      }
+    }
+  },
+  "config": {
+    "address": "0xbf9d133d2be0572c9ab94adcdb2d00ac8f0e3080",
+    "owner": "0x430c0A8547674ac2Fc09ad55eaF71FaAfB6bDf16",
+    "pendingOwner": "0x0000000000000000000000000000000000000000",
+    "feeRecipient": "0xBB5Df281F605B886C3a4E73ECD6560847719936b",
+    "treasury": null
+  },
+  "factory": {
+    "address": "0x01BbBA502E4a9bef60F261Cf04d8D04e48F2fB12",
+    "owner": null
+  },
+  "owners": {
+    "router": {
+      "address": "0x13de29b8801fcaba9d476c68869a4286cf3203b3",
+      "owner": null
+    },
+    "batcherV4": {
+      "address": "0xabc13cb154e5c708600d54622bc37fb4ec14b16a",
+      "owner": null
+    },
+    "bids": {
+      "address": "0x03344099637832bb26922dca9178675244271758",
+      "owner": null
+    },
+    "receive": {
+      "address": "0xe2a8af9c67e63b7be92c3d1cc308496ba5c8ef9e",
+      "owner": null
+    },
+    "fundsGate": {
+      "address": "0xdcd44b68626d5b9c6cff317e2f41992481997d91",
+      "owner": null
+    },
+    "receiptCheck": {
+      "address": "0x3909ec2f2e4d1625b4c4348c561eae8cf5b5efb9",
+      "owner": null
+    },
+    "dropFactory": {
+      "address": "0x6b10a7c9873a99d69a68456bfc34b204b85c0ca3",
+      "owner": null
+    },
+    "escrowDropFactory": {
+      "address": "0xa995207204e79459caed54f26580ed3676b0d7d9",
+      "owner": null
+    }
+  }
+}

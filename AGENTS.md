@@ -16,6 +16,7 @@ mainnet with beta caps, and Cloak's own contracts aren't externally audited yet.
 | `docs/ROADMAP.md` | What's done, what's open, who it waits on |
 | `docs/POSTQUANTUM-MIGRATION.md` | The move to Gloam's post-quantum vaults: baseline names, what redeploys, the order of work |
 | `docs/MAINNET-LAUNCH.md` | Launch day for the post-quantum baseline on mainnet, step by step |
+| `docs/MAINNET-REVERT.md` | The state before the mainnet switch (tag `pre-pq-switch`, a chain snapshot) and how to undo it |
 | `docs/MAINNET-CONTRACTS.md` | Every mainnet contract before the switch: kept, legacy (and why) or retired. Nothing deleted |
 | `docs/OPEN-PROBLEMS.md` | Every problem found and not solved yet, in one list, with who decides |
 | `docs/SECURITY-REVIEW-DEC11.md` | The post-quantum baseline's security review |

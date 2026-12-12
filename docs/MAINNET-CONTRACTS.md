@@ -9,13 +9,13 @@ Three labels, mainnet only (testnet clears its old contracts instead):
 
 - **Kept:** still in use after the switch, unchanged.
 - **Legacy:** old, but still needed: it holds users' money that moves out through the move flow, or it keeps the 4
-  existing launches trading. Nothing new goes through it.
+  existing launches listed and the 2 with pools (ECASH, RLY) trading. Nothing new goes through it.
 - **Retired:** old, and nothing on Cloak uses it any more. Left on chain untouched.
 
 The same labels show on `/security` once `scripts/security-mainnet.py` runs on launch day (step 4b).
 
 Each label comes from what the contract holds and has done on chain (read Dec 12: events since block 6,000,000, and
-balances), not from the records alone. What's on mainnet today: 4 launches (ECASH, GLOAK, RLY and CCAT, all settled),
+balances), not from the records alone. What's on mainnet today: 4 launches (ECASH, GLOAK, RLY and CCAT, all settled; ECASH and RLY have pools, GLOAK and CCAT don't),
 10.02 ECASH in the old launch vault, and users' balances in Gloam's old vault. No drops, nothing in the old ecosystem
 vault, no vesting, nothing waiting at the old receive addresses, the one private bid through the old bids contract
 claimed, and no order ever in the old batcher. So 5 legacy, 17 retired.
@@ -28,7 +28,7 @@ claimed, and no order ever in the old batcher. So 5 legacy, 17 retired.
 | CloakLaunchVault (old) | `0x849097aa6081aa9977ceaf30b6d1cd8467b01726` | Holds 10.02 ECASH of users' notes until they move them (CloakVaultMove). Deposit limits go to zero on launch day; withdrawals and moves never stop | the new CloakLaunchVault |
 | CloakFactory (Nov 13) | `0x01BbBA502E4a9bef60F261Cf04d8D04e48F2fB12` | Its 4 launches stay listed. New launches use the premium factory (Bob, Dec 12) | CloakFactory (premium launches) |
 | CloakConfig | `0xbf9d133d2be0572c9ab94adcdb2d00ac8f0e3080` | The 4 launches' settings and where their trading fees go (moving to CloakBuyback after a 3-day wait, launch step 8c) | CloakConfig (premium launches) |
-| CloakV4Hook | `0x0df8E5771Cad0DEb29b7544b3bDe5A993D342a80` | Runs the 4 launches' Uniswap v4 pools. The new router approves it, so they keep trading | CloakV4Hook (premium launches) |
+| CloakV4Hook | `0x0df8E5771Cad0DEb29b7544b3bDe5A993D342a80` | Runs the pools of ECASH and RLY (GLOAK and CCAT have none). The new router approves it, so they keep trading | CloakV4Hook (premium launches) |
 
 ## Retired (17)
 
