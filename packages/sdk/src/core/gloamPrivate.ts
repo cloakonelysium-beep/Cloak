@@ -230,6 +230,11 @@ export function standardSizesFor(amount: bigint, notes: bigint[], max: number, m
   return { sizes, rest };
 }
 
+/** Receive address numbers from here up are fallbacks, one per auction, drop or proposal (GloamPrivate.fallbackIndex). */
+export const FALLBACK_INDEX_BASE = 2 ** 40;
+/** The fallback tag for a new proposal made on the UTC day of `unixSecs` (its number isn't known when it's made). */
+export const fallbackDayTag = (unixSecs: number): bigint => (1n << 64n) + BigInt(Math.floor(unixSecs / 86_400));
+
 /** Trades that move the price more than this are refused unless the caller raises `maxImpactBps` (30%). */
 export const DEFAULT_MAX_IMPACT_BPS = 3000;
 
@@ -1345,7 +1350,7 @@ export class GloamPrivate {
         return { ...first, bids: count, secrets };
       }
     }
-    const fallbackTo = this.cfg.receive ? await this.receiveAddress(0) : this.receiveKey(0).address;
+    const fallbackTo = await this.fallbackAddress(auction, 0n);
     const { gloamBid, gloamHolderBid } = await import("./gloamBids.js");
     const base = { bids, auction, tick: q.tick, quantity: opts.quantity, tlockRound: s.tlockRound, amount, fallbackTo, exitAfter: BigInt(s.revealEnd) + 30n * 86_400n };
     const rec = terms
@@ -1376,7 +1381,7 @@ export class GloamPrivate {
     const cost = CloakDrops.priceAt(s, tick) * BigInt(o.quantity);
     const bps = await this.feeBpsOf(core);
     const amount = (cost * 10_000n + (10_000n - bps) - 1n) / (10_000n - bps);
-    const fallbackTo = this.cfg.receive ? await this.receiveAddress(0) : this.receiveKey(0).address;
+    const fallbackTo = await this.fallbackAddress(drop, 0n);
     const p = { bids: this.cfg.bids, auction: drop, tick, quantity: BigInt(o.quantity), tlockRound: s.tlockRound, amount, fallbackTo, exitAfter: BigInt(s.revealEnd) + 30n * 86_400n };
     const { dropBidCall, gloamBid, gloamHolderDropBid } = await import("./gloamBids.js");
     let rec;
@@ -1426,10 +1431,43 @@ export class GloamPrivate {
     return c;
   }
 
-  /** If the app is lost, a governance action's $CLOAK can go to this account's receive address after 400 days. */
-  private async govFallback(): Promise<{ fallbackTo: Address; exitAfter: bigint }> {
-    const fallbackTo = this.cfg.receive ? await this.receiveAddress(0) : this.receiveKey(0).address;
-    return { fallbackTo, exitAfter: BigInt(Math.floor(Date.now() / 1000)) + 400n * 86_400n };
+  /**
+   * If the app is lost, a governance action's $CLOAK can go to a receive address of this account after 400 days: one
+   * per proposal (a vote or a decision deposit), or per day for a new proposal, whose number isn't known yet.
+   */
+  private async govFallback(governor: Address, id?: bigint): Promise<{ fallbackTo: Address; exitAfter: bigint }> {
+    const now = Math.floor(Date.now() / 1000);
+    const fallbackTo = await this.fallbackAddress(governor, id ?? fallbackDayTag(now));
+    return { fallbackTo, exitAfter: BigInt(now) + 400n * 86_400n };
+  }
+
+  /**
+   * The receive address number a bid's or a governance action's fallback goes to (review S-2): made from the account's
+   * seed and the auction or proposal, so it says nothing about the account, differs for every auction and proposal,
+   * and can be found again from public lists after this device's records are gone (`collectFallbacks`). Bids and
+   * votes made before this used receive address 0.
+   */
+  fallbackIndex(scope: Address, tag: bigint): number {
+    const h = BigInt(keccak256(encodeAbiParameters([{ type: "string" }, { type: "uint256" }, { type: "address" }, { type: "uint256" }], ["cloak-fallback-v1", this.cores[0].keys.noteSeed, scope, tag])));
+    return FALLBACK_INDEX_BASE + Number(h & 0xffffffffn);
+  }
+
+  /** Where a fallback for `scope` (an auction, a drop or the governor) and `tag` goes. */
+  async fallbackAddress(scope: Address, tag: bigint): Promise<Address> {
+    const n = this.fallbackIndex(scope, tag);
+    return this.cfg.receive ? this.receiveAddress(n) : this.receiveKey(n).address;
+  }
+
+  /**
+   * Moves into the private balance whatever a fallback paid out: for each auction or drop this account may have bid on
+   * (tag 0n), each proposal it may have voted on (its id), and each day it may have proposed on (`fallbackDayTag`).
+   * Only addresses holding something are collected, so a long list costs reads, not transactions.
+   */
+  async collectFallbacks(items: { scope: Address; tag: bigint }[], onStatus: Status = () => {}): Promise<{ asset: Address; amount: bigint; txHash: Hex }[]> {
+    if (!this.cfg.receive) return [];
+    const out: { asset: Address; amount: bigint; txHash: Hex }[] = [];
+    for (const it of items) out.push(...(await this.collectReceived(this.fallbackIndex(it.scope, it.tag), onStatus)));
+    return out;
   }
 
   private rememberGov(r: GovRecord) {
@@ -1449,7 +1487,7 @@ export class GloamPrivate {
 
   async govVote(governor: Address, id: bigint, choice: GovChoice, conviction: number, amount: bigint, onStatus: Status = () => {}): Promise<GovRecord> {
     const { govVote } = await import("./gloamGovern.js");
-    const rec = await govVote(this.mainCore, { governor, amount, id, choice, conviction, ...(await this.govFallback()) }, onStatus);
+    const rec = await govVote(this.mainCore, { governor, amount, id, choice, conviction, ...(await this.govFallback(governor, id)) }, onStatus);
     this.rememberGov(rec);
     return rec;
   }
@@ -1457,7 +1495,7 @@ export class GloamPrivate {
   /** Open a proposal with a submission deposit of `amount` private $CLOAK. */
   async govPropose(governor: Address, text: string, uri: string, amount: bigint, onStatus: Status = () => {}): Promise<GovRecord> {
     const { govPropose } = await import("./gloamGovern.js");
-    const rec = await govPropose(this.mainCore, { governor, amount, text, uri, ...(await this.govFallback()) }, onStatus);
+    const rec = await govPropose(this.mainCore, { governor, amount, text, uri, ...(await this.govFallback(governor)) }, onStatus);
     this.rememberGov(rec);
     return rec;
   }
@@ -1465,7 +1503,7 @@ export class GloamPrivate {
   /** Place a proposal's decision deposit of `amount` private $CLOAK. */
   async govDecide(governor: Address, id: bigint, amount: bigint, onStatus: Status = () => {}): Promise<GovRecord> {
     const { govDecide } = await import("./gloamGovern.js");
-    const rec = await govDecide(this.mainCore, { governor, amount, id, ...(await this.govFallback()) }, onStatus);
+    const rec = await govDecide(this.mainCore, { governor, amount, id, ...(await this.govFallback(governor, id)) }, onStatus);
     this.rememberGov(rec);
     return rec;
   }
