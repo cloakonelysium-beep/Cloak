@@ -67,8 +67,8 @@ of enforcing against it, and fix it when someone actually meets it.
   with no signal the reload fails too. Normal browser behaviour, left as it is (Bob, Dec 12). Crash check, item 1.
 - [ ] **The "Connect a wallet" window can wait forever** if the wallet never answers. The user reloads (Bob, Dec 12).
   Crash check, item 2.
-- [ ] **Switching wallet account while Cloak unlocks** shows the old account under the new wallet. Both are the user's,
-  nothing is lost. An edge case (Bob, Dec 12). Crash check, item 3.
+- [x] **Switching wallet account while Cloak unlocks** showed the old account under the new wallet. Fixed Dec 12: an
+  unlock that started under another wallet is dropped (`state.tsx`).
 - [ ] **Slow 3G: about 14 seconds before the content.** The logo shows in about 1 second. Splitting the code so the
   front page loads less is a big rework, skipped. Crash check.
 - [ ] **W-10 and W-17.** A reload during "Proving…" once didn't unlock within 90 s (never reproduced). The first unlock
@@ -76,6 +76,9 @@ of enforcing against it, and fix it when someone actually meets it.
 
 ## 4. Running Cloak
 
+- [ ] **Crashes are now reported** (Dec 12) as one line each in the site's Vercel logs (search `cloak-crash`): the
+  error, the page path, the browser and the chain, with addresses, long hex and receive addresses cut. Read them after
+  launch to find what still breaks.
 - [ ] **Vercel's free plan allows 100 deploys a day,** and every push to a branch counts in both Vercel projects even
   when the build is skipped. Hit on Dec 12. Push less often, switch Vercel off for work branches
   (`git.deploymentEnabled` in `apps/web/vercel.json`), or move to Pro. **Bob.**

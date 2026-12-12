@@ -13,7 +13,8 @@ const seen = new Set<string>();
 /** What a person chose, not a crash: a rejected signature, a closed wallet window. */
 const NOT_A_CRASH = /user rejected|user denied|rejected the request|user cancel|request already pending|ResizeObserver loop/i;
 
-const redact = (s: string) => s.replace(/0x[0-9a-fA-F]{40,}/g, "0x…").slice(0, 1000);
+// long hex (addresses, keys, secrets) and receive addresses (gloamr1. and gloamr2.) never leave the page
+const redact = (s: string) => s.replace(/0x[0-9a-fA-F]{40,}/g, "0x…").replace(/gloamr\d\.[A-Za-z0-9_-]+/g, "gloamr…").slice(0, 1000);
 
 export function reportError(e: unknown, where: string) {
   try {
