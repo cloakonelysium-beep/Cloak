@@ -31,6 +31,7 @@ Gloam's live vault (29 of 29), the security review (`docs/SECURITY-REVIEW-DEC11.
 | 6 | The site: merge to `main` (the mainnet Vercel project builds it). Check unlock, Volume, Trade, Launch and the move card | Bob approves the merge | Revert the merge |
 | 7 | First real runs, small, in order (section 12b of `POSTQUANTUM-MIGRATION.md`): shield, send and cash out 1 HYPE; a $CLOAK buy and sell; move a small balance out of Gloam's old vault and the ECASH out of Cloak's old launch vault; one cash out through Gloam's partner relay, seen on Gloam's dashboard | Bob or Claude, with small amounts | Each is a normal user action |
 | 8 | Old Cloak vaults: deposit limits to zero (`lowerDepositLimit` through each old guard) | Bob, the owner wallet | Raised again through the 3-day timelock |
+| 8b | Send Gloam the contracts to add on its relay side: `node scripts/keeper-env.mjs mainnet --gloam` (router, batcher, bids, receive, funds gate, governor). Gloam asked for them once live (Duke, Dec 11). Until Gloam adds them, Cloak's keeper sends those calls, so nothing waits | Bob, to Duke | None needed |
 | 9 | npm: `@cloakely/sdk` and `@cloakely/mcp` 1.0.0 | Claude | A patch release |
 | 10 | Announce | Bob | |
 

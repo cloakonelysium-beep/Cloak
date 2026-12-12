@@ -2,6 +2,7 @@
 //   node scripts/keeper-env.mjs mainnet      # KEY=value lines for the mainnet keeper (Render)
 //   node scripts/keeper-env.mjs testnet
 //   node scripts/keeper-env.mjs mainnet --json
+//   node scripts/keeper-env.mjs mainnet --gloam   # the contracts Gloam adds on its relay side
 //   node scripts/keeper-env.mjs mainnet --from deployments/elysium-mainnet-baseline.rehearsal.json   # a rehearsal's
 // Secrets (KEEPER_PK, RPC_BACKUP) are never here: they go in Render's dashboard only.
 import { existsSync, readFileSync } from "node:fs";
@@ -64,6 +65,11 @@ if (baseline) {
     GLOAM_FUNDS_GATE: B.CloakFundsGate,
   };
   for (const [k, v] of Object.entries(env)) if (!v || v === "undefined") throw new Error(`${k} has no value in the records`);
+  // --gloam: the list for Gloam to add on its relay side, Cloak's contracts that spend from Gloam's vault
+  if (process.argv.includes("--gloam")) {
+    for (const k of ["CloakRouter", "CloakBatcher", "CloakBids", "CloakReceive", "CloakFundsGate", "CloakGovernor"]) console.log(`${k.padEnd(15)} ${B[k]}`);
+    process.exit(0);
+  }
   if (process.argv.includes("--json")) console.log(JSON.stringify(env, null, 2));
   else for (const [k, v] of Object.entries(env)) console.log(`${k}=${v}`);
   console.error(`Secrets go in Render's dashboard only: KEEPER_PK (the keeper wallet's key) and RPC_BACKUP (the keyed backup RPC)${mainnet ? ", and GLOAM_API_KEY (Gloam's partner relay)" : ""}.`);
