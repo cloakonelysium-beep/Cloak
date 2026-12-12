@@ -69,7 +69,7 @@ assert(cloak0 >= 10n ** 24n, `Alice holds ${formatEther(cloak0)} tCLOAK privatel
 // a bid spends one note, so it's the largest note that counts, not the total (notes split by earlier runs)
 const largest = async (asset) => (await core.sync(), core.ownNotes(asset).reduce((m, n) => (n.amount > m ? n.amount : m), 0n));
 if ((await largest(zeroAddress)) < parseEther("0.002")) {
-  await topUp(alice, parseEther("0.006"), "Alice");
+  await topUp(alice, parseEther("0.012"), "Alice");
   await A.shieldHype(alice.wallet, parseEther("0.003"));
 }
 
