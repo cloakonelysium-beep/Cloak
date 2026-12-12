@@ -1,4 +1,4 @@
-import { toUnits } from "./format";
+import { amountProblem, toUnits } from "./format";
 import { useEffect, useMemo, useState } from "react";
 import { formatUnits, numberToHex, parseAbiItem, type Address, type Hex } from "viem";
 import { RELAY_DESTINATIONS, RELAY_SOURCES, relayQuote, relayServes, relayStatus, validRefundAddress, type RelayQuote, type RelayStage } from "@cloakely/sdk";
@@ -296,13 +296,14 @@ export function BridgeIn({ recipient, onArrived }: { recipient: (avoid: string[]
         </div>
       </div>
       {needRefund && refundField}
+      {amountProblem(amt, token.decimals) && <div className="err">{amountProblem(amt, token.decimals)}</div>}
       {refundTo && !refundOk && <div className="err">That isn't a {src.name} address.</div>}
       <div className="bridge-cta">
         {canWallet ? (
-          <button className="btn btn-ink btn-lg" disabled={!ready} onClick={() => quote(true)}>{busy && !q ? busy : amount <= 0n ? "Enter an amount" : !refundOk ? "Add a refund address" : "Bridge from my wallet"}</button>
+          <button className="btn btn-ink btn-lg" disabled={!ready} onClick={() => quote(true)}>{busy && !q ? busy : amount <= 0n ? (amountProblem(amt, token.decimals) ? "Check the amount" : "Enter an amount") : !refundOk ? "Add a refund address" : "Bridge from my wallet"}</button>
         ) : (
           // Bitcoin, Solana, Tron and the like: no wallet here signs for them, so Relay's one-time deposit address
-          <button className="btn btn-ink btn-lg" disabled={!ready} onClick={() => quote(false)}>{busy && !q ? busy : amount <= 0n ? "Enter an amount" : !refundOk ? "Add a refund address" : "Get a deposit address"}</button>
+          <button className="btn btn-ink btn-lg" disabled={!ready} onClick={() => quote(false)}>{busy && !q ? busy : amount <= 0n ? (amountProblem(amt, token.decimals) ? "Check the amount" : "Enter an amount") : !refundOk ? "Add a refund address" : "Get a deposit address"}</button>
         )}
       </div>
       {busy && q && <div className="summary small" style={{ marginTop: 10 }}><span className="dot live" style={{ marginRight: 8 }} />{busy}</div>}
@@ -512,9 +513,10 @@ export function RelayDepositAddress({ recipient, onArrived }: { recipient: (avoi
           <div className="r"><span>Refunds to</span><span className="mono">your wallet {refundTo.slice(0, 6)}…{refundTo.slice(-4)} <button className="link" style={{ background: "none", border: 0, padding: 0, font: "inherit", cursor: "pointer", marginLeft: 6 }} onClick={() => setEditRefund(true)}>Change</button></span></div>
         </div>
       )}
+      {amountProblem(amt, token.decimals) && <div className="err">{amountProblem(amt, token.decimals)}</div>}
       {refundTo && !refundOk && <div className="err">That isn't an address on {src.name}.</div>}
       <div className="bridge-cta">
-        <button className="btn btn-ink btn-lg" disabled={!ready} onClick={make}>{busy ? "Making your address" : amount <= 0n ? "Enter an amount" : !refundOk ? "Add a refund address" : `Get an address on ${src.name}`}</button>
+        <button className="btn btn-ink btn-lg" disabled={!ready} onClick={make}>{busy ? "Making your address" : amount <= 0n ? (amountProblem(amt, token.decimals) ? "Check the amount" : "Enter an amount") : !refundOk ? "Add a refund address" : `Get an address on ${src.name}`}</button>
       </div>
       {err && <div className="err">{err}</div>}
       </div>

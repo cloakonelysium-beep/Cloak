@@ -1,3 +1,4 @@
+import { readAmount } from "../format";
 import { useEffect, useRef, useState } from "react";
 import { normalizeLinkAmount, parseRequestLink, type LinkToken, type PaymentRequest } from "@cloakely/sdk";
 import { erc20Abi, formatUnits, parseUnits, type Address, type Hex } from "viem";
@@ -190,7 +191,7 @@ export function Pay() {
                 <p className="xs mute" style={{ marginTop: 8 }}>Shielding is public and lands right before the payment, so the two can be linked. For the most privacy, shield earlier and pay later.</p>
               </>
             ) : (
-              <button className="btn btn-ink btn-lg btn-block" disabled={!!busy} onClick={() => pay(false)}>{busy || (toCloak ? "Pay privately" : "Pay from private balance")}</button>
+              <button className="btn btn-ink btn-lg btn-block" disabled={!!busy} onClick={() => pay(false)}>{busy || (toCloak ? (readAmount(amt, dec) ? `Pay ${readAmount(amt, dec)} ${t} privately` : "Pay privately") : readAmount(amt, dec) ? `Pay ${readAmount(amt, dec)} ${t} from private balance` : "Pay from private balance")}</button>
             )}
             {!toCloak && (
               <button className="btn btn-ghost btn-block" style={{ marginTop: 8 }} disabled={!!busy} onClick={payPublic}>Pay from my wallet instead (public)</button>

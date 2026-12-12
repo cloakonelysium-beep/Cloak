@@ -77,3 +77,18 @@ when someone reports one.
 | Payment link amounts with a space | A link whose amount carries an encoded space (`1%C2%A0000`, `1%205`) reads it as 1000 or 15. Links Cloak makes never contain one | `parseRequestLink`, the same file |
 
 The reviewers' regression for both is `audit/poc/regression/comma-amount.regression.ts` (15 of 18 hold; these 3 open).
+
+Also recorded and left for later (Bob, Dec 12):
+
+- **Lost-records refunds aren't searched for yet (S-2 follow-up).** Since Dec 12 each bid's and governance action's
+  fallback goes to a receive address made from the account's seed and the auction or proposal, and the SDK can collect
+  them (`GloamPrivate.collectFallbacks`). The app doesn't call it yet, so after a device loses its records and a bid
+  times out, the refund sits safely at that address until it's collected. Bids on the same auction share one fallback.
+  An NFT sent to a fallback needs the receive box's `sweep`, which the relay no longer sends: the owner sends it from
+  any wallet. Planned for the first week after launch.
+- **A sign-in message that names the site (S-6, the reviewers' suggestion).** The private account comes from one wallet
+  signature that names no website, so a fake site could ask for the same one. A Sign-In With Ethereum message naming
+  oncloak.xyz would make MetaMask, Rabby and Coinbase Wallet warn on any other site. Changing the message changes every
+  account's keys, so every user would move their balance to the new account (like the post-quantum move). Not for
+  launch. Worth planning before the user base grows.
+

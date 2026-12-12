@@ -27,6 +27,8 @@
 //
 // The governor's rules, the 300M lockable cap, the buyback's limits and batch rounds for new launches: confirmed by Bob, Dec 11.
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { fileURLToPath } from "node:url";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createWalletClient, encodeFunctionData, formatEther, getContractAddress, http, parseAbi, parseEther, zeroAddress } from "viem";
@@ -45,6 +47,7 @@ const DROPS_URI = rd("deployments/elysium-mainnet-drops.input.json").defaultBase
 const PQP = rd("vendor/gloam/contracts/deployments/pq-plan.json").networks["elysium-mainnet"];
 const OUT = process.env.REHEARSAL_OUT ?? join(REPO, REHEARSE ? "deployments/elysium-mainnet-baseline.rehearsal.json" : "deployments/elysium-mainnet.json");
 
+const SCRIPT_HASH = createHash("sha256").update(readFileSync(fileURLToPath(import.meta.url))).digest("hex").slice(0, 16);
 const GLOAM_COMMIT = execFileSync("git", ["-C", join(REPO, "vendor/gloam"), "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
 /** Each source tree's compiler settings, read from its foundry.toml (section 10). */
 const COMPILER = Object.fromEntries(["contracts-gloam", "contracts", "contracts-v4", "vendor/gloam/contracts"].map((d) => {
@@ -167,6 +170,10 @@ try {
   const pqVerifier = await read(PQ.vault, VR, "verifier");
   const pqShield = await read(PQ.vault, VR, "shieldVerifier");
   if ((await read(PQ.vault, VR, "setupMode")) !== false) throw new Error("Gloam's post-quantum vault is still in setup");
+  // the hash contract both new vaults are given is the one Gloam's own vault uses, and has code (second pass)
+  const P2 = parseAbi(["function poseidon2() view returns (address)"]);
+  if (!same(await read(PQ.vault, P2, "poseidon2"), PQ.poseidon2)) throw new Error(`pq-plan.json's poseidon2 ${PQ.poseidon2} isn't the one Gloam's vault uses`);
+  if (((await pub.getCode({ address: PQ.poseidon2 })) ?? "0x") === "0x") throw new Error("the poseidon2 contract has no code");
   // the vault's code is Gloam's published ShieldPoolPayments (vendor/gloam), byte for byte once its immutables are set
   // aside (review Q-8, section 9 step 1 of docs/POSTQUANTUM-MIGRATION.md)
   gloamArtifact("ShieldPoolPayments.sol", "ShieldPoolPayments"); // builds vendor/gloam if it isn't yet
@@ -188,6 +195,8 @@ try {
   if (!REHEARSE) {
     const R = existsSync(join(REPO, "deployments/elysium-mainnet-baseline.rehearsal.json")) ? rd("deployments/elysium-mainnet-baseline.rehearsal.json") : {};
     if (!R.gasUsed) throw new Error("run --rehearse first: its record gives the gas this deploy needs");
+    // the rehearsal must come from this version of the script, or its gas figure may be out of date (second pass)
+    if (R.scriptHash !== SCRIPT_HASH) throw new Error("the rehearsal record was made by another version of this script: run --rehearse again");
     const price = await pub.getGasPrice();
     const need = (BigInt(R.gasUsed) * price * 3n) / 2n;
     if (start < need) throw new Error(`the deploy wallet holds ${formatEther(start)} HYPE and the run needs about ${formatEther(need)} (${R.gasUsed} gas at ${formatEther(price * 10n ** 9n)} gwei, plus half): top it up first`);
@@ -368,6 +377,8 @@ try {
     costHype: formatEther(start - (await pub.getBalance({ address: DEPLOYER }))),
     // the gas itself, and what it costs at mainnet's 0.5 gwei base fee: a fork's cost drifts with its base fee
     gasUsed: gasLog.reduce((a, g) => a + g.gas, 0),
+    // which version of this script made the record (the real deploy refuses a rehearsal from another)
+    scriptHash: SCRIPT_HASH,
     // how each part was built, for source verification (docs/POSTQUANTUM-MIGRATION.md section 10)
     compiler: COMPILER,
     gloamVaultCode: `ShieldPoolPayments, vendor/gloam ${GLOAM_COMMIT}, matches byte for byte (immutables aside)`,

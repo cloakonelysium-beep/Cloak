@@ -23,6 +23,7 @@ import { createGloamPartner } from "./gloamPartner.mjs";
 import { createOtcGasless } from "./otc.mjs";
 import { createGloamLoop } from "./gloamLoop.mjs";
 import { createBuybackJob } from "./buyback.mjs";
+import { createGovUpkeep } from "./govUpkeep.mjs";
 import { inTurn } from "./sendQueue.mjs";
 import { createPublicClient, createWalletClient, encodeFunctionData, fallback, formatEther, http, keccak256, parseEther } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
@@ -414,6 +415,25 @@ if (GOVERNOR && GOV_COLLECT_HOURS > 0) {
     log(GOVERNOR, `governor: holder rewards counted (${hash})`);
   };
   setInterval(() => collect().catch((e) => log(GOVERNOR, `governor collect error: ${e.shortMessage ?? e.message}`)), GOV_COLLECT_HOURS * 3_600_000).unref();
+}
+
+// the governor's upkeep (finish, expire, advance), pressed on schedule so nobody else picks the moment
+// (govUpkeep.mjs). GOV_UPKEEP_MIN, default 10; 0 turns it off. Sent from this wallet, one at a time with the rest.
+const GOV_UPKEEP_MIN = Number(process.env.GOV_UPKEEP_MIN ?? 10);
+if (GOVERNOR && GOV_UPKEEP_MIN > 0) {
+  const upkeep = createGovUpkeep({
+    publicClient,
+    governor: GOVERNOR,
+    account,
+    now: () => chainClock(),
+    send: (c) => serial(async () => {
+      const hash = await walletClient.writeContract({ ...c, account });
+      await publicClient.waitForTransactionReceipt({ hash });
+      return hash;
+    }),
+    log: (m) => log(GOVERNOR, m),
+  });
+  setInterval(() => upkeep.tick().catch((e) => log(GOVERNOR, `governor upkeep error: ${e.shortMessage ?? e.message}`)), GOV_UPKEEP_MIN * 60_000).unref();
 }
 
 (async function loop() {

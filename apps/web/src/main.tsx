@@ -42,8 +42,11 @@ class AppBoundary extends Component<{ children: ReactNode }, { failed: boolean }
     return (
       <div style={{ maxWidth: 440, margin: "18vh auto", padding: "0 16px", textAlign: "center" }}>
         <h2>This page hit an error</h2>
-        <p className="note">Your balances aren't affected. Reload to carry on.</p>
-        <button className="btn btn-ink" onClick={() => location.reload()}>Reload</button>
+        <p className="note">Anything already sent is safe. Reload to carry on, or go back to the start.</p>
+        <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
+          <button className="btn btn-ink" onClick={() => location.reload()}>Reload</button>
+          <button className="btn btn-ghost" onClick={() => location.assign("/app")}>Go home</button>
+        </div>
       </div>
     );
   }

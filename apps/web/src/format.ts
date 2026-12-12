@@ -62,6 +62,27 @@ export function pctChange(pct: number | null): { text: string; dir: "up" | "down
  * An amount typed by a person, in the token's smallest units. Refuses what parseUnits would quietly round (more
  * decimals than the token has), so every page gives the same message (stress test W-18).
  */
+/** Why a typed amount can't be read, in words for the person ("" when it can, or when nothing is typed). */
+export function amountProblem(text: string, decimals: number): string {
+  if (!text.trim()) return "";
+  try {
+    toUnits(text, decimals);
+    return "";
+  } catch (e) {
+    return e instanceof Error ? e.message : "Enter an amount, like 0.01.";
+  }
+}
+
+/** A typed amount as it was read, for a confirm button ("0.5"), or "" when it can't be read or is zero. */
+export function readAmount(text: string, decimals: number): string {
+  try {
+    const u = toUnits(text, decimals);
+    return u > 0n ? formatUnits(u, decimals) : "";
+  } catch {
+    return "";
+  }
+}
+
 export function toUnits(text: string, decimals: number): bigint {
   const s = typedDecimal(text);
   if (!s) return 0n;

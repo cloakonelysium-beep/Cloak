@@ -4,7 +4,7 @@ import { formatUnits, parseAbi, parseEventLogs, toHex, type Address, type Hex } 
 import { impactFromQuotes, standardSizesFor } from "@cloakely/sdk";
 import { useGloak } from "../gloak";
 import { GLOAM, MAIN_VAULT_SHORT, txLink, ROUTER } from "../config";
-import { toUnits, hype, tokens, usd } from "../format";
+import { amountProblem, readAmount, toUnits, hype, tokens, usd } from "../format";
 import { Link, useRoute } from "../router";
 import { useApp } from "../state";
 import { friendly } from "../errors";
@@ -181,6 +181,8 @@ export function Trade() {
       return 0n;
     }
   }, [amt, decIn]);
+  // why a typed amount was refused, shown instead of a bare "Enter an amount" (second pass)
+  const amtErr = useMemo(() => amountProblem(amt, decIn), [amt, decIn]);
 
   useEffect(() => {
     if (!market) return;
@@ -291,6 +293,7 @@ export function Trade() {
   if (!wallet) cta = { label: "Connect wallet", act: () => connect() };
   else if (!priv) cta = { label: unlocking ? "Sign in your wallet…" : "Unlock private account", act: unlock, disabled: unlocking };
   else if (busy) cta = { label: busy, disabled: true };
+  else if (amtErr) cta = { label: "Check the amount", disabled: true };
   else if (amountIn <= 0n) cta = { label: "Enter an amount", disabled: true }; // a pasted "-0.01" parses (review W-13)
   else if (short) cta = from?.kind !== "launch" && from?.kind !== "eco" ? { label: `Shield ${fromSym} first`, href: `/app/portfolio/shield${from ? `?token=${from.token}` : ""}` } : { label: `Not enough private ${fromSym}`, disabled: true };
   else if (mode === "batch" && split.sizes.length === 0) cta = { label: "Amount too small", disabled: true };
@@ -299,7 +302,7 @@ export function Trade() {
   else if (mode === "instant" && impact === "unmeasured") cta = { label: "Can't price this amount", disabled: true };
   else if (mode === "instant" && imp !== null && imp > IMPACT_BLOCK) cta = { label: "Price impact too high", disabled: true };
   else if (mode === "instant" && imp !== null && imp > IMPACT_WARN && !impactOk) cta = { label: "Accept the price impact first", disabled: true };
-  else cta = { label: mode === "batch" ? `Place ${split.sizes.length} sealed order${split.sizes.length > 1 ? "s" : ""}` : "Swap privately", act: swap };
+  else cta = { label: mode === "batch" ? `Place ${split.sizes.length} sealed order${split.sizes.length > 1 ? "s" : ""}` : `Swap ${readAmount(amt, decIn)} ${fromSym} privately`, act: swap };
 
   // Either side takes any token: HYPE, USDC and other assets (once the router is live), and every launch token. One
   // side is always HYPE or an asset, so picking two launch tokens puts HYPE back on the other side.
@@ -384,6 +387,7 @@ export function Trade() {
                   {split.sizes.length > 1 && <div className="row"><span className="mute">Why {split.sizes.length} orders</span><span style={{ textAlign: "right" }}>Standard sizes hide your amount. Pick Instant for one trade</span></div>}
                 </div>
               )}
+              {amtErr && <div className="err" role="alert" style={{ marginBottom: 8 }}>{amtErr}</div>}
               {mode === "instant" && imp !== null && imp > IMPACT_WARN && (
                 <div className="err" role="alert" style={{ marginBottom: 8 }}>
                   {imp > IMPACT_BLOCK

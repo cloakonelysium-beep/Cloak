@@ -5,7 +5,7 @@ import { OTC, addrLink, txLink } from "../config";
 import { otcClient, otcSales, myPostIds, offerSecretOf, saveOfferSecret } from "../otc";
 import { useApp } from "../state";
 import { friendly, Hint } from "../errors";
-import { duration, hype, short, toUnits } from "../format";
+import { duration, hype, readAmount, short, toUnits } from "../format";
 import { Link, navigate } from "../router";
 import { TokenIcon } from "../ui";
 import { publicClient } from "../wallet";
@@ -281,7 +281,7 @@ function Sell() {
       <div className="field"><label><span>Floor per lot, in HYPE</span><span>public</span></label><input className="input" value={f.floor} onChange={set("floor")} inputMode="decimal" placeholder="0.5" /></div>
       <div className="field"><label><span>Bidding lasts, in hours</span></label><input className="input" value={f.hours} onChange={set("hours")} inputMode="decimal" /></div>
       <div className="field"><label><span>Title</span><span>optional</span></label><input className="input" value={f.name} onChange={set("name")} maxLength={64} /></div>
-      <button className="btn btn-ink btn-lg btn-block" style={{ marginTop: 8 }} disabled={!!busy} onClick={go}>{busy || (wallet ? "List the block" : "Connect wallet")}</button>
+      <button className="btn btn-ink btn-lg btn-block" style={{ marginTop: 8 }} disabled={!!busy} onClick={go}>{busy || (wallet ? (Number(f.lots) > 0 && readAmount(f.lotSize, 18) ? `List ${f.lots} lots of ${readAmount(f.lotSize, 18)} tokens` : "List the block") : "Connect wallet")}</button>
       {err && <div className="err">{err}</div>}
     </div>
   );
