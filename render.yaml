@@ -69,7 +69,7 @@ services:
         sync: false
       - key: GLOAM_ESCROWS
         sync: false
-      # Gloam's partner relay for plain cash outs (docs/specs/GLOAM-PARTNER-FEES.md, Plan 2). Off unless both are set.
+      # Gloam's partner relay for plain cash outs (the partner note, kept privately, Plan 2). Off unless both are set.
       # GLOAM_API_KEY is Cloak's partner key: a secret, set in Render's dashboard only. GLOAM_PARTNER_VAULT is the vault
       # Gloam's partner relay serves on this chain (its post-quantum vault on Elysium): set it with the post-quantum move.
       - key: GLOAM_API_KEY
@@ -101,7 +101,7 @@ services:
       paths:
         - services/keeper/**
         - packages/sdk/**
-        - deployments/elysium-mainnet-*
+        - deployments/elysium-mainnet*
         - pnpm-lock.yaml
         - package.json
         - pnpm-workspace.yaml
@@ -149,7 +149,7 @@ services:
         value: "0xb99db19cdeaf3779013a75f2cb7a13d0eecd075a"
       - key: GLOAM_ESCROWS
         value: "0xa0aed21d694809ade5b001d413c826ca63247818,0x13de29b8801fcaba9d476c68869a4286cf3203b3,0xabc13cb154e5c708600d54622bc37fb4ec14b16a,0x03344099637832bb26922dca9178675244271758,0xe2a8af9c67e63b7be92c3d1cc308496ba5c8ef9e,0xdcd44b68626d5b9c6cff317e2f41992481997d91"
-      # Gloam's partner relay for plain cash outs (docs/specs/GLOAM-PARTNER-FEES.md, Plan 2). Off unless both are set.
+      # Gloam's partner relay for plain cash outs (the partner note, kept privately, Plan 2). Off unless both are set.
       # GLOAM_API_KEY is Cloak's partner key: a secret, set in Render's dashboard only. GLOAM_PARTNER_VAULT is the vault
       # Gloam's partner relay serves on this chain (its post-quantum vault on Elysium): set it with the post-quantum move.
       - key: GLOAM_API_KEY

@@ -1,0 +1,23 @@
+# Changelog
+
+Releases of the SDK (`@cloakely/sdk`) and the MCP server (`@cloakely/mcp`), and the contract baselines they point at.
+Newest first. Published with `pnpm publish` from each package.
+
+## 1.0.0 (planned, with the mainnet post-quantum switch)
+
+- Every vault checks Gloam's post-quantum proofs. Contracts take their plain names: CloakRouter, CloakBatcher,
+  CloakBids, CloakReceive, CloakLaunchVault, CloakEcosystemVault, CloakFundsGate, CloakReceiptCheck.
+- Moving balances out of the old vaults (`legacyVaults`, `legacyBalances`, `moveToPostQuantum`).
+- Post-quantum receive addresses (`gloamr2.`), with the classic ones still accepted.
+- Premium launches and drops with private $CLOAK holder bids, Ramses launches, CloakGovernor and CloakBuyback.
+- Payment links v2 (shares, passcodes, take back).
+- The MCP server marks text written by strangers (drop descriptions, link messages, request notes) as
+  `untrusted_text`, cut short.
+
+## 0.10.0 (testnet, Dec 2026)
+
+The post-quantum baseline on Elysium testnet.
+
+## 0.9.2 (Nov 8, 2026)
+
+The last release on npm before the post-quantum baseline.

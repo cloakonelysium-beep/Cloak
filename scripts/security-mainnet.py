@@ -79,6 +79,7 @@ new = {
         row("launches", "CloakFactory (Ramses launches)", D["CloakFactoryRamses"], "Makes premium launches whose market is a Ramses pool.", "No owner.", ("c", "CloakPremiumFactory.sol", "CloakPremiumFactory")),
         row("launches", "CloakConfig (Ramses launches)", D["CloakConfigRamses"], "The launch fee, bid caps and treasury for Ramses launches.", "The owner wallet. Loosening a rule waits 3 days, tightening is instant.", ("c", "CloakConfig.sol", "CloakConfig")),
         row("launches", "CloakRamsesSeeder", D["CloakRamsesSeeder"], "Opens each Ramses launch's pool and holds its position.", "No owner.", ("c", "CloakRamsesSeeder.sol", "CloakRamsesSeeder")),
+        *[row("launches", f"CloakVestingDeployer ({k} launches)", D[f"CloakVestingDeployer{k}"], "Makes the vesting contract that holds a launch creator's tokens on a schedule.", "The owner wallet, for the one-time GLOAK door only.", ("c", "CloakVesting.sol", "CloakVestingDeployer")) for k in ("Premium", "Ramses") if D.get(f"CloakVestingDeployer{k}")],
     ],
     "drops": [
         row("drops", "CloakDropFactory (premium)", D["CloakDropFactory"], "Makes sealed NFT drops with premium bids.", "No owner.", ("c", "CloakDropPremium.sol", "CloakPremiumDropFactory")),

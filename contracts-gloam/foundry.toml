@@ -21,3 +21,9 @@ fs_permissions = [{ access = "read", path = "../vendor/gloam/contracts/test/fixt
 # CloakGovernor alone is compiled with via-IR: with the legacy pipeline its code is over the 24,576-byte limit.
 additional_compiler_profiles = [{ name = "governor", via_ir = true }]
 compilation_restrictions = [{ paths = "src/CloakGovernor.sol", via_ir = true }]
+
+# CI (final sweep FS-Q-5): the governor and router invariant suites at the defaults (256 runs, depth 500) take over 40
+# minutes on GitHub's runners; CI runs them shorter, and the full depth runs by hand before an audit or a deploy.
+[profile.ci.invariant]
+runs = 64
+depth = 100

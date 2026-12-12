@@ -28,11 +28,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: cd vendor/gloam/contracts && forge build
       - run: cd contracts && forge test
-      - run: cd contracts-gloam && forge test
+      - run: cd contracts-gloam && FOUNDRY_PROFILE=ci forge test # shorter invariant runs (foundry.toml, profile.ci)
       - run: cd contracts-v4 && forge test
       - run: pnpm --filter @cloakely/sdk build && pnpm --filter @cloakely/sdk test
       - run: pnpm --filter @cloakely/mcp build && pnpm --filter @cloakely/mcp test
       - run: pnpm --filter @cloakely/web build
+      - run: pnpm --filter @cloakely/web test
+      - run: cd services/keeper && npm test
       - name: end to end on anvil (Gloam's final keys)
         run: |
           node e2e-gloam/part0.mjs

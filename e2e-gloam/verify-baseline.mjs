@@ -55,6 +55,8 @@ const mainnetList = async () => {
     ["CloakConfigRamses", C, "src/CloakConfig.sol:CloakConfig"],
     ["CloakRamsesSeeder", C, "src/CloakRamsesSeeder.sol:CloakRamsesSeeder"],
     ["CloakFactoryRamses", C, "src/CloakPremiumFactory.sol:CloakPremiumFactory"],
+    ["CloakVestingDeployerPremium", C, "src/CloakVesting.sol:CloakVestingDeployer"],
+    ["CloakVestingDeployerRamses", C, "src/CloakVesting.sol:CloakVestingDeployer"],
     ["CloakLaunchVault", G, "src/CloakLaunchVault.sol:CloakLaunchVault"],
     ["CloakLaunchVaultGuard", GLOAM_CONTRACTS, "src/VaultOwnerGuard.sol:VaultOwnerGuard"],
     ["CloakEcosystemVault", G, "src/CloakEcosystemVault.sol:CloakEcosystemVault"],

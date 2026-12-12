@@ -49,12 +49,27 @@ const OUT = process.env.REHEARSAL_OUT ?? join(REPO, REHEARSE ? "deployments/elys
 
 const SCRIPT_HASH = createHash("sha256").update(readFileSync(fileURLToPath(import.meta.url))).digest("hex").slice(0, 16);
 const GLOAM_COMMIT = execFileSync("git", ["-C", join(REPO, "vendor/gloam"), "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+// what's deployed is what's committed (final sweep FS-Q-7): a real deploy refuses uncommitted contract changes, and every
+// tree is built here first, so a stale out/ folder can't ship old bytecode
+if (!REHEARSE && !PLAN) {
+  const dirty = execFileSync("git", ["-C", REPO, "status", "--porcelain", "--", "contracts", "contracts-v4", "contracts-gloam"], { encoding: "utf8" }).trim();
+  if (dirty) throw new Error(`uncommitted contract changes, deploy from a clean checkout of the frozen commit:\n${dirty}`);
+}
+for (const d of ["contracts", "contracts-v4", "contracts-gloam", "vendor/gloam/contracts"]) {
+  try {
+    execFileSync("forge", ["build", "--offline", "--root", join(REPO, d)], { stdio: "pipe", maxBuffer: 1 << 28 });
+  } catch (e) {
+    throw new Error(`forge build failed in ${d}:\n${String(e.stderr ?? e.message).slice(-4000)}`);
+  }
+}
 /** Each source tree's compiler settings, read from its foundry.toml (section 10). */
 const COMPILER = Object.fromEntries(["contracts-gloam", "contracts", "contracts-v4", "vendor/gloam/contracts"].map((d) => {
   const all = readFileSync(join(REPO, d, "foundry.toml"), "utf8");
   const t = all.slice(Math.max(0, all.indexOf("[profile.default]"))).split(/\n\[/)[0];
   const get = (k) => t.match(new RegExp(`^${k}\\s*=\\s*"?([^"\\n]+)"?`, "m"))?.[1];
-  return [d, { solc: get("solc_version") ?? get("solc"), optimizer: get("optimizer"), runs: get("optimizer_runs"), viaIR: get("via_ir") ?? "false", evm: get("evm_version") }];
+  // files built with their own settings (contracts-gloam builds CloakGovernor with via-IR, final sweep FS-Q-19)
+  const viaIrFiles = [...all.matchAll(/paths\s*=\s*"([^"]+)"\s*,\s*via_ir\s*=\s*true/g)].map((m) => m[1]);
+  return [d, { solc: get("solc_version") ?? get("solc"), optimizer: get("optimizer"), runs: get("optimizer_runs"), viaIR: get("via_ir") ?? "false", ...(viaIrFiles.length ? { viaIROnly: viaIrFiles } : {}), evm: get("evm_version") }];
 }));
 const DEPLOYER = V2.hookAdmin; // 0xBCB8, the mainnet deploy wallet
 const OWNER = V2.owner; // 0x430c, the owner wallet
@@ -320,6 +335,7 @@ try {
   const vaultOk = async (v, abi, guard) =>
     same(await read(v, A, "verifier"), pqVerifier) && same(await read(v, A, "shieldVerifier"), pqShield) && (await read(v, abi, "setupMode")) === false &&
     Number(await read(v, abi, "withdrawFeeBps")) === WITHDRAW_FEE_BPS && same(await read(v, abi, "owner"), guard) && (await guardOk(guard));
+  const VDA = parseAbi(["function vestingDeployer() view returns (address)"]);
   const CFG = parseAbi(["function feeRecipient() view returns (address)"]);
   const A2 = parseAbi(["function sellHookA() view returns (address)", "function sellHookB() view returns (address)"]);
   const gp = await read(governor, GOVA.abi, "params");
@@ -348,6 +364,7 @@ try {
       same(await read(router, RT.abi, "launchVault2"), zeroAddress) && same(await read(router, RT.abi, "poolManager"), V2.poolManager) && same(await read(router, RT.abi, "weth"), WHYPE) &&
       same(await read(router, RT.abi, "tradeFees"), tradeFee) && same(await read(router, RT.abi, "settings"), settings),
     "router: HYPE and $CLOAK live in Gloam's post-quantum vault": same(await read(router, RT.abi, "vaultFor", [zeroAddress]), PQ.vault) && same(await read(router, RT.abi, "vaultFor", [CLOAK]), PQ.vault),
+    "vesting: each new factory uses its own vesting deployer": same(await read(prem.factory, VDA, "vestingDeployer"), prem.vestingDeployer) && same(await read(ram.factory, VDA, "vestingDeployer"), ram.vestingDeployer) && !same(prem.vestingDeployer, ram.vestingDeployer),
     "batcher: the launch vault, HYPE in Gloam's vault, the premium factory, the trade fee": same(await read(batcherR.contractAddress, A, "vault"), launchVault) && same(await read(batcherR.contractAddress, A, "hypeVault"), PQ.vault) && same(await read(batcherR.contractAddress, A, "launchFactory"), prem.factory) && same(await read(batcherR.contractAddress, A, "tradeFees"), tradeFee),
     "receive and bids: Gloam's post-quantum vault and the launch vault": same(await read(receive, A, "vaultA"), PQ.vault) && same(await read(receive, A, "vaultB"), launchVault) && same(await read(bids, A, "vault"), launchVault) && same(await read(bids, A, "hypeVault"), PQ.vault),
     ...(own ? { "the owner wallet owns both new CloakConfigs": same(await read(prem.config, OWN, "owner"), OWNER) && same(await read(ram.config, OWN, "owner"), OWNER) } : {}),
@@ -365,6 +382,8 @@ try {
     CloakVaultMove: { launchVault: moveLaunch, ecosystemVault: moveEco }, withdrawFeeBps: WITHDRAW_FEE_BPS,
     CloakFactory: V2.factory, CloakFactoryPremium: prem.factory, CloakFactoryPremiumBlock: Number(prem.factoryBlock), CloakConfigPremium: prem.config, CloakV4HookPremium: prem.hook,
     CloakFactoryRamses: ram.factory, CloakRamsesSeeder: ram.hook, CloakConfigRamses: ram.config, CloakPremiumConfig: premium,
+    // each new factory's own vesting deployer (final sweep FS-Q-4: made, but missing from the record and the checks)
+    CloakVestingDeployerPremium: prem.vestingDeployer, CloakVestingDeployerRamses: ram.vestingDeployer,
     CloakDropFactory: dropR.contractAddress, CloakDropFactoryBlock: Number(dropR.blockNumber), CloakEscrowDropFactory: escrowDropFactory,
     CloakFundsGate: fundsGate, GloamFundsVerifierFinal: fundsVerifier, CloakReceiptCheck: receiptCheck, GloamReceiptVerifierFinal: receiptVerifier,
     CloakRouter: router, CloakRouterBlock: Number(routerR.blockNumber), CloakRoutePools: routePools, CloakRouterSettings: settings, CloakQuoter: quoter, CloakTradeFee: tradeFee,
