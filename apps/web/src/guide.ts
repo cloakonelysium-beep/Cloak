@@ -7,8 +7,11 @@ type State = { done: Step[]; hidden: boolean; shown: boolean };
 
 const KEY = "cloak.guide";
 const listeners = new Set<() => void>();
+// this visit's copy, for browsers that block or drop storage: a dismissal still sticks until the page is closed
+let mem: State | null = null;
 
 function read(): State {
+  if (mem) return mem;
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? "{}");
     return { done: Array.isArray(s.done) ? s.done : [], hidden: !!s.hidden, shown: !!s.shown };
@@ -17,6 +20,7 @@ function read(): State {
   }
 }
 function write(s: State) {
+  mem = s;
   try {
     localStorage.setItem(KEY, JSON.stringify(s));
   } catch {}

@@ -115,7 +115,7 @@ function Routes() {
 export function App() {
   return (
     <AppProvider>
-      <Suspense fallback={<div className="wrap section" aria-busy="true" />}>
+      <Suspense fallback={<div className="boot late" aria-busy="true" />}>
         <Routes />
       </Suspense>
       {/* Vercel Web Analytics (cookieless). Payment links keep their secret after "#" and payment requests theirs after "?",

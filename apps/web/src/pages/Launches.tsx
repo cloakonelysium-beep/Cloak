@@ -9,7 +9,10 @@ import { Icon, TokenIcon } from "../ui";
 import { Skel } from "../skel";
 import { friendly } from "../errors";
 import { publicClient, readCloak } from "../wallet";
-import { save, saved } from "../snapshot";
+import { save, savedList } from "../snapshot";
+
+/** What a saved launch must have for the cards below to draw it. */
+const LAUNCH_FIELDS = { address: "string", token: "string", tokenName: "string", tokenSymbol: "string", pair: "string", phase: "string", commitEnd: "number", settled: "boolean", failed: "boolean", saleSupply: "bigint", minPrice: "bigint", clearingPrice: "bigint", raised: "bigint" } as const;
 
 const ZERO = "0x0000000000000000000000000000000000000000";
 const FAILED_SHOWN = 6;
@@ -80,7 +83,7 @@ function Section({ title, note, items, count, prices, now, empty, more }: { titl
 
 export function Launches() {
   // last visit's list at once, then the keeper's snapshot (or the chain)
-  const [list, setList] = useState<AuctionState[] | null>(() => saved<AuctionState[]>("launches") ?? null);
+  const [list, setList] = useState<AuctionState[] | null>(() => savedList<AuctionState>("launches", LAUNCH_FIELDS) ?? null);
   const [prices, setPrices] = useState<Record<string, bigint>>({});
   const [err, setErr] = useState("");
   const [now, setNow] = useState(Date.now() / 1000);

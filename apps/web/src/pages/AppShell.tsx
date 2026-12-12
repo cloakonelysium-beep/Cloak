@@ -9,6 +9,10 @@ import { CHAIN_ID, IS_MAINNET, KEEPER_URL, SITE, chain } from "../config";
 import { MAINNET, SITES, TESTNET } from "../../api/_net.js";
 import { deployments } from "@cloakely/sdk";
 import { Bell } from "../bell";
+import { ErrorBoundary } from "../boundary";
+
+// kept for this visit too, so the welcome doesn't come back on a browser that blocks storage
+let welcomedThisVisit = false;
 
 function Welcome({ onClose }: { onClose: () => void }) {
   return (
@@ -212,6 +216,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   // someone opening a claim link, a payment request or a proof came for that: no welcome or checklist on top of it
   const arrival = /^\/(claim|pay|proof|security)$/.test(path);
   const [welcome, setWelcome] = useState(() => {
+    if (welcomedThisVisit) return false;
     try {
       return localStorage.getItem("cloak.welcomed") !== "1";
     } catch {
@@ -287,7 +292,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button className="btn btn-text xs" onClick={() => setError("")}>Dismiss</button>
           </div>
         )}
-        <Suspense fallback={<div className="skel" style={{ height: 240 }} aria-busy="true" />}>{children}</Suspense>
+        <ErrorBoundary at={path}><Suspense fallback={<div className="skel" style={{ height: 240 }} aria-busy="true" />}>{children}</Suspense></ErrorBoundary>
         <footer className="app-foot">
           <span>Cloak on Elysium. Not investment advice.</span>
           <span className="row-flex" style={{ gap: 16 }}>
@@ -305,7 +310,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </footer>
       </main>
       {guideOpen && !welcome && <GettingStarted onClose={() => setGuideOpen(false)} />}
-      {welcome && !arrival && <Welcome onClose={() => { setWelcome(false); try { localStorage.setItem("cloak.welcomed", "1"); } catch {} }} />}
+      {welcome && !arrival && <Welcome onClose={() => { setWelcome(false); welcomedThisVisit = true; try { localStorage.setItem("cloak.welcomed", "1"); } catch {} }} />}
     </div>
   );
 }

@@ -6,7 +6,7 @@ import { ASSETS, BASELINE, DEPLOYMENT, GLOAM, ROUTER } from "../config";
 import { cloakAssetReady } from "../cloakAsset";
 import { publicClient } from "../wallet";
 import { friendly } from "../errors";
-import { save, saved } from "../snapshot";
+import { save, savedList } from "../snapshot";
 import { every } from "../every";
 
 const BATCHER_V4 = parseAbi(["function marketOf(address) view returns (address)"]);
@@ -156,6 +156,9 @@ export async function loadMarkets(force = false): Promise<Market[]> {
   if (!GLOAM) return [];
   if (!force && cache && Date.now() - cache.at < 15_000) return cache.data;
   const v5 = GLOAM.v5;
+  // a source that fails counts as none, but if nothing came back and something failed, that's the network, not "no markets"
+  let failed: unknown;
+  const none = (e: unknown) => ((failed ??= e), [] as Market[]);
   const [launch, premium, eco, assets] = await Promise.all([
     // the baseline: one launch vault, its factory's launches all premium (below); else the first launch vault's
     BASELINE ? Promise.resolve([]) : gloamV4Markets(GLOAM.launchVault),
@@ -163,23 +166,24 @@ export async function loadMarkets(force = false): Promise<Market[]> {
     // (mainnet's baseline keeps the earlier factory beside the premium one: both are read; Ramses launches trade in
     // Ramses pools, which the SDK reads itself)
     BASELINE && DEPLOYMENT
-      ? Promise.all([...new Set([BASELINE.premiumLaunchFactory ?? DEPLOYMENT.factory, DEPLOYMENT.factory].map((f) => f.toLowerCase()))].map((f) => gloamV4Markets(GLOAM.launchVault, f as Address).catch(() => []))).then((xs) => xs.flat())
-      : v5 ? gloamV4Markets(v5.launchVault2, v5.premiumLaunchFactory).catch(() => []) : Promise.resolve([]),
-    GLOAM.ecosystemVault && ROUTER ? ecoMarkets(GLOAM.ecosystemVault).catch(() => []) : Promise.resolve([]),
-    assetMarkets().catch(() => []),
+      ? Promise.all([...new Set([BASELINE.premiumLaunchFactory ?? DEPLOYMENT.factory, DEPLOYMENT.factory].map((f) => f.toLowerCase()))].map((f) => gloamV4Markets(GLOAM.launchVault, f as Address).catch(none))).then((xs) => xs.flat())
+      : v5 ? gloamV4Markets(v5.launchVault2, v5.premiumLaunchFactory).catch(none) : Promise.resolve([]),
+    GLOAM.ecosystemVault && ROUTER ? ecoMarkets(GLOAM.ecosystemVault).catch(none) : Promise.resolve([]),
+    assetMarkets().catch(none),
   ]);
   const data = [...premium, ...launch, ...eco, ...assets];
+  if (!data.length && failed) throw failed;
   cache = { at: Date.now(), data };
   save("markets", data);
   return data;
 }
 
 export function useMarkets() {
-  const [markets, setMarkets] = useState<Market[] | null>(cache?.data ?? saved<Market[]>("markets") ?? null);
+  const [markets, setMarkets] = useState<Market[] | null>(cache?.data ?? savedList<Market>("markets", { token: "string", pool: "string", symbol: "string", name: "string", kind: "string", decimals: "number", price: "bigint", reserveHype: "bigint" }) ?? null);
   const [err, setErr] = useState("");
   useEffect(() => {
     let alive = true;
-    const go = () => loadMarkets().then((m) => alive && setMarkets(m)).catch((e) => alive && setErr(friendly(e)));
+    const go = () => loadMarkets().then((m) => alive && (setMarkets(m), setErr(""))).catch((e) => alive && setErr(friendly(e)));
     go();
     // a minute is plenty for other people's trades: after your own the app reads the chain at once (loadMarkets(true))
     const stop = every(go, 60_000);

@@ -67,6 +67,8 @@ export function Launch({ auction }: { auction: Address }) {
     return () => void (live = false);
   }, [auction]);
   const [notFound, setNotFound] = useState(false);
+  // the last read failed: shown above the page and cleared by the next read that works
+  const [netErr, setNetErr] = useState("");
   const meta = useTokenMeta(auction);
 
   const refresh = useCallback(async () => {
@@ -78,10 +80,19 @@ export function Launch({ auction }: { auction: Address }) {
       setS(st);
       setCurve([...c]);
       if (wallet) setMine(await readCloak.bidsOf(auction, wallet.account.address));
+      setNetErr("");
     } catch (e) {
-      // no contract (or not an auction) at this address: show a clear page instead of an error banner
-      if (/returned no data|"0x"|does not have the function|reverted/i.test(String((e as Error)?.message))) setNotFound(true);
-      else setError(friendly(e));
+      // no contract (or not an auction) at this address: show a clear page instead of an error banner. A lagging node
+      // can answer "no data" for a real launch too, so it only counts as not found when the address holds no code.
+      if (/returned no data|"0x"|does not have the function|reverted/i.test(String((e as Error)?.message))) {
+        // viem answers undefined for an address with no code; a failed read is null, and stays a network error
+        const code = await publicClient.getCode({ address: auction }).then((c) => c ?? "0x", () => null);
+        if (code === "0x") {
+          setNotFound(true);
+          return setNetErr("");
+        }
+      }
+      setNetErr(friendly(e));
     }
   }, [auction, wallet]);
 
@@ -152,7 +163,13 @@ export function Launch({ auction }: { auction: Address }) {
         <Link to="/app/launches" className="btn btn-ink" style={{ marginTop: 14 }}>See all launches</Link>
       </div>
     );
-  if (!s) return <PageSkel label={`Loading launch ${short(auction)}`} />;
+  const netBanner = netErr && (
+    <div className="err row-flex" style={{ justifyContent: "space-between", gap: 12, marginBottom: 14 }}>
+      <span>{netErr}</span>
+      <button className="btn btn-text xs" onClick={() => refresh()}>Retry</button>
+    </div>
+  );
+  if (!s) return <>{netBanner}<PageSkel label={`Loading launch ${short(auction)}`} /></>;
   const trading = s.settled && !s.failed;
   const status: [string, string] = s.failed ? ["Didn't fill", "warn"] : s.settled ? ["Trading", "ok"] : s.phase === "commit" ? ["Bidding open", "ok"] : ["Opening bids", "warn"];
   const hasPool = trading && s.pair !== ZERO;
@@ -160,6 +177,7 @@ export function Launch({ auction }: { auction: Address }) {
 
   return (
     <>
+      {netBanner}
       <div className="xs mute row-flex" style={{ marginBottom: 14, gap: 12 }}>
         <Link to="/app/launches" className="back-btn" style={{ marginBottom: 0 }}><span aria-hidden>←</span>All launches</Link>
       </div>

@@ -22,10 +22,12 @@ export async function GET(req) {
   const drops = new CloakDrops(pub, undefined, d.dropFactory, d.dropFactoryBlock ?? 0n);
   const c = { address: drop, abi: cloakDropAbi };
   const [details, name, supply] = await Promise.all([
-    drops.details(drop),
+    drops.details(drop).catch(() => null),
     pub.readContract({ ...c, functionName: "name" }).catch(() => null),
     pub.readContract({ ...c, functionName: "totalSupply" }).catch(() => 0n),
   ]);
+  // the network didn't answer: say so (and when to ask again) rather than fail, or serve metadata without its image
+  if (!details) return new Response(JSON.stringify({ error: "network busy, try again" }), { status: 503, headers: { "content-type": "application/json", "retry-after": "30", "cache-control": "no-store" } });
   if (!name) return bad(404, "not a Cloak drop");
   if (BigInt(id) > supply) return bad(404, "not minted yet");
   const img = details.image ?? "";

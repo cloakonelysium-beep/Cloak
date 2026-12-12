@@ -253,6 +253,15 @@ export function impactFromQuotes(out: bigint, probeOut: bigint, amountIn: bigint
  */
 export const DEFAULT_MAX_IMPACT_BPS = 10_000;
 
+/**
+ * Loads the code that private actions use (the prover, bids, drops, governance) ahead of time. Call it once an account
+ * is unlocked: an app that fetches these parts on first use and was updated in the meantime would otherwise find them
+ * gone in the middle of an action. Failures are ignored, and the parts load on use as before.
+ */
+export async function warmPrivateCode(): Promise<void> {
+  await Promise.allSettled([import("snarkjs"), import("../cloak.js"), import("./gloamBids.js"), import("../drops.js"), import("./gloamGovern.js")]);
+}
+
 export class GloamPrivate {
   readonly kind = "gloam" as const;
   /** Gloam's vault core, then the launch vault core (whichever are configured). */

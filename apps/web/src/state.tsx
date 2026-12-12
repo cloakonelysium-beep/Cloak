@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { GloamPrivate, gloamRelaySubmitter, privateConfigFor, walletCoreSubmitter, type SignatureForm, type SignatureFormStore, type Wallet } from "@cloakely/sdk";
+import { GloamPrivate, warmPrivateCode, gloamRelaySubmitter, privateConfigFor, walletCoreSubmitter, type SignatureForm, type SignatureFormStore, type Wallet } from "@cloakely/sdk";
 import { ASSETS, BASELINE, DEPLOYMENT, RELAYER_URL, chain, GLOAM } from "./config";
 import { cloakAssetReady } from "./cloakAsset";
 import { collectOnUnlock, gloamProvers, gloamPqProvers, govRecords, launchRecords, gloamPending } from "./gloam";
@@ -239,6 +239,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       ASSETS.forEach((a) => g.addAsset({ ...a, pool: a.hop }));
       setPrivAddress(await g.address());
       setPriv(g);
+      warmPrivateCode().catch(() => {}); // so a deploy can't pull the prover out from under the first private action
       g.finishPending().catch(() => {}); // a swap's buffer, a bid, a batch payout: whatever can finish now
       collectOnUnlock(g).catch(() => {}); // payments waiting at this account's receive addresses
       return g;
