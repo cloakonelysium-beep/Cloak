@@ -1,7 +1,7 @@
 {
   "note": "Mainnet before the post-quantum switch, read from the chain. Reads only. docs/MAINNET-REVERT.md",
-  "readAt": "2026-12-12T14:38:57.148Z",
-  "block": "23257375",
+  "readAt": "2026-12-12T20:16:20.742Z",
+  "block": "23430939",
   "launches": {
     "ECASH": {
       "auction": "0x04E4CA02c6c4a17ffb71ef5C3d4f2B6656B6Bea9",
