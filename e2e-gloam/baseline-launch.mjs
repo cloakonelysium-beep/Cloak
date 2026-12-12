@@ -158,12 +158,12 @@ try {
   const m = A.markets.find((x) => x.token.toLowerCase() === l.token.toLowerCase());
   assert(m?.v4Key && m.v4Key.hooks.toLowerCase() === B.launchHook.toLowerCase(), "the app lists the token as a market, through the launch hook's pool");
   const h0 = await held(G.gloamVault, zeroAddress);
-  const sell = await A.trade(l.token, D.whype, won / 2n);
+  const sell = await A.trade(l.token, D.whype, won / 2n, { maxImpactBps: 10_000 });
   assert((await held(G.gloamVault, zeroAddress)) === h0 + sell.amountOut && sell.amountOut > 0n, `half sold through CloakRouter for ${formatEther(sell.amountOut)} HYPE`);
   // exact output: the router buys exactly the HYPE asked for, and the input it didn't need comes back at once as a note
   const left = await held(G.launchVault, l.token);
   assert(left > won - won / 2n && left < won && saved.length === 0, `${formatEther(won - left)} PRMT left CloakLaunchVault for it, the unused ${formatEther(left - (won - won / 2n))} back as a note, nothing waiting`);
-  const buy = await A.trade(D.whype, l.token, sell.amountOut / 2n);
+  const buy = await A.trade(D.whype, l.token, sell.amountOut / 2n, { maxImpactBps: 10_000 });
   assert((await held(G.launchVault, l.token)) === left + buy.amountOut && buy.amountOut > 0n, `and bought back ${formatEther(buy.amountOut)} PRMT into CloakLaunchVault`);
 
   Object.assign(out, { won: formatEther(won), refund: formatEther(refund), sold: formatEther(sell.amountOut), bought: formatEther(buy.amountOut) });

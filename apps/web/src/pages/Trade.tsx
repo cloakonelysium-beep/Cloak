@@ -16,6 +16,10 @@ import { usePrivateBalances } from "../balances";
 import { Skel } from "../skel";
 import { publicClient } from "../wallet";
 
+/** Price impact (basis points) above which an instant trade needs a tick, and above which it is refused (as the SDK). */
+const IMPACT_WARN = 500;
+const IMPACT_BLOCK = 3000;
+
 /**
  * The batcher behind batch mode: Cloak's own, or on the launch vault (Cloak v2 on Gloam) CloakGloamBatcherV4 for
  * launches' v4 pools, else the V2 CloakGloamBatcher.
@@ -149,6 +153,9 @@ export function Trade() {
   // the "pay with" list: HYPE and USDC (or any market but the one traded), once the router is live
   const bases = useMemo(() => (ROUTER && markets ? markets.filter((m) => m.kind === "asset") : []), [markets]);
   const [q, setQ] = useState(0n);
+  // how far this trade moves the price, in basis points, and whether the trader accepted a high one (review U-2)
+  const [impact, setImpact] = useState<number | null>(null);
+  const [impactOk, setImpactOk] = useState(false);
   const [round, setRound] = useState<{ endsAt: number; round: bigint; roundSecs: number } | null>(null);
   const [now, setNow] = useState(Date.now() / 1000);
   const [busy, setBusy] = useState("");
@@ -175,7 +182,20 @@ export function Trade() {
   useEffect(() => {
     if (!market) return;
     let alive = true;
+    setImpact(null);
+    setImpactOk(false);
     quoteRoute(from, to, amountIn).then((x) => alive && setQ(x)).catch(() => alive && setQ(0n));
+    // the rate against a trade a thousandth the size: fees are the same share of both, so what's left is price impact
+    const probe = amountIn / 1000n;
+    if (probe > 0n)
+      Promise.all([quoteRoute(from, to, amountIn), quoteRoute(from, to, probe)])
+        .then(([big, small]) => {
+          if (!alive || small < 10_000n) return;
+          const got = big * probe * 10_000n;
+          const fair = small * amountIn;
+          setImpact(got >= fair ? 0 : Number(10_000n - got / fair));
+        })
+        .catch(() => {});
     return () => {
       alive = false;
     };
@@ -268,6 +288,8 @@ export function Trade() {
   else if (amountIn <= 0n) cta = { label: "Enter an amount", disabled: true }; // a pasted "-0.01" parses (review W-13)
   else if (short) cta = from?.kind !== "launch" && from?.kind !== "eco" ? { label: `Shield ${fromSym} first`, href: `/app/portfolio/shield${from ? `?token=${from.token}` : ""}` } : { label: `Not enough private ${fromSym}`, disabled: true };
   else if (mode === "batch" && split.sizes.length === 0) cta = { label: "Amount too small", disabled: true };
+  else if (mode === "instant" && impact !== null && impact > IMPACT_BLOCK) cta = { label: "Price impact too high", disabled: true };
+  else if (mode === "instant" && impact !== null && impact > IMPACT_WARN && !impactOk) cta = { label: "Accept the price impact first", disabled: true };
   else cta = { label: mode === "batch" ? `Place ${split.sizes.length} sealed order${split.sizes.length > 1 ? "s" : ""}` : "Swap privately", act: swap };
 
   // Either side takes any token: HYPE, USDC and other assets (once the router is live), and every launch token. One
@@ -353,6 +375,13 @@ export function Trade() {
                   {split.sizes.length > 1 && <div className="row"><span className="mute">Why {split.sizes.length} orders</span><span style={{ textAlign: "right" }}>Standard sizes hide your amount. Pick Instant for one trade</span></div>}
                 </div>
               )}
+              {mode === "instant" && impact !== null && impact > IMPACT_WARN && (
+                <div className="err" role="alert" style={{ marginBottom: 8 }}>
+                  {impact > IMPACT_BLOCK
+                    ? `This trade would move the price ${(impact / 100).toFixed(0)}%. The pool is too thin for this amount. Trade less.`
+                    : <label style={{ display: "flex", gap: 8, alignItems: "flex-start" }}><input type="checkbox" checked={impactOk} onChange={(e) => setImpactOk(e.target.checked)} />I accept a price impact of {(impact / 100).toFixed(1)}%. I get noticeably less than the current price.</label>}
+                </div>
+              )}
               {cta.href ? (
                 <Link to={cta.href} className="btn btn-ink btn-lg btn-block">{cta.label}</Link>
               ) : (
@@ -368,6 +397,7 @@ export function Trade() {
               )}
               <div className="swap-facts">
                 <div className="row"><span>Rate</span><span>{q && amountIn > 0n ? `1 ${fromSym} ≈ ${fmtOut((q * 10n ** BigInt(decIn)) / amountIn)} ${toSym}` : "…"}</span></div>
+                {mode === "instant" && <div className="row"><span>Price impact</span><span style={impact !== null && impact > IMPACT_WARN ? { color: "var(--danger)" } : undefined}>{impact === null ? "…" : `${(impact / 100).toFixed(impact < 100 ? 2 : 1)}%`}</span></div>}
                 <div className="row"><span>Max slippage</span><span>{mode === "instant" ? "1%" : "2%, or refunded"}</span></div>
                 <div className="row"><span>Gas</span><span>Paid by the relayer</span></div>
               </div>

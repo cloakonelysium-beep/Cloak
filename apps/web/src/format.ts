@@ -1,4 +1,5 @@
 import { formatEther, formatUnits, parseUnits } from "viem";
+import { typedDecimal } from "@cloakely/sdk";
 
 /** Adaptive HYPE formatting: tiny launch prices stay readable. */
 export function hype(wei: bigint, max = 6): string {
@@ -62,7 +63,7 @@ export function pctChange(pct: number | null): { text: string; dir: "up" | "down
  * decimals than the token has), so every page gives the same message (stress test W-18).
  */
 export function toUnits(text: string, decimals: number): bigint {
-  const s = text.trim().replace(/,/g, "");
+  const s = typedDecimal(text);
   if (!s) return 0n;
   if (!/^(\d+\.?\d*|\.\d+)$/.test(s)) throw new Error("Enter an amount, like 0.01.");
   const frac = s.split(".")[1] ?? "";

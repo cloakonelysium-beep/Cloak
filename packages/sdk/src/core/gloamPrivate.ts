@@ -230,6 +230,9 @@ export function standardSizesFor(amount: bigint, notes: bigint[], max: number, m
   return { sizes, rest };
 }
 
+/** Trades that move the price more than this are refused unless the caller raises `maxImpactBps` (30%). */
+export const DEFAULT_MAX_IMPACT_BPS = 3000;
+
 export class GloamPrivate {
   readonly kind = "gloam" as const;
   /** Gloam's vault core, then the launch vault core (whichever are configured). */
@@ -931,11 +934,26 @@ export class GloamPrivate {
     return fee;
   }
 
-  buy(token: Address, hypeIn: bigint, opts: { slippageBps?: number; onStatus?: Status } = {}) {
+  /**
+   * How far a trade of `amountIn` moves the price, in basis points: its rate against the rate of a trade a thousandth
+   * its size, fees included in both so they cancel. Null when the small trade can't be quoted (too small to measure).
+   */
+  async priceImpactBps(assetIn: Address, assetOut: Address, amountIn: bigint, quoted?: bigint): Promise<number | null> {
+    const probe = amountIn / 1000n;
+    if (probe === 0n) return null;
+    const [q, qs] = await Promise.all([quoted ?? this.quoteTrade(assetIn, assetOut, amountIn), this.quoteTrade(assetIn, assetOut, probe).catch(() => 0n)]);
+    // a tiny probe rounds too coarsely to measure against (under 1 part in 10,000)
+    if (qs < 10_000n) return null;
+    const got = q * probe * 10_000n;
+    const fair = qs * amountIn;
+    return got >= fair ? 0 : Number(10_000n - got / fair);
+  }
+
+  buy(token: Address, hypeIn: bigint, opts: { slippageBps?: number; maxImpactBps?: number; onStatus?: Status } = {}) {
     return this.trade(zeroAddress, token, hypeIn, opts);
   }
 
-  sell(token: Address, tokensIn: bigint, opts: { slippageBps?: number; onStatus?: Status } = {}) {
+  sell(token: Address, tokensIn: bigint, opts: { slippageBps?: number; maxImpactBps?: number; onStatus?: Status } = {}) {
     return this.trade(token, zeroAddress, tokensIn, opts);
   }
 
@@ -1036,7 +1054,7 @@ export class GloamPrivate {
    * to a launch token. Exact input, exact output: the output is the quote on what the vault releases, less the slippage
    * allowance, and whatever the swap didn't need comes back as a note (finishPending).
    */
-  async trade(tokenIn: Address, tokenOut: Address, amountIn: bigint, opts: { slippageBps?: number; onStatus?: Status; whole?: boolean } = {}): Promise<{ txHash: Hex; amountOut: bigint; expectedOut: bigint; minOut: bigint; relayerFee: bigint; pieces?: number }> {
+  async trade(tokenIn: Address, tokenOut: Address, amountIn: bigint, opts: { slippageBps?: number; maxImpactBps?: number; onStatus?: Status; whole?: boolean } = {}): Promise<{ txHash: Hex; amountOut: bigint; expectedOut: bigint; minOut: bigint; relayerFee: bigint; pieces?: number }> {
     const [assetIn, assetOut] = [this.assetOf(tokenIn), this.assetOf(tokenOut)];
     if (assetIn === assetOut) throw new Error("Pick two different tokens.");
     if (!opts.whole) {
@@ -1097,6 +1115,11 @@ export class GloamPrivate {
     const bps = await this.feeBpsOf(from);
     const released = amountIn - ((amountIn / 10_000n) * bps + ((amountIn % 10_000n) * bps) / 10_000n);
     const expected = await this.quoteTrade(assetIn, assetOut, released);
+    // price impact against a quote a thousandth the size: a thin or pushed pool is refused, not traded into (review
+    // U-2, S-12). The minimum below only guards against moves after this quote, not against the quote itself
+    const impact = await this.priceImpactBps(assetIn, assetOut, released, expected);
+    const maxImpact = opts.maxImpactBps ?? DEFAULT_MAX_IMPACT_BPS;
+    if (impact !== null && impact > maxImpact) throw new Error(`This trade moves the price ${(impact / 100).toFixed(1)}%, over the ${(maxImpact / 100).toFixed(0)}% limit. Trade less, or raise the limit.`);
     // two pools: the allowance covers both
     const slip = BigInt(opts.slippageBps ?? (assetIn !== zeroAddress && assetOut !== zeroAddress ? 150 : 100));
     const amountOut = (expected * (10_000n - slip)) / 10_000n;

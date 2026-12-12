@@ -83,7 +83,7 @@ try {
   const hype0 = await A.balance(HYPE);
   const BUY = parseEther("0.005");
   const n0 = relayLog.length;
-  const buy = await A.trade(D.whype, TCLOAK, BUY, { slippageBps: 300 });
+  const buy = await A.trade(D.whype, TCLOAK, BUY, { slippageBps: 300, maxImpactBps: 10_000 });
   await A.syncAll();
   const got = await A.balance(TCLOAK);
   console.log(`    balances after the buy: ${formatEther(await A.balance(HYPE))} HYPE, ${formatEther(got)} tCLOAK`);
@@ -98,7 +98,7 @@ try {
   // sell half of it back for HYPE
   const sellAmt = got / 2n;
   const hype1 = await A.balance(HYPE);
-  const sell = await A.trade(TCLOAK, D.whype, sellAmt, { slippageBps: 300 });
+  const sell = await A.trade(TCLOAK, D.whype, sellAmt, { slippageBps: 300, maxImpactBps: 10_000 });
   await A.syncAll();
   const [hype2, cloak2] = [await A.balance(HYPE), await A.balance(TCLOAK)];
   check(

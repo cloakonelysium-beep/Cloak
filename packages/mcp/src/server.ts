@@ -946,8 +946,10 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
       if (x <= 0n) throw new Error("Not enough private balance for this.");
       const c = await cost(a, x);
       spending.check(c.budget, c.value);
-      const out = await p.quoteTrade(a.token, b.token, await p.afterFee(a.pool, x));
-      if (isDry(dry_run)) return { dryRun: true, wouldSwap: `${fmtAmt(a, x)} for about ${fmtAmt(b, out)}`, relayerFee: `0 ${a.symbol}`, route: a.kind === "hype" || b.kind === "hype" ? "one pool" : `through HYPE (${a.symbol} to HYPE to ${b.symbol})`, slippage: `${(slippage_bps ?? (a.kind === "hype" || b.kind === "hype" ? 100 : 150)) / 100}%` };
+      const released = await p.afterFee(a.pool, x);
+      const out = await p.quoteTrade(a.token, b.token, released);
+      const impact = await p.priceImpactBps(a.token, b.token, released, out).catch(() => null);
+      if (isDry(dry_run)) return { dryRun: true, wouldSwap: `${fmtAmt(a, x)} for about ${fmtAmt(b, out)}`, priceImpact: impact === null ? "too small to measure" : `${(impact / 100).toFixed(2)}%`, relayerFee: `0 ${a.symbol}`, route: a.kind === "hype" || b.kind === "hype" ? "one pool" : `through HYPE (${a.symbol} to HYPE to ${b.symbol})`, slippage: `${(slippage_bps ?? (a.kind === "hype" || b.kind === "hype" ? 100 : 150)) / 100}%` };
       return exclusive(async () => {
         // again inside the queue: parallel calls each passed the first check before any recorded (review O-09)
         spending.check(c.budget, c.value);

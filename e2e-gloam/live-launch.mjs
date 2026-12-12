@@ -157,7 +157,7 @@ assert((await held(G.gloamVault, TCLOAK)) >= HOLD, "her tCLOAK never moved: the 
 
 // part of it sold privately through CloakRouter
 const h0 = await held(G.gloamVault, zeroAddress);
-const sell = await A.trade(l.token, D.whype, won / 4n, { slippageBps: 500 });
+const sell = await A.trade(l.token, D.whype, won / 4n, { slippageBps: 500, maxImpactBps: 10_000 });
 const sellTx = await pub.getTransaction({ hash: sell.txHash });
 assert((await held(G.gloamVault, zeroAddress)) > h0 && !notUs.includes(sellTx.from.toLowerCase()), `a quarter sold through CloakRouter for ${formatEther(sell.amountOut ?? 0n)} HYPE, sent by the live keeper`);
 
