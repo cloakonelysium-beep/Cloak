@@ -163,15 +163,16 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
 
 ## Open problems (parked, decided by Bob)
 
+Every open problem across the repo, in one list: `docs/OPEN-PROBLEMS.md`.
+
 Kept open on purpose (Dec 3, 2026); nothing is built for them until Bob decides. Details:
 `docs/specs/TRADE-SPLITS-AND-FEES.md`.
 
 - [ ] **Trades in several parts (the multi-note router).** One trade spends one note and Gloam's circuits never merge
   notes, so a much-used balance trades in many parts. The fix on the table is a new router that spends several notes
   in one swap (new contract, testnet first). The app already says why a trade splits (`tradePlanWhy`). **Bob.**
-- [ ] **$CLOAK's holder fees in Gloam's vault.** The token pays its holders HYPE, and Gloam's vault (everyone's private
-  $CLOAK) isn't excluded, so the HYPE lands in the vault where its owners and Cloak can't get it. With Bob and Gloam's
-  founder (D-14 on `cloak-token`). **Bob, Gloam.**
+- [x] **$CLOAK's holder fees in Gloam's vault.** Closed Dec 11 (D-25): Gloam sends that HYPE to Cloak's buyback
+  through its next Elysium vault.
 
 - [ ] **A $CLOAK pool on Ramses.** Parked (Bob, Dec 7): Cloak has no liquidity to seed it yet. Open: where the seed
   comes from (treasury, buyback, a partner), and whether it or Montra's $CLOAK pool leads (Montra's already routes

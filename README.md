@@ -47,7 +47,7 @@ CloakGloamBatcherV4, CloakGloamBids, CloakGloamReceive); the switch replaces the
 
 Cloak v2 runs on Elysium mainnet: privately from Nov 13, and public from Nov 16. It sits next to Gloam's own vault (`0x89d3…2164`), on the memo board shared with Gloam, and every new feature goes to mainnet first. Before going live, the whole deploy was rehearsed against Gloam's real vault on a fork of mainnet, with real proofs and real pools (`e2e-gloam/part22-mainnet-fork.mjs`).
 
-**These are mainnet's contracts until the post-quantum switch.** The switch deploys the baseline on Gloam's post-quantum vault (`0x10c4…87e1`), already rehearsed on a mainnet fork (`e2e-gloam/deploy-baseline-mainnet.mjs`, 16 of 16 checks; every flow, 29 of 29, in `e2e-gloam/mainnet-baseline-flows.mjs`). The vaults and escrows below then become legacy, open only for moving out and withdrawing. CloakConfig, CloakFactory, CloakV4Hook, the drop contracts and the PoolManager stay. The steps: [`docs/MAINNET-LAUNCH.md`](docs/MAINNET-LAUNCH.md).
+**These are mainnet's contracts until the post-quantum switch.** The switch deploys the baseline on Gloam's post-quantum vault (`0x10c4…87e1`), already rehearsed on a mainnet fork (`e2e-gloam/deploy-baseline-mainnet.mjs`, 16 of 16 checks; every flow, 29 of 29, in `e2e-gloam/mainnet-baseline-flows.mjs`). The vaults below then become legacy, open only for moving out and withdrawing, and the old escrows retired; nothing is deleted. Which is which, and why: [`docs/MAINNET-CONTRACTS.md`](docs/MAINNET-CONTRACTS.md). The steps: [`docs/MAINNET-LAUNCH.md`](docs/MAINNET-LAUNCH.md).
 
 | Contract | Address |
 |---|---|

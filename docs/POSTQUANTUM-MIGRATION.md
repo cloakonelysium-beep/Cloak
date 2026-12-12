@@ -26,6 +26,9 @@ what "done" means for each step. Everything else (`docs/specs/POSTQUANTUM-CONTRA
    that has to move (or by our own call). Every other deprecated contract is removed completely: from the app, the
    site's pages (`/security`, Volume, docs pages) and the repo (sources, deployment records, SDK entries, scripts), so
    there's no overload of contracts and the audit stays small. When a legacy contract is empty and unneeded, it goes too.
+   **On mainnet, nothing is deleted (Bob, Dec 12),** so the switch can be undone: each old contract keeps its record and
+   is labelled legacy (still working, or still holding money) or retired (nothing uses it). The list and the reasons:
+   `docs/MAINNET-CONTRACTS.md`. Testnet keeps the rule above.
 9. Every new contract on testnet is source-verified on the explorer and added where it belongs (deployment record,
    SDK, `/security`) before it counts as live, as on mainnet.
 10. Commits are NECOKIZZ's alone. No code is frozen until the audit freezes the baseline's commit.

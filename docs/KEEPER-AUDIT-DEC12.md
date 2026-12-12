@@ -95,3 +95,14 @@ Live testnet, through the live keeper on Render (`cloak-testnet-keeper`, code at
 
 The two earlier tries stopped in the test's own setup (Alice's notes were split too small, then her top-up was short
 of a post-quantum shield's gas), before any request reached the keeper. Neither was a relay rule.
+
+## 6. Known and left open: the relay's gas budget can be burned (outside review, third pass)
+
+Removing the gas caps (section 3) let one heavy call through: someone runs one of Cloak's auctions of existing NFTs
+with an NFT contract that wastes gas when moved, bids on it, then has the relay send claim calls of about 26M gas, 40 a
+day per bid. The relay's 1 HYPE an hour budget bounds it (about 24 HYPE a day), and real users are told "try again
+later or send it yourself" while it lasts. No user money is at risk.
+
+Left open on Bob's call (Dec 12): an edge case nobody has met. The fix, ready when one is seen: a 3M gas limit on the
+relay's owner calls and refund exits only, none on the calls that check proofs (`place`, `finish`), and "send it
+yourself" for a call over it. Tracked in `docs/OPEN-PROBLEMS.md`.

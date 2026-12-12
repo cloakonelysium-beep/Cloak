@@ -299,6 +299,8 @@ export function Trade() {
   else if (mode === "batch" && split.sizes.length === 0) cta = { label: "Amount too small", disabled: true };
   // not measured yet, or not measurable, is never treated as safe (second pass F-22)
   // the impact is shown, never a wall (Bob, Dec 12): only a severe one asks for a tick that the person saw it
+  // the price check takes a second: the button waits for it, so a fast click can't skip the impact warning (reviewers)
+  else if (mode === "instant" && impact === null) cta = { label: "Checking the price…", disabled: true };
   else if (mode === "instant" && imp !== null && imp > IMPACT_CONFIRM && !impactOk) cta = { label: "Tick to accept the price impact", disabled: true };
   else cta = { label: mode === "batch" ? `Place ${split.sizes.length} sealed order${split.sizes.length > 1 ? "s" : ""}` : `Swap ${readAmount(amt, decIn)} ${fromSym} privately`, act: swap };
 

@@ -10,7 +10,7 @@ Written Dec 11 2026 for the session that picks this up. Everything below is on `
 - Commit only as `NECOKIZZ <185366338+NECOKIZZ@users.noreply.github.com>`:
   `git -c user.name=NECOKIZZ -c user.email=185366338+NECOKIZZ@users.noreply.github.com commit ...`.
   No Co-Authored-By, no session links, no model names in commits.
-- `main` is mainnet and frozen until Gloam gives the go ahead. Nothing goes there without Bob saying so directly.
+- `main` is mainnet and frozen until Bob's go-ahead (Bob, Dec 12: no longer waiting on Gloam). Nothing goes there without Bob saying so directly.
 - Testnet deployer key only from env: `DEPLOYER_PK="$TESTNET_KEEPER_PK"` (wallet 0xA650…68d6). Never print or commit keys or `.env`.
 - Never edit `vendor/gloam`.
 - On-screen copy: no em dashes, colons or semicolons. Say "post-quantum sealing", never "quantum-safe".
@@ -46,7 +46,5 @@ Written Dec 11 2026 for the session that picks this up. Everything below is on `
 
 ## Still open after the switch
 
-- Port `contracts-gloam/test/CloakGloamBatcher.t.sol` (22 tests) and `stress/BatcherStress.t.sol` onto `CloakBatcher`, then delete the last harness `CloakGloamBatcher.sol`. (In progress in the earlier session.)
-- Retire about 30 old e2e scripts that point at retired contracts (the `stack.mjs` parts, old `deploy-*`). Leave the gloak files alone.
-- The "Have HYPE in Cloak v1?" card from MIGRATION-V1 is missing on the site. Restore only if Bob wants it.
-- Later: staged sends from the user's own wallet in the SDK, moving gate-backed notes before spending (like Gloam's spendPlanFor), telling Gloam about Elysium's 85,000-byte transaction limit, Bob's hand test of /app/govern, the pitch page rework, the security review, PQ stress and the Ramses rerun.
+Done since (Dec 12): the batcher tests moved onto `CloakBatcher` and the old harness deleted, the old e2e scripts retired
+(`e2e-gloam/RETIRED.md`), the move card back on Portfolio. What's still open is in `docs/OPEN-PROBLEMS.md`.
