@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect } from "react";
 import type { Address } from "viem";
 import { Analytics } from "@vercel/analytics/react";
+import { IS_MAINNET } from "./config";
 import { AppShell } from "./pages/AppShell";
 import { Landing } from "./pages/Landing";
 import { navigate, useRoute } from "./router";
@@ -119,7 +120,8 @@ export function App() {
       </Suspense>
       {/* Vercel Web Analytics (cookieless). Payment links keep their secret after "#" and payment requests theirs after "?",
           so only the page's path is ever sent: never the query or the fragment. */}
-      <Analytics beforeSend={(e) => { const u = new URL(e.url); return { ...e, url: u.origin + u.pathname }; }} />
+      {/* page views on mainnet only: the testnet project has no Web Analytics, and its script would 404 */}
+      {IS_MAINNET && <Analytics beforeSend={(e) => { const u = new URL(e.url); return { ...e, url: u.origin + u.pathname }; }} />}
     </AppProvider>
   );
 }
