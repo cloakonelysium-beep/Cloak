@@ -6,8 +6,9 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
  * the page. It travels along the `[data-coin]` anchors as the page scrolls: at any moment it sits between the two anchors around the
  * middle of the screen, blending their position, size and pose (data-coin='{"spin":-20,"tilt":-28}'). burst() spins it and heats it up for a burn.
  */
-export function startCoin(canvas: HTMLCanvasElement, root: HTMLElement): { burst: () => void; stop: () => void } {
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** `still`: hold one pose with no spin, sway or glint, as on the pitch's $CLOAK slide. */
+export function startCoin(canvas: HTMLCanvasElement, root: HTMLElement, opts: { still?: boolean } = {}): { burst: () => void; stop: () => void } {
+  const reduce = !!opts.still || matchMedia("(prefers-reduced-motion: reduce)").matches;
   const d2r = THREE.MathUtils.degToRad;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 700 ? 1.5 : 2));
@@ -61,7 +62,7 @@ export function startCoin(canvas: HTMLCanvasElement, root: HTMLElement): { burst
   const resize = () => { W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); };
   resize(); addEventListener("resize", resize);
   let px = 0, py = 0;
-  const move = (e: PointerEvent) => { px = e.clientX / W - 0.5; py = e.clientY / H - 0.5; };
+  const move = (e: PointerEvent) => { if (reduce) return; px = e.clientX / W - 0.5; py = e.clientY / H - 0.5; };
   addEventListener("pointermove", move, { passive: true });
   const upp = () => (2 * Math.tan(d2r(camera.fov / 2)) * camera.position.z) / H;
 

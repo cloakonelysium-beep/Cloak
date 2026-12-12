@@ -10,7 +10,7 @@ import { dropsClient } from "../drops";
 import { every } from "../every";
 
 interface Activity { kind: string; amount: bigint; block: bigint; tx: Hex }
-interface Stats {
+export interface Stats {
   total: bigint;
   vault: bigint;
   vaultHype: bigint;
@@ -108,7 +108,7 @@ const DROP_READ = parseAbi(["function totalDeposits() view returns (uint256)", "
  * the test vault, the launch vaults and the ecosystem vaults), private swaps through every router, sealed-bid launches
  * and NFT drops. HYPE amounts only (address 0); other assets count as transactions.
  */
-async function loadStats(): Promise<Stats> {
+export async function loadStats(): Promise<Stats> {
   if (cache && Date.now() - cache.at < 20_000) return cache.data;
   const g = GLOAM;
   if (!g) throw new Error("Cloak v2 isn't deployed on this network.");
