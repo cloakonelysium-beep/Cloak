@@ -33,7 +33,7 @@ test("constant-product pool: priceImpactBps matches the real impact within 0.5% 
   }
 });
 
-test("a trade split into pieces is checked whole: 100 HYPE in 10 pieces that move the price 50% is refused (third pass)", async () => {
+test("with a limit set, a split trade is checked whole (100 HYPE in 10 pieces, 50%, refused); with none, it goes ahead", async () => {
   const pool = { rIn: 100n * ONE, rOut: 100_000n * ONE };
   const quote = async (_a, _b, x) => { const y = x * 997n; return (y * pool.rOut) / (pool.rIn * 1000n + y); };
   let piecesSent = 0;
@@ -45,11 +45,11 @@ test("a trade split into pieces is checked whole: 100 HYPE in 10 pieces that mov
     trade: async () => { piecesSent++; return { txHash: "0x", amountOut: 0n, expectedOut: 0n, minOut: 0n, relayerFee: 0n }; },
   };
   await assert.rejects(
-    GloamPrivate.prototype.trade.call(self, "0x0000000000000000000000000000000000000000", "0x0000000000000000000000000000000000000001", 100n * ONE),
+    GloamPrivate.prototype.trade.call(self, "0x0000000000000000000000000000000000000000", "0x0000000000000000000000000000000000000001", 100n * ONE, { maxImpactBps: 3000 }),
     /moves the price (49|5\d)\.\d%, over the 30% limit/,
   );
   assert.equal(piecesSent, 0);
-  // the same trade with the check turned off goes ahead in its ten pieces
-  await GloamPrivate.prototype.trade.call(self, "0x0000000000000000000000000000000000000000", "0x0000000000000000000000000000000000000001", 100n * ONE, { maxImpactBps: 10_000 });
+  // with no limit (the default, Bob Dec 12: show it, let the person decide) the same trade goes ahead in its ten pieces
+  await GloamPrivate.prototype.trade.call(self, "0x0000000000000000000000000000000000000000", "0x0000000000000000000000000000000000000001", 100n * ONE);
   assert.equal(piecesSent, 10);
 });

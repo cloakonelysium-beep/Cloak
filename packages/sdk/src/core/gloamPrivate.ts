@@ -247,8 +247,11 @@ export function impactFromQuotes(out: bigint, probeOut: bigint, amountIn: bigint
   return ratio >= 10_000n ? 0 : Number(10_000n - ratio);
 }
 
-/** Trades that move the price more than this are refused unless the caller raises `maxImpactBps` (30%). */
-export const DEFAULT_MAX_IMPACT_BPS = 3000;
+/**
+ * No price-impact limit by default (10,000 = off, Bob Dec 12): the app shows the impact and the person decides. A
+ * caller that wants a limit passes `maxImpactBps`; `priceImpactBps` measures it either way.
+ */
+export const DEFAULT_MAX_IMPACT_BPS = 10_000;
 
 export class GloamPrivate {
   readonly kind = "gloam" as const;

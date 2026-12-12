@@ -16,9 +16,9 @@ import { usePrivateBalances } from "../balances";
 import { Skel } from "../skel";
 import { publicClient } from "../wallet";
 
-/** Price impact (basis points) above which an instant trade needs a tick, and above which it is refused (as the SDK). */
+/** Price impact (basis points) above which it shows as a warning, and above which the person ticks that they saw it. */
 const IMPACT_WARN = 500;
-const IMPACT_BLOCK = 3000;
+const IMPACT_CONFIRM = 3000;
 
 /**
  * The batcher behind batch mode: Cloak's own, or on the launch vault (Cloak v2 on Gloam) CloakGloamBatcherV4 for
@@ -298,10 +298,8 @@ export function Trade() {
   else if (short) cta = from?.kind !== "launch" && from?.kind !== "eco" ? { label: `Shield ${fromSym} first`, href: `/app/portfolio/shield${from ? `?token=${from.token}` : ""}` } : { label: `Not enough private ${fromSym}`, disabled: true };
   else if (mode === "batch" && split.sizes.length === 0) cta = { label: "Amount too small", disabled: true };
   // not measured yet, or not measurable, is never treated as safe (second pass F-22)
-  else if (mode === "instant" && impact === null) cta = { label: "Checking the price…", disabled: true };
-  else if (mode === "instant" && impact === "unmeasured") cta = { label: "Can't price this amount", disabled: true };
-  else if (mode === "instant" && imp !== null && imp > IMPACT_BLOCK) cta = { label: "Price impact too high", disabled: true };
-  else if (mode === "instant" && imp !== null && imp > IMPACT_WARN && !impactOk) cta = { label: "Accept the price impact first", disabled: true };
+  // the impact is shown, never a wall (Bob, Dec 12): only a severe one asks for a tick that the person saw it
+  else if (mode === "instant" && imp !== null && imp > IMPACT_CONFIRM && !impactOk) cta = { label: "Tick to accept the price impact", disabled: true };
   else cta = { label: mode === "batch" ? `Place ${split.sizes.length} sealed order${split.sizes.length > 1 ? "s" : ""}` : `Swap ${readAmount(amt, decIn)} ${fromSym} privately`, act: swap };
 
   // Either side takes any token: HYPE, USDC and other assets (once the router is live), and every launch token. One
@@ -390,9 +388,9 @@ export function Trade() {
               {amtErr && <div className="err" role="alert" style={{ marginBottom: 8 }}>{amtErr}</div>}
               {mode === "instant" && imp !== null && imp > IMPACT_WARN && (
                 <div className="err" role="alert" style={{ marginBottom: 8 }}>
-                  {imp > IMPACT_BLOCK
-                    ? `This trade would move the price ${(imp / 100).toFixed(0)}%. The pool is too thin for this amount. Trade less.`
-                    : <label style={{ display: "flex", gap: 8, alignItems: "flex-start" }}><input type="checkbox" checked={impactOk} onChange={(e) => setImpactOk(e.target.checked)} />I accept a price impact of {(imp / 100).toFixed(1)}%. I get noticeably less than the current price.</label>}
+                  {imp > IMPACT_CONFIRM
+                    ? <label style={{ display: "flex", gap: 8, alignItems: "flex-start" }}><input type="checkbox" checked={impactOk} onChange={(e) => setImpactOk(e.target.checked)} />This trade moves the price {(imp / 100).toFixed(0)}%, so you get much less than the current price. I accept that.</label>
+                    : `This trade moves the price ${(imp / 100).toFixed(1)}%, so you get less than the current price.`}
                 </div>
               )}
               {cta.href ? (
@@ -415,7 +413,7 @@ export function Trade() {
                 <div className="row"><span>Gas</span><span>Paid by the relayer</span></div>
               </div>
               <div className="more-list">
-                <More title="Fees and how it works">Proofs are generated on this device (a 12 MB circuit downloads on first use, then each trade takes about 4 s). Price impact is shown before you trade, and over 30% is refused. Slippage after that is at most 1% on instant trades. Fees. {from && feePct !== "no" ? `${feePct} vault fee on the amount sold.` : !from ? `${MAIN_VAULT_SHORT[0].toUpperCase()}${MAIN_VAULT_SHORT.slice(1)} keeps ${feePct} of the HYPE spent.` : ""} {cloakPct !== "no" ? `Cloak keeps ${cloakPct} of what a sale brings, in ${to ? to.symbol : "HYPE"}.` : ""} The relayer pays the gas, and whatever the trade didn't need comes back to your private balance.</More>
+                <More title="Fees and how it works">Proofs are generated on this device (a 12 MB circuit downloads on first use, then each trade takes about 4 s). Price impact is shown before you trade. Slippage after that is at most 1% on instant trades. Fees. {from && feePct !== "no" ? `${feePct} vault fee on the amount sold.` : !from ? `${MAIN_VAULT_SHORT[0].toUpperCase()}${MAIN_VAULT_SHORT.slice(1)} keeps ${feePct} of the HYPE spent.` : ""} {cloakPct !== "no" ? `Cloak keeps ${cloakPct} of what a sale brings, in ${to ? to.symbol : "HYPE"}.` : ""} The relayer pays the gas, and whatever the trade didn't need comes back to your private balance.</More>
                 {BATCHER && market.batchable && !base && (
                   <More title="How batch mode works">
                     <ol>
