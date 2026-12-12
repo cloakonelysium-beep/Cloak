@@ -129,3 +129,66 @@ test("the reserve fails closed when the balance can't be read", async () => {
   await assert.rejects(relayOf(c)({ to: ESCROW, data: cancel(9n) }, { sender: "a" }), (e) => e.status === 503);
   assert.equal(c.sent.length, 0);
 });
+
+// third pass: a fake "placed" bid (a stranger's spent nullifier, a made-up auction) and the reserve race
+const SPENDT = "(bytes proof, bytes32 root, bytes32 nullifier, address asset, uint256 amount)";
+const place = encodeFunctionData({ abi: parseAbi([`function place(${SPENDT} s, ${BID} k, bytes bidCall, bytes signature)`]), functionName: "place", args: [{ proof: "0x", root: "0x" + "00".repeat(32), nullifier: bidKey.nullifier, asset: "0x0000000000000000000000000000000000000000", amount: 1n }, bidKey, "0x", "0x"] });
+const signedExit = encodeFunctionData({ abi: parseAbi([`function exit(${BID} k, address to, address[] tokens, bytes signature)`]), functionName: "exit", args: [bidKey, ME, [], "0x"] });
+
+function bidWorld({ spent = false, sale = true, placed = true } = {}) {
+  const c = clients({ bid: { placed } });
+  const base = c.publicClient.readContract;
+  c.publicClient.readContract = async (q) => {
+    if (q.functionName === "hypeVault") return "0x00000000000000000000000000000000000ba017";
+    if (q.functionName === "isSpent") return spent;
+    return base(q);
+  };
+  return { ...c, isCloakSale: async (a) => sale && a.toLowerCase() === AUCTION };
+}
+
+test("placing a bid is relayed only when it spends its note in the same call", async () => {
+  const w = bidWorld({ spent: true });
+  await assert.rejects(relayOf(w, { isCloakSale: w.isCloakSale })({ to: ESCROW, data: place }, { sender: "a" }), /spends its note in the same call/);
+  const u = bidWorld({ spent: false });
+  assert.equal(await relayOf(u, { isCloakSale: u.isCloakSale })({ to: ESCROW, data: place }, { sender: "a", dryRun: true }), null);
+});
+
+test("a bid on anything but one of Cloak's sales isn't relayed: place, exit, timeout exit, owner call", async () => {
+  const w = bidWorld({ sale: false });
+  for (const data of [place, signedExit, bidExit, ownerCall(AUCTION)]) {
+    await assert.rejects(relayOf(w, { isCloakSale: w.isCloakSale })({ to: ESCROW, data }, { sender: "a" }), /not a sale this relay serves/);
+  }
+  assert.equal(w.sent.length, 0);
+});
+
+test("the owner-signed exit needs a real open bid too", async () => {
+  const w = bidWorld({ placed: false });
+  await assert.rejects(relayOf(w, { isCloakSale: w.isCloakSale })({ to: ESCROW, data: signedExit }, { sender: "a" }), /no open bid/);
+});
+
+test("a bid account's timeout exit is relayed at most twice a day, its owner calls 40 times", async () => {
+  const w = bidWorld();
+  const r = relayOf(w, { isCloakSale: w.isCloakSale, hourlySpendWei: parseEther("1000") });
+  // dry runs don't count; real sends do. Count by sending (mock wallet) and expect the third to be refused
+  let refused = 0;
+  for (let i = 0; i < 3; i++) await r({ to: ESCROW, data: bidExit }, { sender: "s" + i }).catch((e) => { if (/all the relayed calls it needs today/.test(e.message)) refused++; });
+  assert.equal(refused, 1);
+});
+
+test("calls arriving together can't all pass the reserve: sends still going out count against it", async () => {
+  // room above the reserve for about one call's cost (100,000 gas × 1.2 × 0.1 gwei = 0.000012 HYPE)
+  const c = clients({ balance: parseEther("0.05") + 15_000_000_000_000n, orders: [1n, 0n] });
+  let release;
+  const gate = new Promise((r) => (release = r));
+  c.walletClient.sendTransaction = async () => { await gate; return "0x" + "cd".repeat(32); };
+  c.publicClient.waitForTransactionReceipt = async () => ({ status: "success", gasUsed: 100_000n, effectiveGasPrice: 100_000_000n });
+  c.publicClient.getTransaction = async () => ({ nonce: 0 });
+  c.publicClient.getTransactionCount = async () => 0;
+  const r = relayOf(c);
+  const calls = [1n, 2n, 3n, 4n, 5n].map((round) => r({ to: ESCROW, data: cancel(round) }, { sender: "p" + round }).then(() => "sent", (e) => (e.status === 503 ? "reserve" : `other: ${e.message}`)));
+  await new Promise((res) => setTimeout(res, 200));
+  release();
+  const out = await Promise.all(calls);
+  assert.equal(out.filter((x) => x === "sent").length, 1, out.join(", "));
+  assert.equal(out.filter((x) => x === "reserve").length, 4, out.join(", "));
+});

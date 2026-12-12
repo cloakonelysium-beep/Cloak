@@ -61,7 +61,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "node --test test/*.test.mjs",
-    "prepublishOnly": "npm run build && npm test"
+    "prepublishOnly": "npm run build && npm test",
+    "pretest": "tsc -p ."
   },
   "dependencies": {
     "@noble/ciphers": "1.0.0",

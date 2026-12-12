@@ -137,12 +137,17 @@ const BATCH_ABI = parseAbi([
 // nothing, or run a target the caller chose. Each is checked against the escrow's own records before it's relayed.
 const BID_KEY = "(bytes32 nullifier, uint256 amount, address auction, address ownerKey, address fallbackTo, uint256 exitAfter)";
 const GOV_KEY = "(bytes32 nullifier, uint256 amount, address ownerKey, address fallbackTo, uint256 exitAfter, bytes32 action)";
+const SPEND = "(bytes proof, bytes32 root, bytes32 nullifier, address asset, uint256 amount)";
 const GUARDED_ABI = parseAbi([
+  `function place(${SPEND} s, ${BID_KEY} k, bytes bidCall, bytes signature)`,
+  `function exit(${BID_KEY} k, address to, address[] tokens, bytes signature)`,
   `function exitAfterTimeout(${BID_KEY} k, address[] tokens)`,
   `function ownerCall(${BID_KEY} k, address target, uint256 value, bytes data, bytes signature)`,
   `function exitAfterTimeout(${GOV_KEY} k)`,
 ]);
 const BIDS_READ = parseAbi([
+  "function hypeVault() view returns (address)",
+  "function isSpent(bytes32) view returns (bool)",
   `function accountFor(${BID_KEY} k) view returns (address)`,
   "function bidIdPlus1(address) view returns (uint256)",
   "function closed(address) view returns (bool)",
@@ -156,6 +161,15 @@ const sel = (sig) => toFunctionSelector(`function ${sig}`);
 const BID_EXIT = sel("exitAfterTimeout((bytes32,uint256,address,address,address,uint256),address[])");
 const BID_OWNER_CALL = sel("ownerCall((bytes32,uint256,address,address,address,uint256),address,uint256,bytes,bytes)");
 const GOV_EXIT = sel("exitAfterTimeout((bytes32,uint256,address,address,uint256,bytes32))");
+const BID_PLACE = sel("place((bytes,bytes32,bytes32,address,uint256),(bytes32,uint256,address,address,address,uint256),bytes,bytes)");
+const BID_SIGNED_EXIT = sel("exit((bytes32,uint256,address,address,address,uint256),address,address[],bytes)");
+/** How often one bid account's no-spend calls are relayed in a day: a real bid needs one timeout exit, and a claim
+ *  plus one call per NFT it won (third pass: a made-up bid must not loop) */
+const PER_ACCOUNT_DAY = new Map([
+  [BID_EXIT, 2],
+  [BID_OWNER_CALL, 40],
+  [BID_SIGNED_EXIT, 4],
+]);
 /** The most gas these may use, from their real worst case (a bid's exit with its won tokens; a claim or one NFT out). */
 const GAS_CAP = new Map([
   [BID_EXIT, 1_500_000n],
@@ -197,6 +211,9 @@ export function createGloamRelay({
   partner = null,
   /** which escrow calls are relayed (ESCROW_SELECTORS); tests of the sending path pass their own */
   allowEscrowCall = (selector) => ESCROW_SELECTORS.has(selector),
+  /** whether an address is a sale made by one of Cloak's factories (a launch, a drop, an OTC sale); bids that point
+   *  anywhere else aren't relayed (third pass). Omitted (tests of other paths): not checked */
+  isCloakSale = null,
   /** HYPE the relay never spends below, kept for the keeper's own reveals and settles (review S-1) */
   reserveWei = parseEther(process.env.GLOAM_RELAY_RESERVE ?? "0.05"),
   log = () => {},
@@ -214,6 +231,8 @@ export function createGloamRelay({
   const vaults = [...targets.values()].filter((t) => t.role === "vault");
 
   const inflight = new Map(); // spend -> when it was locked
+  const perAccount = new Map(); // `${selector}:${account}` -> { day, n }: no-spend bid calls relayed today
+  let committedWei = 0n; // cost of sends checked against the reserve and not finished yet (third pass)
   const sends = new Map(); // spend -> { hash, nonce, at }: the last send for it, kept a day
   // one send at a time from the keeper's wallet (sendQueue.mjs): two relay sends started together would pick the same
   // nonce and one would fail (the mainnet-fork stress run, Dec 4). The keeper also queues its whole wallet, so its
@@ -346,23 +365,44 @@ export function createGloamRelay({
         }
         if (b[0] === 0n && b[1] === 0n) throw fail(400, "this round has no orders to refund");
       }
-      if (selector === BID_EXIT || selector === BID_OWNER_CALL) {
+      if (selector === BID_EXIT || selector === BID_OWNER_CALL || selector === BID_PLACE || selector === BID_SIGNED_EXIT) {
         let args;
         try {
           ({ args } = decodeFunctionData({ abi: GUARDED_ABI, data: body.data }));
         } catch {
           throw fail(400, "not a call this relay serves");
         }
-        const k = args[0];
-        const account = await publicClient.readContract({ address: t.address, abi: BIDS_READ, functionName: "accountFor", args: [k] }).catch(() => null);
-        const placed = account ? await publicClient.readContract({ address: t.address, abi: BIDS_READ, functionName: "bidIdPlus1", args: [account] }).catch(() => 0n) : 0n;
-        const done = account ? await publicClient.readContract({ address: t.address, abi: BIDS_READ, functionName: "closed", args: [account] }).catch(() => true) : true;
-        if (!placed || done) throw fail(400, "no open bid with this key");
-        if (selector === BID_OWNER_CALL) {
-          // only the bid's own sale: its claim, or its NFTs out of the sale's collection
-          const target = lc(args[1]);
-          const collection = await publicClient.readContract({ address: k.auction, abi: COLLECTION_ABI, functionName: "collection" }).catch(() => k.auction);
-          if (target !== lc(k.auction) && target !== lc(collection)) throw fail(400, "a bid account's call goes only to its own sale");
+        const k = selector === BID_PLACE ? args[1] : args[0];
+        // a bid on anything but a sale Cloak's factories made isn't relayed: a made-up "auction" is how a fake bid ran
+        // code of its own on the relay's gas (third pass)
+        if (isCloakSale && !(await isCloakSale(k.auction).catch(() => false))) throw fail(400, "not a sale this relay serves");
+        if (selector === BID_PLACE) {
+          // placing must spend the note in this same call; the contract also accepts a note spent earlier, which let
+          // anyone reuse a stranger's spent nullifier for free (third pass). The app always spends and bids together
+          const hv = await publicClient.readContract({ address: t.address, abi: BIDS_READ, functionName: "hypeVault" }).catch(() => null);
+          const spent = hv ? await publicClient.readContract({ address: hv, abi: BIDS_READ, functionName: "isSpent", args: [k.nullifier] }).catch(() => true) : true;
+          if (spent) throw fail(400, "a bid is relayed only when it spends its note in the same call");
+        } else {
+          const account = await publicClient.readContract({ address: t.address, abi: BIDS_READ, functionName: "accountFor", args: [k] }).catch(() => null);
+          const placed = account ? await publicClient.readContract({ address: t.address, abi: BIDS_READ, functionName: "bidIdPlus1", args: [account] }).catch(() => 0n) : 0n;
+          const done = account ? await publicClient.readContract({ address: t.address, abi: BIDS_READ, functionName: "closed", args: [account] }).catch(() => true) : true;
+          if (!placed || done) throw fail(400, "no open bid with this key");
+          if (selector === BID_OWNER_CALL) {
+            // only the bid's own sale: its claim, or its NFTs out of the sale's collection
+            const target = lc(args[1]);
+            const collection = await publicClient.readContract({ address: k.auction, abi: COLLECTION_ABI, functionName: "collection" }).catch(() => k.auction);
+            if (target !== lc(k.auction) && target !== lc(collection)) throw fail(400, "a bid account's call goes only to its own sale");
+          }
+          const max = PER_ACCOUNT_DAY.get(selector);
+          if (max !== undefined) {
+            const key = `${selector}:${lc(account)}`;
+            const day = Math.floor(Date.now() / DAY_MS);
+            const c = perAccount.get(key);
+            const n = c && c.day === day ? c.n : 0;
+            if (n >= max) throw fail(429, "this bid account has had all the relayed calls it needs today, send it yourself");
+            if (!ctx.dryRun) perAccount.set(key, { day, n: n + 1 });
+            if (perAccount.size > 100_000) perAccount.clear();
+          }
         }
       }
       if (selector === GOV_EXIT) {
@@ -425,7 +465,7 @@ export function createGloamRelay({
         balance = await publicClient.getBalance({ address: walletClient.account.address });
       } catch {}
       // fail closed: a balance that can't be read is treated as too low (second pass)
-      if (balance === null || balance < reserveWei) throw fail(503, "the relay is low on gas right now, try again later or send it yourself");
+      if (balance === null || balance - committedWei < reserveWei) throw fail(503, "the relay is low on gas right now, try again later or send it yourself");
 
       roll();
     cls = classOf(t, decoded, body.data);
@@ -485,6 +525,7 @@ export function createGloamRelay({
     }
     let sent = false;
     let reverted = false;
+    let committed = 0n; // this call's cost, counted against the reserve until it ends
     const staged = { wei: 0n, parts: 0 }; // a staged send's part writes that landed, and their cost
     try {
       // simulate: a call that would revert is refused before it costs anything
@@ -514,7 +555,11 @@ export function createGloamRelay({
       {
         const price = await publicClient.getGasPrice().catch(() => null);
         const bal = await publicClient.getBalance({ address: walletClient.account.address }).catch(() => null);
-        if (price === null || bal === null || bal - ((gas * 12n) / 10n + writeGas) * price < reserveWei) throw fail(503, "the relay is low on gas right now, try again later or send it yourself");
+        const cost = price === null ? 0n : ((gas * 12n) / 10n + writeGas) * price;
+        // sends already checked and still going out count too, so calls arriving together can't all pass (third pass)
+        if (price === null || bal === null || bal - committedWei - cost < reserveWei) throw fail(503, "the relay is low on gas right now, try again later or send it yourself");
+        committedWei += cost;
+        committed = cost;
       }
       // now that the cost is known, hold it all and check again (no await between the two): calls arriving together
       // can't all pass on a guess
@@ -620,6 +665,7 @@ export function createGloamRelay({
       throw e;
     } finally {
       release();
+      committedWei -= committed;
       // the lock goes only when nothing was sent, or the send provably reverted: never on a timeout or an unknown end
       if (spendKey && (!sent || reverted)) inflight.delete(spendKey);
       if (memoed.size > MAX_MEMOS_REMEMBERED) {

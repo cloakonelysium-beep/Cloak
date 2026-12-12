@@ -52,7 +52,7 @@ today's keeper (64 KB relay limit) against the new contracts. Merging first woul
 | When | What to do |
 |---|---|
 | Steps 1 to 5 | Stop. Nothing points at the new contracts, and the site and keeper still run today's code and values |
-| After step 6, before step 8 | Revert the merge on `main`. Render resyncs today's values and redeploys today's keeper, and Vercel rebuilds today's site. The old vaults still take deposits, so nobody is left without a place to put money. Anything already in the new vaults stays withdrawable: the site's previous build can't see it, so the move card or the SDK takes it out |
+| After step 6, before step 8 | First switch the relay off: unset `GLOAM_MEMO` in Render, since a reverted keeper is today's, without the relay's fixes (outside review, third pass). Keep it off until the fix is merged again. Then revert the merge on `main`. Render resyncs today's values and redeploys today's keeper, and Vercel rebuilds today's site. The old vaults still take deposits, so nobody is left without a place to put money. Anything already in the new vaults stays withdrawable: the site's previous build can't see it, so the move card or the SDK takes it out |
 | After step 8 | Fix forward. Old vault deposits come back only through the 3-day timelock |
 | Deposits must stop now | The owner wallet lowers deposit limits to zero on the new launch and ecosystem vaults (`lowerDepositLimit` through each guard, at once), and `pauseAdmissions` / `pauseListings` stops new tokens. Withdrawals can never be stopped, by design. Gloam's vault is Gloam's: ask Duke |
 | The relay misbehaves | Unset `GLOAM_MEMO` in Render and redeploy: the relay switches off, and users send from their own wallets |

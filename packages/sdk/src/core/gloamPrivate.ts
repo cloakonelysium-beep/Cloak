@@ -1073,6 +1073,14 @@ export class GloamPrivate {
     if (!opts.whole) {
       const parts = await this.tradePlan(tokenIn, tokenOut, amountIn, opts.onStatus);
       if (parts.length > 1) {
+        // the limit is on the whole trade: each piece alone moves the price less than all of them together, so ten
+        // pieces could each pass while the trade moved it 50% (third pass)
+        const maxImpact = opts.maxImpactBps ?? DEFAULT_MAX_IMPACT_BPS;
+        if (maxImpact < 10_000) {
+          const whole = await this.priceImpactBps(assetIn, assetOut, amountIn);
+          if (whole === null) throw new Error("This trade's price impact couldn't be measured. Try again, or trade a larger amount.");
+          if (whole > maxImpact) throw new Error(`This trade moves the price ${(whole / 100).toFixed(1)}%, over the ${(maxImpact / 100).toFixed(0)}% limit. Trade less, or raise the limit.`);
+        }
         let total = 0n;
         let last: { txHash: Hex; amountOut: bigint; expectedOut: bigint; minOut: bigint; relayerFee: bigint } | undefined;
         for (let i = 0; i < parts.length; i++) {
