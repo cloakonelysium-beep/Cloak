@@ -81,11 +81,11 @@ fresh wallet that holds nothing special.
       second fills it, only what was left counts, and the proposal starts deciding. Part B, Dec 11.
 - [x] A fourth proposal queues while three are deciding (maxDeciding 3), and starts in the slot a cancelled one frees.
       Part C, Dec 11.
-- [ ] Votes at every conviction, Aye, Nay and Abstain; a revote and a removal signed by the owner key. Live Dec 11:
+- [x] Votes at every conviction, Aye, Nay and Abstain; a revote and a removal signed by the owner key. Live Dec 11:
       conviction 0 and 1, Aye, Nay and Abstain, a revote and a removal, tallies exact (part B). Convictions 2 to 6
       counted at 2x to 6x, each winning vote locked exactly 2, 4, 8, 16 and 32 lock periods after the end, release
-      refused by the SDK and by the governor before then (part C). Ticked once the last lock (Dec 12, 13:25 UTC) is
-      released and the books checked (`PHASE=2`).
+      refused by the SDK and by the governor before then (part C). The last lock (Dec 12, 13:25 UTC) released on
+      Dec 12, every person's private tCLOAK checked to the wei, the governor holding nothing of theirs (`PHASE=2`).
 - [x] Revote, remove, release and exit with a wrong signature, an old nonce, or another chain's signature: refused.
       Revote in part B; removeVote, release and exit in part C, the right signature going through after. One real
       exit in the clear to a fresh address. Dec 11.
@@ -198,7 +198,7 @@ router stays in the allowlist so swaps already started on it can finish.
 | Dec 11, 2026 | governor `0xde689841…e663` with seeding (D-23), part B phase 1 on live testnet (`e2e-gloam/battle-govern-b.mjs`): proposals from private balances, D-12 burns, A's title and text on chain, a deposit seeded by two people, 5 weighted votes, revote and removal, three bad revote signatures refused, B expired, A passed, locks held, early release refused, 6 free positions released | `e2e-gloam/battle-govern-b.last.json` | 17 of 17 passed |
 | Dec 11, 2026 | the same, phase 2: the locked votes released after their hour, every person's private tCLOAK exact to the wei | `e2e-gloam/battle-govern-b2.last.json` | 2 of 2 passed (the first try's books check hit a passing RPC error after the releases, and the rerun passed) |
 | Dec 11, 2026 | part C phase 1 on live testnet (`e2e-gloam/battle-govern-c.mjs`, 7 people): a fourth proposal queued while three decided and started when one was cancelled; Aye votes at convictions 2 to 6 counted 2x to 6x; bad signatures on removeVote, release and exit refused; a real exit in the clear; cancel (all back whole), kill and reject (counted seed parts burned by `burnForfeited`, 500,000 each); approved after its confirm period; locks of 2 to 32 periods exact, early release refused by the SDK and the governor; the cap lowered, nothing held moved, a larger action answered `OverCap`, the old cap queued back; 12 free positions released | `e2e-gloam/battle-govern-c.last.json` | 34 of 34 governor checks passed (the first run's script crashed printing an error, fixed and resumed; the relay hides custom errors, so `OverCap` was read with an eth_call) |
-| Dec 11 to 12, 2026 | part C phase 2: each locked vote released as its lock ends (2, 4, 8, 16 and 32 hours), then every person's private tCLOAK to the wei | `e2e-gloam/battle-govern-c2.last.json` | running |
+| Dec 11 to 12, 2026 | part C phase 2: each locked vote released as its lock ends (2, 4, 8, 16 and 32 hours), then every person's private tCLOAK to the wei | `e2e-gloam/battle-govern-c2.last.json` | passed: every lock released on time, the last (32 h) on Dec 12; each of the 7 people's private tCLOAK equals start minus the vault fee, burned deposits and exits, to the wei; the governor holds nothing of theirs |
 | Dec 12, 2026 | D-27 on testnet: the launch config's (`0x6cb4…8098`) fees to `CloakBuyback` queued from the main wallet (tx `0x2b95b3c3…4eea`), runs from Dec 15 04:55 UTC (`e2e-gloam/testnet-fee-route.mjs`) | queued | pending |
 
 Dec 6, stress on a fork of live testnet (`e2e-gloam/stressB-*.mjs`; deployed contracts, real proofs, the keeper's
