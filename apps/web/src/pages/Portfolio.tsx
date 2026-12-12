@@ -142,9 +142,9 @@ function LegacyMove({ onMoved }: { onMoved: () => void }) {
   if (!priv) return null;
   if (!rows || readErr || !rows.some((r) => r.amount > 0n))
     return (
-      <div className="card" style={{ marginTop: 14 }}>
-        <div className="row-flex"><b>Move from the old vault</b><span className="pill">Legacy</span></div>
-        <p className="small mute" style={{ margin: "6px 0 0" }}>
+      <div className="card">
+        <div className="card-head"><h3>Move from the old vault</h3><span className="pill">Legacy</span></div>
+        <p className="small soft" style={{ margin: 0 }}>
           {!rows
             ? "Checking the vault Cloak used before post-quantum sealing for money of yours…"
             : readErr
@@ -177,9 +177,9 @@ function LegacyMove({ onMoved }: { onMoved: () => void }) {
     }
   };
   return (
-    <div className="card" style={{ marginTop: 14 }}>
-      <div className="row-flex"><b>Legacy vault, move it</b><span className="pill">Legacy</span></div>
-      <p className="small mute" style={{ margin: "6px 0 10px" }}>
+    <div className="card">
+      <div className="card-head"><h3>Move from the old vault</h3><span className="pill">Legacy</span></div>
+      <p className="small soft" style={{ margin: "0 0 10px" }}>
         This money sits in the vault Cloak used before post-quantum sealing. Moving it keeps it private, the relay sends it,
         and the old vault's fee comes off the amount.
       </p>
@@ -192,7 +192,7 @@ function LegacyMove({ onMoved }: { onMoved: () => void }) {
       <div className="wallet-actions" style={{ marginTop: 10 }}>
         <button className="btn btn-ink" disabled={!!busy} onClick={move}>{busy || "Move to post-quantum"}</button>
       </div>
-      {err && <p className="xs" style={{ color: "var(--bad, #c33)" }}>{err}</p>}
+      {err && <div className="err">{err}</div>}
     </div>
   );
 }
@@ -240,7 +240,6 @@ export function Portfolio() {
           <button className="btn btn-ghost" onClick={copy} title="Your cloak address, with post-quantum sealing"><Icon.copy size={16} />Copy cloak address</button>
         </div>
       </div>
-      {BASELINE && BASELINE.legacyVaults.length > 0 && <LegacyMove onMoved={refresh} />}
 
       <div className="grid">
         <div className="card">
@@ -280,6 +279,7 @@ export function Portfolio() {
         <div className="col">
           <ScheduledCard />
           <Tips />
+          {BASELINE && BASELINE.legacyVaults.length > 0 && <LegacyMove onMoved={refresh} />}
         </div>
       </div>
     </>
