@@ -76,6 +76,12 @@ test("under the reserve the relay sends nothing, and says so", async () => {
   await assert.rejects(relayOf(d, { reserveWei: parseEther("0.05") })({ to: ESCROW, data: cancel(9n) }, { sender: "a" }), /low on gas/);
 });
 
-test("every allowed escrow function is one the relay can tell apart (no duplicates, 27 in all)", () => {
-  assert.equal(ESCROW_SELECTORS.size, 27);
+test("every allowed escrow function is one the relay can tell apart (no duplicates, 28 in all)", () => {
+  assert.equal(ESCROW_SELECTORS.size, 28);
+});
+
+test("a release on the testnet governor from before D-17 still goes through (governor part C)", () => {
+  const abi = parseAbi(["function release((bytes32 nullifier, uint256 amount, address ownerKey, address fallbackTo, uint256 exitAfter, bytes32 action) k, (bytes proof, bytes32 commitment, uint256 amount)[] ds, bytes sig)"]);
+  const data = encodeFunctionData({ abi, functionName: "release", args: [{ nullifier: "0x" + "11".repeat(32), amount: 1n, ownerKey: ME, fallbackTo: ME, exitAfter: 1n, action: "0x" + "22".repeat(32) }, [], "0x"] });
+  assert.ok(ESCROW_SELECTORS.has(data.slice(0, 10)));
 });

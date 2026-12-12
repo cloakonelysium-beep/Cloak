@@ -125,6 +125,8 @@ export const ESCROW_SELECTORS = new Set(
     "release((bytes32,uint256,address,address,uint256,bytes32),(bytes,bytes32,uint256)[],(bytes,bytes32,uint256)[],bytes)",
     "exit((bytes32,uint256,address,address,uint256,bytes32),address,bytes)",
     "exitAfterTimeout((bytes32,uint256,address,address,uint256,bytes32))",
+    // the testnet governor from before D-17, whose release takes the $CLOAK notes only (owner-signed, like the above)
+    "release((bytes32,uint256,address,address,uint256,bytes32),(bytes,bytes32,uint256)[],bytes)",
     // moves out of an old vault (Gloam's GloamVaultMigrate, and Cloak's CloakVaultMove built from it)
     "migrate((bytes,bytes32,bytes32,address,uint256),(bytes,bytes32,uint256))",
   ].map((sig) => toFunctionSelector(`function ${sig}`)),
