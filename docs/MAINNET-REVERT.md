@@ -6,7 +6,9 @@ itself, and its "If it goes wrong" table says when undoing is still possible.
 
 ## The state before the switch
 
-**Code.** The tag `pre-pq-switch` marks `main` as it was: `4d8506b8a1e2ad7ec18b7d8ff052e927878ba2c3` (Dec 11). That
+**Code.** `main` as it was: commit `4d8506b8a1e2ad7ec18b7d8ff052e927878ba2c3` (Dec 11). It stays in `main`'s history
+after the merge. (A tag couldn't be pushed from Claude's session; Bob can add one with
+`git tag pre-pq-switch 4d8506b && git push origin pre-pq-switch`.) That
 commit holds today's site, today's keeper and today's keeper values (`render.yaml`). At the same moment
 `continuous-innovation` was `8f8eea7` and `postquantum` was `0053426` and later.
 
@@ -23,7 +25,7 @@ Run the snapshot again just before the switch, so the record is that day's:
 NODE_USE_ENV_PROXY=1 node e2e-gloam/mainnet-snapshot.mjs --write
 ```
 
-**Render (mainnet keeper).** Today's values are `render.yaml` at `pre-pq-switch`, plus two dashboard secrets
+**Render (mainnet keeper).** Today's values are `render.yaml` at `4d8506b`, plus two dashboard secrets
 (`KEEPER_PK`, `RPC_BACKUP`). The switch adds 7 keys that aren't there today: `GLOAM_ROUTERS`, `GLOAM_EXTRA_VAULTS`,
 `GLOAM_PARTNER_VAULT`, `PREMIUM_LAUNCH_FACTORY`, `RAMSES_LAUNCH_FACTORY`, `PREMIUM_DROP_FACTORY`,
 `PREMIUM_ESCROW_DROP_FACTORY`, and the secret `GLOAM_API_KEY`. Today's keeper reads one of them (`GLOAM_ROUTERS`).
