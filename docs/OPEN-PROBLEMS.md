@@ -46,12 +46,9 @@ of enforcing against it, and fix it when someone actually meets it.
 
 ## 2. Money that can wait somewhere unexpected
 
-- [ ] **Old receive addresses after the mainnet switch** (found Dec 12). A receive address depends on the receive
-  contract. After the switch the site collects only addresses made with the new `CloakReceive`, so a payment someone
-  sends to an old mainnet receive address waits there and isn't moved in by itself. It's safe, and the SDK can still
-  collect it with the old receive contract. Today the old contract was used 16 times and nothing is waiting at any of
-  its 8 addresses. Options: have the site also check old addresses for a while, or tell users to share their new
-  address. **Bob.** `docs/MAINNET-CONTRACTS.md`.
+- [x] **Old receive addresses after the mainnet switch.** Decided (Bob, Dec 12): users share their new receive
+  address. A payment sent to an old one after the switch waits there safely and the SDK can collect it; the site
+  doesn't look there. Nothing was waiting on Dec 12. `docs/MAINNET-CONTRACTS.md`.
 - [ ] **Refunds after a device loses its records aren't looked for yet** (S-2 follow-up). The refund sits safely at a
   fallback address the SDK can collect (`collectFallbacks`). The app doesn't call it yet. Planned for the first week
   after launch. `docs/SECURITY-REVIEW-DEC11.md`.
