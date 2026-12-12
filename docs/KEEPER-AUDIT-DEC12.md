@@ -71,6 +71,17 @@ the per-account limits, the hourly budget and the reserve.
 
 ## 5. Runs
 
-Results of the end-to-end runs with the exact rules the keeper runs (the sale check wired in), Dec 12:
+End-to-end runs with the exact rules the keeper runs (the sale check from `sales.mjs` wired in), Dec 12, all real
+proofs:
 
-(filled in below)
+| Run | What it covers | Result |
+|---|---|---|
+| `baseline-launch.mjs` (testnet fork) | a premium launch, a holder's private bid through the relay, the keeper's reveal, settle and admit, the claim, a sale through the router | 22 of 22, 260 s |
+| `baseline-govern.mjs` (testnet fork) | propose, seed the decision deposit, vote, holder rewards, release, all through the relay | 11 of 11, 87 s |
+| `baseline-links.mjs` (testnet fork) | payment links made and claimed through the relay | 8 of 8, 77 s |
+| `baseline-mcp.mjs` (testnet fork) | the MCP tools: shield, swap, send, links, requests | passed, 196 s (after the price-impact limit was removed, see below) |
+| `mainnet-baseline-flows.mjs` (mainnet fork) | shield, send, staged cash out, $CLOAK buy and sell, receive, both old-vault moves, premium holder bid, a 6-order batch round, governance, the buyback | 29 of 29, 553 s |
+
+The MCP run first failed on the SDK's 30% price-impact limit, refusing a swap into testnet's thin tCLOAK pool: the
+kind of wall this audit is about. Bob's call (Dec 12): price impact is shown, not enforced. The site warns above 5% and
+asks for a tick above 30%; the SDK and MCP have no limit unless a caller sets one.
