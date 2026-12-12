@@ -66,7 +66,9 @@ const core = A.cores.find((c) => c.config.pool.toLowerCase() === G.gloamVault.to
 const held = async (asset) => (await core.sync(), core.ownNotes(asset).reduce((a, n) => a + n.amount, 0n));
 const cloak0 = await held(TCLOAK);
 assert(cloak0 >= 10n ** 24n, `Alice holds ${formatEther(cloak0)} tCLOAK privately (a holder: 1M or more)`);
-if ((await held(zeroAddress)) < parseEther("0.003")) {
+// a bid spends one note, so it's the largest note that counts, not the total (notes split by earlier runs)
+const largest = async (asset) => (await core.sync(), core.ownNotes(asset).reduce((m, n) => (n.amount > m ? n.amount : m), 0n));
+if ((await largest(zeroAddress)) < parseEther("0.002")) {
   await topUp(alice, parseEther("0.006"), "Alice");
   await A.shieldHype(alice.wallet, parseEther("0.003"));
 }
