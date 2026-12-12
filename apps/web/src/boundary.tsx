@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from "react";
+import { reportError } from "./report";
 
 /** A chunk of an older build that no longer exists after a deploy. */
 export const STALE = /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS/i;
@@ -44,6 +45,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; at?: string 
   }
   componentDidCatch(e: unknown) {
     console.error(e);
+    if (!(e instanceof Error && STALE.test(e.message))) reportError(e, this.props.at === undefined ? "app" : "page");
     dropSavedLists();
     if (e instanceof Error && STALE.test(e.message)) reloadForNewBuild();
   }
