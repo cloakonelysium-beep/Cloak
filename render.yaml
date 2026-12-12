@@ -111,6 +111,8 @@ services:
         sync: false
       - key: RPC_BACKUP
         sync: false
+      - key: GLOAM_API_KEY
+        sync: false
       - key: NODE_VERSION
         value: "22"
       - key: CHAIN_ID
@@ -133,32 +135,39 @@ services:
         value: "6039074"
       - key: ESCROW_DROP_FACTORY
         value: "0xa995207204e79459caed54f26580ed3676b0d7d9"
+      - key: PREMIUM_DROP_FACTORY
+        value: "0x2a8e7c5e0b7a580948c52f6418a788a8edeb6a8a"
+      - key: PREMIUM_ESCROW_DROP_FACTORY
+        value: "0x8babb8bafdbfa589ba419bc85d034971f5545601"
+      - key: PREMIUM_LAUNCH_FACTORY
+        value: "0xf2cdd24f52ec9332b2444dd88729a9514cb9c398"
+      - key: RAMSES_LAUNCH_FACTORY
+        value: "0xe91ab0ca58a4eb88520324f36d6be61f9a9d3773"
       - key: GLOAM_VAULT
-        value: "0x89d3042390204f57b8b4F8949D3c2203E4002164"
+        value: "0x10c4b04c78c9d4713877f36f0ded13ac61f487e1"
       - key: GLOAM_VAULT_BLOCK
-        value: "3248495"
+        value: "20559329"
       - key: GLOAM_LAUNCH_VAULT
-        value: "0x849097aa6081aa9977ceaf30b6d1cd8467b01726"
+        value: "0xea756fb05bb259c04c9ee596285221f71ac306c2"
       - key: GLOAM_LAUNCH_VAULT_BLOCK
-        value: "6038202"
+        value: "23464310"
       - key: GLOAM_ECOSYSTEM_VAULT
-        value: "0x5ab0ecc7cc6654cf1bfc7247cfeee1ab2887046d"
+        value: "0xab7669eced2876bbbdff906891f73643279e4ada"
       - key: GLOAM_ECOSYSTEM_VAULT_BLOCK
-        value: "6038202"
+        value: "23464362"
       - key: GLOAM_MEMO
         value: "0xb99db19cdeaf3779013a75f2cb7a13d0eecd075a"
       - key: GLOAM_ESCROWS
-        value: "0xa0aed21d694809ade5b001d413c826ca63247818,0x13de29b8801fcaba9d476c68869a4286cf3203b3,0xabc13cb154e5c708600d54622bc37fb4ec14b16a,0x03344099637832bb26922dca9178675244271758,0xe2a8af9c67e63b7be92c3d1cc308496ba5c8ef9e,0xdcd44b68626d5b9c6cff317e2f41992481997d91"
-      # Gloam's partner relay for plain cash outs (the partner note, kept privately, Plan 2). Off unless both are set.
-      # GLOAM_API_KEY is Cloak's partner key: a secret, set in Render's dashboard only. GLOAM_PARTNER_VAULT is the vault
-      # Gloam's partner relay serves on this chain (its post-quantum vault on Elysium): set it with the post-quantum move.
-      - key: GLOAM_API_KEY
-        sync: false
+        value: "0x6d7cae8b84992ac88c60f4e4c416ffdfd4ceb7d7,0x6f648cb063401484df2ada3025358e22a81b1afa,0x9c72868153a1c1eac8c88f042887cf06325a8596,0xeba22344f608c6b645517ef867922d09dd25f0e2,0xf4c5064805df42d2df731acd7a948a3873779e36,0xe1b964433bdbee455df0edec8f129f04b9587016,0xa0aed21d694809ade5b001d413c826ca63247818,0x13de29b8801fcaba9d476c68869a4286cf3203b3,0xabc13cb154e5c708600d54622bc37fb4ec14b16a,0x03344099637832bb26922dca9178675244271758,0xe2a8af9c67e63b7be92c3d1cc308496ba5c8ef9e,0xdcd44b68626d5b9c6cff317e2f41992481997d91"
+      - key: GLOAM_ROUTERS
+        value: "0xf693e718f0a5608b435a1de9f9935b728cdf7611,0xb7e295d0337cd7c1c82c6ca6972f1c576d37a49d,0x3052c60b298bbe12bccd3814747f6a0b0a4d50c6"
+      - key: GLOAM_EXTRA_VAULTS
+        value: "0x89d3042390204f57b8b4F8949D3c2203E4002164,0x849097aa6081aa9977ceaf30b6d1cd8467b01726,0x5ab0ecc7cc6654cf1bfc7247cfeee1ab2887046d"
       - key: GLOAM_PARTNER_VAULT
-        sync: false
+        value: "0x10c4b04c78c9d4713877f36f0ded13ac61f487e1"
       - key: GLOAM_BATCHER_V4
-        value: "0xabc13cb154e5c708600d54622bc37fb4ec14b16a"
+        value: "0x6f648cb063401484df2ada3025358e22a81b1afa"
       - key: GLOAM_BATCHER_V4_BLOCK
-        value: "6038202"
+        value: "23464537"
       - key: GLOAM_FUNDS_GATE
-        value: "0xdcd44b68626d5b9c6cff317e2f41992481997d91"
+        value: "0xf4c5064805df42d2df731acd7a948a3873779e36"

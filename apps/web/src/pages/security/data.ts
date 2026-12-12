@@ -23,10 +23,10 @@ export interface Contract {
 export const CONTRACTS: Contract[] = [
  {
   "group": "gloam",
-  "name": "Gloam's vault (ShieldPoolPayments)",
-  "address": "0x89d3042390204f57b8b4F8949D3c2203E4002164",
-  "what": "Holds every private balance in HYPE, USDC and the assets Gloam lists. A note leaves only with its owner's zero knowledge proof.",
-  "status": "audited",
+  "name": "Gloam's post-quantum vault (ShieldPoolPayments)",
+  "address": "0x10c4b04c78c9d4713877f36f0ded13ac61f487e1",
+  "what": "Holds every private balance in HYPE, USDC, $CLOAK and the assets Gloam lists. Every spend is checked with a hash-based post-quantum proof.",
+  "status": "pending",
   "control": "Gloam's VaultOwnerGuard. New assets and higher caps wait a public 3 days. Lowering a cap is instant. Nobody can move a user's funds.",
   "fns": [
    "acceptOwnership",
@@ -49,8 +49,96 @@ export const CONTRACTS: Contract[] = [
    "turnOnDepositLimits",
    "unshield"
   ],
-  "by": "Gloam",
-  "note": "Kann Audits reviewed the vault's code (Nov 1, 2026). Elysium's vault went live after the review, built from the same reviewed files.",
+  "by": null,
+  "note": "The same vault code Kann audited, checked byte for byte at deploy. Its post-quantum proof checks haven't had an outside review yet.",
+  "per": null
+ },
+ {
+  "group": "gloam",
+  "name": "Gloam's post-quantum vault owner (VaultOwnerGuard)",
+  "address": "0xc476553ed6d41ceff5c298aa70a66573077ddac3",
+  "what": "Owns Gloam's post-quantum vault and forwards only limit and fee changes.",
+  "status": "pending",
+  "control": "Gloam.",
+  "fns": [
+   "acceptController",
+   "acceptVaultOwnership",
+   "cancelChange",
+   "executeChange",
+   "lowerDepositLimit",
+   "lowerWithdrawFee",
+   "queueChange",
+   "sweepStrayNative",
+   "transferController"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "gloam",
+  "name": "Post-quantum deposit check",
+  "address": "0x3bf9bd34f90c0387176a258039bbeb917b502b4c",
+  "what": "Checks deposit proofs for Gloam's post-quantum vault.",
+  "status": "pending",
+  "control": "None. Fixed at deploy.",
+  "fns": [],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "gloam",
+  "name": "Post-quantum cash out check",
+  "address": "0x35c0f48c13ff8a1d02ccbaac6db20a256fa31f05",
+  "what": "Checks cash out proofs for Gloam's post-quantum vault.",
+  "status": "pending",
+  "control": "None. Fixed at deploy.",
+  "fns": [],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "gloam",
+  "name": "Post-quantum send check",
+  "address": "0xe5449fdd96072c44fca678bcc5cc3733ba4a8e7c",
+  "what": "Checks private send proofs for Gloam's post-quantum vault.",
+  "status": "pending",
+  "control": "None. Fixed at deploy.",
+  "fns": [],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "gloam",
+  "name": "Move router (GloamVaultMigrate)",
+  "address": "0xf693e718f0a5608b435a1de9f9935b728cdf7611",
+  "what": "Moves a note from Gloam's old vault into its post-quantum vault in one transaction.",
+  "status": "pending",
+  "control": "None. Fixed at deploy.",
+  "fns": [
+   "migrate"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "gloam",
+  "name": "GloamProofStage",
+  "address": "0x2c00706190Ea23f8c56Fe6f8706e83b5F9D177d2",
+  "what": "Holds a large proof's parts for one transaction, so a post-quantum spend fits Elysium's transaction size.",
+  "status": "pending",
+  "control": "None. Gloam's, the same address on every chain.",
+  "fns": [
+   "forward",
+   "stage",
+   "stageMany"
+  ],
+  "by": null,
+  "note": null,
   "per": null
  },
  {
@@ -186,6 +274,39 @@ export const CONTRACTS: Contract[] = [
   "per": null
  },
  {
+  "group": "gloam",
+  "name": "Gloam's vault (ShieldPoolPayments)",
+  "address": "0x89d3042390204f57b8b4F8949D3c2203E4002164",
+  "what": "Holds every private balance in HYPE, USDC and the assets Gloam lists. A note leaves only with its owner's zero knowledge proof.",
+  "status": "legacy",
+  "control": "Gloam's VaultOwnerGuard. New assets and higher caps wait a public 3 days. Lowering a cap is instant. Nobody can move a user's funds.",
+  "fns": [
+   "acceptOwnership",
+   "cancelChange",
+   "collectFees",
+   "endSetup",
+   "executeChange",
+   "lowerDepositLimit",
+   "lowerWithdrawFee",
+   "queueChange",
+   "setDepositLimit",
+   "setShieldVerifier",
+   "setVerifier",
+   "setWithdrawFee",
+   "shield",
+   "shieldBound",
+   "sweepStrayNative",
+   "transfer",
+   "transferOwnership",
+   "turnOnDepositLimits",
+   "unshield"
+  ],
+  "by": "Gloam",
+  "note": "Kann Audits reviewed the vault's code (Nov 1, 2026). Elysium's vault went live after the review, built from the same reviewed files.",
+  "per": null,
+  "replacedBy": "Gloam's post-quantum vault (ShieldPoolPayments)"
+ },
+ {
   "group": "circuits",
   "name": "shield",
   "address": null,
@@ -248,9 +369,368 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "private",
   "name": "CloakLaunchVault",
+  "address": "0xea756fb05bb259c04c9ee596285221f71ac306c2",
+  "what": "Private balances for tokens launched on Cloak, on Gloam's post-quantum proofs. Admits each settled launch of Cloak's launch factories.",
+  "status": "pending",
+  "control": "Its VaultOwnerGuard, controlled by the owner wallet. New tokens and higher caps wait a public 3 days. Lowering a cap is instant. It can never swap a proof checker, and nobody can move a user's funds. The launch pauser can only stop new admissions.",
+  "fns": [
+   "acceptAdmin",
+   "acceptOwnership",
+   "admitLaunch",
+   "applySetting",
+   "blockLaunch",
+   "cancelChange",
+   "cancelSetting",
+   "collectFees",
+   "endSetup",
+   "executeChange",
+   "lowerDepositLimit",
+   "lowerLaunchCaps",
+   "lowerWithdrawFee",
+   "pauseAdmissions",
+   "queueChange",
+   "queueSetting",
+   "removeFactory",
+   "setDepositLimit",
+   "setShieldVerifier",
+   "setVerifier",
+   "setWithdrawFee",
+   "shield",
+   "shieldBound",
+   "sweepStrayNative",
+   "transfer",
+   "transferAdmin",
+   "transferOwnership",
+   "turnOnDepositLimits",
+   "unshield"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "private",
+  "name": "Launch vault owner (VaultOwnerGuard)",
+  "address": "0x1f22d16d653ed8324f7c276e24fdb81cf39b06db",
+  "what": "Owns CloakLaunchVault and forwards only limit and fee changes.",
+  "status": "pending",
+  "control": "The owner wallet.",
+  "fns": [
+   "acceptController",
+   "acceptVaultOwnership",
+   "cancelChange",
+   "executeChange",
+   "lowerDepositLimit",
+   "lowerWithdrawFee",
+   "queueChange",
+   "sweepStrayNative",
+   "transferController"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "private",
+  "name": "CloakEcosystemVault",
+  "address": "0xab7669eced2876bbbdff906891f73643279e4ada",
+  "what": "Private balances for outside tokens Cloak lists, each after a public 3 days.",
+  "status": "pending",
+  "control": "Its VaultOwnerGuard, controlled by the owner wallet. New tokens and higher caps wait a public 3 days. Lowering a cap is instant. It can never swap a proof checker, and nobody can move a user's funds.",
+  "fns": [
+   "acceptOwnership",
+   "cancelChange",
+   "collectFees",
+   "endSetup",
+   "executeChange",
+   "lowerDepositLimit",
+   "lowerWithdrawFee",
+   "pauseListings",
+   "queueChange",
+   "setDepositLimit",
+   "setShieldVerifier",
+   "setVerifier",
+   "setWithdrawFee",
+   "shield",
+   "shieldBound",
+   "sweepStrayNative",
+   "transfer",
+   "transferOwnership",
+   "turnOnDepositLimits",
+   "unshield"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "private",
+  "name": "Ecosystem vault owner (VaultOwnerGuard)",
+  "address": "0x6cc75be38b99053aa60562fe64bfd1f8bf715b0e",
+  "what": "Owns CloakEcosystemVault and forwards only limit and fee changes.",
+  "status": "pending",
+  "control": "The owner wallet.",
+  "fns": [
+   "acceptController",
+   "acceptVaultOwnership",
+   "cancelChange",
+   "executeChange",
+   "lowerDepositLimit",
+   "lowerWithdrawFee",
+   "queueChange",
+   "sweepStrayNative",
+   "transferController"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "private",
+  "name": "CloakVaultMove (launch vault)",
+  "address": "0xb7e295d0337cd7c1c82c6ca6972f1c576d37a49d",
+  "what": "Moves a note from Cloak's old launch vault into the new one in one transaction. Gloam's move router code, unchanged.",
+  "status": "pending",
+  "control": "None. Fixed at deploy.",
+  "fns": [
+   "migrate"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "private",
+  "name": "CloakVaultMove (ecosystem vault)",
+  "address": "0x3052c60b298bbe12bccd3814747f6a0b0a4d50c6",
+  "what": "Moves a note from Cloak's old ecosystem vault into the new one in one transaction. Gloam's move router code, unchanged.",
+  "status": "pending",
+  "control": "None. Fixed at deploy.",
+  "fns": [
+   "migrate"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "private",
+  "name": "CloakRouter",
+  "address": "0x6d7cae8b84992ac88c60f4e4c416ffdfd4ceb7d7",
+  "what": "Every private swap, between Gloam's post-quantum vault and Cloak's vaults. Each swap runs in a one time escrow bound by the user's proof.",
+  "status": "pending",
+  "control": "Nobody. What it may trade through is in CloakRouterSettings. Every swap has an exit after a timeout.",
+  "fns": [
+   "claim",
+   "exit",
+   "rescue",
+   "swap",
+   "uniswapV3SwapCallback",
+   "unlockCallback"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "private",
+  "name": "CloakRoutePools",
+  "address": "0xcaac86c744c54ed779cfa311e4f399c6f5f8964e",
+  "what": "The router's library for pool swaps.",
+  "status": "pending",
+  "control": "None.",
+  "fns": [],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "private",
+  "name": "CloakRouterSettings",
+  "address": "0x6395e345ba9ee2a8eeeab3dbc0fb12ef4a8e4ec2",
+  "what": "Which hooks and pool kinds the router may use.",
+  "status": "pending",
+  "control": "The owner wallet. Adding one waits 3 days, removing one is instant.",
+  "fns": [
+   "acceptAdmin",
+   "applySetting",
+   "cancelSetting",
+   "lowerMaxHops",
+   "queueSetting",
+   "removeCLFactory",
+   "removeHook",
+   "removeV2Factory",
+   "transferAdmin"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "private",
+  "name": "CloakQuoter",
+  "address": "0x287d4b6374b6550f120843167ea7cfefe3eeeafb",
+  "what": "Quotes the router's routes.",
+  "status": "pending",
+  "control": "None.",
+  "fns": [
+   "quoteExactOut",
+   "unlockCallback"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "private",
+  "name": "CloakTradeFee",
+  "address": "0x3e78f474124119e8963ef74bf0071d2b41667429",
+  "what": "Cloak's 0.25% on sales out of Cloak's vaults, paid to CloakBuyback. $CLOAK trades pay none.",
+  "status": "pending",
+  "control": "The owner wallet. It can only lower the fee at once.",
+  "fns": [
+   "acceptOwnership",
+   "applyQueued",
+   "cancel",
+   "lower",
+   "queue",
+   "transferOwnership"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "private",
+  "name": "CloakBatcher",
+  "address": "0x6f648cb063401484df2ada3025358e22a81b1afa",
+  "what": "Batch orders, filled together each round at a time-weighted price.",
+  "status": "pending",
+  "control": "No owner.",
+  "fns": [
+   "cancel",
+   "checkpoint",
+   "claim",
+   "claimMany",
+   "exit",
+   "exitAfterTimeout",
+   "place",
+   "register",
+   "settle"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "private",
+  "name": "CloakBids",
+  "address": "0x9c72868153a1c1eac8c88f042887cf06325a8596",
+  "what": "Sealed bids paid from the private balance.",
+  "status": "pending",
+  "control": "No owner.",
+  "fns": [
+   "exit",
+   "exitAfterTimeout",
+   "finish",
+   "ownerCall",
+   "place"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "private",
+  "name": "CloakReceive",
+  "address": "0xeba22344f608c6b645517ef867922d09dd25f0e2",
+  "what": "Receive addresses anyone can pay, moved into the private balance.",
+  "status": "pending",
+  "control": "No owner.",
+  "fns": [
+   "shield",
+   "sweep"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "private",
+  "name": "CloakFundsGate",
+  "address": "0xf4c5064805df42d2df731acd7a948a3873779e36",
+  "what": "Holder proofs for premium bids and gated launches, without showing the balance.",
+  "status": "pending",
+  "control": "No owner.",
+  "fns": [
+   "confirm",
+   "createGate",
+   "enter"
+  ],
+  "by": null,
+  "note": "Checked with Gloam's funds circuit on the ceremony's final keys.",
+  "per": null
+ },
+ {
+  "group": "private",
+  "name": "Funds proof checker (GloamFundsVerifierFinal)",
+  "address": "0x97702dc376c4479f98a1f48c80b9cc28f45fdce4",
+  "what": "Checks holder proofs for CloakFundsGate.",
+  "status": "pending",
+  "control": "None. Fixed at deploy.",
+  "fns": [],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "private",
+  "name": "CloakReceiptCheck",
+  "address": "0xeff658f86f796ed5dfad8c3ecbc8210627a80fe5",
+  "what": "Checks private payment receipts.",
+  "status": "pending",
+  "control": "No owner.",
+  "fns": [],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "private",
+  "name": "Receipt proof checker (GloamReceiptVerifierFinal)",
+  "address": "0x7c9381d7472c271a8c0f5186429a41e5cac9a76a",
+  "what": "Checks receipts for CloakReceiptCheck.",
+  "status": "pending",
+  "control": "None. Fixed at deploy.",
+  "fns": [],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "private",
+  "name": "CloakWHYPE",
+  "address": "0x6521f9729d6c65e5e743de144f5546f334ea7d15",
+  "what": "Wrapped HYPE for the routers, a port of WETH9.",
+  "status": "pending",
+  "control": "Nobody.",
+  "fns": [
+   "approve",
+   "deposit",
+   "transfer",
+   "transferFrom",
+   "withdraw"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "private",
+  "name": "CloakLaunchVault",
   "address": "0x849097aa6081aa9977ceaf30b6d1cd8467b01726",
   "what": "Private balances for tokens launched on Cloak. Gloam's vault code with one addition, which admits a launch's token once its sale settles.",
-  "status": "pending",
+  "status": "legacy",
   "control": "Cloak's copy of Gloam's VaultOwnerGuard, controlled by the owner wallet. The launch pauser can only stop new admissions.",
   "fns": [
    "acceptOwnership",
@@ -278,14 +758,15 @@ export const CONTRACTS: Contract[] = [
   ],
   "by": null,
   "note": "Built on Gloam's audited vault code. Cloak's addition is not audited.",
-  "per": null
+  "per": null,
+  "replacedBy": "CloakLaunchVault"
  },
  {
   "group": "private",
   "name": "Launch vault owner (VaultOwnerGuard)",
   "address": "0x025b3a8e880b1413feba153800239764b3087a51",
   "what": "Owns the launch vault, with the same limits as Gloam's guard.",
-  "status": "pending",
+  "status": "retired",
   "control": "The owner wallet.",
   "fns": [
    "acceptController",
@@ -300,14 +781,15 @@ export const CONTRACTS: Contract[] = [
   ],
   "by": "Gloam's code",
   "note": null,
-  "per": null
+  "per": null,
+  "replacedBy": "Launch vault owner (VaultOwnerGuard)"
  },
  {
   "group": "private",
   "name": "CloakEcosystemVault",
   "address": "0x5ab0ecc7cc6654cf1bfc7247cfeee1ab2887046d",
   "what": "Private balances for other projects' tokens Cloak lists, under fixed listing rules.",
-  "status": "pending",
+  "status": "retired",
   "control": "Its own VaultOwnerGuard, controlled by the owner wallet. Listing rules change only through the 3 day timelock.",
   "fns": [
    "acceptOwnership",
@@ -337,14 +819,15 @@ export const CONTRACTS: Contract[] = [
   ],
   "by": null,
   "note": null,
-  "per": null
+  "per": null,
+  "replacedBy": "CloakEcosystemVault"
  },
  {
   "group": "private",
   "name": "Ecosystem vault owner (VaultOwnerGuard)",
   "address": "0xcea11c29b77734ee712996ad6fd6481cd548fa41",
   "what": "Owns the ecosystem vault, with the same limits as Gloam's guard.",
-  "status": "pending",
+  "status": "retired",
   "control": "The owner wallet.",
   "fns": [
    "acceptController",
@@ -359,14 +842,15 @@ export const CONTRACTS: Contract[] = [
   ],
   "by": "Gloam's code",
   "note": null,
-  "per": null
+  "per": null,
+  "replacedBy": "Ecosystem vault owner (VaultOwnerGuard)"
  },
  {
   "group": "private",
   "name": "CloakRouterV4",
   "address": "0x13de29b8801fcaba9d476c68869a4286cf3203b3",
   "what": "Private swaps between the three vaults through Uniswap v4 pools. Each swap runs in a one time escrow bound by the user's proof.",
-  "status": "pending",
+  "status": "retired",
   "control": "Nobody. Every swap has an exit after a timeout.",
   "fns": [
    "claim",
@@ -378,14 +862,15 @@ export const CONTRACTS: Contract[] = [
   ],
   "by": null,
   "note": null,
-  "per": null
+  "per": null,
+  "replacedBy": "CloakRouter"
  },
  {
   "group": "private",
   "name": "CloakLaunchSwapV4",
   "address": "0xa0aed21d694809ade5b001d413c826ca63247818",
   "what": "Private swaps through a launch's own v4 pool.",
-  "status": "pending",
+  "status": "retired",
   "control": "Nobody.",
   "fns": [
    "claim",
@@ -396,14 +881,15 @@ export const CONTRACTS: Contract[] = [
   ],
   "by": null,
   "note": null,
-  "per": null
+  "per": null,
+  "replacedBy": "CloakRouter"
  },
  {
   "group": "private",
   "name": "CloakTradeFee",
   "address": "0xb6aaad4f8ff44a17ccbdde955af6f79e3a5d5094",
   "what": "Holds the trade fee on private sales out of Cloak's vaults (0.25%) and where it goes.",
-  "status": "pending",
+  "status": "retired",
   "control": "The owner wallet. Raising the fee waits a public 3 days. Lowering it is instant.",
   "fns": [
    "acceptOwnership",
@@ -415,14 +901,15 @@ export const CONTRACTS: Contract[] = [
   ],
   "by": null,
   "note": null,
-  "per": null
+  "per": null,
+  "replacedBy": "CloakTradeFee"
  },
  {
   "group": "private",
   "name": "CloakGloamBatcherV4",
   "address": "0xabc13cb154e5c708600d54622bc37fb4ec14b16a",
   "what": "Batch auctions. Private orders collected over a round and crossed at one price.",
-  "status": "pending",
+  "status": "retired",
   "control": "Nobody. Rounds that can't settle are refunded.",
   "fns": [
    "cancel",
@@ -437,14 +924,15 @@ export const CONTRACTS: Contract[] = [
   ],
   "by": null,
   "note": null,
-  "per": null
+  "per": null,
+  "replacedBy": "CloakBatcher"
  },
  {
   "group": "private",
   "name": "CloakGloamBids",
   "address": "0x03344099637832bb26922dca9178675244271758",
   "what": "Sealed bids on launches and drops paid from a private balance.",
-  "status": "pending",
+  "status": "retired",
   "control": "Nobody. The bidder's own key signs every change.",
   "fns": [
    "exit",
@@ -455,14 +943,15 @@ export const CONTRACTS: Contract[] = [
   ],
   "by": null,
   "note": null,
-  "per": null
+  "per": null,
+  "replacedBy": "CloakBids"
  },
  {
   "group": "private",
   "name": "CloakGloamReceive",
   "address": "0xe2a8af9c67e63b7be92c3d1cc308496ba5c8ef9e",
   "what": "Receive addresses. Money sent to one is moved into a private note only its owner knows.",
-  "status": "pending",
+  "status": "retired",
   "control": "Nobody.",
   "fns": [
    "shield",
@@ -470,14 +959,15 @@ export const CONTRACTS: Contract[] = [
   ],
   "by": null,
   "note": null,
-  "per": null
+  "per": null,
+  "replacedBy": "CloakReceive"
  },
  {
   "group": "private",
   "name": "CloakFundsGate",
   "address": "0xdcd44b68626d5b9c6cff317e2f41992481997d91",
   "what": "Gates that admit a wallet by private proof of funds, for allocations and premium bids.",
-  "status": "pending",
+  "status": "retired",
   "control": "Nobody. Each gate's rules are fixed when it opens.",
   "fns": [
    "confirm",
@@ -486,57 +976,57 @@ export const CONTRACTS: Contract[] = [
   ],
   "by": null,
   "note": null,
-  "per": null
+  "per": null,
+  "replacedBy": "CloakFundsGate"
  },
  {
   "group": "private",
   "name": "CloakReceiptCheck",
   "address": "0x3909ec2f2e4d1625b4c4348c561eae8cf5b5efb9",
   "what": "Checks private payment receipts on chain.",
-  "status": "pending",
+  "status": "retired",
   "control": "Nobody.",
   "fns": [],
   "by": null,
   "note": null,
-  "per": null
+  "per": null,
+  "replacedBy": "CloakReceiptCheck"
  },
  {
   "group": "private",
   "name": "Funds proof checker (GloamFundsVerifierFinal)",
   "address": "0x28ee0b482ebeaddd6646c28f8a61328821bd3881",
   "what": "Checks proofs of funds. Generated from Gloam's funds circuit and its final keys, deployed by Cloak.",
-  "status": "pending",
+  "status": "retired",
   "control": "Nobody. Fixed at deploy.",
   "fns": [],
   "by": null,
   "note": null,
-  "per": null
+  "per": null,
+  "replacedBy": "Funds proof checker (GloamFundsVerifierFinal)"
  },
  {
   "group": "private",
   "name": "Receipt proof checker (GloamReceiptVerifierFinal)",
   "address": "0x284d356954c27de05bf08b18a75e74db9eab3d71",
   "what": "Checks payment receipts. Generated from Gloam's receipt circuit and its final keys, deployed by Cloak.",
-  "status": "pending",
+  "status": "retired",
   "control": "Nobody. Fixed at deploy.",
   "fns": [],
   "by": null,
   "note": null,
-  "per": null
+  "per": null,
+  "replacedBy": "Receipt proof checker (GloamReceiptVerifierFinal)"
  },
  {
-  "group": "private",
-  "name": "CloakWHYPE",
-  "address": "0x6521f9729d6c65e5e743de144f5546f334ea7d15",
-  "what": "Wrapped HYPE for the routers, a port of WETH9.",
+  "group": "launches",
+  "name": "CloakFactory (premium launches)",
+  "address": "0xf2cdd24f52ec9332b2444dd88729a9514cb9c398",
+  "what": "Makes sealed-bid launches with $CLOAK holders' premium bids built in.",
   "status": "pending",
-  "control": "Nobody.",
+  "control": "No owner.",
   "fns": [
-   "approve",
-   "deposit",
-   "transfer",
-   "transferFrom",
-   "withdraw"
+   "createLaunch"
   ],
   "by": null,
   "note": null,
@@ -544,11 +1034,11 @@ export const CONTRACTS: Contract[] = [
  },
  {
   "group": "launches",
-  "name": "CloakConfig",
-  "address": "0xbf9d133d2be0572c9ab94adcdb2d00ac8f0e3080",
-  "what": "The launch rules. The launch fee (1.5%, hard cap 3%), bid caps and launch floors.",
+  "name": "CloakConfig (premium launches)",
+  "address": "0x0334c4fc6749ca90c5cdd85d2f83338d83431376",
+  "what": "The launch fee, bid caps and treasury for premium launches and drops.",
   "status": "pending",
-  "control": "The owner wallet. Loosening a rule waits a public 3 days. Tightening is instant.",
+  "control": "The owner wallet. Loosening a rule waits 3 days, tightening is instant.",
   "fns": [
    "acceptOwnership",
    "addLaunchFactory",
@@ -580,13 +1070,139 @@ export const CONTRACTS: Contract[] = [
  },
  {
   "group": "launches",
-  "name": "CloakFactory",
-  "address": "0x01BbBA502E4a9bef60F261Cf04d8D04e48F2fB12",
-  "what": "Creates sealed bid launches. Each launch gets its own auction and token.",
+  "name": "CloakV4Hook (premium launches)",
+  "address": "0xEF1a6351886FC97635442AFa271f574c51F72a80",
+  "what": "Seeds each premium launch's Uniswap v4 pool and looks after it.",
   "status": "pending",
-  "control": "Nobody.",
+  "control": "No owner. Its fees are fixed.",
+  "fns": [
+   "beforeSwap",
+   "claimHeldFees",
+   "collectFees",
+   "seed",
+   "setFactory",
+   "unlockCallback"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "launches",
+  "name": "CloakPremiumConfig",
+  "address": "0x2d125ee28fff53ceed96c8ed3a3d6dd876aad69b",
+  "what": "Premium bids. Holders of 1M $CLOAK bid 15% higher, proved privately.",
+  "status": "pending",
+  "control": "The owner wallet. Loosening waits 3 days.",
+  "fns": [
+   "acceptOwner",
+   "applyQueued",
+   "cancelQueued",
+   "offerOwner",
+   "queue",
+   "tighten"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "launches",
+  "name": "CloakFactory (Ramses launches)",
+  "address": "0xe91ab0ca58a4eb88520324f36d6be61f9a9d3773",
+  "what": "Makes premium launches whose market is a Ramses pool.",
+  "status": "pending",
+  "control": "No owner.",
   "fns": [
    "createLaunch"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "launches",
+  "name": "CloakConfig (Ramses launches)",
+  "address": "0x5bd7f0e30bb8a57533a38533bd362d8c74465453",
+  "what": "The launch fee, bid caps and treasury for Ramses launches.",
+  "status": "pending",
+  "control": "The owner wallet. Loosening a rule waits 3 days, tightening is instant.",
+  "fns": [
+   "acceptOwnership",
+   "addLaunchFactory",
+   "approveAsset",
+   "cancelChange",
+   "endSetup",
+   "executeChange",
+   "lowerAuctionLimit",
+   "lowerDefaultLimit",
+   "lowerFees",
+   "lowerLimit",
+   "queueChange",
+   "raiseLaunchFloors",
+   "register",
+   "removeLaunchFactory",
+   "setAuctionLimit",
+   "setCapExempt",
+   "setDefaultLimit",
+   "setFees",
+   "setLaunchFloors",
+   "setLimit",
+   "setVerifier",
+   "transferOwnership",
+   "turnOnDepositLimits"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "launches",
+  "name": "CloakRamsesSeeder",
+  "address": "0xbe1d846afc3302fb19eff7445ff8bb45b4260690",
+  "what": "Opens each Ramses launch's pool and holds its position.",
+  "status": "pending",
+  "control": "No owner.",
+  "fns": [
+   "claimHeldFees",
+   "collectFees",
+   "collectRewards",
+   "open",
+   "seed",
+   "setFactory",
+   "uniswapV3SwapCallback"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "launches",
+  "name": "CloakVestingDeployer (Premium launches)",
+  "address": "0xb1c6a28e3c8da11ed25c31f4401d7423ffb1650c",
+  "what": "Makes the vesting contract that holds a launch creator's tokens on a schedule.",
+  "status": "pending",
+  "control": "The owner wallet, for the one-time GLOAK door only.",
+  "fns": [
+   "deploy",
+   "deployToken",
+   "useDoor"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "launches",
+  "name": "CloakVestingDeployer (Ramses launches)",
+  "address": "0xc72b6cf94d27e034769a9f311b0dfd117e916fc2",
+  "what": "Makes the vesting contract that holds a launch creator's tokens on a schedule.",
+  "status": "pending",
+  "control": "The owner wallet, for the one-time GLOAK door only.",
+  "fns": [
+   "deploy",
+   "deployToken",
+   "useDoor"
   ],
   "by": null,
   "note": null,
@@ -636,41 +1252,6 @@ export const CONTRACTS: Contract[] = [
  },
  {
   "group": "launches",
-  "name": "CloakV4Hook",
-  "address": "0x0df8E5771Cad0DEb29b7544b3bDe5A993D342a80",
-  "what": "Seeds each launch's Uniswap v4 pool, keeps the liquidity locked and pays creator fees.",
-  "status": "pending",
-  "control": "Nobody. Its one time admin is spent.",
-  "fns": [
-   "beforeSwap",
-   "claimHeldFees",
-   "collectFees",
-   "seed",
-   "setFactory",
-   "unlockCallback"
-  ],
-  "by": null,
-  "note": null,
-  "per": null
- },
- {
-  "group": "launches",
-  "name": "CloakVestingDeployer",
-  "address": "0x65083F6834a4B65a6B8d1451F4A0D35136BDEA69",
-  "what": "Creates vesting contracts for a creator's tokens.",
-  "status": "pending",
-  "control": "Nobody.",
-  "fns": [
-   "deploy",
-   "deployToken",
-   "useDoor"
-  ],
-  "by": null,
-  "note": null,
-  "per": null
- },
- {
-  "group": "launches",
   "name": "CloakVesting",
   "address": "",
   "what": "Releases a creator's tokens on a fixed schedule.",
@@ -684,14 +1265,201 @@ export const CONTRACTS: Contract[] = [
   "per": "One per vesting schedule."
  },
  {
-  "group": "drops",
-  "name": "CloakDropFactory",
-  "address": "0x6b10a7c9873a99d69a68456bfc34b204b85c0ca3",
-  "what": "Creates sealed NFT drops.",
-  "status": "pending",
+  "group": "launches",
+  "name": "CloakConfig",
+  "address": "0xbf9d133d2be0572c9ab94adcdb2d00ac8f0e3080",
+  "what": "The launch rules. The launch fee (1.5%, hard cap 3%), bid caps and launch floors.",
+  "status": "legacy",
+  "control": "The owner wallet. Loosening a rule waits a public 3 days. Tightening is instant.",
+  "fns": [
+   "acceptOwnership",
+   "addLaunchFactory",
+   "approveAsset",
+   "cancelChange",
+   "endSetup",
+   "executeChange",
+   "lowerAuctionLimit",
+   "lowerDefaultLimit",
+   "lowerFees",
+   "lowerLimit",
+   "queueChange",
+   "raiseLaunchFloors",
+   "register",
+   "removeLaunchFactory",
+   "setAuctionLimit",
+   "setCapExempt",
+   "setDefaultLimit",
+   "setFees",
+   "setLaunchFloors",
+   "setLimit",
+   "setVerifier",
+   "transferOwnership",
+   "turnOnDepositLimits"
+  ],
+  "by": null,
+  "note": null,
+  "per": null,
+  "replacedBy": "CloakConfig (premium launches)"
+ },
+ {
+  "group": "launches",
+  "name": "CloakFactory",
+  "address": "0x01BbBA502E4a9bef60F261Cf04d8D04e48F2fB12",
+  "what": "Creates sealed bid launches. Each launch gets its own auction and token.",
+  "status": "legacy",
   "control": "Nobody.",
   "fns": [
+   "createLaunch"
+  ],
+  "by": null,
+  "note": null,
+  "per": null,
+  "replacedBy": "CloakFactory (premium launches)"
+ },
+ {
+  "group": "launches",
+  "name": "CloakV4Hook",
+  "address": "0x0df8E5771Cad0DEb29b7544b3bDe5A993D342a80",
+  "what": "Seeds each launch's Uniswap v4 pool, keeps the liquidity locked and pays creator fees.",
+  "status": "legacy",
+  "control": "Nobody. Its one time admin is spent.",
+  "fns": [
+   "beforeSwap",
+   "claimHeldFees",
+   "collectFees",
+   "seed",
+   "setFactory",
+   "unlockCallback"
+  ],
+  "by": null,
+  "note": null,
+  "per": null,
+  "replacedBy": "CloakV4Hook (premium launches)"
+ },
+ {
+  "group": "launches",
+  "name": "CloakVestingDeployer",
+  "address": "0x65083F6834a4B65a6B8d1451F4A0D35136BDEA69",
+  "what": "Creates vesting contracts for a creator's tokens.",
+  "status": "retired",
+  "control": "Nobody.",
+  "fns": [
+   "deploy",
+   "deployToken",
+   "useDoor"
+  ],
+  "by": null,
+  "note": null,
+  "per": null,
+  "replacedBy": null
+ },
+ {
+  "group": "drops",
+  "name": "CloakDropFactory (premium)",
+  "address": "0x2a8e7c5e0b7a580948c52f6418a788a8edeb6a8a",
+  "what": "Makes sealed NFT drops with premium bids.",
+  "status": "pending",
+  "control": "No owner.",
+  "fns": [
    "createDrop"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "drops",
+  "name": "CloakEscrowDropFactory (premium)",
+  "address": "0x8babb8bafdbfa589ba419bc85d034971f5545601",
+  "what": "Makes sealed auctions of NFTs that already exist, with premium bids.",
+  "status": "pending",
+  "control": "No owner.",
+  "fns": [
+   "createDrop"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "drops",
+  "name": "CloakOtcTokenList (OTC)",
+  "address": "0xfc23caeb03c30ea47f655f8a678a9e5a40f82b77",
+  "what": "Which tokens OTC may sell. $CLOAK, USDC and KNTQ at launch.",
+  "status": "pending",
+  "control": "The owner wallet. Adding a token waits a delay.",
+  "fns": [
+   "acceptOwner",
+   "applyAdd",
+   "cancelAdd",
+   "offerOwner",
+   "queueAdd",
+   "remove"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "drops",
+  "name": "CloakOtcTokenSaleFactory (OTC)",
+  "address": "0x29f5298695ad46861ea0b032e8368b1440b970c9",
+  "what": "Makes sealed-bid sales of token blocks, with premium bids. 1% fee to the buyback.",
+  "status": "pending",
+  "control": "The owner wallet sets the fee. Raising it waits a delay, cutting it is instant.",
+  "fns": [
+   "applyFee",
+   "createSale",
+   "createSaleFor",
+   "lowerFee",
+   "queueFee",
+   "setFeeRecipient"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "drops",
+  "name": "CloakDealLink (OTC)",
+  "address": "0xd9c2068fd6d50b78cce938ff7ef757094fb62bbe",
+  "what": "Private deals at a set price, by link. 0.5% fee to the buyback.",
+  "status": "pending",
+  "control": "The owner wallet sets the fee, as above.",
+  "fns": [
+   "applyFee",
+   "collectFees",
+   "create",
+   "giveBack",
+   "lowerFee",
+   "queueFee",
+   "setFeeRecipient",
+   "take",
+   "withdraw"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "drops",
+  "name": "CloakWantedPost (OTC)",
+  "address": "0xff8c6ba073df924d105c54145744b2f839529ff3",
+  "what": "Wanted posts that sellers fill with sealed offers. 0.5% fee to the buyback.",
+  "status": "pending",
+  "control": "The owner wallet sets the fee, as above.",
+  "fns": [
+   "accept",
+   "applyFee",
+   "close",
+   "collectFees",
+   "fill",
+   "lowerFee",
+   "offer",
+   "post",
+   "queueFee",
+   "setFeeRecipient",
+   "withdraw"
   ],
   "by": null,
   "note": null,
@@ -729,20 +1497,6 @@ export const CONTRACTS: Contract[] = [
  },
  {
   "group": "drops",
-  "name": "CloakEscrowDropFactory",
-  "address": "0xa995207204e79459caed54f26580ed3676b0d7d9",
-  "what": "Creates sealed auctions of NFTs that already exist.",
-  "status": "pending",
-  "control": "Nobody.",
-  "fns": [
-   "createDrop"
-  ],
-  "by": null,
-  "note": null,
-  "per": null
- },
- {
-  "group": "drops",
   "name": "CloakEscrowDrop",
   "address": "",
   "what": "One sealed auction of existing NFTs held in escrow.",
@@ -770,14 +1524,98 @@ export const CONTRACTS: Contract[] = [
  },
  {
   "group": "drops",
+  "name": "CloakDropFactory",
+  "address": "0x6b10a7c9873a99d69a68456bfc34b204b85c0ca3",
+  "what": "Creates sealed NFT drops.",
+  "status": "retired",
+  "control": "Nobody.",
+  "fns": [
+   "createDrop"
+  ],
+  "by": null,
+  "note": null,
+  "per": null,
+  "replacedBy": "CloakDropFactory (premium)"
+ },
+ {
+  "group": "drops",
+  "name": "CloakEscrowDropFactory",
+  "address": "0xa995207204e79459caed54f26580ed3676b0d7d9",
+  "what": "Creates sealed auctions of NFTs that already exist.",
+  "status": "retired",
+  "control": "Nobody.",
+  "fns": [
+   "createDrop"
+  ],
+  "by": null,
+  "note": null,
+  "per": null,
+  "replacedBy": "CloakEscrowDropFactory (premium)"
+ },
+ {
+  "group": "drops",
   "name": "CloakSpotBook",
   "address": "0x6c3e17b589c5514b8db61d6533231612f5b012d7",
   "what": "Whitelist spot sales on drops. Winners name the wallets to whitelist.",
-  "status": "pending",
+  "status": "retired",
   "control": "Nobody.",
   "fns": [
    "open",
    "setWallets"
+  ],
+  "by": null,
+  "note": null,
+  "per": null,
+  "replacedBy": null
+ },
+ {
+  "group": "token",
+  "name": "CloakBuyback",
+  "address": "0xc860facc4c66b4069d7dc899fb46afd3554f5dcb",
+  "what": "Takes Cloak's revenue. 40% to the treasury, 60% buys $CLOAK, 75% of which is burned. Capped at 0.1 HYPE a buy and 0.5 a day.",
+  "status": "pending",
+  "control": "No owner. The treasury names the keeper. The splits are fixed.",
+  "fns": [
+   "buy",
+   "observe",
+   "sellToken",
+   "setKeeper",
+   "split",
+   "sweep",
+   "unlockCallback"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "token",
+  "name": "CloakGovernor",
+  "address": "0xe1b964433bdbee455df0edec8f129f04b9587016",
+  "what": "Private conviction voting with $CLOAK held privately. Locked $CLOAK keeps the HYPE holder rewards it earns, passed to the lockers.",
+  "status": "pending",
+  "control": "A guardian (the owner wallet) can cancel or kill a proposal with a public reason, and lower the cap on what it holds. Settings changes wait 3 days.",
+  "fns": [
+   "acceptGuardian",
+   "advance",
+   "applyParams",
+   "burnForfeited",
+   "cancel",
+   "collectHolderRewards",
+   "exit",
+   "exitAfterTimeout",
+   "expire",
+   "finish",
+   "kill",
+   "lowerMaxLocked",
+   "offerGuardian",
+   "placeDecisionDeposit",
+   "propose",
+   "queueParams",
+   "release",
+   "removeVote",
+   "revote",
+   "vote"
   ],
   "by": null,
   "note": null,
@@ -1551,32 +2389,6 @@ export const CONTRACTS: Contract[] = [
  },
  {
   "group": "testnet",
-  "name": "HYPE pool v1",
-  "address": "0x3ACB22829bb422446caaDd8546e65ab530A53031",
-  "what": "The first testnet HYPE pool. Open for withdrawals to a receive address only.",
-  "status": "legacy",
-  "control": "Nothing new goes in.",
-  "fns": [],
-  "by": null,
-  "note": null,
-  "per": null,
-  "replacedBy": "Post-quantum test vault"
- },
- {
-  "group": "testnet",
-  "name": "Test vault (v2)",
-  "address": "0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678",
-  "what": "The testnet vault before the post-quantum one. Its HYPE moves into the post-quantum test vault through the move router.",
-  "status": "legacy",
-  "control": "Its VaultOwnerGuard. Nothing new goes in.",
-  "fns": [],
-  "by": null,
-  "note": null,
-  "per": null,
-  "replacedBy": "Post-quantum test vault"
- },
- {
-  "group": "testnet",
   "name": "CloakFactory (Ramses launches)",
   "address": "",
   "what": "Token launches with the holder boost whose pool opens on Ramses. The same launch code as the premium factory, built with CloakRamsesSeeder.",
@@ -1608,5 +2420,31 @@ export const CONTRACTS: Contract[] = [
   "by": null,
   "note": "Tested on a mainnet fork against Ramses' own contracts. Ramses has no testnet yet.",
   "per": "Not deployed yet"
+ },
+ {
+  "group": "testnet",
+  "name": "HYPE pool v1",
+  "address": "0x3ACB22829bb422446caaDd8546e65ab530A53031",
+  "what": "The first testnet HYPE pool. Open for withdrawals to a receive address only.",
+  "status": "legacy",
+  "control": "Nothing new goes in.",
+  "fns": [],
+  "by": null,
+  "note": null,
+  "per": null,
+  "replacedBy": "Post-quantum test vault"
+ },
+ {
+  "group": "testnet",
+  "name": "Test vault (v2)",
+  "address": "0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678",
+  "what": "The testnet vault before the post-quantum one. Its HYPE moves into the post-quantum test vault through the move router.",
+  "status": "legacy",
+  "control": "Its VaultOwnerGuard. Nothing new goes in.",
+  "fns": [],
+  "by": null,
+  "note": null,
+  "per": null,
+  "replacedBy": "Post-quantum test vault"
  }
 ];
