@@ -149,10 +149,12 @@ export function CreateForm({ wallet, onCreated }: { wallet: Wallet | null; onCre
       if (Number(f.creatorPct) > 0 && (!/^\d+$/.test(f.vestDays.trim()) || Number(f.vestDays) < 30)) return "Your share has to vest over at least 30 days.";
       return "";
     })();
-    if (sale <= 0n || start <= 0n || levels < 1) return { problem, ok: false as const };
+    // a field that isn't a number (NaN) never reaches BigInt below: that threw and took the page down
+    if (sale <= 0n || start <= 0n || !Number.isFinite(levels) || levels < 1) return { problem, ok: false as const };
     const tick = levels > 1 && ceiling > start ? (ceiling - start) / BigInt(levels - 1) : start;
     const top = start + BigInt(Math.max(levels - 1, 0)) * tick;
-    const lpBps = BigInt(Math.round(Number(f.lpPct || "0") * 100));
+    const lpNum = Number(f.lpPct || "0");
+    const lpBps = BigInt(Number.isFinite(lpNum) ? Math.max(0, Math.min(10_000, Math.round(lpNum * 100))) : 0);
     const raiseAt = (price: bigint) => (price * sale) / 10n ** 18n;
     const pool = (price: bigint) => {
       const net = raiseAt(price) - (raiseAt(price) * LAUNCH_FEE_BPS) / 10_000n;

@@ -9,6 +9,24 @@ import "./styles.css";
 import "./polish.css";
 import { App } from "./App";
 
+/**
+ * After a new deploy, a page left open asks for code chunks of the build it was loaded with, which no longer exist, and
+ * crashes. Reload once onto the new build instead (at most once a minute, so a real outage can't loop).
+ */
+const STALE = /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS/i;
+function reloadForNewBuild(): boolean {
+  try {
+    const last = Number(sessionStorage.getItem("cloak.reloadedForBuild") ?? 0);
+    if (Date.now() - last < 60_000) return false;
+    sessionStorage.setItem("cloak.reloadedForBuild", String(Date.now()));
+  } catch {}
+  location.reload();
+  return true;
+}
+window.addEventListener("vite:preloadError", (e) => {
+  if (reloadForNewBuild()) e.preventDefault();
+});
+
 /** A page that throws shows a way back instead of a blank screen (review U-3). Nothing on chain depends on the page. */
 class AppBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -17,6 +35,7 @@ class AppBoundary extends Component<{ children: ReactNode }, { failed: boolean }
   }
   componentDidCatch(e: unknown) {
     console.error(e);
+    if (e instanceof Error && STALE.test(e.message)) reloadForNewBuild();
   }
   render() {
     if (!this.state.failed) return this.props.children;
