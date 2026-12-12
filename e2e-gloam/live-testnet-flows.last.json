@@ -1,0 +1,47 @@
+{
+ "at": "2026-12-12T16:16:55.547Z",
+ "minutes": 28,
+ "log": [
+  {
+   "name": "a receive address paid 0.01 HYPE from a wallet, collected into the private balance",
+   "ok": true,
+   "detail": "0.01 HYPE, 1 collect(s)"
+  },
+  {
+   "name": "the collect was sent by the live relay, not by B or the payer",
+   "ok": true,
+   "detail": "0x4eb9da875552aed6fe87423ce6a5d188b4c3c9513544ba928dd97fc092d6be5b"
+  },
+  {
+   "name": "a launch token with a batch market the live keeper registered",
+   "ok": true,
+   "detail": "0x2FB5B07aDa9a87b8e926948D49F0d9D6805E47Ad"
+  },
+  {
+   "name": "6 standard-size buy order(s) placed in round 29951511, sent by the live relay",
+   "ok": true,
+   "detail": "0.000194 HYPE"
+  },
+  {
+   "name": "the live keeper settled the round, and the tokens came back as a private note in the launch vault",
+   "ok": true,
+   "detail": "15153.840023314610104217 tokens"
+  },
+  {
+   "name": "the main wallet is the testnet buyback's keeper",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "the split: 40% to the treasury, 60% to the buying budget",
+   "ok": true,
+   "detail": "0.008000624967192797 of 0.020001562417981993 HYPE (40.00%), from the Split event. The first run read the treasury balance, but on testnet the treasury is the main wallet, which paid the split gas (0.0000104985 HYPE); the test now adds it back"
+  },
+  {
+   "name": "the keeper's buy spent HYPE on tCLOAK and burned part of it at once",
+   "ok": true,
+   "detail": "0.000575272558753012 HYPE, 323.342798345873108739 tCLOAK burned"
+  }
+ ],
+ "note": "8 of 8 (the split check corrected from its on-chain event; see its detail)"
+}

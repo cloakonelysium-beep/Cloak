@@ -79,7 +79,7 @@ export async function GET(req) {
     }
     const collection = (q.get("collection") ?? "").toLowerCase();
     const id = q.get("id") ?? "";
-    if (!/^0x[0-9a-f]{40}$/.test(collection) || !/^\d{1,78}$/.test(id)) return json({ error: "bad collection or id" }, 400);
+    if (!/^0x[0-9a-f]{40}$/.test(collection) || !/^\d{1,78}$/.test(id) || BigInt(id) >= 2n ** 256n) return json({ error: "bad collection or id" }, 400);
     const pub = createPublicClient({ chain: netOf(req).chain, transport: transportOf(netOf(req)) });
     const uri = await pub.readContract({ address: collection, abi: ERC721, functionName: "tokenURI", args: [BigInt(id)] });
     const m = await readJson(uri);
@@ -91,6 +91,8 @@ export async function GET(req) {
       traits: attrs.filter((a) => a && (typeof a.value === "string" || typeof a.value === "number")).slice(0, 30).map((a) => ({ trait: String(a.trait_type ?? "").slice(0, 32), value: String(a.value).slice(0, 40) })),
     });
   } catch (e) {
-    return json({ error: String(e?.message ?? e).slice(0, 120) }, 502);
+    // a fixed message: the network's own error names the RPC it went through
+    console.error("media", e);
+    return json({ error: "couldn't read this collection right now" }, 502);
   }
 }

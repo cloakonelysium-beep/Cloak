@@ -21,7 +21,7 @@
  */
 import { isReceiveTag } from "@gloamtrade/sdk";
 import { randomBytes } from "@noble/hashes/utils";
-import { concat, isAddress, toBytes, toHex, type Hex } from "viem";
+import { concat, formatUnits, isAddress, keccak256, toBytes, toHex, type Hex } from "viem";
 
 export const LINK_ORIGIN = "https://oncloak.xyz";
 export const LINK_MESSAGE_MAX = 140;
@@ -92,6 +92,13 @@ export interface ClaimLink {
   /** A short check of the account a passcode opens, so a wrong passcode is caught on the device, before any
    *  network call. It tells a guesser nothing a copy of the link didn't already: each guess still costs a full scrypt. */
   check?: string;
+  /**
+   * 2 for a v2 link (docs/specs/PAYMENT-LINKS-V2.md): `secret` is then a 16-byte seed from which every share's note
+   * secret is worked out, and `each` is each share's amount in the token's smallest unit, so opening the link is one
+   * read of the vault (isSpent per share) instead of a search. Absent for a v1 link (a throwaway account's secret).
+   */
+  version?: 2;
+  each?: bigint;
 }
 
 /** The fields of a claim link as query parameters (the secret in hex). */
@@ -147,9 +154,136 @@ function fromBase62(s: string): Uint8Array {
   return b.slice(1);
 }
 
-/** Reads a claim link (the whole URL or just its fragment). Throws on anything that isn't one. */
+// ── v2: a link that names its notes ─────────────────────────────────────
+
+/** Bytes of a v2 link's seed: 128 bits, the whole security of the link (Gloam's links use the same). */
+export const LINK_V2_SEED_BYTES = 16;
+const V2 = 2;
+const F_LOCKED = 1, F_MESSAGE = 2, F_FROM = 4, F_HINT = 8, F_CHECK = 16;
+
+/** A fresh v2 link seed. */
+export const newLinkSeed = (): Uint8Array => randomBytes(LINK_V2_SEED_BYTES);
+
+function varint(n: bigint): number[] {
+  if (n < 0n) throw new Error("bad number");
+  const out: number[] = [];
+  do {
+    let b = Number(n & 0x7fn);
+    n >>= 7n;
+    if (n > 0n) b |= 0x80;
+    out.push(b);
+  } while (n > 0n);
+  return out;
+}
+
+/**
+ * A v2 claim link: https://oncloak.xyz/claim#v<letters and digits>. A small binary record (version, flags, seed, token,
+ * shares, each share's amount, funding block, optional passcode check and texts, a 2-byte checksum), base 62 so chat apps
+ * never cut it.
+ */
+export function buildClaimLinkV2(l: ClaimLink & { each: bigint; token: LinkToken }, origin = LINK_ORIGIN): string {
+  if (l.secret.length !== LINK_V2_SEED_BYTES) throw new Error("a v2 link carries a 16-byte seed");
+  const shares = Math.min(Math.max(Math.floor(l.shares ?? 1), 1), LINK_SHARES_MAX);
+  const text = (t: string) => {
+    const b = new TextEncoder().encode(t);
+    return [...varint(BigInt(b.length)), ...b];
+  };
+  const m = cleanLinkText(l.message, LINK_MESSAGE_MAX);
+  const f = cleanLinkText(l.from, LINK_NAME_MAX);
+  const q = l.locked ? cleanLinkText(l.hint, LINK_HINT_MAX) : "";
+  const check = l.locked && l.check && /^[0-9a-f]{8}$/.test(l.check) ? l.check : "";
+  const flags = (l.locked ? F_LOCKED : 0) | (m ? F_MESSAGE : 0) | (f ? F_FROM : 0) | (q ? F_HINT : 0) | (check ? F_CHECK : 0);
+  const body = [
+    V2,
+    flags,
+    ...l.secret,
+    LINK_TOKENS.indexOf(l.token),
+    shares,
+    ...varint(l.each),
+    ...varint(l.block),
+    ...(check ? toBytes(`0x${check}`) : []),
+    ...(m ? text(m) : []),
+    ...(f ? text(f) : []),
+    ...(q ? text(q) : []),
+  ];
+  const sum = toBytes(keccak256(new Uint8Array(body))).slice(0, 2);
+  return `${origin.replace(/\/+$/, "")}/claim#v${toBase62(new Uint8Array([...body, ...sum]))}`;
+}
+
+function parseClaimLinkV2(code: string): ClaimLink {
+  let b: Uint8Array;
+  try {
+    b = fromBase62(code);
+  } catch {
+    throw new Error("This claim link is cut short or damaged. Ask the sender to copy the whole link again.");
+  }
+  const damaged = () => new Error("This claim link is cut short or damaged. Ask the sender to copy the whole link again.");
+  if (b.length < 2 + LINK_V2_SEED_BYTES + 5) throw damaged();
+  const body = b.slice(0, -2);
+  const sum = toBytes(keccak256(body)).slice(0, 2);
+  if (sum[0] !== b[b.length - 2] || sum[1] !== b[b.length - 1]) throw damaged();
+  let i = 0;
+  const byte = () => {
+    if (i >= body.length) throw damaged();
+    return body[i++];
+  };
+  const num = () => {
+    let n = 0n;
+    for (let shift = 0n; ; shift += 7n) {
+      if (shift > 140n) throw damaged();
+      const v = byte();
+      n |= BigInt(v & 0x7f) << shift;
+      if (!(v & 0x80)) return n;
+    }
+  };
+  const text = () => {
+    const len = Number(num());
+    if (i + len > body.length) throw damaged();
+    const t = new TextDecoder("utf-8", { fatal: false }).decode(body.slice(i, i + len));
+    i += len;
+    return t;
+  };
+  if (byte() !== V2) throw new Error("This claim link is from a newer version of Cloak. Open it on oncloak.xyz.");
+  const flags = byte();
+  const seed = body.slice(i, i + LINK_V2_SEED_BYTES);
+  i += LINK_V2_SEED_BYTES;
+  const token = LINK_TOKENS[byte()];
+  if (!token) throw damaged();
+  const shares = byte();
+  if (!(shares >= 1 && shares <= LINK_SHARES_MAX)) throw damaged();
+  const each = num();
+  if (each <= 0n) throw damaged();
+  const block = num();
+  let check: string | undefined;
+  if (flags & F_CHECK) {
+    if (i + 4 > body.length) throw damaged();
+    check = toHex(body.slice(i, i + 4)).slice(2);
+    i += 4;
+  }
+  const message = flags & F_MESSAGE ? cleanLinkText(text(), LINK_MESSAGE_MAX) || undefined : undefined;
+  const from = flags & F_FROM ? cleanLinkText(text(), LINK_NAME_MAX) || undefined : undefined;
+  const hint = flags & F_HINT ? cleanLinkText(text(), LINK_HINT_MAX) || undefined : undefined;
+  if (i !== body.length) throw damaged();
+  return {
+    version: 2,
+    secret: seed,
+    block,
+    token,
+    each,
+    amount: formatUnits(each, LINK_TOKEN_DECIMALS[token]),
+    message,
+    from,
+    locked: !!(flags & F_LOCKED),
+    hint,
+    shares: shares > 1 ? shares : undefined,
+    check,
+  };
+}
+
+/** Reads a claim link, v1 or v2 (the whole URL or just its fragment). Throws on anything that isn't one. */
 export function parseClaimLink(link: string): ClaimLink {
   let frag = (link.includes("#") ? link.slice(link.indexOf("#") + 1) : link).trim();
+  if (/^v[0-9A-Za-z]+$/.test(frag)) return parseClaimLinkV2(frag.slice(1));
   if (/^c[0-9A-Za-z]+$/.test(frag)) {
     try {
       frag = new TextDecoder("utf-8", { fatal: true }).decode(fromBase62(frag.slice(1)));
@@ -196,9 +330,28 @@ export interface PaymentRequest {
   name?: string;
 }
 
+/**
+ * An amount as a person typed it, with a dot for decimals. Phones in comma-decimal regions offer only a comma, so one
+ * comma with no dot is read as the decimal point ("0,5" is 0.5) unless it could be a thousands separator ("1,000"),
+ * which is refused rather than guessed. Any other comma is refused. Commas were once deleted, so "0,5" became 5
+ * (review S-15).
+ */
+export function typedDecimal(input: string): string {
+  const s = input.trim().replace(/[\s\u00a0\u202f']/g, "");
+  if (!s.includes(",")) return s;
+  const parts = s.split(",");
+  if (parts.length === 2 && !s.includes(".")) {
+    const [i, f] = parts;
+    // "1,000" or "12,500" reads as thousands in some places and decimals in others: ask instead of guessing
+    if (f.length === 3 && /[1-9]/.test(i)) throw new Error(`Did you mean ${i}.${f} or ${i}${f}? Use a dot for decimals, like 0.5, and no thousands commas.`);
+    return `${i}.${f}`;
+  }
+  throw new Error("Use a dot for decimals, like 0.5, and no thousands commas.");
+}
+
 /** Checks an amount and returns it as a plain decimal, or throws a plain-language error. Empty means "payer chooses". */
 export function normalizeLinkAmount(input: string, decimals: number): string {
-  const s = input.trim().replace(/,/g, "");
+  const s = typedDecimal(input);
   if (!s) return "";
   if (!/^(\d+\.?\d*|\.\d+)$/.test(s)) throw new Error("Use numbers and one dot for the amount, like 25 or 0.5.");
   const [i = "", f = ""] = s.split(".");
@@ -210,16 +363,28 @@ export function normalizeLinkAmount(input: string, decimals: number): string {
   return frac ? `${int}.${frac}` : int;
 }
 
+/**
+ * True for a classic address (`gloamr1.`, with or without `cloak:`). Cloak shows and shares only `gloamr2.`, but
+ * Gloam's app still hands out `gloamr1.` until it switches post-quantum addresses on (Dec 11). A payment to one still
+ * arrives (accounts keep receiving on it), but its memo has classic sealing only, so apps say so before paying.
+ */
+export function isRetiredAddress(to: string): boolean {
+  return /^(cloak:)?gloamr1\./.test(to.trim());
+}
+
+/** What apps show next to a classic address. Plain words, no colons, semicolons or dashes. */
+export const RETIRED_ADDRESS_WARNING = "This address isn't post-quantum. The payment still arrives, but the note that tells them about it is sealed the classic way only. If they have an address starting gloamr2, use that instead.";
+
 /** Throws unless `to` is a cloak: address or a 0x address. */
 export function checkPayee(to: string): "cloak" | "wallet" {
   const t = to.trim();
-  if (t.startsWith("cloak:gloamr1.")) {
-    // Cloak v2 on Gloam: the cloak: form of a Gloam receive tag
+  if (/^cloak:gloamr[12]\./.test(t)) {
+    // Cloak v2 on Gloam: the cloak: form of a Gloam receive tag, classic (gloamr1.) or post-quantum (gloamr2.)
     if (!isReceiveTag(t.slice("cloak:".length))) throw new Error("not a cloak: address");
     return "cloak";
   }
   // a Cloak v1 address (cloak:<keys>) can't receive on v2
-  if (t.startsWith("cloak:")) throw new Error("That's a Cloak v1 address. Ask for their Cloak v2 address (it starts with cloak:gloamr1.).");
+  if (t.startsWith("cloak:")) throw new Error("That's a Cloak v1 address. Ask for their Cloak v2 address (it starts with cloak:gloamr2. or cloak:gloamr1.).");
   if (isAddress(t)) return "wallet";
   throw new Error("Pay to a cloak: address or a 0x wallet address.");
 }
@@ -251,11 +416,14 @@ export function parseRequestLink(link: string): PaymentRequest {
   if (!(LINK_TOKENS as readonly string[]).includes(asked)) throw new Error(`This request asks for ${asked.slice(0, 12)}, which this version can't pay. Update the app, or ask for ${LINK_TOKENS.join(" or ")}.`);
   const token = asked as LinkToken;
   const raw = p.get("amount") ?? "";
+  // links are made by buildRequestLink, so the amount is always plain digits and a dot: anything else was damaged on
+  // the way, and is said so rather than shown as "any amount" (review U-6)
   let amount: string | undefined;
   try {
+    if (raw.includes(",")) throw new Error();
     amount = normalizeLinkAmount(raw, LINK_TOKEN_DECIMALS[token]) || undefined;
   } catch {
-    amount = undefined;
+    throw new Error("This payment link's amount is damaged. Ask for a new link.");
   }
   return { to, token, amount, note: cleanLinkText(p.get("note"), LINK_MESSAGE_MAX) || undefined, name: cleanLinkText(p.get("name"), LINK_NAME_MAX) || undefined };
 }

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloak terms, privacy and risks</title>
+<meta name="description" content="The terms for using Cloak, what Cloak collects, and the risks of using it.">
+<link rel="icon" href="/logo.svg">
+<style>
+  :root { --ink: #10161a; --paper: #f8f7f4; --signal: #2d7388; --mute: #5b6266; --line: #e4e3df; --card: #ffffff; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #eef1f0; --paper: #0b1013; --signal: #6cb6cb; --mute: #9aa3a6; --line: #1d2529; --card: #11181c; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 "Inter", ui-sans-serif, system-ui, sans-serif; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 48px 16px 80px; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 36px; }
+  header img { width: 36px; height: 36px; }
+  header a { color: inherit; text-decoration: none; font-weight: 600; font-size: 18px; }
+  h1 { font-size: 40px; line-height: 1.1; letter-spacing: -0.03em; margin: 0 0 12px; }
+  .lede { color: var(--mute); font-size: 18px; margin: 0 0 40px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 24px; margin-bottom: 18px; }
+  h2 { font-size: 20px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; color: var(--signal); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px; }
+  ul { margin: 12px 0 0; padding-left: 20px; }
+  li { margin: 6px 0; }
+  b { font-weight: 600; }
+  footer { margin-top: 36px; color: var(--mute); font-size: 14px; }
+  footer a, section a { color: var(--signal); }
+  @media (max-width: 520px) { h1 { font-size: 32px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><img src="/logo.svg" alt=""><a href="/">Cloak</a></header>
+  <h1>Terms, privacy and risks</h1>
+  <p class="lede">Plain words on using Cloak. Updated December 2026.</p>
+
+  <section id="risks">
+    <span class="tag">Risks</span>
+    <h2>Read this before you use Cloak</h2>
+    <ul>
+      <li><b>Beta software.</b> Cloak is new. Its own contracts have had outside reviews but no full outside audit yet, so deposits are capped until one is done. Only use money you can afford to lose.</li>
+      <li><b>Smart contracts can fail.</b> A bug in Cloak's contracts, in Gloam's vault, in a pool or in the chain itself could lock or lose funds.</li>
+      <li><b>Your keys, your notes.</b> Your private balance is opened by a signature from your wallet. Lose the wallet and nobody, Cloak included, can open it for you. A claim link is like cash, and anyone with it can take the money.</li>
+      <li><b>Prices move.</b> Tokens bought at a launch or in a trade can lose all their value. Sealed bids, batch rounds and slippage limits change how you trade, not what the market does.</li>
+      <li><b>Privacy has limits.</b> The chain still shows that a private action happened. Deposits and withdrawals to a public address are public on purpose. Timing, amounts and your own habits can still link actions together.</li>
+      <li><b>Services can stop.</b> The relay, the keeper, the website and outside services such as Spicenet or Relay may pause or go down. Your funds stay in the contracts and can be reached with the SDK or your own transactions.</li>
+      <li><b>Not advice.</b> Nothing on this site is investment, legal or tax advice. $CLOAK is not a share in Cloak and promises no return.</li>
+    </ul>
+  </section>
+
+  <section id="terms">
+    <span class="tag">Terms</span>
+    <h2>Using Cloak</h2>
+    <ul>
+      <li><b>Software, not a custodian.</b> Cloak is open-source software and contracts on Elysium. Cloak never holds your keys or your funds, and can't reverse a transaction.</li>
+      <li><b>You are responsible</b> for your wallet, your signatures, your links and for following the laws that apply to you, including tax.</li>
+      <li><b>No unlawful use.</b> Don't use Cloak to launder money, fund crime, evade sanctions or move stolen funds. Don't use it from a place where it is illegal.</li>
+      <li><b>Creators own their content.</b> Token and NFT names, pictures and descriptions are written by their creators, not by Cloak. Cloak doesn't check them and may hide them on this site.</li>
+      <li><b>Provided as is.</b> Cloak is offered without warranties. To the extent the law allows, Cloak and its builders aren't liable for losses from using it.</li>
+      <li><b>Changes.</b> These terms may change. The date at the top says when they last did.</li>
+    </ul>
+  </section>
+
+  <section id="privacy">
+    <span class="tag">Privacy</span>
+    <h2>What Cloak collects</h2>
+    <ul>
+      <li><b>No accounts.</b> No sign-up, no email, no name.</li>
+      <li><b>Page views</b> on mainnet, counted by Vercel Web Analytics without cookies. Payment link secrets are never part of what it sees.</li>
+      <li><b>Crash reports.</b> When a page breaks, the site sends the error, the page path, the browser and the chain, with addresses and secrets cut out first.</li>
+      <li><b>Your notes stay on your device.</b> The records that open your private balance are kept in your browser and are never sent to Cloak.</li>
+      <li><b>Servers see your connection.</b> The relay, the keeper, the RPC providers and the hosts see your IP address when you use them. The relay uses it only to share its gas fairly and keeps it in memory, not on disk.</li>
+      <li><b>The chain is public.</b> Everything sent on chain is public forever, by design. Cloak's privacy comes from what the vault hides, not from Cloak keeping secrets for you.</li>
+    </ul>
+  </section>
+
+  <footer>
+    Questions? Ask on <a href="https://x.com/cloakonelysium">@cloakonelysium</a> or <a href="https://t.me/cloakdesk">t.me/cloakdesk</a> · <a href="/">Back to Cloak</a> · <a href="/roadmap">Roadmap</a>
+  </footer>
+</div>
+</body>
+</html>

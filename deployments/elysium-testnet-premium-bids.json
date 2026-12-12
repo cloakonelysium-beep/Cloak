@@ -1,0 +1,9 @@
+{
+ "chainId": 99801,
+ "note": "CloakGloamBids bound to CloakLaunchVault2, HYPE from the test vault: private bids on premium launches.",
+ "premiumBids": "0x629ef526b0844c541940161d333ea1d85aa41156",
+ "block": 33897200,
+ "vault": "0xde0ee791f0c9c89111bceedb54f1e767508709c2",
+ "hypeVault": "0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678",
+ "costHype": "0.00025711661304"
+}

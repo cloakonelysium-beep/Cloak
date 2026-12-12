@@ -48,6 +48,9 @@ exits with an error if testnet is behind main, or if the files that keep the net
 ## 4. To mainnet (only with Bob's approval)
 
 - [ ] Bob names exactly what goes. Never merge all of `continuous-innovation` into `main`.
+  - **The one exception: the post-quantum switch.** Every contract, the SDK, the keeper and the site change together
+    there, so Bob approved one whole merge (`postquantum` to `continuous-innovation` to `main`) on launch day, after the
+    mainnet deploy and its checks (`docs/MAINNET-LAUNCH.md`). It is a one-off. Afterwards this rule applies again.
 - [ ] Branch from `main` and bring over only the approved commits or files.
 - [ ] Deploy a preview pinned to mainnet (`VITE_CHAIN_ID=99901`) and have Bob click through it. It is live mainnet:
       sign nothing there that isn't meant.

@@ -69,7 +69,7 @@ try {
     if (mode === "desktop" || mode === "mobile") {
       await page.goto(S.site + "/app");
       const addr = await R.time(`${mode} connect + unlock (from click Connect to address shown)`, () => connectAndUnlock(page, S.site));
-      R.check(`${mode} unlocked, address ${String(addr).slice(0, 24)}…`, String(addr).startsWith("cloak:gloamr1."));
+      R.check(`${mode} unlocked, address ${String(addr).slice(0, 24)}…`, String(addr).startsWith("cloak:gloamr2."));
       await shot(page, `pages-${mode}-unlocked-portfolio`);
       for (const [name, path] of pages.filter(([, p]) => p.startsWith("/app/") && !p.includes("launch/"))) {
         errors.length = 0;

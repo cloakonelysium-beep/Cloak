@@ -1,0 +1,233 @@
+{
+ "governor": "0xde689841e8f3b17e4a3d08ae8f944a6b1f5ce663",
+ "runs": [
+  {
+   "phase": 1,
+   "at": "2026-12-11T05:25:53.666Z",
+   "log": [
+    {
+     "name": "7 people hold tCLOAK privately",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T04:24:05.756Z"
+    },
+    {
+     "name": "nothing else is deciding on the governor",
+     "ok": true,
+     "detail": "0",
+     "at": "2026-12-11T04:24:06.172Z"
+    },
+    {
+     "name": "P1 deciding",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T04:25:03.672Z"
+    },
+    {
+     "name": "a fourth proposal queues while three are deciding (maxDeciding 3)",
+     "ok": true,
+     "detail": "P4 = 5",
+     "at": "2026-12-11T04:26:12.874Z"
+    },
+    {
+     "name": "5 Aye votes at convictions 2 to 6 tallied at 2x to 6x",
+     "ok": true,
+     "detail": "ayes 23880000",
+     "at": "2026-12-11T04:26:13.079Z"
+    },
+    {
+     "name": "removeVote signed by another key: refused",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T04:26:57.112Z"
+    },
+    {
+     "name": "removeVote with an old nonce: refused",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T04:26:57.319Z"
+    },
+    {
+     "name": "removeVote signed for another chain: refused",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T04:26:57.534Z"
+    },
+    {
+     "name": "the real removal went through",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T04:27:01.750Z"
+    },
+    {
+     "name": "the release digest is rebuilt exactly as the governor builds it",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T04:27:02.237Z"
+    },
+    {
+     "name": "release signed by another key: refused",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T04:27:02.471Z"
+    },
+    {
+     "name": "release with an old nonce: refused",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T04:27:02.744Z"
+    },
+    {
+     "name": "release signed for another chain: refused",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T04:27:03.010Z"
+    },
+    {
+     "name": "exit signed by another key: refused",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T04:27:03.635Z"
+    },
+    {
+     "name": "exit with an old nonce: refused",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T04:27:03.842Z"
+    },
+    {
+     "name": "exit signed for another chain: refused",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T04:27:04.051Z"
+    },
+    {
+     "name": "the right signature would go through (release of nothing)",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T04:27:04.257Z"
+    },
+    {
+     "name": "P3 cancelled, and the queued P4 started deciding in its slot",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T04:27:05.546Z"
+    },
+    {
+     "name": "P3's two seeds and its vote are free at once, whole (nothing burned)",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T04:27:06.302Z"
+    },
+    {
+     "name": "P4 killed",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T04:27:07.275Z"
+    },
+    {
+     "name": "burnForfeited burned P4's seed's counted part, 500,000, and the rest stays its owner's",
+     "ok": true,
+     "detail": "burned 500000, left 485",
+     "at": "2026-12-11T04:27:10.294Z"
+    },
+    {
+     "name": "burnForfeited a second time is refused",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T04:27:10.504Z"
+    },
+    {
+     "name": "exit sent P3's vote's tCLOAK to a fresh address in the clear",
+     "ok": true,
+     "detail": "497500",
+     "at": "2026-12-11T04:27:13.937Z"
+    },
+    {
+     "name": "P2 rejected",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T05:25:42.398Z"
+    },
+    {
+     "name": "P2's two seeds lost exactly their counted parts, 500,000 together, burned",
+     "ok": true,
+     "detail": "burned 500000",
+     "at": "2026-12-11T05:25:47.793Z"
+    },
+    {
+     "name": "P1 approved after its confirm period held",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T05:25:50.342Z"
+    },
+    {
+     "name": "winning votes locked 2, 4, 8, 16 and 32 periods (convictions 2 to 6); the losing vote and the seed free",
+     "ok": true,
+     "detail": "P1 aye c2: 12-11T07:25, P1 aye c3: 12-11T09:25, P1 aye c4: 12-11T13:25, P1 aye c5: 12-11T21:25, P1 aye c6: 12-12T13:25, P2 nay c2: 12-11T07:25, P2 aye c0: free, seed P1: free",
+     "at": "2026-12-11T05:25:51.627Z"
+    },
+    {
+     "name": "releasing the conviction-6 vote now is refused by the SDK",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T05:25:53.253Z"
+    },
+    {
+     "name": "run finished",
+     "ok": false,
+     "detail": "Do not know how to serialize a BigInt",
+     "at": "2026-12-11T05:25:53.666Z"
+    }
+   ],
+   "note": "the last entry is the test script crashing on printing an error that carried a number (a bug in the script, fixed); the governor answered correctly"
+  },
+  {
+   "phase": "resume",
+   "at": "2026-12-11T05:27:39.335Z",
+   "log": [
+    {
+     "name": "and by the governor",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T05:26:34.149Z"
+    },
+    {
+     "name": "cap lowered; nothing held moved (total, the governor's balance, every position)",
+     "ok": true,
+     "detail": "cap 8811334, held 7811334",
+     "at": "2026-12-11T05:26:37.832Z"
+    },
+    {
+     "name": "an action of 2500000, above the lowered cap, is refused (OverCap)",
+     "ok": false,
+     "detail": "this call would fail: Execution reverted for an unknown reason.",
+     "at": "2026-12-11T05:26:46.405Z"
+    },
+    {
+     "name": "raising the cap at once is refused",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T05:26:46.608Z"
+    },
+    {
+     "name": "the old cap is queued back, to apply after 3 days",
+     "ok": true,
+     "detail": "",
+     "at": "2026-12-11T05:26:47.531Z"
+    }
+   ],
+   "note": "the OverCap entry failed only because the relay hides custom errors; the same call sent as an eth_call answered OverCap"
+  },
+  {
+   "phase": "cap check",
+   "at": "2026-12-11T05:43:42.498Z",
+   "log": [
+    {
+     "name": "an action of 2,500,000, above the lowered cap (8,811,334, held 6,965,000), is refused: the governor answers OverCap",
+     "ok": true
+    }
+   ]
+  }
+ ]
+}

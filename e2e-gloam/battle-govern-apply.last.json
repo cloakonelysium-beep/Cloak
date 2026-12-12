@@ -1,0 +1,13 @@
+{
+  "at": "2026-12-09T12:32:58.251Z",
+  "governor": "0x31ffd5cce54aaa6d4c2d2c17cd2214d9e3851478",
+  "part": "A, apply",
+  "log": [
+    {
+      "check": "governor: the queued rules apply after 3 days, and they're the same numbers",
+      "ok": true,
+      "tx": "0xb7546bce54d0400fa7e8d1007fe39174a01fa4cb150f9bec9a33241283ce064b",
+      "note": ""
+    }
+  ]
+}

@@ -1,4 +1,12 @@
+import { isRetiredAddress, RETIRED_ADDRESS_WARNING } from "@cloakely/sdk";
 import { useRecipient } from "./names";
+
+/** Under a cloak address a payer typed or opened: a retired classic (gloamr1) address still gets paid, with a warning. */
+export function RetiredNote({ to }: { to: string }) {
+  if (!isRetiredAddress(to)) return null;
+  return <p className="xs rcpt rcpt-warn" role="status">{RETIRED_ADDRESS_WARNING}</p>;
+}
+
 /** Under a withdrawal address: where a .ely name points, or why it can't be used. */
 export function RecipientNote({ input }: { input: string }) {
   const r = useRecipient(input);

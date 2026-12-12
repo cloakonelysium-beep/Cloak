@@ -1,11 +1,35 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { GloamPrivate, gloamRelaySubmitter, walletCoreSubmitter, type Wallet } from "@cloakely/sdk";
-import { ASSETS, DEPLOYMENT, RELAYER_URL, chain, GLOAM } from "./config";
+import { GloamPrivate, warmPrivateCode, gloamRelaySubmitter, privateConfigFor, walletCoreSubmitter, type SignatureForm, type SignatureFormStore, type Wallet } from "@cloakely/sdk";
+import { ASSETS, BASELINE, DEPLOYMENT, RELAYER_URL, chain, GLOAM } from "./config";
 import { cloakAssetReady } from "./cloakAsset";
-import { collectOnUnlock, gloamProvers, launchRecords, gloamPending } from "./gloam";
+import { collectOnUnlock, gloamProvers, gloamPqProvers, govRecords, launchRecords, gloamPending } from "./gloam";
 import { friendly, Hint } from "./errors";
 import { WalletModal } from "./walletModal";
 import { connectProvider, ensureElysium, installedWallets, publicClient, silentReconnect, walletConnectProvider, walletFor, type Eip1193, type WalletOption } from "./wallet";
+
+/**
+ * Which form of the wallet's signature opened its private account on this device (sigForms.ts in the SDK). Not a
+ * secret: it only spares a second signature and the search next time. Lost storage means asking twice again.
+ */
+function signatureFormStore(chainId: number, address: string): SignatureFormStore {
+  const key = `cloak.sigForm.${chainId}.${address.toLowerCase()}`;
+  return {
+    get: () => {
+      try {
+        return localStorage.getItem(key) as SignatureForm | null;
+      } catch {
+        return null;
+      }
+    },
+    set: (f) => {
+      try {
+        localStorage.setItem(key, f);
+      } catch {
+        /* blocked storage: ask again next time */
+      }
+    },
+  };
+}
 
 /** The private account the pages use: Cloak v2 on Gloam (one signature opens Gloam's vault and Cloak's launch vault). */
 export type Priv = GloamPrivate;
@@ -25,6 +49,8 @@ interface AppState {
   /** `given`: a wallet that was just connected, before React state has caught up with it. */
   unlock: (given?: Wallet) => Promise<Priv | null>;
   unlocking: boolean;
+  /** What unlocking is doing right now, for the unlock buttons ("" when idle). */
+  unlockStep: string;
   error: string;
   setError: (e: string) => void;
   theme: Theme;
@@ -45,6 +71,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [priv, setPriv] = useState<Priv | null>(null);
   const [privAddress, setPrivAddress] = useState("");
   const [unlocking, setUnlocking] = useState(false);
+  const [unlockStep, setUnlockStep] = useState("");
   const [error, setError] = useState("");
   const [toastMsg, setToast] = useState("");
   const [theme, setThemeState] = useState<Theme>(() => {
@@ -81,8 +108,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [wrongChain, setWrongChain] = useState(false);
   const [modal, setModal] = useState(false);
   const pending = useRef<((w: Wallet | null) => void) | null>(null);
+  // bumped whenever the wallet changes (connect, switch account, disconnect): an unlock that started before the change
+  // finishes into nothing, so one account's private balance never shows under another
+  const walletGen = useRef(0);
+  const account = useRef("");
 
   const attach = useCallback((eth: Eip1193, w: Wallet, info: { name: string; icon?: string }, id: string) => {
+    const addr = w.account.address.toLowerCase();
+    if (addr !== account.current) {
+      walletGen.current++;
+      setPriv(null);
+      setPrivAddress("");
+    }
+    account.current = addr;
     setProvider(eth);
     setWallet(w);
     setWalletInfo(info);
@@ -95,6 +133,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const disconnect = useCallback(() => {
     provider?.disconnect?.().catch(() => {});
+    walletGen.current++;
+    account.current = "";
     setProvider(null);
     setWallet(null);
     setWalletInfo(null);
@@ -111,9 +151,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!provider?.on) return;
     const onAccounts = (accs: string[]) => {
       if (!accs?.length) return disconnect();
+      if (accs[0].toLowerCase() === account.current) return; // some wallets repeat the same account: nothing changed
+      walletGen.current++;
+      account.current = accs[0].toLowerCase();
       setWallet(walletFor(provider, accs[0] as `0x${string}`));
       setPriv(null); // private keys come from the wallet, so a new account means a new private account
-        setPrivAddress("");
+      setPrivAddress("");
     };
     const onChain = (id: string) => setWrongChain(Number(id) !== chain.id);
     provider.on("accountsChanged", onAccounts as never);
@@ -183,36 +226,40 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     const w = fresh ?? wallet ?? (await connect());
     if (!w) return null;
+    const gen = walletGen.current;
     setUnlocking(true);
+    let firstTime = true;
+    try {
+      firstTime = !signatureFormStore(chain.id, w.account.address).get();
+    } catch {
+      /* no storage: treat as the first time */
+    }
+    setUnlockStep(firstTime ? "Sign in your wallet. The first time on this device it asks twice, to check it signs the same way each time" : "Sign in your wallet");
     try {
       // one signature opens both vaults (Gloam's and Cloak's launch vault)
+      // the record's vaults, routers and escrows (the post-quantum baseline, or the layout before it), Gloam's
+      // post-quantum provers on the baseline (Groth16 final keys before it and for legacy vaults' moves)
       const g = await GloamPrivate.unlock(w, {
+        ...privateConfigFor(DEPLOYMENT!, { legacyProvers: gloamProvers() }),
         publicClient,
         chainId: chain.id,
-        gloamVault: { pool: GLOAM.gloamVault, poolBlock: GLOAM.block },
-        launchVault: { pool: GLOAM.launchVault, poolBlock: GLOAM.launchVaultBlock ?? GLOAM.block },
-        payMemo: GLOAM.memoBoard,
-        provers: gloamProvers(),
+        provers: BASELINE ? gloamPqProvers() : gloamProvers(),
         submit: RELAYER_URL ? gloamRelaySubmitter(RELAYER_URL) : walletCoreSubmitter(publicClient, w),
-        whype: GLOAM.whype,
-        launchSwap: GLOAM.launchSwap,
-        launchSwapV4: GLOAM.launchSwapV4,
-        router: GLOAM.router,
-        poolManager: DEPLOYMENT?.poolManager,
-        ecosystemVault: GLOAM.ecosystemVault ? { pool: GLOAM.ecosystemVault, poolBlock: GLOAM.ecosystemVaultBlock ?? GLOAM.block } : undefined,
-        batcher: GLOAM.batcher,
-        batcherV4: GLOAM.batcherV4,
-        receive: GLOAM.receive,
-        bids: GLOAM.bids,
         records: launchRecords(w.account.address),
+        govRecords: govRecords(w.account.address),
         pendingStore: gloamPending(w.account.address),
         logChunk: 1_000_000n, // the public RPCs cap logs per call, not ranges: 1M blocks answer in under a second
-      });
+      }, { forms: signatureFormStore(chain.id, w.account.address), onStatus: (m: string) => setUnlockStep(m) });
+      setUnlockStep("Reading your private balance");
       await g.loadMarkets();
       await cloakAssetReady(); // $CLOAK joins the assets once a vault lists it
       ASSETS.forEach((a) => g.addAsset({ ...a, pool: a.hop }));
-      setPrivAddress(await g.address());
+      const addr = await g.address();
+      // the wallet changed while this unlock ran: its private account belongs to the old wallet, so drop it
+      if (gen !== walletGen.current) return null;
+      setPrivAddress(addr);
       setPriv(g);
+      warmPrivateCode().catch(() => {}); // so a deploy can't pull the prover out from under the first private action
       g.finishPending().catch(() => {}); // a swap's buffer, a bid, a batch payout: whatever can finish now
       collectOnUnlock(g).catch(() => {}); // payments waiting at this account's receive addresses
       return g;
@@ -221,11 +268,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return null;
     } finally {
       setUnlocking(false);
+      setUnlockStep("");
     }
   }, [priv, wallet, connect]);
 
   return (
-    <Ctx.Provider value={{ wallet, connect, disconnect, walletInfo, provider, wrongChain, switchNetwork, priv, privAddress, unlock, unlocking, error, setError, theme, setTheme, toast }}>
+    <Ctx.Provider value={{ wallet, connect, disconnect, walletInfo, provider, wrongChain, switchNetwork, priv, privAddress, unlock, unlocking, unlockStep, error, setError, theme, setTheme, toast }}>
       {children}
       {modal && <WalletModal onPick={pick} onClose={closeModal} />}
       {toastMsg && <div className="toast">{toastMsg}</div>}

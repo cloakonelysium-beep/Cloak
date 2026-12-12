@@ -30,8 +30,13 @@ import { GloamTree } from "./gloamTree.js";
 import type { CoreSubmitter, PrivateCore, SendResult } from "./types.js";
 import type { Status } from "../private/common.js";
 
+// what tells one spend of a nullifier from another (landedAnyway)
+const LANDED_ABI = parseAbi(["function commitmentSeen(bytes32) view returns (bool)", "event Unshielded(bytes32 indexed nullifier, address indexed asset, address indexed to, uint256 amount)"]);
+
 export const FIELD = 21888242871839275222246405745257275088548364400416034343698204186575808495617n;
 const HKDF_INFO = "cloak-gloam-account-v1";
+/** A label of its own, so the ML-KEM seed shares no bytes with the note seed or the P-256 key (HKDF_INFO). */
+export const PQ_HKDF_INFO = "cloak-mlkem-seed-v1";
 const SELF_PREFIX = "cloakself1.";
 const LINK_PREFIX = "cloaklink1.";
 const P256_SPKI_HEADER = "3059301306072a8648ce3d020106082a8648ce3d03010703420004";
@@ -55,9 +60,15 @@ const ERC20_APPROVE = parseAbi(["function approve(address spender, uint256 amoun
  * that hasn't seen the approval yet gets a revert on the token pull and shows an RPC error before anything is sent.
  * With the limit given the wallet skips its estimate. shieldBound uses about 1.15M; 1.9M is Gloam's limit.
  */
-export function depositGas(chainId: number | undefined): bigint | undefined {
-  return chainId === 99801 || chainId === 99901 ? 1_900_000n : undefined;
+export function depositGas(chainId: number | undefined, pq = false): bigint | undefined {
+  if (chainId !== 99801 && chainId !== 99901) return undefined;
+  // a post-quantum vault checks a hash-based proof: Gloam's app adds 16M to the limit (lib/pqVaults PQ_VERIFY_GAS),
+  // under Elysium's 32M per transaction. A wallet pays only for the gas used (about 5.6M, Gloam's fork measure).
+  return pq ? 1_900_000n + PQ_VERIFY_GAS : 1_900_000n;
 }
+
+/** What a post-quantum proof check adds to a deposit's gas limit, as Gloam's app has it. */
+export const PQ_VERIFY_GAS = 16_000_000n;
 
 /** A Groth16 prover for one circuit: circuit input in, packed proof bytes out (Gloam's Prover shape). */
 export type GloamProver = (input: Record<string, string | string[]>) => Promise<{ proofBytes: Hex }>;
@@ -67,6 +78,9 @@ export interface GloamCoreConfig {
   chainId: number;
   pool: Address;
   poolBlock: bigint;
+  /** The vault checks post-quantum proofs (provers must be the post-quantum ones). Read from Gloam's vault table when
+   *  unset; Cloak's testnet copy of Gloam's stack isn't in it, so it's set there. */
+  pq?: boolean;
   payMemo: Address;
   /** Provers on the keys the vault's verifiers hold (the ceremony's final keys on Elysium). */
   provers: { shield: GloamProver; transfer: GloamProver; unshield: GloamProver };
@@ -97,8 +111,20 @@ const PENDING_TTL_MS = 3 * 24 * 3600 * 1000;
 /** What this account derives from its one signature. */
 export interface GloamAccountKeys {
   noteSeed: bigint;
+  /**
+   * The classic address (gloamr1.): the P-256 key alone. Unchanged since the first version, and it keeps its jobs:
+   * old links and @names pay it, a v1 link's passcode check and the account's saved state are keyed by it.
+   */
   receiveTag: string;
   receiveJwk: { kty: "EC"; crv: "P-256"; x: string; y: string; d: string; ext: true; key_ops: ["deriveBits"] };
+  /**
+   * The post-quantum address (gloamr2.): the same P-256 key plus an ML-KEM-768 key whose seed comes from the same
+   * signature (PQ_HKDF_INFO), so nothing new needs a backup and every device shows the same address. Payments to it are
+   * sealed with both keys ("post-quantum sealing"; only as strong as the wallet that signs, docs/research note 14).
+   */
+  pqReceiveTag: string;
+  /** The whole receive key, ML-KEM seed included: opens tickets sealed to either address. */
+  receiveKey: gloam.ReceiveKey;
 }
 
 /** A payment this account sent: what a receipt for it needs. */
@@ -145,11 +171,47 @@ export function gloamKeysFromBytes(ikm: Uint8Array): GloamAccountKeys {
   const x = pub.slice(1, 33);
   const y = pub.slice(33, 65);
   const spki = new Uint8Array([...hexToBytes(`0x${P256_SPKI_HEADER}`), ...x, ...y]);
+  const receiveJwk: GloamAccountKeys["receiveJwk"] = { kty: "EC", crv: "P-256", x: b64url(x), y: b64url(y), d: b64url(dBytes), ext: true, key_ops: ["deriveBits"] };
+  const jwk = receiveJwk as unknown as gloam.ReceiveKeyJwk;
+  // the ML-KEM-768 half: 64 seed bytes from the same secret under its own label (not generateReceiveKey's random seed,
+  // which would need a backup)
+  const mlkemSeed = b64url(hkdf(sha256, ikm, new Uint8Array(0), PQ_HKDF_INFO, 64));
+  const pqReceiveTag = gloam.receiveKeyTag({ privateJwk: jwk, mlkemSeed });
   return {
     noteSeed,
     receiveTag: gloam.RECEIVE_TAG_PREFIX + b64url(spki),
-    receiveJwk: { kty: "EC", crv: "P-256", x: b64url(x), y: b64url(y), d: b64url(dBytes), ext: true, key_ops: ["deriveBits"] },
+    receiveJwk,
+    pqReceiveTag,
+    receiveKey: { tag: pqReceiveTag, privateJwk: jwk, mlkemSeed, createdAt: 0 },
   };
+}
+
+/** The tickets a failed post() didn't get out (all of them when the error doesn't say). */
+const unpostedOf = (e: unknown, all: string[]): string[] => {
+  const rest = (e as { unpostedTickets?: unknown })?.unpostedTickets;
+  return Array.isArray(rest) && rest.every((t) => typeof t === "string") ? rest : all;
+};
+
+/** The memo board's limit (GloamPayMemo.MAX_MEMO). */
+export const MEMO_MAX_BYTES = 8192;
+
+/** Tickets grouped so each group, joined by newlines, fits one memo. A ticket alone always fits (at most 3,155 bytes). */
+export function memoGroups(tickets: string[], max = MEMO_MAX_BYTES): string[][] {
+  const out: string[][] = [];
+  let cur: string[] = [];
+  let size = 0;
+  for (const t of tickets) {
+    const n = new TextEncoder().encode(t).length;
+    if (cur.length && size + 1 + n > max) {
+      out.push(cur);
+      cur = [];
+      size = 0;
+    }
+    size += (cur.length ? 1 : 0) + n;
+    cur.push(t);
+  }
+  if (cur.length) out.push(cur);
+  return out;
 }
 
 const noteOut = (n: OwnedGloamNote) => ({ asset: n.asset, amount: n.amount.toString(), secret: n.secret.toString(), commitment: n.commitment.toString(), nullifier: n.nullifier.toString(), own: n.own });
@@ -181,8 +243,9 @@ export class GloamCore implements PrivateCore {
     return new GloamCore(cfg, gloamKeysFromSignature(sig));
   }
 
-  async address(): Promise<string> {
-    return this.keys.receiveTag;
+  /** This account's address: the post-quantum one (gloamr2.) unless `classic` asks for the gloamr1. form. */
+  async address(opts: { classic?: boolean } = {}): Promise<string> {
+    return opts.classic ? this.keys.receiveTag : this.keys.pqReceiveTag;
   }
 
   // ── notes ──────────────────────────────────────────────────────────────
@@ -250,34 +313,72 @@ export class GloamCore implements PrivateCore {
       }
       return h;
     } catch (e) {
-      if (/already relayed/i.test(String((e as Error)?.message))) return null; // it went out before
       onStatus("It went through. Its sealed memo will be posted on the next open");
-      if (!this.unposted.some((m) => m.commitment === k)) this.unposted.push({ commitment: k, tickets, at: Date.now() });
+      const rest = unpostedOf(e, tickets);
+      this.unposted = this.unposted.filter((m) => m.commitment !== k).concat({ commitment: k, tickets: rest, at: Date.now() });
       this.savePending();
       return null;
     }
   }
 
-  /** @internal After a call that spends `nullifier` failed: whether it landed anyway (a lost answer, not a failure). */
-  async landedAnyway(nullifier: bigint): Promise<boolean> {
+  /**
+   * @internal After a call that spends `nullifier` failed: whether THIS call landed anyway (a lost answer, not a
+   * failure). A spent nullifier alone isn't enough: a link's share or a shared note can be spent by someone else who
+   * holds the same secret, and then this call lost the race. `mine` names what only this call makes: a new commitment
+   * (a transfer's change note, random per call) or an unshield's recipient.
+   */
+  async landedAnyway(nullifier: bigint, mine?: { commitment?: bigint; to?: Address }): Promise<boolean> {
     for (let i = 0; i < 4; i++) {
       const spent = await this.cfg.publicClient.readContract({ address: this.cfg.pool, abi: GLOAM_POOL_ABI, functionName: "isSpent", args: [h32(nullifier)] }).catch(() => false);
-      if (spent) return true;
+      if (spent) return mine ? this.spentByMe(nullifier, mine) : true;
       await new Promise((r) => setTimeout(r, 1500));
     }
     return false;
   }
 
-  /** @internal */ async selfTicket(n: { nonce: bigint; asset: Address; amount: bigint }): Promise<string> {
-    const body = SELF_PREFIX + JSON.stringify({ v: 1, n: n.nonce.toString(), a: n.asset, w: n.amount.toString(), ch: this.cfg.chainId });
-    return gloam.sealToReceiveTag(body, this.keys.receiveTag);
+  private async spentByMe(nullifier: bigint, mine: { commitment?: bigint; to?: Address }): Promise<boolean> {
+    const pub = this.cfg.publicClient;
+    if (mine.commitment !== undefined) {
+      return (await pub.readContract({ address: this.cfg.pool, abi: LANDED_ABI, functionName: "commitmentSeen", args: [h32(mine.commitment)] }).catch(() => false)) as boolean;
+    }
+    if (mine.to) {
+      const head = await pub.getBlockNumber();
+      const logs = await pub.getContractEvents({ address: this.cfg.pool, abi: LANDED_ABI, eventName: "Unshielded", args: { nullifier: h32(nullifier) }, fromBlock: head > 5000n ? head - 5000n : 0n }).catch(() => []);
+      return logs.some((l) => (l.args.to ?? "").toLowerCase() === mine.to!.toLowerCase());
+    }
+    return true;
   }
 
-  /** @internal */ async post(commitment: bigint, tickets: string[], onStatus: Status): Promise<Hex | null> {
+  /** @internal */ async selfTicket(n: { nonce: bigint; asset: Address; amount: bigint }): Promise<string> {
+    const body = SELF_PREFIX + JSON.stringify({ v: 1, n: n.nonce.toString(), a: n.asset, w: n.amount.toString(), ch: this.cfg.chainId });
+    // sealed post-quantum: an own copy carries a note's secret, its spend authority
+    return gloam.sealToReceiveTag(body, this.keys.pqReceiveTag);
+  }
+
+  /**
+   * @internal Posts `tickets` for `commitment`: in one memo when they fit the board's 8,192 bytes, else in as many as
+   * needed (the board takes any number per commitment, and the scan opens every ticket it finds). A post-quantum ticket
+   * is about 2.3 KB, so a bid or a governance release that returns many notes (split at a vault's per-deposit cap)
+   * would otherwise go over and be refused. Returns the first memo's transaction.
+   */
+  async post(commitment: bigint, tickets: string[], onStatus: Status): Promise<Hex | null> {
     if (!tickets.length) return null;
     onStatus("Posting the sealed note");
-    const memo = toHex(new TextEncoder().encode(tickets.join("\n")));
-    return this.cfg.submit({ kind: "memo", to: this.cfg.payMemo, data: encodeFunctionData({ abi: GLOAM_MEMO_ABI, functionName: "postMemo", args: [h32(commitment), memo] }) });
+    let first: Hex | null = null;
+    const groups = memoGroups(tickets);
+    for (let i = 0; i < groups.length; i++) {
+      const memo = toHex(new TextEncoder().encode(groups[i].join("\n")));
+      try {
+        const h = await this.cfg.submit({ kind: "memo", to: this.cfg.payMemo, data: encodeFunctionData({ abi: GLOAM_MEMO_ABI, functionName: "postMemo", args: [h32(commitment), memo] }) });
+        first ??= h;
+      } catch (e) {
+        // this exact memo went out before (a retry): on to the next. Anything else stops here, and the error carries
+        // the tickets still to post, so a retry posts only those and none is ever dropped
+        if (/already relayed/i.test(String((e as Error)?.message))) continue;
+        throw Object.assign(e instanceof Error ? e : new Error(String(e)), { unpostedTickets: groups.slice(i).flat() });
+      }
+    }
+    return first;
   }
 
   // ── sync ───────────────────────────────────────────────────────────────
@@ -380,8 +481,14 @@ export class GloamCore implements PrivateCore {
       const key = `${log.transactionHash}:${log.logIndex}`;
       if (this.seenMemo.has(key)) continue;
       this.seenMemo.add(key);
-      const text = new TextDecoder().decode(hexToBytes(log.args.memo as Hex));
-      for (const t of text.split("\n")) await this.tryTicket(t);
+      // anyone can post anything to the board: an unreadable memo or ticket is skipped, never stops the scan
+      let text: string;
+      try {
+        text = new TextDecoder().decode(hexToBytes(log.args.memo as Hex));
+      } catch {
+        continue;
+      }
+      for (const t of text.split("\n")) await this.tryTicket(t).catch(() => {});
     }
     if (head + 1n > this.memoFrom) this.memoFrom = head + 1n; // only forward (a lagging head never re-reads or skips)
     // Keep what is in the tree and unspent.
@@ -416,7 +523,7 @@ export class GloamCore implements PrivateCore {
         try {
           await this.post(BigInt(m.commitment), m.tickets, onStatus);
         } catch (e) {
-          if (!/already relayed/i.test(String((e as Error)?.message))) keep.push(m);
+          keep.push({ ...m, tickets: unpostedOf(e, m.tickets) }); // only what's still to go
         }
       }
       if (keep.length !== this.unposted.length) changed = true;
@@ -475,8 +582,7 @@ export class GloamCore implements PrivateCore {
     if (!gloam.isSealedTicket(t)) return;
     let plain: string;
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      plain = await gloam.openSealedTicket(t, this.keys.receiveJwk as any);
+      plain = await gloam.openSealedTicket(t, this.keys.receiveKey);
     } catch {
       return; // not ours
     }
@@ -556,7 +662,7 @@ export class GloamCore implements PrivateCore {
     }
     onStatus("Depositing");
     // The deposit itself is public (it comes from the wallet); the memo goes through the relayer like everything else.
-    await send(this.cfg.pool, encodeFunctionData({ abi: GLOAM_POOL_ABI, functionName: "shieldBound", args: [asset, amount, h32(n.commitment), proofBytes] }), asset === zeroAddress ? amount : 0n, depositGas(wallet.chain?.id));
+    await send(this.cfg.pool, encodeFunctionData({ abi: GLOAM_POOL_ABI, functionName: "shieldBound", args: [asset, amount, h32(n.commitment), proofBytes] }), asset === zeroAddress ? amount : 0n, depositGas(wallet.chain?.id, this.isPq()));
     const tickets = [await this.selfTicket(n)];
     let memo: Hex | null = null;
     try {
@@ -589,7 +695,7 @@ export class GloamCore implements PrivateCore {
       paySecret = payTo.secret;
       payCommitment = await gloam.noteCommitmentPoseidon(paySecret, pay, n.asset);
       const pack = gloam.encodeNotePackage({ pool: this.cfg.pool, asset: n.asset, amountWei: pay.toString(), secret: h32(paySecret), commitment: h32(payCommitment), chainId: this.cfg.chainId });
-      payTicket = await gloam.sealToReceiveTag(LINK_PREFIX + pack, this.keys.receiveTag);
+      payTicket = await gloam.sealToReceiveTag(LINK_PREFIX + pack, this.keys.pqReceiveTag);
     } else if (payTo) {
       paySecret = await gloam.randomSecretField();
       payCommitment = await gloam.noteCommitmentPoseidon(paySecret, pay, n.asset);
@@ -629,7 +735,7 @@ export class GloamCore implements PrivateCore {
         data: encodeFunctionData({ abi: GLOAM_POOL_ABI, functionName: "transfer", args: [proofBytes, h32(path.root), h32(n.nullifier), [h32(payCommitment), h32(change.commitment)]] }),
       });
     } catch (e) {
-      if (!(await this.landedAnyway(n.nullifier))) throw e;
+      if (!(await this.landedAnyway(n.nullifier, { commitment: change.commitment }))) throw e;
       onStatus("It went through, though the relay's answer was lost");
     }
     this.notes.delete(h32(n.commitment));
@@ -694,10 +800,15 @@ export class GloamCore implements PrivateCore {
     const big = [...free()].reverse().find((n) => n.amount > amount);
     if (!big) throw new Error("Not enough private balance in one note for this.");
     await this.transferOne(big, amount, undefined, onStatus);
-    await this.sync(onStatus);
-    const n = free().find((x) => x.amount === amount);
-    if (!n) throw new Error("split did not land");
-    return n;
+    // the split has landed (transferOne waited for it), but a read can come back a little behind under load (a node
+    // answering from a block back, a count that doesn't match yet): read again a few times before giving up
+    for (let i = 0; i < 6; i++) {
+      await this.sync(onStatus);
+      const n = free().find((x) => x.amount === amount);
+      if (n) return n;
+      await new Promise((r) => setTimeout(r, 1000 * (i + 1)));
+    }
+    throw new Error(`split did not land: the vault shows ${this.tree.leafCount} notes read up to block ${this.tree.scannedTo - 1n}, and none of yours is ${amount}`);
   }
 
   /** The unshield proof that spends `note` (whole) to `to`, without sending it. An escrow call carries it. */
@@ -739,8 +850,28 @@ export class GloamCore implements PrivateCore {
     return toHex((k % (n - 1n)) + 1n, { size: 32 });
   }
 
+  /**
+   * This account's key for signing comments: the same on every device and every proposal, so a commenter keeps one
+   * name, and made from the seed alone, so it says nothing about the wallet or the notes.
+   */
+  commentKey(): Hex {
+    const n = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
+    const k = BigInt(keccak256(encodeAbiParameters([{ type: "string" }, { type: "uint256" }], ["cloak-comments-v1", this.keys.noteSeed])));
+    return toHex((k % (n - 1n)) + 1n, { size: 32 });
+  }
+
   get config() {
     return this.cfg;
+  }
+
+  /** Whether this vault checks post-quantum proofs. */
+  isPq(): boolean {
+    if (this.cfg.pq !== undefined) return this.cfg.pq;
+    try {
+      return gloam.proofSystemOf(this.cfg.chainId, this.cfg.pool) === "pq";
+    } catch {
+      return false;
+    }
   }
 
   // ── claim links ────────────────────────────────────────────────────────
@@ -759,6 +890,55 @@ export class GloamCore implements PrivateCore {
     const link = gloam.encodeNotePackage({ pool: this.cfg.pool, asset, amountWei: amount.toString(), secret: h32(secret), commitment: h32(commitment), chainId: this.cfg.chainId });
     this.linkPacks.set(h32(commitment).toLowerCase(), link);
     return { link, commitment: h32(commitment), txHashes };
+  }
+
+  /**
+   * Pay `amount` into a note whose secret the caller chose (a v2 link's share: docs/specs/PAYMENT-LINKS-V2.md). A copy
+   * of the note is sealed to this account, so any of its devices can take it back. The vault refuses a commitment it
+   * has seen, so paying the same share twice fails instead of paying twice.
+   */
+  async payToSecret(asset: Address, amount: bigint, secret: bigint, onStatus: Status = () => {}): Promise<{ commitment: Hex; txHashes: Hex[] }> {
+    await this.sync(onStatus);
+    const [p] = this.plan(asset, amount);
+    if (!p || p.take !== amount) throw new Error("Each share is paid from one note: not enough in a single note. Make the shares smaller or send fewer at once.");
+    const txHashes = await this.transferOne(p.note, amount, { secret }, onStatus);
+    return { commitment: h32(await gloam.noteCommitmentPoseidon(secret, amount, asset)), txHashes };
+  }
+
+  /**
+   * Spend one known bearer note (a v2 link's share) in full: to a wallet (`0x…`, an unshield) or into a private
+   * account (a receive tag). No sync: only the vault's tree is read, for the proof. Throws if it's already spent.
+   */
+  async spendBearer(note: { asset: Address; amount: bigint; secret: bigint }, to: string, onStatus: Status = () => {}): Promise<Hex[]> {
+    const commitment = await gloam.noteCommitmentPoseidon(note.secret, note.amount, note.asset);
+    const nullifier = await gloam.noteNullifierPoseidon(note.secret, commitment);
+    const spent = await this.cfg.publicClient.readContract({ address: this.cfg.pool, abi: GLOAM_POOL_ABI, functionName: "isSpent", args: [h32(nullifier)] });
+    if (spent) throw new Error("already spent");
+    const n: OwnedGloamNote = { asset: note.asset, amount: note.amount, secret: note.secret, commitment, nullifier, own: false };
+    if (!to.startsWith("0x")) {
+      gloam.assertReceiveTag(to, "recipient");
+      return this.transferOne(n, note.amount, to, onStatus);
+    }
+    const path = await this.pathOf(commitment);
+    onStatus("Proving the withdrawal");
+    const { proofBytes } = await this.cfg.provers.unshield({
+      root: path.root.toString(),
+      nullifier: nullifier.toString(),
+      asset: assetField(note.asset).toString(),
+      amount: note.amount.toString(),
+      recipient: BigInt(to).toString(),
+      secret: note.secret.toString(),
+      pathElements: path.pathElements.map((x: bigint) => x.toString()),
+      pathIndices: path.pathIndices.map(String),
+    });
+    onStatus("Withdrawing");
+    try {
+      return [await this.cfg.submit({ kind: "unshield", to: this.cfg.pool, data: encodeFunctionData({ abi: GLOAM_POOL_ABI, functionName: "unshield", args: [proofBytes, h32(path.root), h32(nullifier), note.asset, to as Address, note.amount] }) })];
+    } catch (e) {
+      if (!(await this.landedAnyway(nullifier, { to: to as Address }))) throw e;
+      onStatus("It went through, though the relay's answer was lost");
+      return [];
+    }
   }
 
   /** Take a claim link into this account (a sweep). The same call takes back an unclaimed link of one's own. */
@@ -839,7 +1019,7 @@ export class GloamCore implements PrivateCore {
       try {
         out.push(await this.cfg.submit({ kind: "unshield", to: this.cfg.pool, data: encodeFunctionData({ abi: GLOAM_POOL_ABI, functionName: "unshield", args: [proofBytes, h32(path.root), h32(note.nullifier), asset, to, note.amount] }) }));
       } catch (e) {
-        if (!(await this.landedAnyway(note.nullifier))) throw e;
+        if (!(await this.landedAnyway(note.nullifier, { to }))) throw e;
         onStatus("It went through, though the relay's answer was lost");
       }
       this.notes.delete(h32(note.commitment));

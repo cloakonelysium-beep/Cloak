@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "../router";
 import { EXPLORER, GITHUB, Icon } from "../ui";
 import { WALKTHROUGH_URL, Walkthrough } from "../walkthrough";
-import { CHAIN_ID, DEPLOYMENT, GLOAM, IS_MAINNET, MAIN_VAULT, MAIN_VAULT_RUN_BY, MAIN_VAULT_SHORT, MEMO_BOARD, chain } from "../config";
+import { BASELINE, CHAIN_ID, DEPLOYMENT, ROUTER, GLOAM, IS_MAINNET, MAIN_VAULT, MAIN_VAULT_RUN_BY, MAIN_VAULT_SHORT, MEMO_BOARD, chain } from "../config";
 
 /** Cloak v2 on Gloam: the contracts and rules this build runs on. */
 const G = GLOAM;
@@ -172,7 +172,7 @@ export function Docs() {
           <div className="crumb" style={{ marginTop: 60 }}>Privacy</div>
           <h2 id="private-trading">Private trading</h2>
           <><>
-              <p>Private balances live in shielded vaults that all run Gloam's audited vault code, circuits and final ceremony keys. {G?.router ? <>HYPE, USDC and the tokens {MAIN_VAULT_RUN_BY} lists sit in <b>{MAIN_VAULT}</b>, which {MAIN_VAULT_RUN_BY} runs. Cloak launch tokens sit in <b>Cloak's launch vault</b>, and other projects' tokens Cloak lists sit in <b>Cloak's ecosystem vault</b>.</> : <>USDC sits in <b>{MAIN_VAULT}</b>, which {MAIN_VAULT_RUN_BY} runs. HYPE and launch tokens sit in <b>Cloak's launch vault</b>.</>} A balance is a set of private notes, and your browser proves each spend without saying which notes are yours.</p>
+              <p>Private balances live in shielded vaults that all run Gloam's vault code, circuits and final ceremony keys. Kann audited Gloam's vault. Its post-quantum proof checks haven't had an outside review yet. {G?.router ? <>HYPE, USDC and the tokens {MAIN_VAULT_RUN_BY} lists sit in <b>{MAIN_VAULT}</b>, which {MAIN_VAULT_RUN_BY} runs. Cloak launch tokens sit in <b>Cloak's launch vault</b>, and other projects' tokens Cloak lists sit in <b>Cloak's ecosystem vault</b>.</> : <>USDC sits in <b>{MAIN_VAULT}</b>, which {MAIN_VAULT_RUN_BY} runs. HYPE and launch tokens sit in <b>Cloak's launch vault</b>.</>} A balance is a set of private notes, and your browser proves each spend without saying which notes are yours.</p>
               <p><b>Which vaults are whose.</b> Cloak's launch vault{G?.ecosystemVault ? " and ecosystem vault are" : " is"} Cloak's own. Cloak deployed {G?.ecosystemVault ? "them" : "it"}, Cloak's wallet controls {G?.ecosystemVault ? "them" : "it"}, and Cloak decides what goes in. Gloam doesn't run {G?.ecosystemVault ? "them" : "it"} and isn't responsible for {G?.ecosystemVault ? "them" : "it"}. {G?.ecosystemVault ? "They use" : "It uses"} Gloam's vault code unchanged, plus one addition that lets in a settled Cloak launch{G?.ecosystemVault ? " or a token Cloak lists" : ""}.{IS_MAINNET ? " Gloam's main vault is Gloam's." : " Cloak's test vault is Cloak's own copy of Gloam's open-source vault, run by Cloak on testnet only. It isn't Gloam's, and Gloam doesn't run it."}</p>
               <ol>
                 <li><b>Unlock</b>. You sign one message and your keys are made from it on this device.</li>
@@ -228,7 +228,7 @@ export function Docs() {
             <tbody>
               <tr><td>Contract</td><td><code>0x5ded55d1b995088658fd9cd7c4df7d7005a8d877</code></td></tr>
               <tr><td>Supply</td><td>1,000,001,010. The ASCII codes of the letters in cloak add up to 522, and 522 in binary is 1000001010</td></tr>
-              <tr><td>The token</td><td>18 decimals. No mint, no owner, no pause, no transfer tax, no team share and no presale. Holder rewards are paid in HYPE</td></tr>
+              <tr><td>The token</td><td>18 decimals. No mint, no owner, no pause, no transfer tax, no team share and no presale. Holder rewards are paid in HYPE from the token's own trading fees, not from Cloak's revenue</td></tr>
               <tr><td>Burner</td><td><code>0x93a79e56efe7e185653c22b6e5966bd2778d48f9</code>, live on mainnet with no owner. Anyone can send $CLOAK to it, and anyone can call <code>burn()</code> to burn everything it holds</td></tr>
               <tr><td>Buyback</td><td>On testnet. All revenue lands in it first. 40% of the HYPE goes to the treasury and 60% buys $CLOAK in its pool in small pieces, and 75% of each buy is burned</td></tr>
               <tr><td>Governance</td><td>On testnet. Private conviction voting from private balances, where proposing burns a deposit</td></tr>
@@ -242,18 +242,15 @@ export function Docs() {
           <p>Everything above is one package. See the <Link to="/sdk">SDK page</Link> for the full API.</p>
           <div className="code">
             <div className="code-head"><span>launch + private trading</span><span>TypeScript</span></div>
-            <pre>{`import { Cloak, GloamPrivate, deployments, gloamProvers, gloamRelaySubmitter } from "@cloakely/sdk";
+            <pre>{`import { Cloak, GloamPrivate, deployments, gloamRelaySubmitter, privateConfigFor, provingFor } from "@cloakely/sdk";
 
 const d = deployments[${CHAIN_ID}];
-const cloak = new Cloak(publicClient, walletClient, d.factory);
+const cloak = Cloak.forNetwork(publicClient, walletClient, d); // premium launches where the network has them
 const { auction } = await cloak.createLaunch({ name, symbol, saleSupply, minPrice, tickSize, commitEnd, revealEnd });
 await cloak.bid(auction, { maxPrice, quantity });
 
-const g = d.gloam;
 const priv = await GloamPrivate.unlock(walletClient, {
-  publicClient, chainId: ${CHAIN_ID}, payMemo: g.memoBoard, whype: g.whype,
-  gloamVault: { pool: g.gloamVault, poolBlock: g.block }, launchVault: { pool: g.launchVault, poolBlock: g.launchVaultBlock ?? g.block },
-  launchSwapV4: g.launchSwapV4, batcherV4: g.batcherV4, provers: gloamProvers(), submit: gloamRelaySubmitter(KEEPER),
+  ...privateConfigFor(d), publicClient, chainId: ${CHAIN_ID}, provers: provingFor(d), submit: gloamRelaySubmitter(KEEPER),
 });
 await priv.loadMarkets();
 await priv.shieldHype(walletClient, parseEther("1"));
@@ -277,24 +274,28 @@ await priv.batch(token, "buy", parseEther("0.37"));`}</pre>
             <>
               <table>
                 <tbody>
-                  <tr><td>{MAIN_VAULT}, run by {MAIN_VAULT_RUN_BY} ({G.router ? "HYPE, USDC" : "USDC"}{IS_MAINNET ? "" : ", Gloam's open-source code"})</td><td><a href={A(G.gloamVault)} target="_blank" rel="noreferrer"><code>{G.gloamVault}</code></a></td></tr>
+                  <tr><td>{MAIN_VAULT}, run by {MAIN_VAULT_RUN_BY} ({ROUTER ? "HYPE, USDC" : "USDC"}{IS_MAINNET ? "" : ", Gloam's open-source code"})</td><td><a href={A(G.gloamVault)} target="_blank" rel="noreferrer"><code>{G.gloamVault}</code></a></td></tr>
                   <tr><td>{MEMO_BOARD} (how a payment's recipient finds it)</td><td><a href={A(G.memoBoard)} target="_blank" rel="noreferrer"><code>{G.memoBoard}</code></a></td></tr>
-                  <tr><td>CloakLaunchVault, Cloak's own, run by Cloak ({G.router ? "launch tokens" : "HYPE and launch tokens"}, on Gloam's code and keys)</td><td><a href={A(G.launchVault)} target="_blank" rel="noreferrer"><code>{G.launchVault}</code></a></td></tr>
-                  {G.ecosystemVault && <tr><td>CloakEcosystemVault, Cloak's own, run by Cloak (other projects' tokens Cloak lists, on Gloam's code and keys)</td><td><a href={A(G.ecosystemVault)} target="_blank" rel="noreferrer"><code>{G.ecosystemVault}</code></a></td></tr>}
+                  <tr><td>CloakLaunchVault, Cloak's own, run by Cloak ({ROUTER ? "launch tokens" : "HYPE and launch tokens"}, on Gloam's code{BASELINE ? ", post-quantum proofs" : " and keys"})</td><td><a href={A(G.launchVault)} target="_blank" rel="noreferrer"><code>{G.launchVault}</code></a></td></tr>
+                  {G.ecosystemVault && <tr><td>CloakEcosystemVault, Cloak's own, run by Cloak (other projects' tokens Cloak lists, on Gloam's code{BASELINE ? ", post-quantum proofs" : " and keys"})</td><td><a href={A(G.ecosystemVault)} target="_blank" rel="noreferrer"><code>{G.ecosystemVault}</code></a></td></tr>}
+                  {BASELINE && <tr><td>CloakRouter (every private swap, between the vaults)</td><td><a href={A(BASELINE.router)} target="_blank" rel="noreferrer"><code>{BASELINE.router}</code></a></td></tr>}
+                  {BASELINE && <tr><td>CloakQuoter (quotes the router's routes)</td><td><a href={A(BASELINE.quoter)} target="_blank" rel="noreferrer"><code>{BASELINE.quoter}</code></a></td></tr>}
+                  {BASELINE && <tr><td>CloakTradeFee (Cloak's fee on sales, to the buyback)</td><td><a href={A(BASELINE.tradeFee)} target="_blank" rel="noreferrer"><code>{BASELINE.tradeFee}</code></a></td></tr>}
+                  {BASELINE && <tr><td>Move router (moves legacy vault notes into the post-quantum vault)</td><td><a href={A(BASELINE.moveRouter)} target="_blank" rel="noreferrer"><code>{BASELINE.moveRouter}</code></a></td></tr>}
                   {G.router && <tr><td>CloakRouterV4 (private swaps between the vaults)</td><td><a href={A(G.router)} target="_blank" rel="noreferrer"><code>{G.router}</code></a></td></tr>}
                   {G.launchSwapV4 && <tr><td>CloakLaunchSwapV4 (private swaps through launches' v4 pools)</td><td><a href={A(G.launchSwapV4)} target="_blank" rel="noreferrer"><code>{G.launchSwapV4}</code></a></td></tr>}
-                  {G.batcherV4 && <tr><td>CloakGloamBatcherV4 (batch rounds)</td><td><a href={A(G.batcherV4)} target="_blank" rel="noreferrer"><code>{G.batcherV4}</code></a></td></tr>}
+                  {G.batcherV4 && <tr><td>{BASELINE ? "CloakBatcher" : "CloakGloamBatcherV4"} (batch rounds)</td><td><a href={A(G.batcherV4)} target="_blank" rel="noreferrer"><code>{G.batcherV4}</code></a></td></tr>}
                   {G.batcher && <tr><td>CloakGloamBatcher (batch rounds, V2 pools)</td><td><a href={A(G.batcher)} target="_blank" rel="noreferrer"><code>{G.batcher}</code></a></td></tr>}
-                  {G.bids && <tr><td>CloakGloamBids (sealed bids from a private balance)</td><td><a href={A(G.bids)} target="_blank" rel="noreferrer"><code>{G.bids}</code></a></td></tr>}
-                  {G.receive && <tr><td>CloakGloamReceive (receive addresses)</td><td><a href={A(G.receive)} target="_blank" rel="noreferrer"><code>{G.receive}</code></a></td></tr>}
+                  {G.bids && <tr><td>{BASELINE ? "CloakBids" : "CloakGloamBids"} (sealed bids from a private balance)</td><td><a href={A(G.bids)} target="_blank" rel="noreferrer"><code>{G.bids}</code></a></td></tr>}
+                  {G.receive && <tr><td>{BASELINE ? "CloakReceive" : "CloakGloamReceive"} (receive addresses)</td><td><a href={A(G.receive)} target="_blank" rel="noreferrer"><code>{G.receive}</code></a></td></tr>}
                   {G.fundsGate && <tr><td>CloakFundsGate (allocation gates by proof of funds)</td><td><a href={A(G.fundsGate)} target="_blank" rel="noreferrer"><code>{G.fundsGate}</code></a></td></tr>}
                   {G.receiptCheck && <tr><td>CloakReceiptCheck (private payment receipts)</td><td><a href={A(G.receiptCheck)} target="_blank" rel="noreferrer"><code>{G.receiptCheck}</code></a></td></tr>}
-                  {DEPLOYMENT?.factory && <tr><td>CloakFactory (sealed launches into Uniswap v4 pools)</td><td><a href={A(DEPLOYMENT.factory)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.factory}</code></a></td></tr>}
+                  {DEPLOYMENT?.factory && <tr><td>CloakFactory (sealed launches into Uniswap v4 pools{BASELINE ? ", with premium bids" : ""})</td><td><a href={A(DEPLOYMENT.factory)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.factory}</code></a></td></tr>}
                   {DEPLOYMENT?.v4Hook && <tr><td>CloakV4Hook (seeds each pool, keeps the liquidity, creator fees)</td><td><a href={A(DEPLOYMENT.v4Hook)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.v4Hook}</code></a></td></tr>}
                   {DEPLOYMENT?.config && <tr><td>CloakConfig (launch fee, treasury and bid caps for v2's launches)</td><td><a href={A(DEPLOYMENT.config)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.config}</code></a></td></tr>}
                   {DEPLOYMENT?.poolManager && <tr><td>Uniswap v4 PoolManager</td><td><a href={A(DEPLOYMENT.poolManager)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.poolManager}</code></a></td></tr>}
-                  {DEPLOYMENT?.dropFactory && <tr><td>CloakDropFactory (sealed NFT drops)</td><td><a href={A(DEPLOYMENT.dropFactory)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.dropFactory}</code></a></td></tr>}
-                  {DEPLOYMENT?.escrowDropFactory && <tr><td>CloakEscrowDropFactory (auctions of existing NFTs)</td><td><a href={A(DEPLOYMENT.escrowDropFactory)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.escrowDropFactory}</code></a></td></tr>}
+                  {DEPLOYMENT?.dropFactory && <tr><td>CloakDropFactory (sealed NFT drops{BASELINE ? ", with premium bids" : ""})</td><td><a href={A(DEPLOYMENT.dropFactory)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.dropFactory}</code></a></td></tr>}
+                  {DEPLOYMENT?.escrowDropFactory && <tr><td>CloakEscrowDropFactory (auctions of existing NFTs{BASELINE ? ", with premium bids" : ""})</td><td><a href={A(DEPLOYMENT.escrowDropFactory)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.escrowDropFactory}</code></a></td></tr>}
                   {DEPLOYMENT?.spotBook && <tr><td>CloakSpotBook (WL spot sales)</td><td><a href={A(DEPLOYMENT.spotBook)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.spotBook}</code></a></td></tr>}
                 </tbody>
               </table>
@@ -357,7 +358,7 @@ await priv.batch(token, "buy", parseEther("0.37"));`}</pre>
             <li>drand is a threshold network. A threshold collusion could decrypt bids early.</li>
             <li>The relayer sees your IP and can delay you. Anyone can run their own.</li>
             <><>
-                <li>Proofs use Gloam's final ceremony keys, and Kann audited Gloam's vault. Cloak's own escrows and launch vault are reviewed internally, and an outside review comes next, with deposit caps until it's done.</li>
+                <li>Proofs use Gloam's final ceremony keys, and Kann audited Gloam's vault. Gloam's post-quantum proof checks haven't had an outside review yet. Cloak's own escrows and launch vault are reviewed internally, and an outside review comes next, with deposit caps until it's done.</li>
                 <li>A private payment is spendable by its sender until the recipient's app sweeps it, which happens every time Cloak is open. The pending balance shows it.</li>
                 <li>While the beta caps are on, one well-funded bidder (about 10,000 HYPE across 100 wallets) can fill a launch's deposit cap at the creator's minimum price and lock others out. They pay at least that minimum for every token. It goes away when the caps lift after the audit.</li>
                 <li>Beta software, live on Elysium mainnet with caps until Cloak's own contracts are audited.</li>

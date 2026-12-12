@@ -1,5 +1,5 @@
 /**
- * A stand-in for circomlibjs's `buildPoseidon`, for browser builds (OPTIMIZATION.md V4).
+ * A stand-in for circomlibjs's `buildPoseidon`, for browser builds (docs/WHITEPAPER.md, section 11).
  *
  * Gloam's SDK hashes with circomlibjs, which ships about 1.4 MB gzipped of round constants for every arity up to 16
  * plus other primitives. Gloam uses only `buildPoseidon()`, the hash it returns, and `F.toObject`, at 2 and 3 inputs.

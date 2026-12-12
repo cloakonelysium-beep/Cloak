@@ -11,7 +11,7 @@ import { publicClient, readCloak } from "../wallet";
 import { useMarkets } from "./markets";
 
 /**
- * The GLOAK experiment (docs/GLOAK.md): a token that only lives in private vaults. Before its launch the page shows the
+ * The GLOAK experiment (docs/GLOAK-EXPERIMENT.md): a token that only lives in private vaults. Before its launch the page shows the
  * token, the thesis and "Coming soon"; while bidding is open, a Bid button; after it, the numbers from its pool and its
  * own meter(). It asks the chain once a day (GLOAK_CHECK_HOUR_UTC in ../gloak.tsx); shorten that when the launch is near.
  *

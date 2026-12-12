@@ -1,6 +1,6 @@
 // Shared helpers for Cloak v2 on Gloam: local chain, Gloam's deploy, the final-key prover, timing and gas logs.
 import { spawn, execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, existsSync, openSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -10,6 +10,7 @@ import {
   http,
   keccak256,
   parseAbi,
+  toHex,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
@@ -57,8 +58,10 @@ export function chainFor(rpcUrl, id = ELYSIUM_TESTNET_ID) {
 export function clients(rpcUrl, pk, id) {
   const chain = chainFor(rpcUrl, id);
   const account = privateKeyToAccount(pk);
-  const pub = createPublicClient({ chain, transport: http(rpcUrl, { retryCount: 5, retryDelay: 1000 }), pollingInterval: 50 });
-  const wallet = createWalletClient({ chain, account, transport: http(rpcUrl) });
+  // RPC_TIMEOUT_MS: a fork under load (the stress runs) can take longer than viem's 10 s to answer a cold read
+  const timeout = Number(process.env.RPC_TIMEOUT_MS ?? 10_000);
+  const pub = createPublicClient({ chain, transport: http(rpcUrl, { retryCount: 5, retryDelay: 1000, timeout }), pollingInterval: 50 });
+  const wallet = createWalletClient({ chain, account, transport: http(rpcUrl, { timeout }) });
   steady(pub);
   return { chain, account, pub, wallet };
 }
@@ -95,14 +98,18 @@ function steady(pub) {
 }
 
 /** Starts anvil as Elysium testnet (chain id 99801). Returns { rpcUrl, stop }. */
-export async function startAnvil({ port = 8547, blockTime, forkUrl, chainId = ELYSIUM_TESTNET_ID } = {}) {
-  const args = ["--chain-id", String(chainId), "--port", String(port), "--balance", "1000000", "--silent"];
+export async function startAnvil({ port = 8547, blockTime, forkUrl, forkBlock, chainId = ELYSIUM_TESTNET_ID } = {}) {
+  // ANVIL_LOG=<file>: anvil's own log (every RPC call it serves) goes there, for a run that stalls
+  const log = process.env.ANVIL_LOG;
+  const args = ["--chain-id", String(chainId), "--port", String(port), "--balance", "1000000", ...(log ? [] : ["--silent"])];
   if (blockTime) args.push("--block-time", String(blockTime));
   if (forkUrl) args.push("--fork-url", forkUrl);
+  if (forkUrl && forkBlock) args.push("--fork-block-number", String(forkBlock));
   // a fork left running by an earlier run would answer below and be taken for this one, with all its old state
   const taken = await fetch(`http://127.0.0.1:${port}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_chainId", params: [] }) }).then(() => true, () => false);
   if (taken) throw new Error(`port ${port} is already in use (an anvil left from an earlier run?): stop it first`);
-  const proc = spawn("anvil", args, { env: toolEnv(), stdio: "ignore" });
+  const out = log ? openSync(log, "w") : "ignore";
+  const proc = spawn("anvil", args, { env: toolEnv(), stdio: ["ignore", out, out] });
   const rpcUrl = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 300; i++) {
     try {
@@ -342,4 +349,11 @@ export async function rpc(rpcUrl, method, params = []) {
   const r = await fetch(rpcUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) }).then((x) => x.json());
   if (r.error) throw new Error(`${method}: ${r.error.message}`);
   return r.result;
+}
+
+/** Links a library into an artifact's bytecode (the placeholder forge leaves for `fqName`, e.g. "src/CloakRoutePools.sol:CloakRoutePools"). */
+export function linkLibrary(a, fqName, address) {
+  const placeholder = "__$" + keccak256(toHex(fqName)).slice(2, 36) + "$__";
+  if (!a.bytecode.includes(placeholder)) throw new Error(`no link placeholder for ${fqName}`);
+  return { ...a, bytecode: a.bytecode.split(placeholder).join(address.slice(2).toLowerCase()) };
 }

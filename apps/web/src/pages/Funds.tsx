@@ -1,16 +1,18 @@
+import { toUnits } from "../format";
 import { useEffect, useMemo, useState } from "react";
-import { formatUnits, parseUnits, type Address } from "viem";
+import { formatUnits, type Address } from "viem";
 import { decodeFundsProof, encodeFundsProof, gloamHolderProver, verifyFundsProof, type FundsCheck, type FundsProof, type HolderProver } from "@cloakely/sdk";
 import { ASSETS } from "../config";
 import { publicClient } from "../wallet";
 import { useApp } from "../state";
 import { Link } from "../router";
 import { friendly } from "../errors";
-import { Icon } from "../ui";
+import { Icon, Select } from "../ui";
 import { QR } from "../qr";
 import { Gate } from "../gate";
 import { usePrivateBalances } from "../balances";
 import { useMarkets } from "./markets";
+import { once } from "../once";
 
 // Gloam's funds circuit (final keys, from jsDelivr at Gloam's pinned commit, hash-checked) loads on the first proof
 let fundsProver: HolderProver | null = null;
@@ -41,14 +43,17 @@ export function ProveFunds() {
   const [copied, setCopied] = useState(false);
   const cur = assets.find((a) => a.key === asset) ?? assets[0];
 
-  async function make() {
+  function make(...a: Parameters<typeof make_>) {
+    return once("Funds:make:45", () => make_(...a));
+  }
+  async function make_() {
     if (!priv || !cur) return;
     setErr("");
     let threshold: bigint;
     try {
-      threshold = parseUnits(amt.trim() || "0", cur.decimals);
-    } catch {
-      return setErr("Enter an amount, like 100.");
+      threshold = toUnits(amt, cur.decimals);
+    } catch (e) {
+      return setErr((e as Error).message);
     }
     if (threshold <= 0n) return setErr("Enter an amount above zero.");
     if (threshold > (bals[cur.key] ?? 0n)) return setErr(`You hold less than that privately.`);
@@ -83,9 +88,9 @@ export function ProveFunds() {
           ) : !proof ? (
             <>
               <div className="field"><label><span>Token</span></label>
-                <select className="input" value={cur?.key ?? ""} onChange={(e) => setAsset(e.target.value)}>
+                <Select value={cur?.key ?? ""} onChange={(e) => setAsset(e.target.value)}>
                   {assets.map((a) => <option key={a.key} value={a.key}>{a.symbol}</option>)}
-                </select>
+                </Select>
               </div>
               <div className="field"><label><span>At least</span>{cur && <span>you hold {formatUnits(bals[cur.key] ?? 0n, cur.decimals)}</span>}</label>
                 <input className="input" value={amt} onChange={(e) => setAmt(e.target.value)} inputMode="decimal" placeholder="100" />
@@ -94,7 +99,7 @@ export function ProveFunds() {
                 <input className="input" value={label} maxLength={80} onChange={(e) => setLabel(e.target.value)} placeholder="OTC desk, Nov 7" />
               </div>
               <div className="field"><label><span>Valid for</span></label>
-                <select className="input" value={days} onChange={(e) => setDays(Number(e.target.value))}>{DAYS.map((d) => <option key={d} value={d}>{d} day{d > 1 ? "s" : ""}</option>)}</select>
+                <Select value={days} onChange={(e) => setDays(Number(e.target.value))}>{DAYS.map((d) => <option key={d} value={d}>{d} day{d > 1 ? "s" : ""}</option>)}</Select>
               </div>
               <button className="btn btn-ink btn-lg btn-block" disabled={!!busy || !cur} onClick={make}>{busy || "Create the proof"}</button>
               {err && <div className="err">{err}</div>}

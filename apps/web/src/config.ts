@@ -12,10 +12,11 @@ export const CHAIN_ID: number = Number(env.VITE_CHAIN_ID ?? chainIdForHost(typeo
 export const IS_MAINNET = CHAIN_ID === MAINNET;
 /**
  * What the main vault and memo board are called wherever users see them. On mainnet they are Gloam's. On testnet Cloak
- * runs its own copy of Gloam's open-source vault and memo board: Gloam asked (13 Nov) that it is never called theirs.
+ * runs its own copy of Gloam's open-source vault and memo board: it is never called Gloam's.
  */
-export const MAIN_VAULT = IS_MAINNET ? "Gloam's main vault" : "Cloak's test vault";
-export const MAIN_VAULT_SHORT = IS_MAINNET ? "Gloam's vault" : "the test vault";
+const BASELINE_HERE = deployments[CHAIN_ID]?.layout === "baseline";
+export const MAIN_VAULT = IS_MAINNET ? "Gloam's main vault" : BASELINE_HERE ? "Cloak's post-quantum test vault" : "Cloak's test vault";
+export const MAIN_VAULT_SHORT = IS_MAINNET ? "Gloam's vault" : BASELINE_HERE ? "the post-quantum test vault" : "the test vault";
 export const MAIN_VAULT_RUN_BY = IS_MAINNET ? "Gloam" : "Cloak";
 export const MEMO_BOARD = IS_MAINNET ? "Gloam's memo board" : "Cloak's test memo board";
 /** This network's own address, and the other network's when Cloak is deployed there (for the switch in the sidebar). */
@@ -45,6 +46,11 @@ export const addrLink = (a: string) => (EXPLORER ? `${EXPLORER}/address/${a}` : 
 const D: CloakDeployment | undefined = deployments[CHAIN_ID];
 
 export const DEPLOYMENT = D;
+/**
+ * Cloak's post-quantum baseline on this network (docs/POSTQUANTUM-MIGRATION.md): one launch factory (premium), one
+ * launch vault, one ecosystem vault and one router, every vault on post-quantum proofs, and legacy vaults to move from.
+ */
+export const BASELINE = D?.layout === "baseline" ? D.gloam.baseline : undefined;
 /** Cloak v2's launch factory. */
 export const FACTORY = (D?.factory || undefined) as Address | undefined;
 export const FACTORY_BLOCK = D?.factoryBlock ?? 0n;
@@ -58,19 +64,44 @@ export const RELAYER_URL: string | undefined = setting("RELAYER_URL") || KEEPER_
 /** Sealed NFT drops (CloakDropFactory). */
 export const DROP_FACTORY = (D?.dropFactory || undefined) as Address | undefined;
 export const DROP_FACTORY_BLOCK = D?.dropFactoryBlock ?? 0n;
+/** Cloak OTC (docs/specs/OTC.md): token blocks, deal links, wanted posts. Undefined where it isn't deployed. */
+export const OTC = D?.otc;
 /** WL spot sales (CloakSpotBook): drops that sell a partner collection's whitelist spots. */
 export const ESCROW_DROP_FACTORY = (D?.escrowDropFactory || undefined) as Address | undefined;
+export const PREMIUM_DROP_FACTORY = (D?.premiumDropFactory || undefined) as Address | undefined;
+/** Premium auctions of existing NFTs (D-19): every new one is made here where it exists. */
+export const PREMIUM_ESCROW_DROP_FACTORY = (D?.premiumEscrowDropFactory || undefined) as Address | undefined;
+/** CloakPremiumFactory (router V5's stack): every new launch is made here where it exists (D-18). */
+export const PREMIUM_LAUNCH_FACTORY = ((D?.layout === "baseline" ? (D.gloam.baseline?.premiumLaunchFactory ?? D.factory) : D?.gloam?.v5?.premiumLaunchFactory) || undefined) as Address | undefined;
+/** The premium factory whose launches settle into a 2% Ramses pool. The create page offers it where it's deployed. */
+export const RAMSES_LAUNCH_FACTORY = ((D?.layout === "baseline" ? D.gloam.baseline?.ramsesLaunchFactory : D?.gloam?.v5?.ramsesLaunchFactory) || undefined) as Address | undefined;
+/**
+ * A launch made before premium launches, on a network that has them (testnet since Dec 4): shown as Legacy. It still
+ * trades and claims as before; nothing new is made that way. Never on a network without premium launches (mainnet
+ * until they ship there).
+ */
+export const isLegacyLaunch = (factory: string | undefined) =>
+  !!PREMIUM_LAUNCH_FACTORY && !!factory && ![PREMIUM_LAUNCH_FACTORY, RAMSES_LAUNCH_FACTORY].some((x) => x && x.toLowerCase() === factory.toLowerCase());
 export const SPOT_BOOK = (D?.spotBook || undefined) as Address | undefined;
 /** Tokens that aren't launches (USDC). On Gloam an asset's pool id is its token. */
-export const ASSETS: { symbol: string; token: Address; pool: Address; decimals: number; hop?: { fee: number; tickSpacing: number } }[] = (D?.assets ?? []).map((a) => ({ ...a, pool: a.token, hop: a.pool }));
+export const ASSETS: { symbol: string; token: Address; pool: Address; decimals: number; hop?: { fee: number; tickSpacing: number; hooks?: Address } }[] = (D?.assets ?? []).map((a) => ({ ...a, pool: a.token, hop: a.pool }));
+
+/** $CLOAK's governor on this network, once deployed (testnet only for now). The token page's settings are CLOAK_TOKEN below. */
+export const GOVERNOR = (D?.token?.governor || undefined) as Address | undefined;
+export const GOVERNOR_BLOCK = D?.token?.governorBlock ?? 0n;
 
 /** Gloam's vault and Cloak's launch vault and escrows on this chain (the SDK's deployment record). */
 export const GLOAM = D?.gloam;
+/**
+ * The router private trades go through: the baseline's CloakRouter, else router V5, else CloakRouterV4. Undefined where
+ * HYPE still lives in the launch vault (no router).
+ */
+export const ROUTER = (BASELINE?.router ?? D?.gloam?.v5?.router ?? D?.gloam?.router) as Address | undefined;
 
 /**
  * $CLOAK on this network, for the token page (/token). Mainnet: the token on Montra and CloakBurner (D-09, D-11 in
- * docs/token/DECISIONS.md). Testnet: test $CLOAK and the token stack on testnet (deployments/elysium-testnet-token.json).
- * The buyback and the governor are on testnet only (D-08, D-15).
+ * the decision log, kept privately). Testnet: test $CLOAK and the token stack on testnet (deployments/elysium-testnet-token.json).
+ * The vault, buyback and governor come from the SDK's record for the network.
  */
 export interface CloakTokenConfig {
   token: Address;
@@ -102,7 +133,10 @@ export const CLOAK_TOKEN: CloakTokenConfig | undefined = IS_MAINNET
       poolId: "0xe7b54685ab653ace76253da797c738405b17768f4642c9a5e91d2ef7bd72e156",
       hook: "0x6b1216A40B65c83e9c9e18a562C446697B8cf8EC",
       treasury: "0xBB5Df281F605B886C3a4E73ECD6560847719936b",
-      vault: "0x89d3042390204f57b8b4F8949D3c2203E4002164",
+      // the vault, buyback and governor follow the SDK's record, so the post-quantum switch moves them (review Q-7)
+      vault: (D?.gloam?.gloamVault ?? "0x89d3042390204f57b8b4F8949D3c2203E4002164") as Address,
+      buyback: D?.token?.buyback,
+      governor: D?.token?.governor,
       buyUrl: "https://montramarkets.xyz/token/0x5ded55d1b995088658fd9cd7c4df7d7005a8d877",
     }
   : CHAIN_ID === TESTNET
@@ -115,8 +149,8 @@ export const CLOAK_TOKEN: CloakTokenConfig | undefined = IS_MAINNET
         poolManager: "0x51027076df8416e42ea8438b27a0c433d9662e68",
         poolId: "0x49a0c51aedc7f16627cd5974afeee4b4f99c85cb5a28b1df3ee8aa5ca9bdb837",
         treasury: "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
-        vault: "0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678",
-        buyback: "0x3af8fd3dd678671990e80bbfc57d9eacdbfa522f",
-        governor: "0x31ffd5cce54aaa6d4c2d2c17cd2214d9e3851478",
+        vault: (D?.gloam?.gloamVault ?? "0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678") as Address,
+        buyback: D?.token?.buyback,
+        governor: D?.token?.governor,
       }
     : undefined;

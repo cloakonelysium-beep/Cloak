@@ -1,7 +1,7 @@
 #!/bin/sh
 # Vercel's "Ignored Build Step" (apps/web/vercel.json): exit 0 skips the build, exit 1 builds.
-# Work branches don't build previews, and spicenet works with Privy only on oncloak.xyz.
-case "$VERCEL_GIT_COMMIT_REF" in claude/*|spicenet) exit 0 ;; esac
+# Work branches (claude/*, postquantum) don't build previews, and spicenet works with Privy only on oncloak.xyz.
+case "$VERCEL_GIT_COMMIT_REF" in claude/*|spicenet|postquantum) exit 0 ;; esac
 # two Vercel projects, one per network (docs/NETWORKS.md): "cloak-testnet" (CLOAK_SITE=testnet) builds only
 # continuous-innovation, and "cloak" (mainnet) leaves that branch to it
 REF="$VERCEL_GIT_COMMIT_REF"

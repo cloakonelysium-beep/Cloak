@@ -50,6 +50,9 @@ const SELECTORS: Record<string, string> = Object.fromEntries(
 
 // require() strings from CloakAuction / CloakPair, and messages thrown by the SDK.
 const RULES: [RegExp, string][] = [
+  // a trade refused because the pool's price moved while it waited (people trading the same pool at once): the relay's
+  // re-check, router V5's OverInput, or Uniswap v4's SafeCastOverflow on a hooked pool. Nothing was spent
+  [/price may have moved|0xb707f920|overinput|0x93dafdf1|safecastoverflow/, "The price moved while your trade waited, because others traded the same pool at that moment. Nothing was spent. Try again at the new price."],
   // wallet
   [/user rejected|user denied|rejected the request|action_rejected|request rejected|user cancel|denied transaction|code:4001\b/, "You cancelled the request in your wallet. Nothing was sent."],
   [/already pending|code:-32002\b/, "Your wallet already has a request waiting. Open your wallet to approve or reject it."],
@@ -192,6 +195,8 @@ export class Hint extends Error {}
 
 export function friendly(e: unknown): string {
   if (e instanceof Hint) return e.message;
+  // a wallet that signs differently each time: the SDK's message is written for a person (sigForms.ts)
+  if ((e as { name?: string })?.name === "UnstableSignatureError") return (e as Error).message;
   if (e) console.error(e);
   const text = collect(e).join(" \n ");
   for (const [name, msg] of Object.entries(CONTRACT)) if (new RegExp(`\\b${name}\\b`).test(text)) return msg;
@@ -222,6 +227,9 @@ function plain(e: unknown): string | null {
 
 /** A link that can't be read: the parser's own words say what's wrong with it, so show those. */
 export function linkProblem(e: unknown): string {
+  // a link that can't be read (none at all, or a damaged one) is the visitor's link, not a fault: the SDK's message is
+  // written for people, and nothing goes to the console (stress test W-19)
+  if (e instanceof Error && e.message && !/0x[0-9a-f]{6}|revert|fetch|undefined|null|TypeError/i.test(`${e.name} ${e.message}`)) return e.message;
   const f = friendly(e);
   return f.startsWith("Something went wrong") && e instanceof Error && e.message ? e.message : f;
 }

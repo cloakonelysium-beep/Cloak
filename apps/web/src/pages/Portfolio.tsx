@@ -1,18 +1,17 @@
-import { PAUSED, PAUSE_LABEL, PauseNote } from "../pause";
 import { useEffect, useState } from "react";
 import { every } from "../every";
-import { erc20Abi, formatEther, formatUnits, isAddress, parseUnits, type Address, type Hex } from "viem";
+import { erc20Abi, formatEther, formatUnits, isAddress, type Address, type Hex } from "viem";
 import { checkPayee } from "@cloakely/sdk";
-import { ASSETS, CHAIN_ID, GLOAM, txLink } from "../config";
+import { ASSETS, BASELINE, CHAIN_ID, GLOAM, txLink } from "../config";
 import { publicClient } from "../wallet";
-import { hype, tokens, usd } from "../format";
+import { toUnits, hype, tokens, usd } from "../format";
 import { useApp } from "../state";
 import { friendly, Hint } from "../errors";
 import { markDone } from "../guide";
 import { Link, navigate, useRoute } from "../router";
-import { Icon, TokenIcon } from "../ui";
+import { Icon, Select, TokenIcon } from "../ui";
 import { recipientNow } from "../names";
-import { RecipientNote } from "../recipient";
+import { RecipientNote, RetiredNote } from "../recipient";
 import { TokenPicker, type PickerOption } from "../tokenPicker";
 import { useFeePct, useMarkets, vaultOf, type Market } from "./markets";
 import { usePrivateBalances } from "../balances";
@@ -20,6 +19,7 @@ import { schedule, useScheduled } from "../scheduled";
 import { Skel } from "../skel";
 import { GloakWithdrawNote, useGloak } from "../gloak";
 import { gloakArrives } from "@cloakely/sdk";
+import { once } from "../once";
 
 type Kind = "shield" | "send" | "withdraw";
 type Key = "HYPE" | Address;
@@ -116,6 +116,74 @@ function Locked({ title, sub, back }: { title: string; sub?: string; back?: bool
 
 // ───────────── the portfolio ─────────────
 
+/**
+ * Money still in a legacy vault (the network's vault before the post-quantum one): shown apart, with one button that
+ * moves every note into the post-quantum vault through Gloam's move router (the relay sends it, the wallet never shows).
+ * Shown only to an account that has money in an old vault, like Gloam's own card (Bob, Dec 12).
+ */
+function LegacyMove({ onMoved }: { onMoved: () => void }) {
+  const { priv, toast } = useApp();
+  const [rows, setRows] = useState<{ vault: Address; asset: Address; amount: bigint; notes: number }[] | null>(null);
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const [readErr, setReadErr] = useState("");
+  const read = () => {
+    setReadErr("");
+    return priv?.legacyBalances().then(setRows).catch((e) => {
+      setRows([]);
+      setReadErr(friendly(e));
+    });
+  };
+  useEffect(() => {
+    setRows(null);
+    read();
+  }, [priv]);
+  // like Gloam's own move card: only for an account with money in an old vault, hidden for everyone else (Bob, Dec 12).
+  // A read that fails stays quiet too and is tried again on the next visit or refresh.
+  if (!priv || !rows || readErr || !rows.some((r) => r.amount > 0n)) return null;
+  const label = (v: Address) => BASELINE?.legacyVaults.find((x) => x.pool.toLowerCase() === v.toLowerCase())?.label ?? "Legacy vault";
+  const symbol = (a: Address) => (/^0x0{40}$/i.test(a) ? "HYPE" : ASSETS.find((x) => x.token.toLowerCase() === a.toLowerCase())?.symbol ?? "tokens");
+  const decimals = (a: Address) => ASSETS.find((x) => x.token.toLowerCase() === a.toLowerCase())?.decimals ?? 18;
+  function move(...a: Parameters<typeof move_>) {
+    return once("Portfolio:move:136", () => move_(...a));
+  }
+  const move_ = async () => {
+    setErr("");
+    setBusy("Starting the move");
+    try {
+      const r = await priv.moveToPostQuantum(setBusy);
+      const n = r.moved.length;
+      toast(n ? `Moved ${n} note${n > 1 ? "s" : ""} to the post-quantum vault.` : "Nothing left to move.");
+      if (r.unlisted.length) setErr("Some tokens aren't listed in the post-quantum vault yet, so they stay where they are. You can still withdraw them.");
+      await read();
+      onMoved();
+    } catch (e) {
+      setErr(friendly(e));
+    } finally {
+      setBusy("");
+    }
+  };
+  return (
+    <div className="card">
+      <div className="card-head"><h3>Move from the old vault</h3><span className="pill">Legacy</span></div>
+      <p className="small soft" style={{ margin: "0 0 10px" }}>
+        This money sits in the vault Cloak used before post-quantum sealing. Moving it keeps it private, the relay sends it,
+        and the old vault's fee comes off the amount.
+      </p>
+      {rows.filter((r) => r.amount > 0n).map((r) => (
+        <div key={r.vault + r.asset} className="row-flex small">
+          <span>{label(r.vault)}</span>
+          <span>{formatUnits(r.amount, decimals(r.asset))} {symbol(r.asset)}</span>
+        </div>
+      ))}
+      <div className="wallet-actions" style={{ marginTop: 10 }}>
+        <button className="btn btn-ink" disabled={!!busy} onClick={move}>{busy || "Move to post-quantum"}</button>
+      </div>
+      {err && <div className="err">{err}</div>}
+    </div>
+  );
+}
+
 export function Portfolio() {
   const { wallet, priv, privAddress, toast } = useApp();
   const assets = useAssets();
@@ -138,7 +206,7 @@ export function Portfolio() {
   const unpriced = held.some((h) => h.v === null);
   const copy = () => {
     navigator.clipboard?.writeText(privAddress).catch(() => {});
-    toast("Cloak address copied");
+    toast("Cloak address copied. Payments to it use post-quantum sealing.");
   };
 
   return (
@@ -156,7 +224,7 @@ export function Portfolio() {
           <Link to="/app/portfolio/withdraw" className="btn btn-ghost"><Icon.arrowDown size={16} />Withdraw</Link>
           {GLOAM?.receive && <Link to="/app/deposit/receive" className="btn btn-ghost"><Icon.wallet size={16} />Receive</Link>}
           {GLOAM?.receive && <Link to="/app/deposit/bridge" className="btn btn-ghost"><Icon.bridge size={16} />Bridge</Link>}
-          <button className="btn btn-ghost" onClick={copy} title={privAddress}><Icon.copy size={16} />Copy cloak address</button>
+          <button className="btn btn-ghost" onClick={copy} title="Your cloak address, with post-quantum sealing"><Icon.copy size={16} />Copy cloak address</button>
         </div>
       </div>
 
@@ -198,6 +266,7 @@ export function Portfolio() {
         <div className="col">
           <ScheduledCard />
           <Tips />
+          {BASELINE && BASELINE.legacyVaults.length > 0 && <LegacyMove onMoved={refresh} />}
         </div>
       </div>
     </>
@@ -300,19 +369,31 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
   // GLOAK lives in private balances, so it's always offered
   const shieldable = assets.filter((a) => a.kind !== "launch" || (pub[a.key] ?? 0n) > 0n || a.key === asset || gloak.is(a.key));
 
-  if (!wallet || !priv) return <Locked title={TITLES[kind][0]} sub={TITLES[kind][1]} back />;
-
   const list: Asset[] = kind === "shield" ? shieldable : assets.filter((a) => (bals[a.key] ?? 0n) > 0n);
   const balOf = (k: Key) => (kind === "shield" ? pub[k] : bals[k]);
   const options: Option[] = list.map((a) => ({ a, sub: balOf(a.key) === undefined ? "…" : `${amountOf(a, balOf(a.key)!)} ${kind === "shield" ? "in wallet" : "private"}` }));
   const cur = list.find((a) => a.key === asset);
-  // the vault's caps on this asset, shown honestly before a deposit (Gloam's vault: 12 HYPE per deposit for now)
+  // the vault's caps on this asset, shown honestly before a deposit (Gloam's vault: 12 HYPE per deposit for now).
+  // Every hook stays above the locked screen's early return: hooks after it crashed the page on unlock (review U-3)
   const [caps, setCaps] = useState<{ perDeposit: bigint; left: bigint } | null>(null);
   useEffect(() => {
     setCaps(null);
     if (kind !== "shield" || !priv || !cur) return;
     priv.depositCaps(cur.key === "HYPE" ? priv.hypeMarket.token : (cur.key as Address)).then(setCaps).catch(() => {});
   }, [kind, cur?.key, priv]);
+
+  if (!wallet || !priv) return <Locked title={TITLES[kind][0]} sub={TITLES[kind][1]} back />;
+
+  // the amount as it was read, named on the button, so a misread amount shows before anything is signed (review U-1)
+  const readAmt = (() => {
+    if (!cur || !amt.trim()) return "";
+    try {
+      const u = toUnits(amt, cur.decimals);
+      return u > 0n ? `${formatUnits(u, cur.decimals)} ${cur.symbol}` : "";
+    } catch {
+      return "";
+    }
+  })();
 
   async function useMax() {
     if (!cur || !priv) return;
@@ -329,14 +410,17 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
     setAmt(formatUnits(await priv.maxSpendable(pool).catch(() => have), cur.decimals));
   }
 
-  async function act() {
+  function act(...a: Parameters<typeof act_>) {
+    return once("Portfolio:act:399", () => act_(...a));
+  }
+  async function act_() {
     if (!priv || !wallet || !cur) return setRes({ err: "Pick a token first." });
     setRes({});
     let a: bigint;
     try {
-      a = parseUnits(amt.trim() || "0", cur.decimals);
-    } catch {
-      return setRes({ err: "Enter an amount, like 0.01." });
+      a = toUnits(amt, cur.decimals);
+    } catch (e) {
+      return setRes({ err: (e as Error).message });
     }
     if (a <= 0n) return setRes({ err: "Enter an amount above zero." });
     const have = balOf(cur.key);
@@ -354,9 +438,9 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
       } else {
         if (kind === "send") {
           // the address first, before anything is proved (review W-05)
-          if (!to.startsWith("cloak:") && !to.startsWith("gloamr1.")) throw new Hint("Paste the recipient's cloak: address. They can copy it from their Portfolio page.");
-          const t = to.startsWith("gloamr1.") ? `cloak:${to}` : to;
-          if (t.startsWith("cloak:") && !t.startsWith("cloak:gloamr1.")) throw new Hint("This is an address from Cloak's first version. Ask them for their new one, which starts with cloak:gloamr1.");
+          if (!to.startsWith("cloak:") && !/^gloamr[12]\./.test(to)) throw new Hint("Paste the recipient's cloak: address. They can copy it from their Portfolio page.");
+          const t = /^gloamr[12]\./.test(to) ? `cloak:${to}` : to;
+          if (t.startsWith("cloak:") && !/^cloak:gloamr[12]\./.test(t)) throw new Hint("This is an address from Cloak's first version. Ask them for their new one, which starts with cloak:gloamr.");
           try {
             checkPayee(t);
           } catch {
@@ -440,6 +524,7 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
                   <label><span>{kind === "send" ? "Recipient cloak: address" : "To address"}</span><span>{kind === "send" ? "amount stays hidden" : "use a fresh one"}</span></label>
                   <input className="input" value={to} onChange={(e) => setTo(e.target.value.trim())} placeholder={kind === "send" ? "cloak:…" : "0x… or name.ely"} />
                   {kind === "withdraw" && <RecipientNote input={to} />}
+                  {kind === "send" && <RetiredNote to={to} />}
                 </div>
               )}
               {kind === "withdraw" && cur && (
@@ -449,18 +534,17 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
                     <span><b>Send it in pieces over time</b><span className="xs mute"> 3 pieces of different sizes at random times, so the amount coming out doesn't match anything that went in. Each piece pays the usual withdrawal fee, so it costs the same as one withdrawal</span></span>
                   </label>
                   {spread && (
-                    <select className="input" value={windowSecs} onChange={(e) => setWindowSecs(Number(e.target.value))} aria-label="Over how long">
+                    <Select value={windowSecs} onChange={(e) => setWindowSecs(Number(e.target.value))} aria-label="Over how long">
                       <option value={3600}>Over the next hour</option>
                       <option value={6 * 3600}>Over the next 6 hours</option>
                       <option value={24 * 3600}>Over the next 24 hours</option>
-                    </select>
+                    </Select>
                   )}
                 </div>
               )}
-              {kind === "withdraw" && cur && gloak.is(cur.key) && <GloakWithdrawNote amount={(() => { try { return parseUnits(amt.trim() || "0", cur.decimals); } catch { return 0n; } })()} info={gloak.info} />}
-              {PAUSED && kind !== "withdraw" && <PauseNote />}
-              <button className="btn btn-ink btn-lg btn-block" disabled={!!busy || !cur || (PAUSED && kind !== "withdraw")} onClick={act}>
-                {PAUSED && kind !== "withdraw" ? PAUSE_LABEL : busy || (kind === "shield" ? `Shield ${cur?.symbol ?? ""}` : kind === "send" ? "Send privately" : "Withdraw privately")}
+              {kind === "withdraw" && cur && gloak.is(cur.key) && <GloakWithdrawNote amount={(() => { try { return toUnits(amt, cur.decimals); } catch { return 0n; } })()} info={gloak.info} />}
+              <button className="btn btn-ink btn-lg btn-block" disabled={!!busy || !cur} onClick={act}>
+                {busy || (kind === "shield" ? `Shield ${readAmt || cur?.symbol || ""}` : kind === "send" ? `Send ${readAmt ? readAmt + " " : ""}privately` : `Withdraw ${readAmt ? readAmt + " " : ""}privately`)}
               </button>
               {res.err && <div className="err">{res.err}</div>}
               {res.ok && <div className="okmsg">{res.ok} {res.tx && txLink(res.tx) && <a href={txLink(res.tx)} target="_blank" rel="noreferrer">View tx ↗</a>}</div>}

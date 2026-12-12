@@ -7,6 +7,7 @@ import { friendly } from "./errors";
 import { useApp } from "./state";
 import { publicClient, readCloak } from "./wallet";
 import { every } from "./every";
+import { once } from "./once";
 
 const FROM_BLOCK = DEPLOYMENT?.factoryBlock ?? 0n;
 
@@ -99,7 +100,10 @@ export function CreatorProceedsCard({ s, wallet }: { s: AuctionState; wallet: Wa
   const [paid, setPaid] = useState(false);
   if (!s.settled || s.creatorOwed === 0n || paid) return null;
   const mine = wallet?.account.address.toLowerCase() === s.creator.toLowerCase();
-  async function withdraw() {
+  function withdraw(...a: Parameters<typeof withdraw_>) {
+    return once("launchParts:withdraw:102", () => withdraw_(...a));
+  }
+  async function withdraw_() {
     if (!wallet) return connect();
     setBusy(true);
     setErr("");
@@ -154,7 +158,10 @@ export function CreatorFeesCard({ s, wallet }: { s: AuctionState; wallet: Wallet
   const earned = f.claimableLp > 0n && (f.tokens > 0n || f.whype > 0n);
   // amounts too small to print in full read as "under 0.000001", never as a misleading 0
   const amt = (x: bigint, fmt: (v: bigint) => string) => (x === 0n ? "0" : fmt(x) === "0" ? "under 0.000001" : fmt(x));
-  async function claim() {
+  function claim(...a: Parameters<typeof claim_>) {
+    return once("launchParts:claim:157", () => claim_(...a));
+  }
+  async function claim_() {
     if (!wallet) return connect();
     setBusy(true);
     setErr("");
@@ -171,7 +178,7 @@ export function CreatorFeesCard({ s, wallet }: { s: AuctionState; wallet: Wallet
   return (
     <div className="card">
       <div className="card-head"><h3>Creator fees</h3><span className="pill ok">liquidity locked forever</span></div>
-      <p className="small soft" style={{ marginTop: 0 }}>{s.pool === "v4" ? (share > 0 ? `The Uniswap v4 pool can never be emptied. The creator earns ${100 - share / 100}% of its trading fee instead, and Cloak ${share / 100}%. The fee is 0.3%, and more in the first minutes after listing.` : "The Uniswap v4 pool can never be emptied. The creator earns its trading fee instead. The fee is 0.3%, and more in the first minutes after listing.") : "The pool can never be emptied. The creator earns its 0.3% trading fee instead."}</p>
+      <p className="small soft" style={{ marginTop: 0 }}>{s.pool === "ramses" ? "The Ramses pool can never be emptied. Its trading fee is 2%. Ramses keeps 5% of it, and the creator earns 80% of the rest, Cloak 20%." : s.pool === "v4" ? (share > 0 ? `The Uniswap v4 pool can never be emptied. The creator earns ${100 - share / 100}% of its trading fee instead, and Cloak ${share / 100}%. The fee is 0.3%, and more in the first minutes after listing.` : "The Uniswap v4 pool can never be emptied. The creator earns its trading fee instead. The fee is 0.3%, and more in the first minutes after listing.") : "The pool can never be emptied. The creator earns its 0.3% trading fee instead."}</p>
       <div className="summary">
         <div className="row"><span className="mute">Earned so far</span><span className="mono">{earned ? [f.whype > 0n && `${amt(f.whype, (v) => hype(v))} HYPE`, f.tokens > 0n && `${amt(f.tokens, tokens)} ${s.tokenSymbol}`].filter(Boolean).join(" + ") : "nothing yet"}</span></div>
         <div className="row"><span className="mute">Paid to</span><span className="mono">{mine ? "you" : short(f.beneficiary)}</span></div>
@@ -213,7 +220,10 @@ export function PrivateBids({ s, onDone }: { s: AuctionState; onDone: () => void
   }, [priv, s.address, s.commits, s.settled, s.reveals]);
   if (!priv || (rows.length === 0 && leftover <= 10n ** 15n)) return null;
   const todo = (s.settled && rows.some((b) => !b.claimed)) || ((s.settled || rows.length === 0) && leftover > 10n ** 15n);
-  async function finish() {
+  function finish(...a: Parameters<typeof finish_>) {
+    return once("launchParts:finish:216", () => finish_(...a));
+  }
+  async function finish_() {
     setBusy("finish");
     setErr("");
     try {

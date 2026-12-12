@@ -5,8 +5,8 @@ yourself. Ask the person only for what you can't do, in plain words, one thing a
 
 **What Cloak is:** private trading on Elysium (Kinetiq's chain). Tokens launch with sealed bids, and trades, sends and
 withdrawals run from a private balance: each one is proven on this machine and sent by a relayer, so the wallet never
-appears on it. New launches open a normal Uniswap v4 pool at their clearing price, so their tokens trade anywhere, and
-private trades use that same pool. **Cloak is live on mainnet, but this guide is for testnet only. Everything here uses free play money (testnet
+appears on it. New launches open a normal Uniswap v4 pool at their clearing price (or, where the network has it and
+the creator picks it on the site, a Ramses pool), so their tokens trade anywhere, and private trades use that same pool. **Cloak is live on mainnet, but this guide is for testnet only. Everything here uses free play money (testnet
 HYPE). Never use real funds.** Every protocol rule (caps, fees, penalties, batch guards) with its number:
 https://oncloak.xyz/docs#rules
 
@@ -84,7 +84,9 @@ Private trading always starts the same way:
 3. Then, all private and sent by the relayer:
    - `private_swap`: buy or sell a launch token (`side: "buy"` spends HYPE, `"sell"` sells tokens).
    - `batch_order`: trade in standard sizes inside a 30 second round, which also hides the size.
-   - `private_send`: pay a `cloak:` address. Sender, recipient and amount stay hidden.
+   - `private_send`: pay a `cloak:` address. Sender, recipient and amount stay hidden. Addresses start with
+     `cloak:gloamr2.` (post-quantum sealing). An older `cloak:gloamr1.` address is retired: it still receives, and the
+     result carries a `warning`, so ask the person for their new address.
    - `withdraw`: send to a normal `0x` address (ideally a brand new one) or a `.ely` name, looked up when sending.
    - `create_payment_link`: put HYPE or USDC in a link anyone can claim (into their private balance, or to any wallet
      with no gas). Optional message, passcode with a riddle, or `shares` for a red envelope that several people each

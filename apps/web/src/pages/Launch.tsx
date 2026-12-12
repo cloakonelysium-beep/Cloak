@@ -4,7 +4,7 @@ import { formatEther, parseAbi, parseEther, type Address } from "viem";
 import { Cloak, cloakAuctionAbi, cloakPairAbi, cloakTokenAbi, drandRoundTime, type AuctionState } from "@cloakely/sdk";
 import { BidCard, DemandChart, FairLaunchCard, MyBids, TradeCard } from "../components";
 import { CreatorFeesCard, CreatorProceedsCard, DemandMeter, PrivateBids } from "../launchParts";
-import { addrLink, GLOAM, KEEPER_URL } from "../config";
+import { addrLink, BASELINE, GLOAM, KEEPER_URL, isLegacyLaunch } from "../config";
 import { duration, hype, pctChange, short } from "../format";
 import { PriceChart, usePrice } from "../chart";
 import { Link, useRoute } from "../router";
@@ -17,10 +17,12 @@ import { publicClient, readCloak } from "../wallet";
 import { every } from "../every";
 import { GloakCard, useGloak } from "../gloak";
 import { LaunchTerms } from "../launchTerms";
+import { once } from "../once";
 
 type MyBidsT = Awaited<ReturnType<typeof readCloak.bidsOf>>;
 const ZERO = "0x0000000000000000000000000000000000000000";
 const LAUNCH_VAULT = parseAbi(["function isLaunchToken(address) view returns (bool)", "function admitLaunch(uint256 launchIndex) returns (address)"]);
+const LAUNCH_VAULT2 = parseAbi(["function isLaunchToken(address) view returns (bool)", "function admitLaunch(address factory, uint256 launchIndex) returns (address)"]);
 const DEAD = "0x000000000000000000000000000000000000dEaD";
 
 /** Copy the launch's link, or post it on X. Shared links show the token's name, image and status as a preview. */
@@ -57,7 +59,16 @@ export function Launch({ auction }: { auction: Address }) {
   const [keeper, setKeeper] = useState<{ keeper: string } | null>(null);
   const [busy, setBusy] = useState("");
   const [privMarket, setPrivMarket] = useState<boolean | "soon" | null>(null);
+  // made before premium launches, on a network that has them: tagged Legacy
+  const [legacyLaunch, setLegacyLaunch] = useState(false);
+  useEffect(() => {
+    let live = true;
+    readCloak.listLaunches().then((ls) => live && setLegacyLaunch(isLegacyLaunch(ls.find((x) => x.auction.toLowerCase() === auction.toLowerCase())?.factory))).catch(() => {});
+    return () => void (live = false);
+  }, [auction]);
   const [notFound, setNotFound] = useState(false);
+  // the last read failed: shown above the page and cleared by the next read that works
+  const [netErr, setNetErr] = useState("");
   const meta = useTokenMeta(auction);
 
   const refresh = useCallback(async () => {
@@ -69,10 +80,19 @@ export function Launch({ auction }: { auction: Address }) {
       setS(st);
       setCurve([...c]);
       if (wallet) setMine(await readCloak.bidsOf(auction, wallet.account.address));
+      setNetErr("");
     } catch (e) {
-      // no contract (or not an auction) at this address: show a clear page instead of an error banner
-      if (/returned no data|"0x"|does not have the function|reverted/i.test(String((e as Error)?.message))) setNotFound(true);
-      else setError(friendly(e));
+      // no contract (or not an auction) at this address: show a clear page instead of an error banner. A lagging node
+      // can answer "no data" for a real launch too, so it only counts as not found when the address holds no code.
+      if (/returned no data|"0x"|does not have the function|reverted/i.test(String((e as Error)?.message))) {
+        // viem answers undefined for an address with no code; a failed read is null, and stays a network error
+        const code = await publicClient.getCode({ address: auction }).then((c) => c ?? "0x", () => null);
+        if (code === "0x") {
+          setNotFound(true);
+          return setNetErr("");
+        }
+      }
+      setNetErr(friendly(e));
     }
   }, [auction, wallet]);
 
@@ -91,13 +111,17 @@ export function Launch({ auction }: { auction: Address }) {
     if (!s?.settled) return;
     if (!GLOAM) return;
     // the keeper admits every settled launch to the launch vault by itself (review W-09); anyone can do it too
-    publicClient
-      .readContract({ address: GLOAM.launchVault, abi: LAUNCH_VAULT, functionName: "isLaunchToken", args: [s.token] })
-      .then((ok) => setPrivMarket(ok ? true : "soon"))
+    // launch vault 1 (earlier launches) or launch vault 2 (premium launches)
+    const vaults = [GLOAM.launchVault, GLOAM.v5?.launchVault2].filter((v): v is Address => !!v);
+    Promise.all(vaults.map((v) => publicClient.readContract({ address: v, abi: LAUNCH_VAULT, functionName: "isLaunchToken", args: [s.token] }).catch(() => false)))
+      .then((oks) => setPrivMarket(oks.some(Boolean) ? true : "soon"))
       .catch(() => {});
   }, [s?.settled, s?.token]);
 
-  async function run(label: string, fn: (c: Cloak) => Promise<unknown>) {
+  function run(...a: Parameters<typeof run_>) {
+    return once("Launch:run:109", () => run_(...a));
+  }
+  async function run_(label: string, fn: (c: Cloak) => Promise<unknown>) {
     if (!wallet) return;
     setBusy(label);
     try {
@@ -111,12 +135,21 @@ export function Launch({ auction }: { auction: Address }) {
   }
 
   /** Admits this settled launch to the launch vault now (permissionless; the keeper does it too, a minute or two later). */
-  async function enablePrivate() {
+  function enablePrivate(...a: Parameters<typeof enablePrivate_>) {
+    return once("Launch:enablePrivate:123", () => enablePrivate_(...a));
+  }
+  async function enablePrivate_() {
     if (!wallet || !GLOAM || !s) return;
     const l = (await readCloak.listLaunches()).find((x) => x.auction.toLowerCase() === s.address.toLowerCase());
     if (!l) return setError("This launch wasn't made with Cloak's factory, so it can't get private trading.");
     await run("enable", async () => {
-      const h = await wallet.writeContract({ address: GLOAM!.launchVault, abi: LAUNCH_VAULT, functionName: "admitLaunch", args: [l.index] });
+      // a premium launch is admitted by its factory and index: to the baseline's launch vault, or to launch vault 2
+      // before it; an earlier one to launch vault 1
+      const v5 = GLOAM!.v5;
+      const premiumVault = BASELINE ? GLOAM!.launchVault : v5 && l.factory.toLowerCase() === v5.premiumLaunchFactory.toLowerCase() ? v5.launchVault2 : undefined;
+      const h = premiumVault
+        ? await wallet.writeContract({ address: premiumVault, abi: LAUNCH_VAULT2, functionName: "admitLaunch", args: [l.factory, l.index] })
+        : await wallet.writeContract({ address: GLOAM!.launchVault, abi: LAUNCH_VAULT, functionName: "admitLaunch", args: [l.index] });
       await publicClient.waitForTransactionReceipt({ hash: h });
       setPrivMarket(true);
     });
@@ -130,7 +163,13 @@ export function Launch({ auction }: { auction: Address }) {
         <Link to="/app/launches" className="btn btn-ink" style={{ marginTop: 14 }}>See all launches</Link>
       </div>
     );
-  if (!s) return <PageSkel label={`Loading launch ${short(auction)}`} />;
+  const netBanner = netErr && (
+    <div className="err row-flex" style={{ justifyContent: "space-between", gap: 12, marginBottom: 14 }}>
+      <span>{netErr}</span>
+      <button className="btn btn-text xs" onClick={() => refresh()}>Retry</button>
+    </div>
+  );
+  if (!s) return <>{netBanner}<PageSkel label={`Loading launch ${short(auction)}`} /></>;
   const trading = s.settled && !s.failed;
   const status: [string, string] = s.failed ? ["Didn't fill", "warn"] : s.settled ? ["Trading", "ok"] : s.phase === "commit" ? ["Bidding open", "ok"] : ["Opening bids", "warn"];
   const hasPool = trading && s.pair !== ZERO;
@@ -138,6 +177,7 @@ export function Launch({ auction }: { auction: Address }) {
 
   return (
     <>
+      {netBanner}
       <div className="xs mute row-flex" style={{ marginBottom: 14, gap: 12 }}>
         <Link to="/app/launches" className="back-btn" style={{ marginBottom: 0 }}><span aria-hidden>←</span>All launches</Link>
       </div>
@@ -160,6 +200,7 @@ export function Launch({ auction }: { auction: Address }) {
             <span className="tc-ticker">${s.tokenSymbol}</span>
             <span className={`pill ${status[1]}`}>{status[0]}</span>
             {gloak.is(s.token) && <span className="pill" title="Free to trade privately; 10% burned when it leaves for a wallet">Private-only</span>}
+            {legacyLaunch && <span className="pill" title="Launched before premium bids. It trades and claims as before.">Legacy</span>}
           </div>
           <div className="token-card-ca">
             <span className="mute">Contract</span>
@@ -167,7 +208,7 @@ export function Launch({ auction }: { auction: Address }) {
               {short(s.token)} <Icon.copy size={13} />
             </button>
             {addrLink(s.token) && <a href={addrLink(s.token)} target="_blank" rel="noreferrer" className="link">Explorer ↗</a>}
-            {uni && trading && <a href={addrLink(s.uniPair)} target="_blank" rel="noreferrer" className="link">{s.pool === "v4" ? "Uniswap v4 pool ↗" : "Uniswap pool ↗"}</a>}
+            {uni && trading && <a href={addrLink(s.uniPair)} target="_blank" rel="noreferrer" className="link">{s.pool === "ramses" ? "Ramses pool ↗" : s.pool === "v4" ? "Uniswap v4 pool ↗" : "Uniswap pool ↗"}</a>}
             {!s.settled && <span className="mute">Uniswap v4 pool opens when the launch settles</span>}
           </div>
           {meta?.description && <p className="token-card-desc">{meta.description}</p>}

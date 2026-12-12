@@ -1,5 +1,7 @@
 # The big four: HYPE, USDC, $CLOAK and KNTQ
 
+> **Names (Dec 11).** Written before the post-quantum baseline, under the names of its day. The baseline renames them: `CloakRouterV4`/`CloakRouterV5` → `CloakRouter`, `CloakLaunchVault2` → `CloakLaunchVault`, `CloakEcosystemVault2` → `CloakEcosystemVault`, `CloakGloamBatcherV4` → `CloakBatcher`, `CloakGloamBids` → `CloakBids`, `CloakGloamReceive` → `CloakReceive` (`docs/POSTQUANTUM-MIGRATION.md`, section 1).
+
 Status: **preparing on branch `big-four`** (Bob, Dec 6). Bob's rule: anything in Gloam's vault gets the full set of
 private features. Branch `big-four` → `continuous-innovation` (testnet) → `main` only with Bob's approval (D-21,
 `docs/PIPELINE.md`).

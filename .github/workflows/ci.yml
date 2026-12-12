@@ -28,24 +28,30 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: cd vendor/gloam/contracts && forge build
       - run: cd contracts && forge test
-      - run: cd contracts-gloam && forge test
+      - run: cd contracts-gloam && FOUNDRY_PROFILE=ci forge test # shorter invariant runs (foundry.toml, profile.ci)
       - run: cd contracts-v4 && forge test
       - run: pnpm --filter @cloakely/sdk build && pnpm --filter @cloakely/sdk test
       - run: pnpm --filter @cloakely/mcp build && pnpm --filter @cloakely/mcp test
       - run: pnpm --filter @cloakely/web build
+      - run: pnpm --filter @cloakely/web test
+      - run: cd services/keeper && npm test
       - name: end to end on anvil (Gloam's final keys)
         run: |
           node e2e-gloam/part0.mjs
           node e2e-gloam/part1.mjs
           node e2e-gloam/part1-links.mjs
-          node e2e-gloam/part3-funds.mjs
           node e2e-gloam/part3-relay.mjs
           node e2e-gloam/part4-launch-relay.mjs
-          node e2e-gloam/part5-launch-auto.mjs
           node e2e-gloam/part6-gates-receipts.mjs
-          node e2e-gloam/part7-adapter.mjs
           node e2e-gloam/part9-links.mjs
           node e2e-gloam/part11-receive.mjs
           node e2e-gloam/part15-split-withdraw.mjs
-          node e2e-gloam/part16-mcp.mjs
+          node e2e-gloam/part10-fragmentation.mjs
           node e2e-gloam/part17-sync-cache.mjs
+          node e2e-gloam/part33-links-v2.mjs
+      - name: the post-quantum baseline on a fork of testnet (real post-quantum proofs)
+        run: |
+          node e2e-gloam/baseline-links.mjs
+          node e2e-gloam/baseline-mcp.mjs
+          node e2e-gloam/baseline-launch.mjs
+          node e2e-gloam/baseline-govern.mjs

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildClaimLink, parseClaimLink, buildRequestLink, parseRequestLink, gloamLinkKeys, gloamLinkAddress, gloamLinkCheck, openGloamLinkKeys, WrongPasscodeError, newLinkSecret, normalizeLinkAmount, checkPayee } from "../dist/index.js";
+import { buildClaimLink, parseClaimLink, buildRequestLink, parseRequestLink, gloamLinkKeys, gloamLinkAddress, gloamLinkCheck, openGloamLinkKeys, WrongPasscodeError, newLinkSecret, normalizeLinkAmount, typedDecimal, checkPayee } from "../dist/index.js";
 
 test("claim link round-trips every field", () => {
   const secret = newLinkSecret();
@@ -84,4 +84,26 @@ test("KNTQ is a link token, and the earlier tokens keep their place", async () =
   const { LINK_TOKENS, LINK_TOKEN_DECIMALS } = await import("../dist/index.js");
   assert.deepEqual([...LINK_TOKENS], ["HYPE", "USDC", "CLOAK", "KNTQ"]);
   assert.equal(LINK_TOKEN_DECIMALS.KNTQ, 18);
+});
+
+test("typed amounts: a decimal comma is read, never deleted (review S-15)", () => {
+  assert.equal(typedDecimal("0,5"), "0.5");
+  assert.equal(typedDecimal(" 2,25 "), "2.25");
+  assert.equal(typedDecimal("0,125"), "0.125");
+  assert.equal(typedDecimal(",5"), ".5");
+  assert.equal(typedDecimal("1.5"), "1.5");
+  assert.throws(() => typedDecimal("1,000"), /Did you mean 1.000 or 1000/);
+  assert.throws(() => typedDecimal("12,500"), /Did you mean/);
+  assert.throws(() => typedDecimal("1,000.5"), /Use a dot/);
+  assert.throws(() => typedDecimal("1,000,000"), /Use a dot/);
+  assert.equal(normalizeLinkAmount("0,5", 18), "0.5");
+  assert.equal(normalizeLinkAmount("2,25", 6), "2.25");
+});
+
+test("a damaged request link amount is said so, not shown as any amount (review U-6)", () => {
+  const to = "0x1111111111111111111111111111111111111111";
+  assert.throws(() => parseRequestLink(`https://oncloak.xyz/pay#to=${to}&amount=1,5`), /amount is damaged/);
+  assert.throws(() => parseRequestLink(`https://oncloak.xyz/pay#to=${to}&amount=abc`), /amount is damaged/);
+  assert.throws(() => parseRequestLink(`https://oncloak.xyz/pay#to=${to}&amount=9999999999999999`), /amount is damaged/);
+  assert.equal(parseRequestLink(`https://oncloak.xyz/pay#to=${to}&amount=`).amount, undefined);
 });

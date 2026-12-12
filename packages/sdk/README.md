@@ -12,7 +12,7 @@ TypeScript SDK for [Cloak](https://oncloak.xyz): fair launches and private tradi
 - Zero-knowledge proofs are made on the user's device, on Gloam's final ceremony keys.
 - A relayer sends the transaction and pays its gas, but it can't change anything.
 
-Live on Elysium testnet (chain `99801`). Mainnet (`99901`) is coming, in stages. Built on [viem](https://viem.sh).
+Live on Elysium mainnet (chain `99901`), with a testnet copy on chain `99801`. Built on [viem](https://viem.sh).
 
 ```bash
 npm install @cloakely/sdk viem
@@ -27,7 +27,8 @@ import { Cloak, deploymentFor, elysiumTestnet } from "@cloakely/sdk";
 const d = deploymentFor(elysiumTestnet.id);
 const publicClient = createPublicClient({ chain: elysiumTestnet, transport: http() });
 const walletClient = createWalletClient({ chain: elysiumTestnet, transport: custom(window.ethereum) });
-const cloak = new Cloak(publicClient, walletClient, d.factory);
+// wired from the deployment record: new launches are premium where the network has the premium factory (D-18)
+const cloak = Cloak.forNetwork(publicClient, walletClient, d);
 
 // a sealed-bid launch: at settlement it opens a Uniswap v4 pool at the clearing price
 const now = Math.floor(Date.now() / 1000);
@@ -37,6 +38,7 @@ const { auction } = await cloak.createLaunch({
   minPrice: 10n ** 12n, tickSize: 10n ** 12n, numTicks: 100,
   commitEnd: now + 3600, revealEnd: now + 3600 + 600, // a reveal window of 5 minutes to 7 days
   lpBps: 5000, lpLockUntil: "fees",                   // locked forever, the creator earns the trading fees
+  // ramses: true,                                    // open a 2% Ramses pool instead, where the network has the Ramses factory
 });
 
 // a bidder: a hash and a drand time-locked ciphertext on chain, nothing else
@@ -76,6 +78,8 @@ console.log(await priv.balance(priv.hypeMarket.pool));       // only this accoun
 ```
 
 The private account comes from one EIP-712 signature bound to the chain only, so it and the `cloak:` address never change. The same wallet always restores it, and nothing is stored on a server.
+
+**Addresses.** `address()` is `cloak:gloamr2.…`, with post-quantum sealing (ML-KEM-768 with P-256). The classic `cloak:gloamr1.…` form is **retired**: apps don't show or share it, but every account keeps receiving on it, so nothing sent to an old address is lost. A send to one still works and gets classic sealing only. `isRetiredAddress(to)` tells you when, and `RETIRED_ADDRESS_WARNING` is the wording Cloak's apps show. `classicAddress()` is deprecated. See `docs/specs/POSTQUANTUM.md`.
 
 **Receive addresses and bridging.** `receiveAddress(n)` gives a normal address anyone can pay, from a wallet or an exchange, and `collectReceived()` moves what arrived into the private balance. `relayQuote()` bridges from 20 chains into one through Relay, to an Elysium mainnet receive address.
 

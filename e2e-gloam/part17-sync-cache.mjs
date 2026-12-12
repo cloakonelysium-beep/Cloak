@@ -1,4 +1,4 @@
-// Part 17: Gloam sync costs (OPTIMIZATION.md S1 to S3), on anvil as chain 99801.
+// Part 17: Gloam sync costs (docs/WHITEPAPER.md, section 11), on anvil as chain 99801.
 //
 //   node e2e-gloam/part17-sync-cache.mjs
 //

@@ -1,14 +1,15 @@
-import { PAUSED, PAUSE_LABEL, PauseNote } from "../pause";
 import { useEffect, useMemo, useState } from "react";
+import { Select } from "../ui";
 import { parseEther, type Address } from "viem";
 import { Cloak, type LaunchFloors, type Wallet } from "@cloakely/sdk";
-import { FACTORY, V4_HOOK } from "../config";
+import { FACTORY, PREMIUM_LAUNCH_FACTORY, RAMSES_LAUNCH_FACTORY, V4_HOOK } from "../config";
 import { Info } from "../info";
 import { hype, tokens } from "../format";
 import { friendly } from "../errors";
 import { useApp } from "../state";
 import { compressImage, encodeMeta, loadAllMeta } from "../tokenMeta";
 import { publicClient, readCloak } from "../wallet";
+import { once } from "../once";
 
 /**
  * Create a launch: a preset for most people, every technical setting for those who want them, and a live summary of
@@ -32,6 +33,8 @@ interface Form {
   minRaise: string; // HYPE: under it the launch fails and every deposit comes back ("" = Cloak's floor)
 }
 
+/** Ramses' mark (Bob, Dec 12), shown in the pool picker like Uniswap's. */
+const RAMSES_LOGO = "/partners/ramses.png";
 const PRESETS: { id: string; name: string; blurb: string; f: Partial<Form> }[] = [
   { id: "quick", name: "Quick", blurb: "15 minutes of bidding. Good for a first launch or a community drop.", f: { sale: "1000000", start: "0.000001", ceiling: "0.0001", levels: "100", commitMin: "15", revealMin: "5" } },
   { id: "standard", name: "Standard", blurb: "6 hours of bidding, so people in every time zone can take part.", f: { sale: "10000000", start: "0.0000001", ceiling: "0.00001", levels: "100", commitMin: "360", revealMin: "10" } },
@@ -61,6 +64,12 @@ const wei = (v: string) => {
 const when = (secs: number) => new Date(secs * 1000).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit", month: "short", day: "numeric" });
 const mins = (m: number) => (m >= 1440 && m % 1440 === 0 ? `${m / 1440} day${m === 1440 ? "" : "s"}` : m >= 60 && m % 60 === 0 ? `${m / 60} hour${m === 60 ? "" : "s"}` : `${m} min`);
 
+/** The pool choice's "i": each option's advantage and disadvantage, in one paragraph. */
+const VENUE_TIP = {
+  v4: "Your token trades in its own Uniswap v4 pool, run by Cloak. For the first 5 minutes trades pay a fee that starts at 10% and falls to 0.3%, so sniping the listing costs the sniper, and the low 0.3% fee after that keeps trading cheap. The pool isn't listed or promoted by Ramses, though Ramses' app and other aggregators can still trade through it.",
+  ramses: "Your token trades in a 2% Ramses pool, listed and co-marketed by Ramses, and it can earn Ramses rewards if they add a gauge. The 2% fee earns you more on every trade. There is no anti-snipe fee at the listing, the higher fee can put some traders off, and Ramses can change the pool's fee or send its fees to voters with a gauge.",
+};
+
 export function CreateForm({ wallet, onCreated }: { wallet: Wallet | null; onCreated: (a: Address) => void }) {
   const { connect } = useApp();
   const [share, setShare] = useState(0);
@@ -75,6 +84,9 @@ export function CreateForm({ wallet, onCreated }: { wallet: Wallet | null; onCre
   const [name, setName] = useState("");
   // Uniswap v4 launches keep their liquidity with Cloak's hook, so they can't be "locked until a date"
   const [timed, setTimed] = useState(true);
+  // where the launch's pool opens: Cloak's Uniswap v4 pool (the default) or a 2% Ramses pool
+  const [venue, setVenue] = useState<"v4" | "ramses">("v4");
+  const onRamses = venue === "ramses" && !!RAMSES_LAUNCH_FACTORY;
   useEffect(() => {
     readCloak.timedLocks().then(setTimed).catch(() => {});
   }, []);
@@ -137,10 +149,12 @@ export function CreateForm({ wallet, onCreated }: { wallet: Wallet | null; onCre
       if (Number(f.creatorPct) > 0 && (!/^\d+$/.test(f.vestDays.trim()) || Number(f.vestDays) < 30)) return "Your share has to vest over at least 30 days.";
       return "";
     })();
-    if (sale <= 0n || start <= 0n || levels < 1) return { problem, ok: false as const };
+    // a field that isn't a number (NaN) never reaches BigInt below: that threw and took the page down
+    if (sale <= 0n || start <= 0n || !Number.isFinite(levels) || levels < 1) return { problem, ok: false as const };
     const tick = levels > 1 && ceiling > start ? (ceiling - start) / BigInt(levels - 1) : start;
     const top = start + BigInt(Math.max(levels - 1, 0)) * tick;
-    const lpBps = BigInt(Math.round(Number(f.lpPct || "0") * 100));
+    const lpNum = Number(f.lpPct || "0");
+    const lpBps = BigInt(Number.isFinite(lpNum) ? Math.max(0, Math.min(10_000, Math.round(lpNum * 100))) : 0);
     const raiseAt = (price: bigint) => (price * sale) / 10n ** 18n;
     const pool = (price: bigint) => {
       const net = raiseAt(price) - (raiseAt(price) * LAUNCH_FEE_BPS) / 10_000n;
@@ -157,7 +171,10 @@ export function CreateForm({ wallet, onCreated }: { wallet: Wallet | null; onCre
     return { problem: problem || unreachable, ok: true as const, levels, tick, top, start, sale, lpBps, minimum, minRaise: raiseAt(start), maxRaise: raiseAt(top), poolMin: pool(start), poolMax: pool(top), creatorAlloc, supply: sold + creatorAlloc };
   }, [f, name, symbol, floors]);
 
-  async function create() {
+  function create(...a: Parameters<typeof create_>) {
+    return once("CreateForm:create:171", () => create_(...a));
+  }
+  async function create_() {
     if (!wallet || !FACTORY || !plan.ok || plan.problem) return;
     setBusy(true);
     setErr("");
@@ -165,7 +182,10 @@ export function CreateForm({ wallet, onCreated }: { wallet: Wallet | null; onCre
       const now = Number((await publicClient.getBlock()).timestamp);
       const commitEnd = now + Math.round(Number(f.commitMin) * 60);
       const revealEnd = commitEnd + Math.round(Number(f.revealMin) * 60);
-      const r = await new Cloak(publicClient, wallet, FACTORY).createLaunch({
+      // D-18: every launch offers the $CLOAK holder class, so new launches are made on the premium factory where it exists
+      const r = await new Cloak(publicClient, wallet, FACTORY, undefined, PREMIUM_LAUNCH_FACTORY, RAMSES_LAUNCH_FACTORY).createLaunch({
+        premium: !!PREMIUM_LAUNCH_FACTORY,
+        ramses: onRamses,
         name: name.trim(),
         symbol: symbol.trim().toUpperCase(),
         saleSupply: plan.sale,
@@ -262,14 +282,21 @@ export function CreateForm({ wallet, onCreated }: { wallet: Wallet | null; onCre
 
         <div className="card">
           <div className="card-head"><h3 className="info-row">3. Liquidity <Info tip="What happens to the trading pool your launch opens. Part of the HYPE raised and matching tokens go into it at the clearing price." /></h3></div>
+          <div className="field">
+            <label><span>Pool <Info tip={VENUE_TIP[onRamses ? "ramses" : "v4"]} /></span></label>
+            <Select value={onRamses ? "ramses" : "v4"} onChange={(e) => setVenue(e.target.value as "v4" | "ramses")}>
+              <option value="v4" data-icon="/partners/uniswap.svg">Uniswap v4</option>
+              <option value="ramses" data-icon={RAMSES_LOGO} disabled={!RAMSES_LAUNCH_FACTORY}>{RAMSES_LAUNCH_FACTORY ? "Ramses" : "Ramses (coming soon)"}</option>
+            </Select>
+          </div>
           <div className="choice-list">
             <button type="button" className={`choice ${f.lp === "fees" ? "on" : ""}`} onClick={() => setF({ ...f, lp: "fees" })}>
               <b>Locked forever, you earn the trading fees <span className="pill ok" style={{ marginLeft: 6 }}>recommended</span></b>
-              <span className="xs mute">{share > 0 ? `The pool can never be emptied. Every trade on it pays a 0.3% fee. You collect ${100 - share / 100}% of it any time, and Cloak keeps ${share / 100}%.` : "The pool can never be emptied. Every trade on it pays a 0.3% fee into the pool, and you can collect that share any time."}</span>
+              <span className="xs mute">{onRamses ? "The pool can never be emptied. Every trade on it pays a 2% fee. Ramses keeps 5% of it, you collect 80% of the rest any time, and Cloak keeps 20%." : share > 0 ? `The pool can never be emptied. Every trade on it pays a 0.3% fee. You collect ${100 - share / 100}% of it any time, and Cloak keeps ${share / 100}%.` : "The pool can never be emptied. Every trade on it pays a 0.3% fee into the pool, and you can collect that share any time."}</span>
             </button>
             <button type="button" className={`choice ${f.lp === "burn" ? "on" : ""}`} onClick={() => setF({ ...f, lp: "burn" })}>
               <b>Burned forever</b>
-              <span className="xs mute">{share > 0 ? `The pool can never be emptied. Cloak keeps ${share / 100}% of its trading fee and the rest is burned.` : "The pool can never be emptied and nobody collects its fees. They stay in the pool and deepen it."}</span>
+              <span className="xs mute">{onRamses ? "The pool can never be emptied. Cloak keeps 20% of its trading fee and the rest is burned." : share > 0 ? `The pool can never be emptied. Cloak keeps ${share / 100}% of its trading fee and the rest is burned.` : "The pool can never be emptied and nobody collects its fees. They stay in the pool and deepen it."}</span>
             </button>
             {timed && (
               <button type="button" className={`choice ${f.lp === "date" ? "on" : ""}`} onClick={() => setF({ ...f, lp: "date" })}>
@@ -278,7 +305,7 @@ export function CreateForm({ wallet, onCreated }: { wallet: Wallet | null; onCre
               </button>
             )}
           </div>
-          {!timed && <p className="xs mute" style={{ marginTop: 10 }}>Your launch opens a Uniswap v4 pool at the clearing price. For the first 5 minutes after it opens, trades pay a higher fee (10%, falling to 0.3%) that goes to you, so sniping the listing costs the sniper.</p>}
+          {!timed && !onRamses && <p className="xs mute" style={{ marginTop: 10 }}>Your launch opens a Uniswap v4 pool at the clearing price. For the first 5 minutes after it opens, trades pay a higher fee (10%, falling to 0.3%) that goes to you, so sniping the listing costs the sniper.</p>}
           {timed && f.lp === "date" && (
             <div className="field" style={{ marginTop: 12, marginBottom: 0 }}>
               <label><span>Lock for <Info tip="How many days after the auction the pool stays locked. Bidders see the date before they bid." /></span><span>days after the auction</span></label>
@@ -313,8 +340,7 @@ export function CreateForm({ wallet, onCreated }: { wallet: Wallet | null; onCre
             <div className="row"><span className="mute">Per bid during beta</span><span>up to 100 HYPE</span></div>
           </div>
           {plan.problem && (name || symbol) && <div className="hint">{plan.problem}</div>}
-          <PauseNote />
-          <button className="btn btn-primary btn-block" disabled={PAUSED || !FACTORY || (!!wallet && (busy || !!plan.problem))} onClick={wallet ? create : () => connect()}>
+          <button className="btn btn-primary btn-block" disabled={!FACTORY || (!!wallet && (busy || !!plan.problem))} onClick={wallet ? create : () => connect()}>
             {!FACTORY ? "Launches aren't available on this network" : !wallet ? "Connect a wallet" : busy ? "Creating the launch…" : "Create sealed-bid launch"}
           </button>
           {err && <div className="err">{err}</div>}

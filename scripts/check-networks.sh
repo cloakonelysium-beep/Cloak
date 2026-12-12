@@ -26,7 +26,7 @@ for f in render.yaml apps/web/scripts/vercel-ignore.sh apps/web/api/_net.js docs
 done
 
 # mainnet deploy records only change on main (a mainnet deploy is Bob's call); testnet ones only on continuous-innovation
-mrec=$(git diff --name-only "$M...$T" -- 'deployments/elysium-mainnet-*')
+mrec=$(git diff --name-only "$M...$T" -- 'deployments/elysium-mainnet*')
 if [ -z "$mrec" ]; then echo "ok    no mainnet deploy record changed on continuous-innovation"
 else echo "CHECK mainnet deploy records changed on continuous-innovation (only with Bob's approval):"; echo "$mrec" | sed 's/^/        /'; fi
 

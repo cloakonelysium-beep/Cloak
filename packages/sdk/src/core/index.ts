@@ -8,3 +8,8 @@ export * from "./gloamPrivate.js";
 export * from "./gloamProvers.js";
 export * from "./gloamLinks.js";
 export * from "./gloamTree.js";
+export * from "./gloamGovern.js";
+export * from "./routerV5.js";
+export * from "./sigForms.js";
+export * from "./proofStage.js";
+export * from "./privateConfig.js";

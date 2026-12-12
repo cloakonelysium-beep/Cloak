@@ -1,4 +1,4 @@
-import { PAUSED, PAUSE_LABEL, PauseNote } from "../pause";
+import { readAmount } from "../format";
 import { useEffect, useRef, useState } from "react";
 import { normalizeLinkAmount, parseRequestLink, type LinkToken, type PaymentRequest } from "@cloakely/sdk";
 import { erc20Abi, formatUnits, parseUnits, type Address, type Hex } from "viem";
@@ -9,6 +9,8 @@ import { Link } from "../router";
 import { useApp } from "../state";
 import { Icon } from "../ui";
 import { publicClient } from "../wallet";
+import { RetiredNote } from "../recipient";
+import { once } from "../once";
 
 /** Paying a request link: privately to a cloak: address, or from the private balance to a wallet. */
 export function Pay() {
@@ -23,6 +25,13 @@ export function Pay() {
   const [err, setErr] = useState("");
   const [paid, setPaid] = useState<{ tx: Hex; how: string } | null>(null);
 
+  // a different link pasted into this tab changes only the part after # and doesn't reload the page: start over, so
+  // what's shown (and paid or claimed) is always the link in the address bar
+  useEffect(() => {
+    const again = () => location.reload();
+    window.addEventListener("hashchange", again);
+    return () => window.removeEventListener("hashchange", again);
+  }, []);
   useEffect(() => {
     document.title = "Cloak · Payment request";
     try {
@@ -51,7 +60,7 @@ export function Pay() {
   if (!req) return null;
   const t: LinkToken = req.token;
   const dec = TOKEN_DECIMALS[t];
-  const toCloak = req.to.startsWith("cloak:") || req.to.startsWith("gloamr1.");
+  const toCloak = req.to.startsWith("cloak:") || /^gloamr[12]\./.test(req.to);
 
   /** Exact amount owed (in units) and what leaves the private balance for it, fees included. */
   async function plan() {
@@ -74,7 +83,10 @@ export function Pay() {
     return { p, token, pool, units, gross, need: gross + fee, a };
   }
 
-  async function pay(shieldFirst = false) {
+  function pay(...a: Parameters<typeof pay_>) {
+    return once("Pay:pay:84", () => pay_(...a));
+  }
+  async function pay_(shieldFirst = false) {
     if (going.current) return;
     setErr("");
     try {
@@ -106,7 +118,10 @@ export function Pay() {
   }
 
   /** A plain public transfer from the wallet, for payees with a 0x address. */
-  async function payPublic() {
+  function payPublic(...a: Parameters<typeof payPublic_>) {
+    return once("Pay:payPublic:116", () => payPublic_(...a));
+  }
+  async function payPublic_() {
     if (going.current) return;
     setErr("");
     try {
@@ -149,6 +164,7 @@ export function Pay() {
         <div className="claim-amount"><div>{req.amount ?? "Any amount"} <span>{t}</span></div></div>
         {req.note && <blockquote className="claim-msg">{req.note}</blockquote>}
         <p className="xs mute mono" style={{ wordBreak: "break-all" }}>to {toCloak ? `${req.to.slice(0, 22)}… (a private cloak address)` : req.to}</p>
+        <RetiredNote to={req.to} />
 
         {paid ? (
           <div className="claim-done">
@@ -171,12 +187,11 @@ export function Pay() {
               <button className="btn btn-ink btn-lg btn-block" disabled={unlocking} onClick={() => (wallet ? unlock() : connect().then((w) => w && unlock(w)))}>{unlocking ? "Sign in your wallet…" : wallet ? "Unlock private account to pay" : "Connect wallet to pay"}</button>
             ) : short ? (
               <>
-                <PauseNote />
-                <button className="btn btn-ink btn-lg btn-block" disabled={PAUSED || !!busy} onClick={() => pay(true)}>{busy || `Shield ${t} and pay`}</button>
+                <button className="btn btn-ink btn-lg btn-block" disabled={!!busy} onClick={() => pay(true)}>{busy || `Shield ${t} and pay`}</button>
                 <p className="xs mute" style={{ marginTop: 8 }}>Shielding is public and lands right before the payment, so the two can be linked. For the most privacy, shield earlier and pay later.</p>
               </>
             ) : (
-              <button className="btn btn-ink btn-lg btn-block" disabled={(PAUSED && toCloak) || !!busy} onClick={() => pay(false)}>{busy || (toCloak ? "Pay privately" : "Pay from private balance")}</button>
+              <button className="btn btn-ink btn-lg btn-block" disabled={!!busy} onClick={() => pay(false)}>{busy || (toCloak ? (readAmount(amt, dec) ? `Pay ${readAmount(amt, dec)} ${t} privately` : "Pay privately") : readAmount(amt, dec) ? `Pay ${readAmount(amt, dec)} ${t} from private balance` : "Pay from private balance")}</button>
             )}
             {!toCloak && (
               <button className="btn btn-ghost btn-block" style={{ marginTop: 8 }} disabled={!!busy} onClick={payPublic}>Pay from my wallet instead (public)</button>

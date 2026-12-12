@@ -1,4 +1,3 @@
-import { PAUSED, PAUSE_LABEL, PauseNote } from "../pause";
 import { useEffect, useMemo, useState } from "react";
 import { Info } from "../info";
 import { getAddress, isAddress, parseEther, type Address } from "viem";
@@ -9,9 +8,10 @@ import { hype } from "../format";
 import { Link, navigate } from "../router";
 import { useApp } from "../state";
 import { compressBanner, compressImage } from "../tokenMeta";
-import { Icon } from "../ui";
+import { Icon, Select } from "../ui";
 import { EscrowCreate } from "./EscrowCreate";
-import { ESCROW_DROP_FACTORY } from "../config";
+import { ESCROW_DROP_FACTORY, PREMIUM_DROP_FACTORY } from "../config";
+import { once } from "../once";
 
 const WALLET_DAYS = [1, 2, 3, 7, 14];
 const DURATIONS: [string, number][] = [["10 minutes", 600], ["1 hour", 3600], ["6 hours", 21600], ["24 hours", 86400], ["3 days", 259200]];
@@ -60,7 +60,9 @@ function wei(v: string): bigint | null {
 /** Set up a sealed NFT drop: the collection, an optional GTD list and WL, the price and the bidding window. */
 export function DropCreate() {
   const { wallet, connect, toast } = useApp();
-  const canSpots = !!spotsClient();
+  // Selling WL/GTD spots moves to the OTC page with OTC (D-20, docs/specs/OTC.md): no new spot sales from here.
+  // Spot sales already live still show and run on the drop pages.
+  const canSpots = false;
   const [spots, setSpots] = useState(() => canSpots && typeof location !== "undefined" && /[?&]spots\b/.test(location.search));
   const [existing, setExisting] = useState(() => !!ESCROW_DROP_FACTORY && typeof location !== "undefined" && /[?&]existing\b/.test(location.search));
   const [partner, setPartner] = useState("");
@@ -164,7 +166,10 @@ export function DropCreate() {
     }
   }
 
-  async function create() {
+  function create(...a: Parameters<typeof create_>) {
+    return once("DropCreate:create:168", () => create_(...a));
+  }
+  async function create_() {
     setErr("");
     try {
       if (plan.problem) throw new Hint(plan.problem);
@@ -172,6 +177,9 @@ export function DropCreate() {
       if (!w) return;
       setBusy(spots ? "Confirm 1 of 2 in your wallet…" : "Confirm in your wallet…");
       const { drop } = await dropsClient(w).create({
+        // every new NFT drop is premium where the network has the premium drop factory ($CLOAK holders' bids rank higher
+        // and pay less), like launches. WL spot sales stay on the drop factory: the spot book only accepts its drops.
+        premium: !spots && !!PREMIUM_DROP_FACTORY,
         name: f.name.trim(),
         symbol: f.symbol.trim().toUpperCase(),
         baseURI: f.baseURI.trim(),
@@ -254,7 +262,7 @@ export function DropCreate() {
                 </div>
                 <span className="xs mute">{spotType === "GTD" ? "Each winner gets a guaranteed mint on the partner's list." : "Each winner gets a whitelist spot on the partner's list."} The wallet each winner bids from goes on it; they can swap in another.</span>
               </div>
-              <div className="field"><label><span>Time for winners to name wallets <Info tip="After bids open, winners have this long to say which wallet the partner should whitelist." /></span><span>after the bids open</span></label><select className="input" value={walletDays} onChange={(e) => setWalletDays(Number(e.target.value))}>{WALLET_DAYS.map((n) => <option key={n} value={n}>{n} day{n > 1 ? "s" : ""}</option>)}</select></div>
+              <div className="field"><label><span>Time for winners to name wallets <Info tip="After bids open, winners have this long to say which wallet the partner should whitelist." /></span><span>after the bids open</span></label><Select value={walletDays} onChange={(e) => setWalletDays(Number(e.target.value))}>{WALLET_DAYS.map((n) => <option key={n} value={n}>{n} day{n > 1 ? "s" : ""}</option>)}</Select></div>
             </>
           )}
           <div className="card-head"><h3>{spots ? "Sale" : "Collection"}</h3></div>
@@ -311,10 +319,10 @@ export function DropCreate() {
             <div className="field"><label><span>Your price (floor) <Info tip="The lowest price anyone can bid, per item. Winners pay one clearing price, never below this." /></span><span>HYPE</span></label><input className="input" inputMode="decimal" value={f.price} onChange={(e) => set("price", e.target.value)} /></div>
           </div>
           <div className="field-row">
-            <div className="field"><label><span>{spots ? "Spots per bid" : "Max per bid"} <Info tip="The most items one bid can ask for. Lower spreads the drop across more people." /></span></label><select className="input" value={f.maxPerBid} onChange={(e) => set("maxPerBid", e.target.value)}>{[1, 2, 3, 5, 10].map((n) => <option key={n} value={n}>{n}</option>)}</select></div>
-            {!spots && <div className="field"><label><span>Royalty <Info tip="Your cut of resales on marketplaces that honor royalties. Shown to buyers." /></span><span>%</span></label><select className="input" value={f.royalty} onChange={(e) => set("royalty", e.target.value)}>{[0, 2.5, 5, 7.5, 10].map((n) => <option key={n} value={n}>{n}%</option>)}</select></div>}
+            <div className="field"><label><span>{spots ? "Spots per bid" : "Max per bid"} <Info tip="The most items one bid can ask for. Lower spreads the drop across more people." /></span></label><Select value={f.maxPerBid} onChange={(e) => set("maxPerBid", e.target.value)}>{[1, 2, 3, 5, 10].map((n) => <option key={n} value={n}>{n}</option>)}</Select></div>
+            {!spots && <div className="field"><label><span>Royalty <Info tip="Your cut of resales on marketplaces that honor royalties. Shown to buyers." /></span><span>%</span></label><Select value={f.royalty} onChange={(e) => set("royalty", e.target.value)}>{[0, 2.5, 5, 7.5, 10].map((n) => <option key={n} value={n}>{n}%</option>)}</Select></div>}
           </div>
-          {!spots && <div className="field"><label><span>Category <Info tip="Where the drop is listed when people filter drops. Optional." /></span><span>optional</span></label><select className="input" value={category} onChange={(e) => setCategory(e.target.value)}>{["", "Art", "PFP", "Gaming", "Music", "Photography", "Membership", "Utility"].map((c) => <option key={c} value={c}>{c || "None"}</option>)}</select></div>}
+          {!spots && <div className="field"><label><span>Category <Info tip="Where the drop is listed when people filter drops. Optional." /></span><span>optional</span></label><Select value={category} onChange={(e) => setCategory(e.target.value)}>{["", "Art", "PFP", "Gaming", "Music", "Photography", "Membership", "Utility"].map((c) => <option key={c} value={c}>{c || "None"}</option>)}</Select></div>}
           <div className="field-row">
             <div className="field"><label><span>Website <Info tip="Linked from the drop page. Optional." /></span><span>optional</span></label><input className="input" value={links.website} onChange={(e) => setLinks((l) => ({ ...l, website: e.target.value }))} placeholder="https://…" /></div>
             <div className="field"><label><span>X <Info tip="Your X profile, linked from the drop page. Optional." /></span><span>optional</span></label><input className="input" value={links.x} onChange={(e) => setLinks((l) => ({ ...l, x: e.target.value }))} placeholder="https://x.com/…" /></div>
@@ -344,7 +352,7 @@ export function DropCreate() {
               <div className="field"><label><span>GTD wallets <Info tip="One wallet per line, optionally followed by how many spots it gets. One spot when there's no number." /></span><span>{plan.gtd.length} wallets · {plan.gtdSpots} spots</span></label><textarea className="input list-input" value={f.gtdList} onChange={(e) => set("gtdList", e.target.value)} placeholder={"0xabc…, 2\n0xdef…  (1 spot when no number)"} /></div>
               <div className="field-row">
                 <div className="field"><label><span>GTD price <Info tip="What a guaranteed wallet pays per item." /></span><span>HYPE</span></label><input className="input" inputMode="decimal" value={f.gtdPrice} onChange={(e) => set("gtdPrice", e.target.value)} /></div>
-                <div className="field"><label><span>GTD window <Info tip="How long guaranteed wallets have to mint before the auction starts." /></span></label><select className="input" value={f.gtdSecs} onChange={(e) => set("gtdSecs", Number(e.target.value))}>{DURATIONS.map(([l, s]) => <option key={s} value={s}>{l}</option>)}</select></div>
+                <div className="field"><label><span>GTD window <Info tip="How long guaranteed wallets have to mint before the auction starts." /></span></label><Select value={f.gtdSecs} onChange={(e) => set("gtdSecs", Number(e.target.value))}>{DURATIONS.map(([l, s]) => <option key={s} value={s}>{l}</option>)}</Select></div>
               </div>
             </>
           )}
@@ -364,7 +372,7 @@ export function DropCreate() {
           )}
 
           <div className="card-head" style={{ marginTop: 18 }}><h3 className="info-row">Bidding <Info tip="Bids are sealed, so nobody sees them until bidding closes. Then they open and everyone pays one price." /></h3></div>
-          <div className="field"><label><span>Sealed bidding window <Info tip="How long people can place sealed bids. Longer gives more people a chance to join." /></span><span>{spots ? "opens about a minute after you create" : "opens when GTD closes"}</span></label><select className="input" value={f.biddingSecs} onChange={(e) => set("biddingSecs", Number(e.target.value))}>{DURATIONS.map(([l, s]) => <option key={s} value={s}>{l}</option>)}<option value={AT_TIME}>Close at a set time…</option></select></div>
+          <div className="field"><label><span>Sealed bidding window <Info tip="How long people can place sealed bids. Longer gives more people a chance to join." /></span><span>{spots ? "opens about a minute after you create" : "opens when GTD closes"}</span></label><Select value={f.biddingSecs} onChange={(e) => set("biddingSecs", Number(e.target.value))}>{DURATIONS.map(([l, s]) => <option key={s} value={s}>{l}</option>)}<option value={AT_TIME}>Close at a set time…</option></Select></div>
           {f.biddingSecs === AT_TIME && <div className="field"><label><span>Bidding closes at</span><span>your local time</span></label><input className="input" type="datetime-local" value={closeAt} onChange={(e) => setCloseAt(e.target.value)} /><span className="xs mute">Counted from when you create it, so create it soon after setting this.</span></div>}
         </div>
 
@@ -391,8 +399,7 @@ export function DropCreate() {
             <div className="row"><span className="mute">Cloak fee</span><span>1.5% of sales</span></div>
           </div>
           {spots ? <p className="note">Bids are sealed to a drand round: nobody, Cloak included, can read one before bidding closes. Once the bids open, each winner's bidding wallet goes on the partner's {spotType} list (they can swap in another wallet until the deadline), and gets a receipt NFT. The sale page shows the list as it fills, with a CSV for the partner. Creating a sale takes two confirmations.</p> : <p className="note">Bids are sealed to a drand round: nobody, Cloak included, can read one before bidding closes. Cloak's keeper opens them, settles, and delivers NFTs and refunds. Unused GTD spots roll into the auction, and anything left unsold is yours to mint.</p>}
-          <PauseNote />
-          <button className="btn btn-ink btn-lg btn-block" style={{ marginTop: 12 }} disabled={PAUSED || !!busy || imgBusy} onClick={create}>{busy || (wallet ? (spots ? `Create the ${spotType} spot sale` : "Create the drop") : "Connect wallet and create")}</button>
+          <button className="btn btn-ink btn-lg btn-block" style={{ marginTop: 12 }} disabled={!!busy || imgBusy} onClick={create}>{busy || (wallet ? (spots ? `Create the ${spotType} spot sale` : "Create the drop") : "Connect wallet and create")}</button>
           {err && <div className="err">{err}</div>}
           {!err && plan.problem && <p className="xs mute" style={{ marginTop: 8 }}>{plan.problem}</p>}
         </div>

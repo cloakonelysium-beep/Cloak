@@ -8,7 +8,7 @@
 //   node e2e-gloam/deploy-memo.mjs --config deployments/elysium-mainnet-gloam.input.json --rehearse   # a fork, writes nothing
 //   NODE_USE_ENV_PROXY=1 DEPLOYER_PK=… node e2e-gloam/deploy-memo.mjs --config deployments/elysium-mainnet-gloam.input.json --deployer 0x…
 //
-// --deployer: the address DEPLOYER_PK must be (the mainnet deployer in docs/WALLETS.md). Runs once: it stops if the
+// --deployer: the address DEPLOYER_PK must be (the mainnet deployer in docs/WHITEPAPER.md, section 9). Runs once: it stops if the
 // config already names a board with code on chain.
 import { readFileSync, writeFileSync } from "node:fs";
 import { formatEther, keccak256 } from "viem";

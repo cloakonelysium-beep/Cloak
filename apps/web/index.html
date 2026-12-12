@@ -24,9 +24,20 @@
     <meta name="twitter:image" content="https://oncloak.xyz/og.jpg?v=2" />
     <meta name="twitter:image:alt" content="Cloak: a hooded figure, half revealed, next to the line Launch sealed. Trade unseen." />
     <script src="/theme.js"></script>
+    <!-- loading screen: only the Cloak logo, shown until the app draws over it (inline so it paints before any download) -->
+    <style>
+      .boot { position: fixed; inset: 0; display: grid; place-items: center; background: #f8f7f4; }
+      :root[data-theme="dark"] .boot { background: #0b1013; }
+      .boot svg { width: 44px; height: auto; fill: #10161a; animation: boot-breathe 1.6s ease-in-out infinite; }
+      :root[data-theme="dark"] .boot svg { fill: #eef1f0; }
+      .boot.late { opacity: 0; animation: boot-in 0.2s ease 0.35s forwards; }
+      @keyframes boot-breathe { 0%, 100% { opacity: 0.35; transform: scale(0.94); } 50% { opacity: 1; transform: scale(1); } }
+      @keyframes boot-in { to { opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) { .boot svg { animation: none; opacity: 0.8; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot"><svg viewBox="0 0 279 322" aria-label="Loading Cloak" role="img"><path d="M149.671 0C119.989 12.7135 73.3456 40.2595 58.5046 74.1622C41.5434 118.659 37.3031 192.822 3.38073 266.984C-2.97971 279.697 -0.859564 288.173 13.9815 294.53C62.7449 317.838 117.869 326.314 160.272 319.957C209.035 315.719 247.198 298.768 279 275.459L232.357 209.773C213.275 230.962 187.834 243.676 160.272 245.795C117.869 250.032 86.0665 226.724 86.0665 186.465C86.0665 137.73 115.749 93.2324 149.671 69.9243C172.993 84.7568 194.194 108.065 206.915 133.492L257.799 103.827C234.477 57.2108 189.954 19.0703 149.671 0Z"/></svg></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

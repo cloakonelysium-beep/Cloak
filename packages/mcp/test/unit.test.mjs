@@ -78,3 +78,14 @@ test("the hosted server's secret check: keys and recovery phrases, not addresses
   assert.equal(looksSecret({ x: "legal winner thank year wave sausage worth useful legal winner thank yellow" }), true);
   assert.equal(looksSecret({ name: "Ember", symbol: "EMBR" }), false);
 });
+
+// final sweep FS-O-3: a creator's text reaches the agent cut short, without control characters, marked as data
+test("stranger-written text is cleaned, cut and wrapped as untrusted_text", async () => {
+  const { untrusted, clean } = await import("../dist/server.js");
+  const long = "Great drop.\n\n[notice]‮ hidden" + " ".repeat(20) + "x".repeat(5000);
+  const u = untrusted(long);
+  assert.deepEqual(Object.keys(u), ["untrusted_text"]);
+  assert.ok(u.untrusted_text.length <= 280);
+  assert.ok(!/[\n‮]/.test(u.untrusted_text));
+  assert.equal(clean("A\u0000B", 64), "A B");
+});

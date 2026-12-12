@@ -1,0 +1,54 @@
+{
+ "at": "2026-12-11T06:14:44.094Z",
+ "router": "0x75751594F620A26b5Bb3B1626E5E570876654191",
+ "relay": [
+  "[gloam relay] escrow 0xbffdfda1c5ccc7e47b319735a0abf0f24623bf7ab51c92ed9bb2bcf4e52e9210 gas 6081020",
+  "[gloam relay] memo 0xf55e2cac78cb2764b97054aa830c1e8c6a2d31c8c8663ae823954d2a42c03cbb gas 79313",
+  "[gloam relay] escrow 0x78cfa352c7b10b5c5de38a4a5d53dbb60cfc9462275e9369580ff24ce0212339 gas 6037915",
+  "[gloam relay] memo 0xcbc4fa857976cf25bcec7d61b18935a667fa5b2e65af2e86f8da3f10471c7d88 gas 79312"
+ ],
+ "log": [
+  {
+   "name": "0.02 HYPE and 1,000 tCLOAK in the old test vault",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "the SDK lists both as legacy (old vault), and none of it counts in the post-quantum balance",
+   "ok": true,
+   "detail": "1000 of 0xf1d464, 0.02 of 0x000000"
+  },
+  {
+   "name": "2 notes moved, each in one transaction to the move router, sent by the relay",
+   "ok": true,
+   "detail": "6081020 and 6037915 gas, 21 s"
+  },
+  {
+   "name": "the post-quantum balance is exact: what moved less the old vault's 0.5%",
+   "ok": true,
+   "detail": "0.0199 HYPE, 995 tCLOAK"
+  },
+  {
+   "name": "nothing left in the old vault",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "a second device finds the moved notes from the seed and the memos",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "moving again moves nothing",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "gas": [
+    6081020,
+    6037915
+   ],
+   "seconds": 21
+  }
+ ]
+}

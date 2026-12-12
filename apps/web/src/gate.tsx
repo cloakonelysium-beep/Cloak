@@ -11,6 +11,7 @@ export function Gate({ what }: { what: string }) {
       <button className="btn btn-ink" disabled={unlocking} onClick={() => (wallet ? unlock() : connect().then((w) => w && unlock(w)))}>
         {unlocking ? "Sign in your wallet…" : wallet ? "Unlock private account" : "Connect wallet"}
       </button>
+      {wallet && <p className="xs mute" style={{ marginTop: 8 }}>The first time on this device your wallet asks twice for the same message. That checks it signs the same way every time, so you always get the same account.</p>}
     </div>
   );
 }

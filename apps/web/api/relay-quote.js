@@ -13,7 +13,7 @@
 // Abuse (SECURITY-REVIEW.md S-1): with the key set, anyone calling this could use up Cloak's Relay allowance. So it
 // answers only the site itself (a browser's POST always carries Origin, and it must be this site's own host), and at
 // most RATE_MAX quotes a minute per visitor on each running instance. Scripts can fake Origin and instances are many,
-// so the firm limit is Vercel's firewall: a rate-limit rule on /api/relay-quote (docs/token/SECURITY-REVIEW.md).
+// so the firm limit is Vercel's firewall: a rate-limit rule on /api/relay-quote (the token security review, kept privately).
 import { MAINNET } from "./_net.js";
 
 export const config = { maxDuration: 15 };
@@ -50,6 +50,12 @@ function tooMany(req, now = Date.now()) {
 }
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+
+/** Whether quotes here carry Cloak's key, so the bridge can offer chains that need one (Solana). Says nothing else. */
+export async function GET() {
+  const key = (typeof process !== "undefined" ? process.env.RELAY_API_KEY : "")?.trim();
+  return new Response(JSON.stringify({ keyed: !!key }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=300" } });
+}
 
 export async function POST(req) {
   const key = (typeof process !== "undefined" ? process.env.RELAY_API_KEY : "")?.trim();

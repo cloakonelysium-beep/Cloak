@@ -56,6 +56,54 @@ export function gloamProvers(sources?: string[]): GloamCoreConfig["provers"] {
   return { shield: gloamProver("shield", sources), transfer: gloamProver("transfer", sources), unshield: gloamProver("unshield", sources) };
 }
 
+/**
+ * Post-quantum provers, for notes in a post-quantum vault (docs/POSTQUANTUM-MIGRATION.md). The same circuits and the
+ * same circom witness generators as above (same hashes), proved with Gloam's hash-based prover (pq-core's
+ * pq_prover.wasm) over each circuit's .pqc blob instead of a Groth16 zkey. Every file is checked against Gloam's SDK
+ * pins (PQ_ARTIFACTS) before use. Proofs are about 61 KB (shield) and 152 KB (transfer, unshield): a spend goes
+ * through GloamProofStage in parts (core/proofStage.ts), which the keeper's relay does.
+ */
+export const GLOAM_PQ_COMMIT = "5e82e3cc19fdc4ad98e395b0b95ca94971a228c4";
+export const GLOAM_PQ_SOURCES = [`https://cdn.jsdelivr.net/gh/gloamtrade/gloam@${GLOAM_PQ_COMMIT}/app/public/circuits`, "/circuits/gloam"];
+let pqBackend: Promise<gloam.PqBackend> | null = null;
+
+function pqBackendFrom(sources: string[]) {
+  if (!pqBackend) {
+    const pin = gloam.PQ_ARTIFACTS.prover;
+    // fetchCircuit checks a pair of files: the prover is asked for twice under the same pin
+    pqBackend = fetchCircuit(sources, [pin.file, pin.file], { wasm: pin.sha256, zkey: pin.sha256 }, "Gloam's post-quantum prover")
+      .then(([wasm]) => gloam.pqWasmBackend(wasm))
+      .catch((e) => ((pqBackend = null), Promise.reject(e)));
+  }
+  return pqBackend;
+}
+
+/** One circuit's post-quantum prover in GloamCore's shape. Downloads its files on first use. */
+export function gloamPqProver(circuit: "shield" | "transfer" | "unshield", sources: string[] = GLOAM_PQ_SOURCES): GloamCoreConfig["provers"]["shield"] {
+  const blobPin = gloam.PQ_ARTIFACTS.blob[circuit];
+  let prove: gloam.PqProve | null = null;
+  return async (input) => {
+    if (!prove) {
+      const backend = await pqBackendFrom(sources);
+      prove = gloam.pqProver({
+        backend,
+        circuit,
+        load: async () => {
+          const [wasm, blob] = await fetchCircuit(sources, [`${circuit}.wasm`, blobPin.file], { wasm: GLOAM_CIRCUIT_HASHES[circuit].wasm, zkey: blobPin.sha256 }, `Gloam's post-quantum ${circuit} circuit`);
+          return { wasm, blob };
+        },
+      });
+    }
+    const { proofBytes, publicSignals } = await prove(input as Record<string, string | string[]>);
+    return { proofBytes, publicSignals };
+  };
+}
+
+/** The three post-quantum provers a GloamCore on a post-quantum vault needs. */
+export function gloamPqProvers(sources?: string[]): GloamCoreConfig["provers"] {
+  return { shield: gloamPqProver("shield", sources), transfer: gloamPqProver("transfer", sources), unshield: gloamPqProver("unshield", sources) };
+}
+
 /** A holder-proof prover (funds or receipt) for joinFundsGate, proveReceipt and GloamPrivate.proveFunds. */
 export function gloamHolderProver(circuit: "funds" | "receipt", sources: string[] = GLOAM_CIRCUIT_SOURCES): HolderProver {
   return async (input) => {

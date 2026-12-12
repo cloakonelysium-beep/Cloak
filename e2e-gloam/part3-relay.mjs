@@ -1,7 +1,8 @@
 // Part 3b: the keeper's Gloam relay (services/keeper/gloam.mjs) carrying GloamCore's calls, and refusing abuse.
 //
 //   node e2e-gloam/part3-relay.mjs
-import { encodeFunctionData, parseAbi, parseEther, zeroAddress } from "viem";
+import { encodeFunctionData, parseAbi, parseEther, toHex, zeroAddress } from "viem";
+import { sealToReceiveTag } from "@gloamtrade/sdk";
 import { GloamCore } from "@cloakely/sdk";
 import { createGloamRelay } from "../services/keeper/gloam.mjs";
 import { rpc, ANVIL_KEYS, ELYSIUM_TESTNET_ID, assert, clients, finalProver, localGloam, rejects } from "./lib.mjs";
@@ -138,6 +139,26 @@ try {
     const call = { to: escrow, data: "0x12345678" };
     const results = await Promise.all([1, 2, 3].map(() => r(call).then(() => 0, (x) => x?.status ?? 0)));
     assert(results.filter((x) => x === 409).length === 2, `three copies of one escrow call sent together: two refused as already being relayed (${results.join(", ")})`);
+  }
+  {
+    // one payment's tickets in several memos (post-quantum tickets are about 2.3 KB, the board takes 8,192 bytes): the
+    // relay posts up to 8 distinct memos per payment, never the same memo twice, and the SDK's split lands whole
+    const r = createGloamRelay({ publicClient: pub, walletClient: keeper.wallet, vault: stack.pool, memoBoard: stack.payMemo, hourlySpendWei: parseEther("1"), shares: { memo: 100n } });
+    const MEMO = parseAbi(["function postMemo(bytes32,bytes)", "event PaymentMemo(bytes32 indexed paymentCommitment, bytes memo)"]);
+    const c = (await pub.getContractEvents({ address: stack.payMemo, abi: MEMO, eventName: "PaymentMemo", fromBlock: poolBlock })).at(-1).args.paymentCommitment;
+    const memoCall = (text) => ({ kind: "memo", to: stack.payMemo, data: encodeFunctionData({ abi: MEMO, functionName: "postMemo", args: [c, toHex(new TextEncoder().encode(text))] }) });
+    const statuses = [];
+    for (const text of ["one", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]) statuses.push(await r(memoCall(text)).then(() => 200, (e) => e?.status ?? 0));
+    assert(statuses.join(",") === "200,409,200,200,200,200,200,200,200,409", `several memos for one payment go out, a repeat and a ninth are refused (${statuses.join(",")})`);
+    // the SDK's split, end to end through a fresh relay: 5 post-quantum tickets in 2 memos, both posted
+    const r2 = createGloamRelay({ publicClient: pub, walletClient: keeper.wallet, vault: stack.pool, memoBoard: stack.payMemo, hourlySpendWei: parseEther("1"), shares: { memo: 100n } });
+    const C = await GloamCore.unlock(who(9).wallet, { ...cfg, submit: (call) => r2({ kind: call.kind, to: call.to, data: call.data }) });
+    const big = [];
+    for (let i = 0; i < 5; i++) big.push(await sealToReceiveTag("x".repeat(300), await C.address()));
+    const n0 = (await pub.getContractEvents({ address: stack.payMemo, abi: MEMO, eventName: "PaymentMemo", fromBlock: poolBlock })).length;
+    await C.postSafe(BigInt(c), big, () => {});
+    const n1 = (await pub.getContractEvents({ address: stack.payMemo, abi: MEMO, eventName: "PaymentMemo", fromBlock: poolBlock })).length;
+    assert(n1 - n0 === 2, `5 post-quantum tickets for one payment go out through the relay as 2 memos (${n1 - n0})`);
   }
   console.log(`\nPart 3b passed in ${Math.round((performance.now() - t0) / 1000)} s`);
 } finally {

@@ -1,5 +1,5 @@
 import { LOGO_BY_ADDRESS } from "./tokenLogos";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Children, isValidElement, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, useRoute } from "./router";
 import { useApp, type Theme } from "./state";
@@ -87,6 +87,7 @@ export const GITHUB: string = import.meta.env.VITE_GITHUB_URL ?? "https://github
 export const TELEGRAM = "https://t.me/cloakdesk";
 export const X_URL = "https://x.com/cloakonelysium";
 export const LINKEDIN = "https://www.linkedin.com/company/oncloak";
+export const FOMO = "https://fomo.family/profile/cloakonelysium";
 
 /** Brand marks for the social links: Telegram's paper plane in its circle, X's logo, and LinkedIn's "in". */
 export const SocialIcon = {
@@ -103,6 +104,12 @@ export const SocialIcon = {
   x: ({ size = 16 }: { size?: number }) => (
     <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden>
       <path d="M17.8 3h3.1l-6.8 7.7 8 10.3h-6.2l-4.9-6.3L5.4 21H2.3l7.2-8.3L1.8 3h6.4l4.4 5.8L17.8 3zm-1.1 16.2h1.7L7.4 4.7H5.6l11.1 14.5z" fill="currentColor" />
+    </svg>
+  ),
+  /** FOMO's mark: two rounded shapes, cut out so it shows the background in any theme. Traced from FOMO's logo. */
+  fomo: ({ size = 18 }: { size?: number }) => (
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden>
+      <path fillRule="evenodd" fill="currentColor" d="M7.68 5.15L9.09 5.12L10.41 5.46L11.72 6.29L12.38 7.02L12.69 7.54L14.42 6.15L16.01 5.39L17.26 5.12L19.06 5.19L19.61 5.32L20.51 5.74L21.41 6.43L22.2 7.43L22.69 8.47L22.97 9.65L22.97 11.45L22.69 12.76L22.34 13.73L21.79 14.84L20.89 16.08L19.89 17.08L18.85 17.85L17.95 18.33L16.98 18.68L15.87 18.88L14.77 18.88L14.01 18.75L12.69 18.19L12.03 17.67L11.55 17.19L11.03 16.39L9.72 17.57L8.96 18.05L8.06 18.47L6.4 18.88L4.81 18.81L3.84 18.54L2.59 17.78L1.8 16.91L1.1 15.6L1.07 15.29L5.84 15.29L6.08 15.04L7.81 8.82L7.64 8.64L2.35 8.61L2.97 7.78L3.77 6.98L4.67 6.29L6.12 5.53L6.95 5.25ZM11.83 8.68L17.67 8.64L17.85 8.75L17.78 9.37L16.12 15.04L15.94 15.29L10.62 15.29L10.51 15.18L10.31 14.14L10.31 12.69L10.51 11.52L11 10.13Z" />
     </svg>
   ),
   linkedin: ({ size = 17 }: { size?: number }) => (
@@ -302,16 +309,22 @@ export function Footer() {
               <a className="icon-btn" href={X_URL} target="_blank" rel="noreferrer" aria-label="Cloak on X"><SocialIcon.x /></a>
               <a className="icon-btn" href={TELEGRAM} target="_blank" rel="noreferrer" aria-label="Cloak's Telegram channel"><SocialIcon.telegram /></a>
               <a className="icon-btn" href={LINKEDIN} target="_blank" rel="noreferrer" aria-label="Cloak on LinkedIn"><SocialIcon.linkedin /></a>
+              <a className="icon-btn" href={FOMO} target="_blank" rel="noreferrer" aria-label="Cloak on FOMO"><SocialIcon.fomo size={20} /></a>
               <Link to="/app" className="btn btn-primary btn-sm">Open app</Link>
             </div>
           </div>
           <div>
             <h4>Product</h4>
             <ul>
-              <li><Link to="/app/launches">Launches</Link></li>
-              <li><Link to="/app/trade">Private trade</Link></li>
               <li><Link to="/app/portfolio">Portfolio</Link></li>
-              <li><Link to="/app/create">Create a launch</Link></li>
+              <li><Link to="/app/trade">Private trade</Link></li>
+              <li><Link to="/app/links">Payment links</Link></li>
+              <li><Link to="/app/launches">Launches</Link></li>
+              <li><Link to="/app/drops">NFT drops</Link></li>
+              <li><Link to="/app/otc">OTC</Link></li>
+              <li><Link to="/app/govern">Governance</Link></li>
+              <li><Link to="/token">$CLOAK</Link></li>
+              <li><Link to="/app/volume">Volume</Link></li>
             </ul>
           </div>
           <div>
@@ -320,9 +333,12 @@ export function Footer() {
               <li><Link to="/sdk">SDK</Link></li>
               <li><Link to="/docs">Docs</Link></li>
               <li><Link to="/docs#contracts">Contracts</Link></li>
+              <li><Link to="/agents">Agents</Link></li>
+              <li><Link to="/security">Security</Link></li>
               <li><a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a></li>
               <li><a href={TELEGRAM} target="_blank" rel="noreferrer">Telegram</a></li>
               <li><a href={LINKEDIN} target="_blank" rel="noreferrer">LinkedIn</a></li>
+              <li><a href={FOMO} target="_blank" rel="noreferrer">FOMO</a></li>
             </ul>
           </div>
           <div>
@@ -335,6 +351,8 @@ export function Footer() {
               <li><Link to="/pitch">Pitch</Link></li>
               <li><a href="/roadmap">Roadmap</a></li>
               <li><a href="/brand">Brand kit</a></li>
+              <li><a href="/legal">Terms and risks</a></li>
+              <li><a href="/legal#privacy">Privacy</a></li>
             </ul>
           </div>
         </div>
@@ -362,4 +380,85 @@ export function Section({ id, children, className = "" }: { id?: string; childre
 /** "Powered by …": who runs a deposit route (Cloak doesn't), with their logo. */
 export function Powered({ by, logo, extra }: { by: string; logo?: string; extra?: string }) {
   return <p className="by" style={{ margin: "14px 0 0" }}>{logo && <img src={logo} alt="" />}Powered by {by}{extra ? ` · ${extra}` : ""}</p>;
+}
+
+type SelectOption = { value: string; label: ReactNode; icon?: string; disabled?: boolean };
+
+/**
+ * The site's dropdown, in place of the browser's own: the same props as a <select> (value, onChange, and <option>
+ * children), so a page swaps one for the other and keeps its handler. An option can carry a logo with `data-icon`.
+ * Keyboard: Enter or Space opens, the arrows move, Enter picks, Escape closes.
+ */
+export function Select({ value, onChange, children, className = "", "aria-label": ariaLabel }: { value: string | number; onChange: (e: React.ChangeEvent<HTMLSelectElement>) => void; children: ReactNode; className?: string; "aria-label"?: string }) {
+  const opts: SelectOption[] = [];
+  Children.toArray(children).forEach((c) => {
+    if (!isValidElement(c)) return;
+    const p = c.props as { value?: string | number; children?: ReactNode; disabled?: boolean; "data-icon"?: string };
+    opts.push({ value: String(p.value ?? ""), label: p.children, icon: p["data-icon"], disabled: p.disabled });
+  });
+  const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(0);
+  const [up, setUp] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  /** Open, upwards when the list wouldn't fit below the field on screen. */
+  const show = () => {
+    const r = box.current?.getBoundingClientRect();
+    const want = Math.min(280, opts.length * 42 + 14);
+    setUp(!!r && window.innerHeight - r.bottom < want + 12 && r.top > window.innerHeight - r.bottom);
+    setHi(Math.max(0, opts.indexOf(cur)));
+    setOpen(true);
+  };
+  const cur = opts.find((o) => o.value === String(value)) ?? opts[0];
+  useEffect(() => {
+    if (!open) return;
+    const off = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("mousedown", off);
+    return () => document.removeEventListener("mousedown", off);
+  }, [open]);
+  const pick = (o: SelectOption) => {
+    if (o.disabled) return;
+    setOpen(false);
+    // pages read only e.target.value, as from a <select>
+    if (o.value !== String(value)) onChange({ target: { value: o.value }, currentTarget: { value: o.value } } as unknown as React.ChangeEvent<HTMLSelectElement>);
+  };
+  const move = (d: number) => {
+    let i = hi;
+    for (let n = 0; n < opts.length; n++) {
+      i = (i + d + opts.length) % opts.length;
+      if (!opts[i].disabled) return setHi(i);
+    }
+  };
+  const key = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") return setOpen(false);
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!open) return show();
+      return move(e.key === "ArrowDown" ? 1 : -1);
+    }
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (open && opts[hi]) pick(opts[hi]);
+      else show();
+    }
+  };
+  return (
+    <div className={`sel ${open ? "open" : ""} ${up ? "up" : ""} ${className}`} ref={box}>
+      <button type="button" className="input sel-btn" aria-haspopup="listbox" aria-expanded={open} aria-label={ariaLabel} onClick={() => (open ? setOpen(false) : show())} onKeyDown={key}>
+        {cur?.icon && <img className="sel-icon" src={cur.icon} alt="" />}
+        <span className="sel-label">{cur?.label}</span>
+        <svg className="sel-chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden><path d="M3 4.5 6 7.5l3-3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      </button>
+      {open && (
+        <ul className="sel-menu" role="listbox">
+          {opts.map((o, i) => (
+            <li key={o.value} role="option" aria-selected={o.value === cur?.value} aria-disabled={o.disabled} className={`${o.value === cur?.value ? "on" : ""} ${i === hi ? "hi" : ""} ${o.disabled ? "off" : ""}`} onMouseEnter={() => setHi(i)} onMouseDown={(e) => { e.preventDefault(); pick(o); }}>
+              {o.icon && <img className="sel-icon" src={o.icon} alt="" />}
+              <span className="sel-label">{o.label}</span>
+              {o.value === cur?.value && <svg className="sel-tick" width="12" height="12" viewBox="0 0 12 12" aria-hidden><path d="M2.5 6.5 5 9l4.5-6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 }

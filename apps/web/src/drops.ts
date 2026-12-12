@@ -1,12 +1,12 @@
 import { CloakDrops, CloakSpots, erc721Abi, type Wallet } from "@cloakely/sdk";
 import type { Address } from "viem";
-import { DROP_FACTORY, DROP_FACTORY_BLOCK, ESCROW_DROP_FACTORY, SPOT_BOOK } from "./config";
+import { DROP_FACTORY, DROP_FACTORY_BLOCK, ESCROW_DROP_FACTORY, PREMIUM_DROP_FACTORY, PREMIUM_ESCROW_DROP_FACTORY, SPOT_BOOK } from "./config";
 import { publicClient } from "./wallet";
 
 /** The drops client: reads with no wallet, writes with one. */
 export function dropsClient(wallet?: Wallet | null): CloakDrops {
   if (!DROP_FACTORY) throw new Error("NFT drops aren't available on this network yet.");
-  return new CloakDrops(publicClient, wallet ?? undefined, DROP_FACTORY, DROP_FACTORY_BLOCK, ESCROW_DROP_FACTORY);
+  return new CloakDrops(publicClient, wallet ?? undefined, DROP_FACTORY, DROP_FACTORY_BLOCK, ESCROW_DROP_FACTORY, PREMIUM_DROP_FACTORY, PREMIUM_ESCROW_DROP_FACTORY);
 }
 
 /** WL spot sales on top of drops, or null where the network has no spot book. */

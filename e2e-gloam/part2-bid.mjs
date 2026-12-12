@@ -41,8 +41,8 @@ const waitChainTime = async (t) => {
 
 try {
   console.log("Part 2c on a fork of Elysium testnet: a private bid on a real Cloak launch");
-  const bidsArt = ourArtifact("CloakGloamBids.sol", "CloakGloamBids");
-  const BIDS = (await sendAndLog(pub, "deploy CloakGloamBids", L.dep.wallet.deployContract({ ...bidsArt, args: [stack.pool, zeroAddress] }))).contractAddress;
+  const bidsArt = ourArtifact("CloakBids.sol", "CloakBids");
+  const BIDS = (await sendAndLog(pub, "deploy CloakBids", L.dep.wallet.deployContract({ ...bidsArt, args: [stack.pool, zeroAddress] }))).contractAddress;
 
   // a launch on Cloak's live v4 factory (on the fork)
   const creator = new Cloak(pub, creatorC.wallet, deployments[99801].factory);
@@ -96,7 +96,7 @@ try {
   const med = (v) => v.slice().sort((a, b) => a - b)[Math.floor(v.length / 2)];
   const gas = {};
   for (const g of gasLog) (gas[g.label] ??= []).push(g.gas);
-  writeMeasurements("part2-bid-fork", { auction: "CloakAuction from Cloak's live v4 factory (on a fork)", escrow: "CloakGloamBids", gas: Object.fromEntries(Object.entries(gas).map(([k, v]) => [k, { n: v.length, median: med(v) }])), wallMs: Math.round(performance.now() - t0) });
+  writeMeasurements("part2-bid-fork", { auction: "CloakAuction from Cloak's live v4 factory (on a fork)", escrow: "CloakBids", gas: Object.fromEntries(Object.entries(gas).map(([k, v]) => [k, { n: v.length, median: med(v) }])), wallMs: Math.round(performance.now() - t0) });
   console.log("gas:", Object.fromEntries(Object.entries(gas).map(([k, v]) => [k, med(v)])));
   console.log(`\nPart 2c passed in ${Math.round((performance.now() - t0) / 1000)} s`);
 } finally {

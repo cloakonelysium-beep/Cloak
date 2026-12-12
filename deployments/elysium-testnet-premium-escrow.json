@@ -1,0 +1,9 @@
+{
+ "chainId": 99801,
+ "note": "CloakPremiumEscrowDropFactory: auctions of existing NFTs with $CLOAK holders' premium bids (D-19).",
+ "premiumEscrowDropFactory": "0x0d0fb64120ac78ec281b2a42b96e14ede628bc10",
+ "block": 33922204,
+ "dropsConfig": "0x31337213cab071c28eed8b2256c5658c9de8a9ba",
+ "premium": "0x6ff2fd609eb06e85ecd024f891df8f12e30371ca",
+ "costHype": "0.0013429412"
+}

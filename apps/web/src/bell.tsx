@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Cloak, cloakAuctionAbi, type WaitingItem } from "@cloakely/sdk";
-import { FACTORY, FACTORY_BLOCK } from "./config";
+import { FACTORY, PREMIUM_LAUNCH_FACTORY, RAMSES_LAUNCH_FACTORY, FACTORY_BLOCK } from "./config";
 import { every } from "./every";
 import { friendly } from "./errors";
 import { hype, tokens } from "./format";
 import { Link } from "./router";
 import { useApp } from "./state";
 import { publicClient, readCloak } from "./wallet";
+import { once } from "./once";
 
 /**
  * The bell: everything the connected wallet can claim from Cloak launches. Won tokens and refunds, refunds held for it,
@@ -68,13 +69,16 @@ export function Bell() {
   const [err, setErr] = useState("");
   if (!wallet) return null;
 
-  async function act(x: WaitingItem) {
+  function act(...a: Parameters<typeof act_>) {
+    return once("bell:act:71", () => act_(...a));
+  }
+  async function act_(x: WaitingItem) {
     if (!wallet) return;
     const key = `${x.kind}${x.auction}`;
     setBusy(key);
     setErr("");
     try {
-      const c = new Cloak(publicClient, wallet, FACTORY);
+      const c = new Cloak(publicClient, wallet, FACTORY, undefined, PREMIUM_LAUNCH_FACTORY, RAMSES_LAUNCH_FACTORY);
       if (x.kind === "bids") await c.claim(x.auction, x.ids);
       else if (x.kind === "proceeds") await c.withdrawProceeds(x.auction);
       else if (x.kind === "fees") await c.claimCreatorFees(x.auction);

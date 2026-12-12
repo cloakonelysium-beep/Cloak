@@ -1,0 +1,175 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:'Inter Tight';src:url('../../apps/web/public/brand/fonts/inter-tight-latin-wght-normal.woff2') format('woff2');font-weight:100 900}
+@font-face{font-family:'JetBrains Mono';src:url('../../apps/web/public/brand/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2');font-weight:100 900}
+:root{--bg:#0b1013;--ink:#eef1f0;--mute:rgba(238,241,240,.6);--faint:rgba(238,241,240,.34);--teal:#6cb6cb;--deep:#2d7388;--amber:#e3a95a;--line:rgba(238,241,240,.12)}
+html,body{margin:0;background:#000}
+.card{position:relative;width:1200px;height:675px;overflow:hidden;background:var(--bg) url('../../apps/web/public/brand/kit/texture/cloak-fractal-glass.jpg') right center/cover no-repeat;font-family:'Inter Tight',sans-serif;color:var(--ink);margin-bottom:20px}
+.card:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(11,16,19,.97) 0%,rgba(11,16,19,.88) 50%,rgba(11,16,19,.6) 100%)}
+.card>*{position:absolute}
+.logo{top:48px;right:60px;height:30px}
+.eyebrow{font-family:'JetBrains Mono',monospace;font-size:16px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal)}
+.mono{font-family:'JetBrains Mono',monospace}
+.url{left:72px;bottom:44px;font-family:'JetBrains Mono',monospace;font-size:17px;letter-spacing:.04em;color:var(--mute)}
+.pg{right:60px;bottom:44px;font-family:'JetBrains Mono',monospace;font-size:15px;letter-spacing:.12em;color:var(--faint)}
+.k{font-family:'JetBrains Mono',monospace;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.v{font-size:40px;font-weight:500;letter-spacing:-.03em;margin-top:6px}
+.eq{font-family:'JetBrains Mono',monospace;font-size:19px;color:var(--mute);letter-spacing:.01em}
+.eq b{color:var(--teal);font-weight:500}
+.redact{display:inline-block;height:.78em;background:var(--ink);opacity:.85;border-radius:2px;vertical-align:-.06em}
+.grid{inset:0;background-image:linear-gradient(rgba(108,182,203,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(108,182,203,.07) 1px,transparent 1px);background-size:40px 40px;-webkit-mask-image:radial-gradient(ellipse 75% 85% at 72% 45%,#000 30%,transparent 80%)}
+.f{font-family:'JetBrains Mono',monospace;color:rgba(238,241,240,.3);white-space:nowrap}
+</style></head><body>
+
+<!-- 1 · Title: Yesterday, in numbers (graph paper, e^x, Pythagoras, Euler) -->
+<div class="card" id="title">
+ <div class="grid"></div>
+ <img class="logo" src="../../apps/web/public/brand/kit/cloak-wordmark-white.svg">
+ <!-- the coin at the center of the math: golden spiral, orbits, formulas around it -->
+ <svg style="left:0;top:0" width="1200" height="675" viewBox="0 0 1200 675">
+  <defs>
+   <radialGradient id="halo"><stop offset="0" stop-color="#6cb6cb" stop-opacity=".28"/><stop offset=".55" stop-color="#6cb6cb" stop-opacity=".06"/><stop offset="1" stop-color="#6cb6cb" stop-opacity="0"/></radialGradient>
+  </defs>
+  <circle cx="905" cy="350" r="300" fill="url(#halo)"/>
+  <g fill="none" stroke="rgba(238,241,240,.16)" stroke-width="1">
+   <circle cx="905" cy="350" r="196" stroke-dasharray="2 6"/>
+   <circle cx="905" cy="350" r="262"/>
+   <line x1="905" y1="60" x2="905" y2="640" stroke-dasharray="1 7"/>
+   <line x1="600" y1="350" x2="1200" y2="350" stroke-dasharray="1 7"/>
+  </g>
+  <path id="spiral" fill="none" stroke="#e3a95a" stroke-opacity=".55" stroke-width="1.4"/>
+  <path id="rects" fill="none" stroke="rgba(227,169,90,.16)" stroke-width="1"/>
+  <!-- Pythagorean triangle on the outer orbit -->
+  <g transform="translate(1046,384)">
+   <path d="M0 70 L76 70 L76 0 Z" fill="rgba(227,169,90,.07)" stroke="#e3a95a" stroke-width="1.4"/>
+   <path d="M66 70 L66 60 L76 60" fill="none" stroke="#e3a95a" stroke-width="1"/>
+   <g font-family="JetBrains Mono" font-size="13" fill="#e3a95a"><text x="34" y="88">a</text><text x="82" y="40">b</text><text x="26" y="30">c</text></g>
+  </g>
+  <!-- tick marks on the inner orbit -->
+  <g id="ticks" stroke="rgba(108,182,203,.55)" stroke-width="1.5"></g>
+ </svg>
+ <img src="coin.png" style="left:752px;top:208px;width:306px;filter:drop-shadow(0 30px 40px rgba(0,0,0,.6)) drop-shadow(0 0 40px rgba(108,182,203,.25))">
+ <!-- formulas around the coin -->
+ <div class="f" style="left:812px;top:70px;font-size:18px;color:rgba(238,241,240,.45)">e<sup>iπ</sup> + 1 = 0</div>
+ <div class="f" style="left:1052px;top:150px;font-size:16px">φ = 1.6180339…</div>
+ <div class="f" style="left:640px;top:150px;font-size:16px">π = 3.14159…</div>
+ <div class="f" style="left:628px;top:440px;font-size:17px;color:rgba(108,182,203,.8)">f(t) = eᵗ</div>
+ <div class="f" style="left:1118px;top:300px;font-size:16px">∫ eᵗ dt</div>
+ <div class="f" style="left:648px;top:540px;font-size:16px">e = Σ 1/n!</div>
+ <div class="f" style="left:850px;top:600px;font-size:15px">lim (1 + 1/n)ⁿ</div>
+ <div class="f" style="left:1022px;top:478px;font-size:14px;color:rgba(227,169,90,.75)">a² + b² = c²</div>
+ <!-- headline -->
+ <div class="eyebrow" style="left:72px;top:52px">Day one · $CLOAK</div>
+ <div style="left:66px;top:214px;font-size:112px;line-height:.98;font-weight:500;letter-spacing:-.05em">Yesterday,<br><span style="color:var(--teal)">in numbers.</span></div>
+ <div class="mono" style="left:74px;top:470px;font-size:22px;color:var(--mute)">Σ (day one) = <span style="color:var(--teal)">↓</span></div>
+ <div class="url">oncloak.xyz</div>
+ <div class="pg">1/5</div>
+</div>
+
+<!-- 2 · Shielded volume through the app -->
+<div class="card" id="shielded">
+ <div class="grid" style="opacity:.5"></div>
+ <img class="logo" src="../../apps/web/public/brand/kit/cloak-wordmark-white.svg">
+ <div class="eyebrow" style="left:72px;top:52px">Through the Cloak app</div>
+ <div style="left:64px;top:128px;font-size:200px;line-height:1;font-weight:500;letter-spacing:-.06em">$5.7K<span style="color:var(--teal)">+</span></div>
+ <div style="left:74px;top:342px;font-size:40px;font-weight:500;letter-spacing:-.025em">processed in <span style="color:var(--teal)">shielded volume</span></div>
+ <div class="eq" style="left:74px;top:410px">85.94 HYPE × $66.76 = <b>$5,738</b></div>
+ <div style="left:72px;top:478px;width:1056px;display:flex;border-top:1px solid var(--line);padding-top:22px">
+  <div style="flex:1"><div class="k">Private transactions</div><div class="v">209</div></div>
+  <div style="flex:1"><div class="k">Shielded</div><div class="v">85.9 HYPE</div></div>
+  <div style="flex:1.2"><div class="k">Sent by</div><div class="v"><span class="redact" style="width:210px"></span></div></div>
+ </div>
+ <div class="pg">2/5</div>
+</div>
+
+<!-- 3 · $CLOAK volume first, then the details -->
+<div class="card" id="token">
+ <div class="grid" style="opacity:.5"></div>
+ <img class="logo" src="../../apps/web/public/brand/kit/cloak-wordmark-white.svg">
+ <div class="eyebrow" style="left:72px;top:52px">$CLOAK · first 24 hours</div>
+ <div style="left:62px;top:128px;font-size:200px;line-height:1;font-weight:500;letter-spacing:-.06em;color:var(--teal)">$508.7K</div>
+ <div style="left:74px;top:342px;font-size:40px;font-weight:500;letter-spacing:-.025em">in trading volume</div>
+ <div class="eq" style="left:74px;top:410px">Σ 5,782 trades = <b>7,617 HYPE</b></div>
+ <div style="left:72px;top:478px;width:1056px;display:flex;border-top:1px solid var(--line);padding-top:22px">
+  <div style="flex:1"><div class="k">Trades</div><div class="v">5,782</div></div>
+  <div style="flex:1"><div class="k">Holders</div><div class="v">398</div></div>
+  <div style="flex:1"><div class="k">Market cap</div><div class="v">$63.7K</div></div>
+  <div style="flex:1.2"><div class="k" style="color:var(--teal)">Fees to holders</div><div class="v">42.7 HYPE</div></div>
+ </div>
+ <div class="pg">3/5</div>
+</div>
+
+<!-- 4 · Paid back to holders -->
+<div class="card" id="holders">
+ <div class="grid" style="opacity:.5"></div>
+ <img class="logo" src="../../apps/web/public/brand/kit/cloak-wordmark-white.svg">
+ <div class="eyebrow" style="left:72px;top:52px">Paid from day one</div>
+ <div style="left:62px;top:128px;font-size:200px;line-height:1;font-weight:500;letter-spacing:-.06em">42.7 <span style="color:var(--teal)">HYPE</span></div>
+ <div style="left:74px;top:342px;font-size:40px;font-weight:500;letter-spacing:-.025em">in creator fees <span style="color:var(--teal)">back to holders</span></div>
+ <div class="eq" style="left:74px;top:410px">Σ<sub>i=1</sub><sup>23</sup> distribution<sub>i</sub> = <b>42.74 HYPE ≈ $2.85K</b></div>
+ <div style="left:72px;top:478px;width:1056px;display:flex;border-top:1px solid var(--line);padding-top:22px">
+  <div style="flex:1"><div class="k">Distributions</div><div class="v">23</div></div>
+  <div style="flex:1"><div class="k">Holders</div><div class="v">398</div></div>
+  <div style="flex:1.2"><div class="k">In dollars</div><div class="v">≈ $2.85K</div></div>
+ </div>
+ <div class="pg">4/5</div>
+</div>
+
+<!-- 5 · Day one: the road and the CA -->
+<div class="card" id="next">
+ <img class="logo" src="../../apps/web/public/brand/kit/cloak-wordmark-white.svg">
+ <div class="eyebrow" style="left:72px;top:52px">What's next</div>
+ <div style="left:68px;top:92px;font-size:104px;line-height:1;font-weight:500;letter-spacing:-.05em">This is <span style="color:var(--teal)">day one.</span></div>
+ <div id="road" style="left:72px;top:262px;width:1056px"></div>
+ <div style="left:72px;top:480px;display:flex;align-items:center;gap:18px;border:1px solid var(--line);background:rgba(11,16,19,.7);border-radius:10px;padding:16px 22px">
+  <span class="k" style="color:var(--teal)">CA</span>
+  <span class="mono" style="font-size:22px;letter-spacing:.01em">0x5Ded55d1B995088658fd9Cd7C4df7d7005a8d877</span>
+ </div>
+ <div class="url">oncloak.xyz</div>
+ <div class="pg">5/5</div>
+</div>
+
+<script>
+// 1: golden spiral r = a·φ^(2θ/π) out from the coin, with its golden rectangles, and orbit ticks
+(() => {
+  const cx = 905, cy = 350, phi = (1 + Math.sqrt(5)) / 2, b = Math.log(phi) / (Math.PI / 2);
+  let d = '';
+  for (let i = 0; i <= 900; i++) {
+    const th = i / 900 * 3.75 * Math.PI, r = 9 * Math.exp(b * th);
+    const x = cx + r * Math.cos(th + 0.7), y = cy - r * Math.sin(th + 0.7);
+    d += (i ? ' L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+  }
+  document.getElementById('spiral').setAttribute('d', d);
+  // nested golden rectangles, shrinking by φ, centred on the coin
+  let w = 520, h = w / phi, r = '';
+  for (let k = 0; k < 5; k++) { r += `M${cx - w / 2} ${cy - h / 2} h${w} v${h} h${-w} Z `; [w, h] = [h, h / phi]; }
+  document.getElementById('rects').setAttribute('d', r);
+  let t = '';
+  for (let k = 0; k < 60; k++) {
+    const a = k / 60 * 2 * Math.PI, l = k % 5 ? 5 : 11;
+    t += `<line x1="${cx + 196 * Math.cos(a)}" y1="${cy + 196 * Math.sin(a)}" x2="${cx + (196 + l) * Math.cos(a)}" y2="${cy + (196 + l) * Math.sin(a)}"/>`;
+  }
+  document.getElementById('ticks').innerHTML = t;
+})();
+// 5: the road
+(() => {
+  const steps = [
+    ['Live', '$CLOAK launched', true],
+    ['Next', 'Private governance', false],
+    ['Next', 'Premium sealed bids for holders', false],
+    ['Next', 'Trade $CLOAK from a private balance', false],
+  ];
+  let h = `<div style="position:relative;height:28px"><div style="position:absolute;left:14px;right:14px;top:13px;height:2px;background:linear-gradient(90deg,#6cb6cb 0%,#6cb6cb 22%,rgba(238,241,240,.16) 34%,rgba(238,241,240,.16) 100%)"></div>`;
+  steps.forEach((s, i) => {
+    const x = i * (1056 - 28) / (steps.length - 1);
+    h += `<div style="position:absolute;left:${x}px;top:0;width:28px;height:28px;border-radius:50%;box-sizing:border-box;${s[2] ? 'background:#6cb6cb;box-shadow:0 0 0 6px rgba(108,182,203,.18),0 0 24px rgba(108,182,203,.6)' : 'background:#0b1013;border:2px solid rgba(238,241,240,.38)'}"></div>`;
+  });
+  h += `</div><div style="display:flex;justify-content:space-between;margin-top:22px">`;
+  steps.forEach((s, i) => {
+    const al = i === 0 ? 'left' : i === steps.length - 1 ? 'right' : 'center';
+    h += `<div style="width:230px;text-align:${al}"><div class="k" style="color:${s[2] ? '#6cb6cb' : 'rgba(238,241,240,.5)'}">${s[0]}</div><div style="font-size:23px;font-weight:500;letter-spacing:-.015em;margin-top:8px;line-height:1.2;color:${s[2] ? '#eef1f0' : 'rgba(238,241,240,.82)'}">${s[1]}</div></div>`;
+  });
+  h += `</div>`;
+  document.getElementById('road').innerHTML = h;
+})();
+</script>
+</body></html>

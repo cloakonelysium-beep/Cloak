@@ -1,0 +1,240 @@
+// node --test services/keeper/relay-guard.test.mjs
+// What the relay refuses before it pays for anything (review S-1): calls that cost nothing to make up (GloamProofStage
+// writes, a round's settle, gate creation, unknown functions), a cancel of a round with no orders, and any send while
+// the wallet is under the reserve kept for the keeper's own reveals and settles.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { encodeFunctionData, parseAbi, parseEther, toHex } from "viem";
+import { createGloamRelay, ESCROW_SELECTORS } from "./gloam.mjs";
+
+const ESCROW = "0x00000000000000000000000000000000000e5c00";
+const STAGE = "0x2c00706190Ea23f8c56Fe6f8706e83b5F9D177d2";
+const TOKEN = "0x0000000000000000000000000000000000007070";
+const ME = "0x000000000000000000000000000000000000beef";
+
+function clients({ balance = parseEther("1"), orders = [0n, 0n], bid = {}, gov = { amount: 0n }, balanceFails = false } = {}) {
+  const sent = [];
+  const publicClient = {
+    readContract: async ({ functionName, args }) => {
+      if (functionName === "batches") return [orders[0], orders[1], 0n, 0n, 0n, 0n, false, false, 0n, 0n, 0n];
+      if (functionName === "accountFor") return "0x00000000000000000000000000000000000acc01";
+      if (functionName === "bidIdPlus1") return bid.placed ? 1n : 0n;
+      if (functionName === "closed") return !!bid.closed;
+      if (functionName === "collection") throw new Error("not an escrow drop");
+      if (functionName === "positions") return [0, 0, 0, false, 0n, gov.amount];
+      throw new Error(`unexpected read ${functionName}`);
+    },
+    estimateGas: async () => 100_000n,
+    getBalance: async () => { if (balanceFails) throw new Error("rpc down"); return balance; },
+    getGasPrice: async () => 100_000_000n,
+    getChainId: async () => 99801,
+  };
+  const walletClient = { account: { address: ME }, chain: { id: 99801 }, sendTransaction: async (tx) => (sent.push(tx), "0x" + "ab".repeat(32)) };
+  return { publicClient, walletClient, sent };
+}
+const relayOf = (c, extra = {}) => createGloamRelay({ ...c, escrows: [ESCROW], gloamEscrows: [STAGE], hourlySpendWei: parseEther("1"), ...extra });
+
+const cancel = (round) => encodeFunctionData({ abi: parseAbi(["function cancel(address,uint64)"]), functionName: "cancel", args: [TOKEN, round] });
+
+test("GloamProofStage writes are refused, even when its address is listed", async () => {
+  const c = clients();
+  const relay = relayOf(c);
+  for (const sig of ["function stage(bytes)", "function stageMany(bytes[])"]) {
+    const abi = parseAbi([sig]);
+    const data = encodeFunctionData({ abi, functionName: abi[0].name, args: [sig.includes("[]") ? [toHex(new Uint8Array(64))] : toHex(new Uint8Array(64))] });
+    await assert.rejects(relay({ to: STAGE, data }, { sender: "a" }), /not a call this relay serves/);
+  }
+  assert.equal(c.sent.length, 0);
+});
+
+test("calls anyone can make for free are refused: settle, checkpoint, gate creation, governor upkeep, unknown", async () => {
+  const c = clients();
+  const relay = relayOf(c);
+  const free = [
+    ["function settle(address,uint64)", [TOKEN, 1n]],
+    ["function checkpoint(address)", [TOKEN]],
+    ["function createGate(address,uint128,uint64)", [TOKEN, 1n, 2n]],
+    ["function advance()", []],
+    ["function collectHolderRewards()", []],
+    ["function finish(uint256)", [1n]],
+  ];
+  for (const [sig, args] of free) {
+    const abi = parseAbi([sig]);
+    await assert.rejects(relay({ to: ESCROW, data: encodeFunctionData({ abi, functionName: abi[0].name, args }) }, { sender: "a" }), /not a call this relay serves/, sig);
+  }
+  await assert.rejects(relay({ to: ESCROW, data: "0xdeadbeef" + "00".repeat(64) }, { sender: "a" }), /not a call this relay serves/);
+  assert.equal(c.sent.length, 0);
+});
+
+test("a cancel of a round with no orders is refused; one with orders goes on to the simulation", async () => {
+  await assert.rejects(relayOf(clients())({ to: ESCROW, data: cancel(7n) }, { sender: "a" }), /no orders to refund/);
+  assert.equal(await relayOf(clients({ orders: [5n, 0n] }))({ to: ESCROW, data: cancel(7n) }, { sender: "a", dryRun: true }), null);
+  assert.equal(await relayOf(clients({ orders: [0n, 9n] }))({ to: ESCROW, data: cancel(8n) }, { sender: "a", dryRun: true }), null);
+});
+
+test("under the reserve the relay sends nothing, and says so", async () => {
+  const c = clients({ balance: parseEther("0.04"), orders: [1n, 0n] });
+  await assert.rejects(relayOf(c)({ to: ESCROW, data: cancel(9n) }, { sender: "a" }), (e) => e.status === 503 && /low on gas/.test(e.message));
+  assert.equal(c.sent.length, 0);
+  // the reserve is settable
+  const d = clients({ balance: parseEther("0.04"), orders: [1n, 0n] });
+  await assert.rejects(relayOf(d, { reserveWei: parseEther("0.05") })({ to: ESCROW, data: cancel(9n) }, { sender: "a" }), /low on gas/);
+});
+
+test("every allowed escrow function is one the relay can tell apart (no duplicates, 27 in all)", () => {
+  assert.equal(ESCROW_SELECTORS.size, 27);
+});
+
+test("a release on the testnet governor from before D-17 still goes through (governor part C)", () => {
+  const abi = parseAbi(["function release((bytes32 nullifier, uint256 amount, address ownerKey, address fallbackTo, uint256 exitAfter, bytes32 action) k, (bytes proof, bytes32 commitment, uint256 amount)[] ds, bytes sig)"]);
+  const data = encodeFunctionData({ abi, functionName: "release", args: [{ nullifier: "0x" + "11".repeat(32), amount: 1n, ownerKey: ME, fallbackTo: ME, exitAfter: 1n, action: "0x" + "22".repeat(32) }, [], "0x"] });
+  assert.ok(ESCROW_SELECTORS.has(data.slice(0, 10)));
+});
+
+// second pass F-21: the three calls that ran with a made-up key
+const BID = "(bytes32 nullifier, uint256 amount, address auction, address ownerKey, address fallbackTo, uint256 exitAfter)";
+const GOVK = "(bytes32 nullifier, uint256 amount, address ownerKey, address fallbackTo, uint256 exitAfter, bytes32 action)";
+const AUCTION = "0x00000000000000000000000000000000000a0c01";
+const bidKey = { nullifier: "0x" + "33".repeat(32), amount: 1n, auction: AUCTION, ownerKey: ME, fallbackTo: "0x0000000000000000000000000000000000000f00", exitAfter: 0n };
+const bidExit = encodeFunctionData({ abi: parseAbi([`function exitAfterTimeout(${BID} k, address[] tokens)`]), functionName: "exitAfterTimeout", args: [bidKey, [TOKEN]] });
+const ownerCall = (target) => encodeFunctionData({ abi: parseAbi([`function ownerCall(${BID} k, address target, uint256 value, bytes data, bytes signature)`]), functionName: "ownerCall", args: [bidKey, target, 0n, "0x12345678", "0x" + "11".repeat(65)] });
+const govExit = encodeFunctionData({ abi: parseAbi([`function exitAfterTimeout(${GOVK} k)`]), functionName: "exitAfterTimeout", args: [{ nullifier: "0x" + "44".repeat(32), amount: 1n, ownerKey: ME, fallbackTo: "0x0000000000000000000000000000000000000f00", exitAfter: 0n, action: "0x" + "00".repeat(32) }] });
+const sweep = encodeFunctionData({ abi: parseAbi(["function sweep(address,uint256,address,uint256,bytes,bytes)"]), functionName: "sweep", args: [ME, 0n, TOKEN, 0n, "0x12345678", "0x" + "11".repeat(65)] });
+
+test("a bid's timeout exit or owner call with a made-up key (no bid placed) is refused", async () => {
+  const c = clients();
+  await assert.rejects(relayOf(c)({ to: ESCROW, data: bidExit }, { sender: "a" }), /no open bid/);
+  await assert.rejects(relayOf(c)({ to: ESCROW, data: ownerCall(AUCTION) }, { sender: "a" }), /no open bid/);
+  await assert.rejects(relayOf(clients({ bid: { placed: true, closed: true } }))({ to: ESCROW, data: bidExit }, { sender: "a" }), /no open bid/);
+  assert.equal(c.sent.length, 0);
+});
+
+test("a real bid's owner call goes only to its own sale", async () => {
+  await assert.rejects(relayOf(clients({ bid: { placed: true } }))({ to: ESCROW, data: ownerCall(TOKEN) }, { sender: "a" }), /only to its own sale/);
+  assert.equal(await relayOf(clients({ bid: { placed: true } }))({ to: ESCROW, data: ownerCall(AUCTION) }, { sender: "a", dryRun: true }), null);
+  assert.equal(await relayOf(clients({ bid: { placed: true } }))({ to: ESCROW, data: bidExit }, { sender: "a", dryRun: true }), null);
+});
+
+test("a governor timeout exit for a key that holds nothing is refused; one that holds goes on", async () => {
+  await assert.rejects(relayOf(clients())({ to: ESCROW, data: govExit }, { sender: "a" }), /nothing held/);
+  assert.equal(await relayOf(clients({ gov: { amount: 5n } }))({ to: ESCROW, data: govExit }, { sender: "a", dryRun: true }), null);
+});
+
+test("a receive box's sweep isn't relayed at all", async () => {
+  await assert.rejects(relayOf(clients())({ to: ESCROW, data: sweep }, { sender: "a" }), /not a call this relay serves/);
+});
+
+test("the reserve fails closed when the balance can't be read", async () => {
+  const c = clients({ balanceFails: true, orders: [1n, 0n] });
+  await assert.rejects(relayOf(c)({ to: ESCROW, data: cancel(9n) }, { sender: "a" }), (e) => e.status === 503);
+  assert.equal(c.sent.length, 0);
+});
+
+// third pass: a fake "placed" bid (a stranger's spent nullifier, a made-up auction) and the reserve race
+const SPENDT = "(bytes proof, bytes32 root, bytes32 nullifier, address asset, uint256 amount)";
+const place = encodeFunctionData({ abi: parseAbi([`function place(${SPENDT} s, ${BID} k, bytes bidCall, bytes signature)`]), functionName: "place", args: [{ proof: "0x", root: "0x" + "00".repeat(32), nullifier: bidKey.nullifier, asset: "0x0000000000000000000000000000000000000000", amount: 1n }, bidKey, "0x", "0x"] });
+const signedExit = encodeFunctionData({ abi: parseAbi([`function exit(${BID} k, address to, address[] tokens, bytes signature)`]), functionName: "exit", args: [bidKey, ME, [], "0x"] });
+
+function bidWorld({ spent = false, sale = true, placed = true } = {}) {
+  const c = clients({ bid: { placed } });
+  const base = c.publicClient.readContract;
+  c.publicClient.readContract = async (q) => {
+    if (q.functionName === "hypeVault") return "0x00000000000000000000000000000000000ba017";
+    if (q.functionName === "isSpent") return spent;
+    return base(q);
+  };
+  return { ...c, isCloakSale: async (a) => sale && a.toLowerCase() === AUCTION };
+}
+
+test("placing a bid is relayed only when it spends its note in the same call", async () => {
+  const w = bidWorld({ spent: true });
+  await assert.rejects(relayOf(w, { isCloakSale: w.isCloakSale })({ to: ESCROW, data: place }, { sender: "a" }), /spends its note in the same call/);
+  const u = bidWorld({ spent: false });
+  assert.equal(await relayOf(u, { isCloakSale: u.isCloakSale })({ to: ESCROW, data: place }, { sender: "a", dryRun: true }), null);
+});
+
+test("a bid on anything but one of Cloak's sales isn't relayed: place, exit, timeout exit, owner call", async () => {
+  const w = bidWorld({ sale: false });
+  for (const data of [place, signedExit, bidExit, ownerCall(AUCTION)]) {
+    await assert.rejects(relayOf(w, { isCloakSale: w.isCloakSale })({ to: ESCROW, data }, { sender: "a" }), /not a sale this relay serves/);
+  }
+  assert.equal(w.sent.length, 0);
+});
+
+test("the owner-signed exit needs a real open bid too", async () => {
+  const w = bidWorld({ placed: false });
+  await assert.rejects(relayOf(w, { isCloakSale: w.isCloakSale })({ to: ESCROW, data: signedExit }, { sender: "a" }), /no open bid/);
+});
+
+test("a bid account's timeout exit goes out at most 3 times a day; only calls that went out count", async () => {
+  const w = bidWorld();
+  w.publicClient.waitForTransactionReceipt = async () => ({ status: "success", gasUsed: 100_000n, effectiveGasPrice: 100_000_000n });
+  w.publicClient.getTransaction = async () => ({ nonce: 0 });
+  w.publicClient.getTransactionCount = async () => 0;
+  // a send that fails never uses up a real bidder's allowance
+  let fail = true;
+  const send = w.walletClient.sendTransaction;
+  w.walletClient.sendTransaction = async (tx) => { if (fail) throw new Error("node down"); return send(tx); };
+  const r = relayOf(w, { isCloakSale: w.isCloakSale, hourlySpendWei: parseEther("1000") });
+  for (let i = 0; i < 5; i++) await r({ to: ESCROW, data: encodeFunctionData({ abi: parseAbi([`function exitAfterTimeout(${BID} k, address[] tokens)`]), functionName: "exitAfterTimeout", args: [bidKey, [`0x${String(i + 50).padStart(40, "0")}`]] }) }, { sender: "f" + i }).catch(() => {});
+  fail = false;
+  const out = [];
+  // each with a different token list, as a real retry or a loop would be (identical calls are locked a day already)
+  const exitWith = (i) => encodeFunctionData({ abi: parseAbi([`function exitAfterTimeout(${BID} k, address[] tokens)`]), functionName: "exitAfterTimeout", args: [bidKey, [`0x${String(i + 1).padStart(40, "0")}`]] });
+  for (let i = 0; i < 4; i++) out.push(await r({ to: ESCROW, data: exitWith(i) }, { sender: "s" + i }).then(() => "sent", (e) => (/all the relayed calls it needs today/.test(e.message) ? "limit" : `other: ${e.message}`)));
+  assert.deepEqual(out, ["sent", "sent", "sent", "limit"]);
+});
+
+test("calls arriving together can't all pass the reserve: sends still going out count against it", async () => {
+  // room above the reserve for about one call's cost (100,000 gas × 1.2 × 0.1 gwei = 0.000012 HYPE)
+  const c = clients({ balance: parseEther("0.05") + 15_000_000_000_000n, orders: [1n, 0n] });
+  let release;
+  const gate = new Promise((r) => (release = r));
+  c.walletClient.sendTransaction = async () => { await gate; return "0x" + "cd".repeat(32); };
+  c.publicClient.waitForTransactionReceipt = async () => ({ status: "success", gasUsed: 100_000n, effectiveGasPrice: 100_000_000n });
+  c.publicClient.getTransaction = async () => ({ nonce: 0 });
+  c.publicClient.getTransactionCount = async () => 0;
+  const r = relayOf(c);
+  const calls = [1n, 2n, 3n, 4n, 5n].map((round) => r({ to: ESCROW, data: cancel(round) }, { sender: "p" + round }).then(() => "sent", (e) => (e.status === 503 ? "reserve" : `other: ${e.message}`)));
+  await new Promise((res) => setTimeout(res, 200));
+  release();
+  const out = await Promise.all(calls);
+  assert.equal(out.filter((x) => x === "sent").length, 1, out.join(", "));
+  assert.equal(out.filter((x) => x === "reserve").length, 4, out.join(", "));
+});
+
+// final sweep FS-O-2: memo slots are counted per caller, so a stranger's junk memos can't lock out the payer's own
+test("a stranger filling a payment's memo slots doesn't block the payer's memo", async () => {
+  const VAULT = "0x0000000000000000000000000000000000000a11";
+  const BOARD = "0x0000000000000000000000000000000000000b0a";
+  const c = clients();
+  const read = c.publicClient.readContract;
+  c.publicClient.readContract = async (q) => (q.functionName === "commitmentSeen" ? true : read(q));
+  c.publicClient.waitForTransactionReceipt = async () => ({ status: "success", gasUsed: 50_000n, effectiveGasPrice: 100_000_000n });
+  c.publicClient.getTransaction = async () => ({ nonce: 0 });
+  c.publicClient.getTransactionCount = async () => 0;
+  const r = relayOf(c, { vault: VAULT, memoBoard: BOARD, hourlySpendWei: parseEther("100") });
+  const commitment = toHex(7n, { size: 32 });
+  const memo = (i) => encodeFunctionData({ abi: parseAbi(["function postMemo(bytes32,bytes)"]), functionName: "postMemo", args: [commitment, toHex(`memo ${i}`)] });
+  for (let i = 0; i < 8; i++) await r({ to: BOARD, data: memo(`junk ${i}`) }, { sender: "stranger" });
+  await assert.rejects(r({ to: BOARD, data: memo("junk 9") }, { sender: "stranger" }), (e) => e.status === 409);
+  await r({ to: BOARD, data: memo("the payer's real memo") }, { sender: "payer" });
+  assert.equal(c.sent.length, 9);
+});
+
+// F-26: calls that carry no proof are relayed only up to 3M gas; the proof-carrying ones have no cap
+test("an owner call or exit over 3M gas is refused with 'send it yourself'; a real-sized one goes out", async () => {
+  const run = async (gas, data) => {
+    const c = clients({ bid: { placed: true }, gov: { amount: 5n }, balance: parseEther("10") });
+    c.publicClient.estimateGas = async () => gas;
+    c.publicClient.waitForTransactionReceipt = async () => ({ status: "success", gasUsed: gas, effectiveGasPrice: 100_000_000n });
+    c.publicClient.getTransaction = async () => ({ nonce: 0 });
+    c.publicClient.getTransactionCount = async () => 0;
+    await relayOf(c, { hourlySpendWei: parseEther("100") })({ to: ESCROW, data }, { sender: "a" });
+    return c.sent.length;
+  };
+  for (const data of [ownerCall(AUCTION), bidExit, govExit]) {
+    await assert.rejects(run(26_000_000n, data), (e) => e.status === 413 && /send it yourself/.test(e.message));
+    assert.equal(await run(1_300_000n, data), 1);
+  }
+});

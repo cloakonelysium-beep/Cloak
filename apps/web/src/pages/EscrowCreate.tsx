@@ -1,13 +1,15 @@
-import { PAUSED, PAUSE_LABEL, PauseNote } from "../pause";
 import { useEffect, useMemo, useState } from "react";
+import { Select } from "../ui";
 import { getAddress, isAddress, parseEther, type Address } from "viem";
 import { DROP_LIST_MAX, ESCROW_MAX_TOKENS } from "@cloakely/sdk";
 import { collectionInfo, dropsClient, imageSrc, pct, tokenMetas, type ItemMeta } from "../drops";
+import { PREMIUM_ESCROW_DROP_FACTORY } from "../config";
 import { friendly, Hint } from "../errors";
 import { hype, short } from "../format";
 import { navigate } from "../router";
 import { useApp } from "../state";
 import { compressBanner } from "../tokenMeta";
+import { once } from "../once";
 
 const DURATIONS: [string, number][] = [["10 minutes", 600], ["1 hour", 3600], ["6 hours", 21600], ["24 hours", 86400], ["3 days", 259200]];
 
@@ -131,7 +133,10 @@ export function EscrowCreate() {
                         ? `A list holds up to ${DROP_LIST_MAX.toLocaleString()} wallets.`
                         : "";
 
-  async function create() {
+  function create(...a: Parameters<typeof create_>) {
+    return once("EscrowCreate:create:135", () => create_(...a));
+  }
+  async function create_() {
     setErr("");
     try {
       if (problem) throw new Hint(problem);
@@ -139,6 +144,8 @@ export function EscrowCreate() {
       if (!w) return;
       setBusy("Confirm in your wallet: approve the auction factory for this collection, then create…");
       const { drop } = await dropsClient(w).createEscrow({
+        // D-19: every auction gives $CLOAK holders the boost, so new ones are made on the premium factory where it exists
+        premium: !!PREMIUM_ESCROW_DROP_FACTORY,
         collection: addr!,
         tokenIds,
         name: f.name.trim(),
@@ -201,7 +208,7 @@ export function EscrowCreate() {
         </label>
         <div className="field-row">
           <div className="field"><label><span>Your price (floor)</span><span>HYPE per token</span></label><input className="input" inputMode="decimal" value={f.price} onChange={(e) => set("price", e.target.value)} /></div>
-          <div className="field"><label><span>Max per bid</span></label><select className="input" value={f.maxPerBid} onChange={(e) => set("maxPerBid", e.target.value)}>{[1, 2, 3, 5, 10].map((n) => <option key={n} value={n}>{n}</option>)}</select></div>
+          <div className="field"><label><span>Max per bid</span></label><Select value={f.maxPerBid} onChange={(e) => set("maxPerBid", e.target.value)}>{[1, 2, 3, 5, 10].map((n) => <option key={n} value={n}>{n}</option>)}</Select></div>
         </div>
         <label className="check"><input type="checkbox" checked={f.wlOn} onChange={(e) => set("wlOn", e.target.checked)} /> A WL whose bids get a boost (holders, say)</label>
         {f.wlOn && (
@@ -210,7 +217,7 @@ export function EscrowCreate() {
             <div className="field"><label><span>WL bid boost</span><span className="mono">{f.boost}%</span></label><input type="range" min={0} max={30} value={f.boost} onChange={(e) => set("boost", Number(e.target.value))} style={{ width: "100%" }} /></div>
           </>
         )}
-        <div className="field"><label><span>Sealed bidding window</span><span>opens about a minute after you create</span></label><select className="input" value={f.biddingSecs} onChange={(e) => set("biddingSecs", Number(e.target.value))}>{DURATIONS.map(([l, s]) => <option key={s} value={s}>{l}</option>)}</select></div>
+        <div className="field"><label><span>Sealed bidding window</span><span>opens about a minute after you create</span></label><Select value={f.biddingSecs} onChange={(e) => set("biddingSecs", Number(e.target.value))}>{DURATIONS.map(([l, s]) => <option key={s} value={s}>{l}</option>)}</Select></div>
       </div>
 
       <div className="card">
@@ -231,8 +238,7 @@ export function EscrowCreate() {
           <div className="row"><span className="mute">Cloak fee</span><span>1.5% of sales</span></div>
         </div>
         <p className="note">Your tokens move into the auction contract when you create it, so bidders can check on chain that every one is there. Bids are sealed until bidding closes, the highest win, and every winner pays one price. Which winner gets which token is drawn at random once the bids open. Anything unsold comes back to you, and so does everything if nobody bids. The collection's own royalties still apply on resale. Creating takes up to two confirmations: approving the auction factory for this collection, then the auction.</p>
-        <PauseNote />
-        <button className="btn btn-ink btn-lg btn-block" style={{ marginTop: 12 }} disabled={PAUSED || !!busy || !!loading} onClick={create}>{busy || (wallet ? `List ${tokenIds.length || ""} token${tokenIds.length === 1 ? "" : "s"} for auction` : "Connect wallet and create")}</button>
+        <button className="btn btn-ink btn-lg btn-block" style={{ marginTop: 12 }} disabled={!!busy || !!loading} onClick={create}>{busy || (wallet ? `List ${tokenIds.length || ""} token${tokenIds.length === 1 ? "" : "s"} for auction` : "Connect wallet and create")}</button>
         {err && <div className="err">{err}</div>}
         {!err && problem && <p className="xs mute" style={{ marginTop: 8 }}>{problem}</p>}
       </div>

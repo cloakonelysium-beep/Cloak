@@ -46,7 +46,8 @@ try {
   // ── unlock, shield, restore ────────────────────────────────────────────
   const A = await time("unlock (one signature)", () => GloamCore.unlock(alice.wallet, cfg));
   const A2 = await GloamCore.unlock(alice.wallet, cfg);
-  assert((await A.address()) === (await A2.address()) && (await A.address()).startsWith("gloamr1."), "one signature gives the same gloamr1 address on every device");
+  assert((await A.address()) === (await A2.address()) && (await A.address()).startsWith("gloamr2."), "one signature gives the same post-quantum gloamr2 address on every device");
+  assert((await A.address({ classic: true })) === (await A2.address({ classic: true })) && (await A.address({ classic: true })).startsWith("gloamr1."), "and the same classic gloamr1 form");
   await time("shield HYPE (prove + deposit + memo)", () => A.shield(alice.wallet, zeroAddress, parseEther("10")));
   await A.shield(alice.wallet, USDC, parseUnits("300", 6));
   await A.sync();

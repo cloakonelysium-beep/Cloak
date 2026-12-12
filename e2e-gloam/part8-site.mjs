@@ -127,7 +127,7 @@ try {
   if (await unlockBtn.isVisible().catch(() => false)) await unlockBtn.click();
   await page.getByRole("button", { name: /Copy cloak address/ }).waitFor({ timeout: 60_000 });
   const addr = await page.getByRole("button", { name: /Copy cloak address/ }).getAttribute("title");
-  assert(addr?.startsWith("cloak:gloamr1."), "unlocked on Gloam: the Portfolio page shows a cloak: address made of Gloam's receive tag");
+  assert(addr?.startsWith("cloak:gloamr2."), "unlocked on Gloam: the Portfolio page shows a cloak: address made of Gloam's receive tag");
   await shot("1-unlocked");
 
   // 2. shield 1 HYPE on the Shield page

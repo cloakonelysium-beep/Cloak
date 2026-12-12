@@ -112,3 +112,26 @@ test("status words fold into stages", async () => {
     assert.equal((await relayStatus(RID, { fetch: fake({ status: s, txHashes: ["0xdead"] }) })).stage, stage);
   }
 });
+
+// Solana: a deposit address needs Relay's key, which the site's quote endpoint adds on the server (keyOnServer)
+const SOL_USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+const SOL_ME = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU";
+const SOL_DEP = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
+const solAsk = () => ({ from: { chainId: 792703809, symbol: "USDC" }, to: { chainId: 99901, symbol: "USDC" }, amount: 20_000_000n, recipient: BOX, refundTo: SOL_ME });
+function solAnswer() {
+  const a = answer({ outAddr: "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65" });
+  a.steps[0].depositAddress = SOL_DEP;
+  a.details.currencyIn.currency = { chainId: 792703809, address: SOL_USDC };
+  return a;
+}
+
+test("Solana: refused without a key anywhere, quoted when the endpoint holds it", async () => {
+  await assert.rejects(relayQuote(solAsk(), { fetch: fake(solAnswer()) }), /aren't switched on/);
+  let sent;
+  const q = await relayQuote(solAsk(), { keyOnServer: true, quoteUrl: "/api/relay-quote", fetch: async (url, init) => ((sent = { url, body: JSON.parse(init.body), headers: init.headers }), new Response(JSON.stringify(solAnswer()))) });
+  assert.equal(q.depositAddress, SOL_DEP);
+  assert.equal(sent.url, "/api/relay-quote");
+  assert.equal(sent.headers["x-api-key"], undefined); // the key never leaves the server
+  assert.equal(sent.body.originChainId, 792703809);
+  assert.equal(sent.body.refundTo, SOL_ME);
+});

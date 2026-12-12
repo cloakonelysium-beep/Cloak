@@ -1,0 +1,23 @@
+{
+  "chainId": 99801,
+  "note": "Cloak OTC on testnet (docs/specs/OTC.md): token list, token-sale factory, deal links, wanted posts.",
+  "tokenList": "0x7467e6d26f0c7d57d26333c9c46b3578f0531d47",
+  "saleFactory": "0x1114de90c0f98b5dbd6d8bc882c875a1f88db574",
+  "dealLink": "0x0be7998d3201b0717182847b14a57c5227318e33",
+  "wantedPost": "0x58c6c746b413ac41fd8eefbf648772cac3934f16",
+  "block": 35288973,
+  "listed": [
+    "0xf1d464a1588f2ecf0be4e83516f15bbc207b2c3d",
+    "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+    "0x2bd92af06c47a8ad26101a7e2084aff66b5f2c1f"
+  ],
+  "fees": {
+    "sale": 100,
+    "deal": 50,
+    "wanted": 50
+  },
+  "dropsConfig": "0x31337213cab071c28eed8b2256c5658c9de8a9ba",
+  "premium": "0x6ff2fd609eb06e85ecd024f891df8f12e30371ca",
+  "owner": "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
+  "costHype": "0.00181087185846"
+}

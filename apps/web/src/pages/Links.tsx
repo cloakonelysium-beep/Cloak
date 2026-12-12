@@ -1,9 +1,10 @@
-import { PAUSED, PAUSE_LABEL, PauseNote } from "../pause";
+import { readAmount } from "../format";
 import { useEffect, useRef, useState } from "react";
-import { buildClaimLink, buildRequestLink, checkPayee, LINK_SHARES_MAX, LINK_TOKENS, newLinkSecret, normalizeLinkAmount, parseClaimLink, type LinkToken } from "@cloakely/sdk";
+import { RetiredNote } from "../recipient";
+import { GloamPrivate, buildClaimLinkV2, buildRequestLink, checkPayee, LINK_SHARES_MAX, LINK_TOKENS, linkV2Base, linkV2Check, linkV2Notes, newLinkSeed, normalizeLinkAmount, parseClaimLink, type LinkToken } from "@cloakely/sdk";
 import { formatUnits, parseUnits, type Hex } from "viem";
 import { friendly, Hint, checked } from "../errors";
-import { addLink, linkBalances, linkClaims, linkState, loadLinks, newId, newLinkTarget, removeLink, exportLinks, importLinks, openLinkAccount, shareTargets, tokenOf, TOKEN_DECIMALS, linkTokens, updateLink, type LinkRecord, type SentLink } from "../links";
+import { addLink, coreForVault, linkAsset, linkBalances, linkClaims, linkState, linkV2Claims, linkV2States, linkVault, loadLinks, newId, removeLink, exportLinks, importLinks, openLinkAccount, openLinkV2Account, shareTargets, tokenOf, TOKEN_DECIMALS, linkTokens, updateLink, type LinkRecord, type SentLink } from "../links";
 import { QR } from "../qr";
 import { TokenPicker, type PickerOption } from "../tokenPicker";
 import { publicClient } from "../wallet";
@@ -13,6 +14,7 @@ import { ago } from "./Claim";
 import { useApp } from "../state";
 import { Icon } from "../ui";
 import { Who } from "../who";
+import { once } from "../once";
 
 type Tab = "send" | "request";
 
@@ -101,7 +103,10 @@ export function Links() {
     if (innerWidth < 900) document.getElementById("link-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  async function createClaim() {
+  function createClaim(...a: Parameters<typeof createClaim_>) {
+    return once("Links:createClaim:104", () => createClaim_(...a));
+  }
+  async function createClaim_() {
     // one link at a time: a quick second click must not start a second set of sends
     if (making.current) return;
     setErr("");
@@ -124,6 +129,9 @@ export function Links() {
       const whole = parseUnits(amtStr, dec);
       const share = whole / BigInt(n);
       if (share === 0n) throw new Hint("That's too little to split that many ways.");
+      // a share too small to be worth opening is refused (stress test W-12): at least 0.0001 of the token each
+      const minShare = 10n ** BigInt(Math.max(dec - 4, 0));
+      if (share < minShare) throw new Hint(`Each share would be under 0.0001 ${sf.token}. Send more, or split it fewer ways.`);
       let claimFee = 0n;
       if (sf.cover) {
         const [a, b] = await Promise.all([p.relayFee(), sf.token === "HYPE" ? p.relayFee() : Promise.resolve({ fee: 0n })]);
@@ -135,12 +143,18 @@ export function Links() {
       const have = await p.balance(pool);
       const sendFee = (await p.relayFee()).fee;
       if (have < total + sendFee * BigInt(n)) throw new Hint(`You have ${formatUnits(have, dec)} ${sf.token} private. This link needs ${formatUnits(total + sendFee * BigInt(n), dec)} with fees. Shield more first.`);
-      setBusy("Making the link's account…");
-      const secret = newLinkSecret();
+      setBusy("Making the link…");
+      // a v2 link names its notes (docs/specs/PAYMENT-LINKS-V2.md): each share's note secret comes from the link's seed
+      // (and passcode), so opening the link is one read of the vault instead of a search
+      const secret = newLinkSeed();
+      const base = await linkV2Base(secret, sf.lock ? sf.code : undefined);
       // a locked link carries a short check, so a wrong passcode is caught on the claimer's phone straight away
-      const { address: addr, check } = await newLinkTarget(secret, sf.lock ? sf.code : undefined);
+      const check = sf.lock ? linkV2Check(base) : undefined;
+      const asset = linkAsset(sf.token);
+      const vault = linkVault(sf.token).pool;
+      const notes = await linkV2Notes(base, n, each, asset);
       const shareStr = formatUnits(share, dec);
-      const linkAt = (block: bigint) => buildClaimLink({ secret, block, token: sf.token, amount: n > 1 ? shareStr : amtStr, message: sf.message, from: sf.from, locked: sf.lock, hint: sf.hint, shares: n, check }, location.origin);
+      const linkAt = (block: bigint) => buildClaimLinkV2({ secret, block, token: sf.token, each, message: sf.message, from: sf.from, locked: sf.lock, hint: sf.hint, shares: n, check }, location.origin);
       // saved before any money moves: if a send fails or the tab closes halfway, the link (and whatever reached it)
       // is still under Your links, to share or take back
       const rec: SentLink = { id: newId(), kind: "claim", url: linkAt(await publicClient.getBlockNumber()), token: sf.token, amount: amtStr, message: sf.message || undefined, passcode: sf.lock ? sf.code.trim() : undefined, hint: sf.hint || undefined, created: Date.now(), status: "funding" };
@@ -150,7 +164,7 @@ export function Links() {
         const tag = n > 1 ? `Share ${i + 1} of ${n}: ` : "";
         let tx: Hex | undefined;
         try {
-          tx = await p.send(token, addr, each, (s) => setBusy(tag + s));
+          tx = (await coreForVault(p, vault).payToSecret(asset, each, notes[i].secret, (s) => setBusy(tag + s))).txHashes[0];
           setBusy(`${tag}waiting for it to land…`);
           rc = await publicClient.waitForTransactionReceipt({ hash: tx });
         } catch (e) {
@@ -175,7 +189,10 @@ export function Links() {
     }
   }
 
-  async function createRequest() {
+  function createRequest(...a: Parameters<typeof createRequest_>) {
+    return once("Links:createRequest:187", () => createRequest_(...a));
+  }
+  async function createRequest_() {
     setErr("");
     setMade(null);
     try {
@@ -250,9 +267,8 @@ export function Links() {
                   <p className="xs mute" style={{ margin: "8px 0 0" }}>A short or guessable answer can be guessed by anyone who has the link. Use a phrase for real money.</p>
                 </div>
               )}
-              <PauseNote />
-              <button className="btn btn-ink btn-lg btn-block" style={{ marginTop: 14 }} disabled={PAUSED || !!busy || unlocking} onClick={createClaim}>
-                {busy || (unlocking ? "Sign in your wallet…" : !wallet ? "Connect wallet" : !priv ? "Unlock private account" : "Create link")}
+              <button className="btn btn-ink btn-lg btn-block" style={{ marginTop: 14 }} disabled={!!busy || unlocking} onClick={createClaim}>
+                {busy || (unlocking ? "Sign in your wallet…" : !wallet ? "Connect wallet" : !priv ? "Unlock private account" : readAmount(sf.amt, TOKEN_DECIMALS[sf.token]) ? `Create a link for ${readAmount(sf.amt, TOKEN_DECIMALS[sf.token])} ${sf.token}` : "Create link")}
               </button>
               <p className="note">The link holds its own private account. Anyone who opens it can claim the money into their private balance, or straight to any wallet with no gas. Until someone does, you can take it back below. Treat it like cash.</p>
             </>
@@ -283,6 +299,7 @@ export function Links() {
               ) : (
                 <div className="field">
                   <input className="input mono" value={rf.wallet} onChange={(e) => setR("wallet", e.target.value.trim())} placeholder="0x…" />
+                  <RetiredNote to={rf.wallet} />
                   <span className="field-help">They pay from their private balance, so their wallet never shows. The amount and your wallet are public, like any transfer.</span>
                 </div>
               )}
@@ -369,12 +386,25 @@ function YourLinks({ list, onChange }: { list: LinkRecord[]; onChange: () => voi
     setMsg((m) => ({ ...m, [l.id]: "" }));
     try {
       const parsed = parseClaimLink(l.url);
+      const back = new Set((l.backTx ?? []).map((h) => h.toLowerCase()));
+      if (parsed.version === 2 && parsed.token) {
+        // a v2 link: every share's state in one read, and its claims looked up by nullifier
+        const L = await openLinkV2Account(parsed, l.passcode);
+        const states = await linkV2States(L);
+        const claims = (await linkV2Claims(parsed.token, L, states)).filter((c) => !back.has(c.tx.toLowerCase()));
+        const status: SentLink["status"] =
+          states.every((x) => x === "unfunded") ? (l.status === "funding" && Date.now() - l.created < 5 * 60_000 ? "funding" : "unfunded")
+          : states.includes("waiting") ? (claims.length ? "partly" : "open")
+          : claims.length ? "claimed" : "back";
+        await updateLink(priv.keys, l.id, { status, claims, checked: Date.now() });
+        onChange();
+        return;
+      }
       const acct = await openLinkAccount(parsed, l.passcode);
       const st = await linkState(acct);
       const notes = LINK_TOKENS.reduce((a, t) => a + st[t].notes.length, 0);
       const waiting = LINK_TOKENS.some((t) => st[t].waiting > 0n);
       const all = await linkClaims(acct, st);
-      const back = new Set((l.backTx ?? []).map((h) => h.toLowerCase()));
       const claims = all.filter((c) => !back.has(c.tx.toLowerCase()));
       const status: SentLink["status"] =
         notes === 0 ? (l.status === "funding" && Date.now() - l.created < 5 * 60_000 ? "funding" : "unfunded")
@@ -389,12 +419,36 @@ function YourLinks({ list, onChange }: { list: LinkRecord[]; onChange: () => voi
     }
   }
 
-  async function takeBack(l: SentLink) {
+  function takeBack(...a: Parameters<typeof takeBack_>) {
+    return once("Links:takeBack:414", () => takeBack_(...a));
+  }
+  async function takeBack_(l: SentLink) {
     if (!priv) return;
     setBusy((b) => ({ ...b, [l.id]: "Taking it back…" }));
     setMsg((m) => ({ ...m, [l.id]: "" }));
     try {
-      const acct = await openLinkAccount(parseClaimLink(l.url), l.passcode);
+      const parsed = parseClaimLink(l.url);
+      if (parsed.version === 2) {
+        // a v2 link: each waiting share spent straight back into this account, no sync
+        const L = await openLinkV2Account(parsed, l.passcode);
+        const states = await linkV2States(L);
+        if (!states.includes("waiting")) throw new Hint("This link is already empty.");
+        const me = GloamPrivate.tagOf(await priv.address());
+        const core = coreForVault(priv, L.vault);
+        const txs: Hex[] = [...(l.backTx ?? [])];
+        for (let i = 0; i < L.notes.length; i++) {
+          if (states[i] !== "waiting") continue;
+          const hs = await core.spendBearer(L.notes[i], me, (s) => setBusy((b) => ({ ...b, [l.id]: s })));
+          txs.push(...hs.slice(0, 1));
+          await updateLink(priv.keys, l.id, { backTx: txs }).catch(() => {});
+          if (hs[0]) await publicClient.waitForTransactionReceipt({ hash: hs[0] });
+        }
+        await updateLink(priv.keys, l.id, { status: "back", backTx: txs }).catch(() => {});
+        toast("Taken back into your private balance");
+        onChange();
+        return;
+      }
+      const acct = await openLinkAccount(parsed, l.passcode);
       const bals = await linkBalances(acct);
       if (LINK_TOKENS.every((t) => bals[t] === 0n)) throw new Hint("This link is already empty.");
       const me = await priv.address();

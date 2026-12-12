@@ -1,4 +1,3 @@
-import { PAUSED, PAUSE_LABEL, PauseNote } from "../pause";
 import { useEffect, useRef, useState } from "react";
 import { formatEther, formatUnits, type Address, type Hex } from "viem";
 import type { GloamPrivate } from "@cloakely/sdk";
@@ -18,6 +17,7 @@ import { SpiceBridge, SpicenetDocs, useCardLimit } from "../spicenet";
 import { CloakCard } from "../cloakCard";
 import { Gate } from "../gate";
 import { friendly } from "../errors";
+import { once } from "../once";
 
 /** The receive-address contract (CloakGloamReceive). */
 const RECEIVE = GLOAM?.receive;
@@ -78,13 +78,6 @@ function DepositMenu() {
 /** The Deposit page: a menu of three ways in, and each one's page. Every way lands at one of the account's receive
  *  addresses, and what arrives moves into the private balance. */
 export function Receive({ view = "menu" }: { view?: DepositView }) {
-  if (PAUSED) return (
-    <div className="card" style={{ maxWidth: 560, margin: "0 auto" }}>
-      <h2 style={{ marginTop: 0 }}>Deposits aren't available right now</h2>
-      <PauseNote />
-      <Link to="/app/portfolio" className="btn btn-ghost">Back to portfolio</Link>
-    </div>
-  );
   if (view === "menu") return <DepositMenu />;
   return <DepositWay view={view} />;
 }
@@ -104,7 +97,10 @@ function DepositWay({ view }: { view: Exclude<DepositView, "menu"> }) {
   const { refresh } = usePrivateBalances();
   const delivered = useRef(-1);
 
-  async function fresh(p: GloamPrivate, list: Issued[], relay = false): Promise<Address | undefined> {
+  function fresh(...a: Parameters<typeof fresh_>) {
+    return once("Receive:fresh:99", () => fresh_(...a));
+  }
+  async function fresh_(p: GloamPrivate, list: Issued[], relay = false): Promise<Address | undefined> {
     setBusy(true);
     setErr("");
     try {

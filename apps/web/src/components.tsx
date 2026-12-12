@@ -1,7 +1,6 @@
-import { PAUSED, PAUSE_LABEL, PauseNote } from "./pause";
 import { useEffect, useMemo, useState } from "react";
 import { formatEther, parseAbi, parseEther, type Address, type Hex } from "viem";
-import { budgetBuckets, cloakAuctionAbi, cloakPairAbi, cloakTokenAbi, type AuctionState, type Wallet, Cloak } from "@cloakely/sdk";
+import { budgetBuckets, cloakAuctionAbi, cloakPairAbi, cloakTokenAbi, gloamHolderProver, type AuctionState, type HolderProver, type LaunchHolderTerms, type Wallet, Cloak } from "@cloakely/sdk";
 import { addrLink, FACTORY, GLOAM, txLink } from "./config";
 import { hype, short, tokens } from "./format";
 import { loadSecrets, publicClient, saveSecret } from "./wallet";
@@ -10,7 +9,8 @@ import { friendly, Hint } from "./errors";
 import { markDone } from "./guide";
 import { compressImage, encodeMeta, loadAllMeta } from "./tokenMeta";
 import { Who } from "./who";
-import { More } from "./ui";
+import { More, Select } from "./ui";
+import { once } from "./once";
 
 const WAD = 10n ** 18n;
 const errMsg = friendly;
@@ -85,13 +85,27 @@ export function DemandChart({ s, curve }: { s: AuctionState; curve: bigint[] }) 
 
 // ───────────────────────────── bid ─────────────────────────────
 
+// Gloam's funds circuit (final keys, hash-checked) loads on the first holder bid
+let fundsProver: HolderProver | null = null;
+const getFundsProver = async () => (fundsProver ??= gloamHolderProver("funds"));
+
+/** A HYPE amount in wei, rounded down to 6 significant digits, as a plain decimal string. */
+function shortPrice(wei: bigint): string {
+  if (wei <= 0n) return "0";
+  const digits = wei.toString().length;
+  const keep = 10n ** BigInt(Math.max(digits - 6, 0));
+  return formatEther((wei / keep) * keep);
+}
+
 export function BidCard({ s, wallet, onDone }: { s: AuctionState; wallet: Wallet | null; onDone: () => void }) {
   const { connect, priv, unlock, unlocking, toast } = useApp();
   const [from, setFrom] = useState<"wallet" | "private">("wallet");
   const [privBal, setPrivBal] = useState<bigint | null>(null);
   const [privNeed, setPrivNeed] = useState<bigint>(0n);
   const [status, setStatus] = useState("");
-  const defaultPrice = formatEther(s.minPrice + BigInt(Math.floor(s.numTicks / 4)) * s.tickSize);
+  // a quarter of the way up the range, shown with at most 6 significant digits (rounded down, so it still lands on or
+  // under that tick) instead of all 18 decimals when the tick size isn't round (stress test W-15)
+  const defaultPrice = shortPrice(s.minPrice + BigInt(Math.floor(s.numTicks / 4)) * s.tickSize);
   const [maxPrice, setMaxPrice] = useState(defaultPrice);
   const [qty, setQty] = useState("10000");
   const [bucket, setBucket] = useState<bigint | null>(null);
@@ -100,6 +114,14 @@ export function BidCard({ s, wallet, onDone }: { s: AuctionState; wallet: Wallet
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [ok, setOk] = useState<Hex | undefined>();
+  // a premium launch: $CLOAK holders may bid privately with the holder boost
+  const [terms, setTerms] = useState<LaunchHolderTerms | undefined>();
+  const [asHolder, setAsHolder] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    new Cloak(publicClient).holderTerms(s.address).then((t) => alive && setTerms(t)).catch(() => {});
+    return () => void (alive = false);
+  }, [s.address]);
 
   const quote = useMemo(() => {
     try {
@@ -165,7 +187,10 @@ export function BidCard({ s, wallet, onDone }: { s: AuctionState; wallet: Wallet
     return "";
   })();
 
-  async function submit() {
+  function submit(...a: Parameters<typeof submit_>) {
+    return once("components:submit:189", () => submit_(...a));
+  }
+  async function submit_() {
     if (!wallet || !quote || problem) return;
     setBusy(true);
     setErr("");
@@ -179,7 +204,9 @@ export function BidCard({ s, wallet, onDone }: { s: AuctionState; wallet: Wallet
       if (from === "private") {
         const p = priv ?? (await unlock());
         if (!p) throw new Error("Unlock your private account to bid from it.");
-        const r = await p.bidPrivately(s.address, { maxPrice: parseEther(maxPrice), quantity: parseEther(qty), deposit }, setStatus);
+        const holder = !!terms && asHolder;
+        if (holder) setStatus("Loading the proving files…");
+        const r = await p.bidPrivately(s.address, { maxPrice: parseEther(maxPrice), quantity: parseEther(qty), deposit, ...(holder ? { holder: true, prover: await getFundsProver() } : {}) }, setStatus);
         saveSecret(r.secret);
         setOk(r.secret.txHash);
         toast("Bid sealed from a one-time wallet");
@@ -220,6 +247,14 @@ export function BidCard({ s, wallet, onDone }: { s: AuctionState; wallet: Wallet
             <> <button className="btn btn-text btn-sm" style={{ padding: 0 }} disabled={unlocking} onClick={() => unlock()}>{unlocking ? "Unlocking…" : "Unlock your private account"}</button></>
           )}
         </p>
+      )}
+      {from === "private" && terms && (
+        <label className="check" style={{ display: "flex", gap: 8, alignItems: "flex-start", margin: "0 0 14px" }}>
+          <input type="checkbox" checked={asHolder} onChange={(e) => setAsHolder(e.target.checked)} />
+          <span className="small">
+            Bid as a $CLOAK holder. Your bid ranks {terms.boostBps / 100}% higher and you pay {terms.boostBps / 100}% less if you win. A private proof shows you hold at least {tokens(terms.threshold)} $CLOAK, without showing your balance or your wallet. Keep that $CLOAK where it is until the bids open, or the bid counts as a normal one. It goes in as one bid, paid from one private HYPE note.
+          </span>
+        </label>
       )}
       <div className="field">
         <label>
@@ -291,9 +326,8 @@ export function BidCard({ s, wallet, onDone }: { s: AuctionState; wallet: Wallet
         </div>
       )}
       {problem && <div className="hint">{problem}</div>}
-      <PauseNote />
-      <button className="btn btn-ink btn-lg btn-block" disabled={PAUSED || (!!wallet && (!!problem || busy))} onClick={wallet ? submit : () => connect()}>
-        {PAUSED ? PAUSE_LABEL : !wallet ? "Connect a wallet to bid" : busy ? status || "Sealing your bid…" : from === "private" ? "Seal bid from private balance" : "Seal bid"}
+      <button className="btn btn-ink btn-lg btn-block" disabled={!!wallet && (!!problem || busy)} onClick={wallet ? submit : () => connect()}>
+        {!wallet ? "Connect a wallet to bid" : busy ? status || "Sealing your bid…" : from === "private" ? "Seal bid from private balance" : "Seal bid"}
       </button>
       {err && <div className="err">{err}</div>}
       {ok && <div className="okmsg">Bid sealed. You can close this tab, it opens by itself. <Tx hash={ok} /></div>}
@@ -347,7 +381,10 @@ export function MyBids({ s, wallet, bids, onDone }: { s: AuctionState; wallet: W
   if (!wallet) return null;
   const secrets = loadSecrets(s.address);
 
-  async function act(label: string, fn: (c: Cloak) => Promise<unknown>) {
+  function act(...a: Parameters<typeof act_>) {
+    return once("components:act:380", () => act_(...a));
+  }
+  async function act_(label: string, fn: (c: Cloak) => Promise<unknown>) {
     setBusy(label);
     setErr("");
     try {
@@ -431,6 +468,12 @@ export function MyBids({ s, wallet, bids, onDone }: { s: AuctionState; wallet: W
 
 // ───────────────────────────── fair launch record ─────────────────────────────
 
+const CL_POOL_TOKENS = parseAbi([
+  "function token0() view returns (address)",
+  "function token1() view returns (address)",
+  "function balanceOf(address) view returns (uint256)",
+]);
+
 export function FairLaunchCard({ s }: { s: AuctionState }) {
   const [poolPrice, setPoolPrice] = useState<bigint>(0n);
   const [lp, setLp] = useState<{ hype: bigint; tok: bigint; burned: boolean } | null>(null);
@@ -440,7 +483,23 @@ export function FairLaunchCard({ s }: { s: AuctionState }) {
     if (!s.settled || s.failed) return;
     (async () => {
       const zero = "0x0000000000000000000000000000000000000000";
-      if (s.pair !== zero) {
+      if (s.pool === "ramses" && s.uniPair !== zero) {
+        // a Ramses pool: its price from slot0, and what it holds (every position in it, the launch's included)
+        const [slot0, token0] = await Promise.all([
+          publicClient.call({ to: s.uniPair, data: "0x3850c7bd" }),
+          publicClient.readContract({ address: s.uniPair, abi: CL_POOL_TOKENS, functionName: "token0" }),
+        ]);
+        const sp = BigInt((slot0.data ?? "0x").slice(0, 66) || "0x0");
+        const tokenIs0 = token0.toLowerCase() === s.token.toLowerCase();
+        const whype = tokenIs0 ? await publicClient.readContract({ address: s.uniPair, abi: CL_POOL_TOKENS, functionName: "token1" }) : token0;
+        const [rH, rT] = await Promise.all([
+          publicClient.readContract({ address: whype, abi: CL_POOL_TOKENS, functionName: "balanceOf", args: [s.uniPair] }),
+          publicClient.readContract({ address: s.token, abi: CL_POOL_TOKENS, functionName: "balanceOf", args: [s.uniPair] }),
+        ]);
+        if (sp > 0n) setPoolPrice(tokenIs0 ? (sp * sp * 10n ** 18n) >> 192n : ((1n << 192n) * 10n ** 18n) / (sp * sp));
+        // the seeder keeps the position for good: "burned" when the launch chose to burn its liquidity
+        setLp({ hype: rH, tok: rT, burned: s.lpLockUntil === 0 });
+      } else if (s.pair !== zero) {
         const [price, rH, rT, dead, total] = await Promise.all([
           publicClient.readContract({ address: s.pair, abi: cloakPairAbi, functionName: "price" }),
           publicClient.readContract({ address: s.pair, abi: cloakPairAbi, functionName: "reserveHype" }),
@@ -477,7 +536,7 @@ export function FairLaunchCard({ s }: { s: AuctionState }) {
     <div className="card">
       <div className="badge">
         <span style={{ fontSize: 22 }}>✓</span>
-        <div className="small"><b>Fair launch verified on-chain.</b> One clearing price for every winner, {BigInt(s.uniPair ?? 0) !== 0n ? "Uniswap pool" : "pool"} seeded at that price, liquidity {lockLabel}.</div>
+        <div className="small"><b>Fair launch verified on-chain.</b> One clearing price for every winner, {s.pool === "ramses" ? "Ramses pool" : BigInt(s.uniPair ?? 0) !== 0n ? "Uniswap pool" : "pool"} seeded at that price, liquidity {lockLabel}.</div>
       </div>
       <div className="fl">
         <div className="row"><span className="mute">Clearing price</span><span className="mono">{hype(s.clearingPrice)} HYPE</span></div>
@@ -521,7 +580,10 @@ export function TradeCard({ s, wallet }: { s: AuctionState; wallet: Wallet | nul
 
   if (!s.settled || s.pair === zero) return null;
 
-  async function trade() {
+  function trade(...a: Parameters<typeof trade_>) {
+    return once("components:trade:576", () => trade_(...a));
+  }
+  async function trade_() {
     if (!wallet) return;
     setBusy(true);
     setMsg({});
@@ -562,6 +624,10 @@ export function TradeCard({ s, wallet }: { s: AuctionState; wallet: Wallet | nul
       <button className="btn btn-primary btn-block" disabled={!!wallet && (busy || out === 0n)} onClick={wallet ? trade : () => connect()}>
         {!wallet ? "Connect a wallet" : busy ? "Swapping…" : side === "buy" ? `Buy ${s.tokenSymbol}` : `Sell ${s.tokenSymbol}`}
       </button>
+      {wallet && !busy && out === 0n && Number(amt) > 0 && (
+        // say why the button is off (stress test W-16): a launch that sold almost nothing leaves a pool too thin to quote
+        <div className="xs mute" style={{ marginTop: 8 }}>{side === "buy" ? "The pool can't fill this. Its launch sold too little to seed real liquidity, so there's almost nothing to buy." : "The pool can't take this sale. It holds too little HYPE to pay for it."} Try a smaller amount.</div>
+      )}
       {msg.err && <div className="err">{msg.err}</div>}
       {msg.ok && <div className="okmsg">Done. <Tx hash={msg.ok} /></div>}
     </div>
@@ -607,7 +673,10 @@ export function CreateLaunch({ wallet, onCreated }: { wallet: Wallet | null; onC
     return "";
   }
 
-  async function create() {
+  function create(...a: Parameters<typeof create_>) {
+    return once("components:create:666", () => create_(...a));
+  }
+  async function create_() {
     if (!wallet || !FACTORY) return;
     const bad = check();
     if (bad) return setErr(bad);
@@ -677,14 +746,13 @@ export function CreateLaunch({ wallet, onCreated }: { wallet: Wallet | null; onC
       </div>
       <div className="field">
         <label>Liquidity</label>
-        <select className="input" value={f.lock} onChange={set("lock")}>
+        <Select value={f.lock} onChange={set("lock")}>
           <option value="burn">Burn LP shares (locked forever)</option>
           <option value="30">Lock LP 30 days</option>
           <option value="180">Lock LP 180 days</option>
-        </select>
+        </Select>
       </div>
-      <PauseNote />
-      <button className="btn btn-primary btn-block" disabled={PAUSED || !FACTORY || (!!wallet && (busy || !f.name || !f.symbol))} onClick={wallet ? create : () => connect()}>
+      <button className="btn btn-primary btn-block" disabled={!FACTORY || (!!wallet && (busy || !f.name || !f.symbol))} onClick={wallet ? create : () => connect()}>
         {!FACTORY ? "Set VITE_FACTORY to enable" : !wallet ? "Connect a wallet" : busy ? "Deploying…" : "Create sealed-bid launch"}
       </button>
       {err && <div className="err">{err}</div>}

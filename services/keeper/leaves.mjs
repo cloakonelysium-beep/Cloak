@@ -13,22 +13,38 @@ import { GloamTree } from "@cloakely/sdk";
 const MIN_REFRESH_MS = 10_000;
 
 /** @param vaults [{ address, block }] */
-export function startLeaves(pub, { vaults = [] }) {
-  const trees = vaults.map((g) => new GloamTree(g.address, BigInt(g.block)));
+export function startLeaves(pub, { vaults = [], trees: given, retryMs = 1500 }) {
+  const trees = given ?? vaults.map((g) => new GloamTree(g.address, BigInt(g.block)));
   let refreshedAt = 0;
   let refreshing = null;
   // Built answers, kept until a new leaf lands: each vault's alone (what the site asks for) and all of them together.
   // Rebuilding and gzipping a big vault's list on every request was the keeper's busiest work (review, /leaves).
   const cached = new Map(); // key -> { at, json, gz, etag }, at = the leaves it was built from
 
+  // One read of the vaults' history serves every request waiting on it, so a single failed read (the RPC slow right
+  // after a redeploy, say) used to answer all of them with a 503. It's now tried twice, and when a later read fails the
+  // last good lists are served: they only ever grow, and each says where it ends (`block`), so the app reads the chain
+  // from there. Only a keeper that has never read a vault answers 503.
   async function fresh() {
     if (Date.now() - refreshedAt < MIN_REFRESH_MS && refreshedAt) return;
-    refreshing ??= Promise.all(trees.map((t) => t.update(pub)))
-      .then(() => {
-        refreshedAt = Date.now();
-      })
-      .finally(() => (refreshing = null));
-    await refreshing;
+    refreshing ??= (async () => {
+      for (let i = 0; ; i++) {
+        try {
+          await Promise.all(trees.map((t) => t.update(pub)));
+          refreshedAt = Date.now();
+          return;
+        } catch (e) {
+          if (i >= 1) throw e;
+          await new Promise((r) => setTimeout(r, retryMs));
+        }
+      }
+    })().finally(() => (refreshing = null));
+    try {
+      await refreshing;
+    } catch (e) {
+      if (!refreshedAt) throw e;
+      console.error(`[leaves] serving the last good lists: ${e.shortMessage ?? e.message}`);
+    }
   }
 
   // The ETag names the leaves only (each vault's address, leaf count and last leaf: the list is append-only and checked

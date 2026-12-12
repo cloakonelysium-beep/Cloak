@@ -1,18 +1,23 @@
-import { PAUSED, PAUSE_LABEL, PauseNote } from "../pause";
 import { useEffect, useRef, useState } from "react";
 import { every } from "../every";
 import { PageSkel } from "../skel";
-import { getAddress, isAddress, parseEther, type Address, type Hex } from "viem";
-import { CloakDrops, CloakSpots, drandRoundTime, spotKind, type DropBid, type DropDetails, type DropState, type SpotSale, type SpotWinner } from "@cloakely/sdk";
+import { formatEther, getAddress, isAddress, parseEther, type Address, type Hex } from "viem";
+import { CloakDrops, CloakSpots, drandRoundTime, gloamHolderProver, spotKind, type HolderProver, type DropBid, type DropDetails, type DropState, type SpotSale, type SpotWinner } from "@cloakely/sdk";
 import { addrLink, txLink } from "../config";
 import { collectionInfo, dropsClient, imageSrc, itemPreview, pct, spotsClient, tokenMetas, type ItemMeta } from "../drops";
 import { checked, friendly, Hint } from "../errors";
 import { duration, hype, short } from "../format";
 import { Link } from "../router";
 import { useApp } from "../state";
-import { Icon } from "../ui";
+import { Icon, Select } from "../ui";
 import { coverStyle, DropArt, Verified, phaseBadge, phaseText, soldShare } from "./Drops";
 import { Who } from "../who";
+import { once } from "../once";
+
+// Gloam's funds circuit (final keys, hash-checked) loads on the first holder bid
+let fundsProver: HolderProver | null = null;
+const getFundsProver = async () => (fundsProver ??= gloamHolderProver("funds"));
+const tokens = (v: bigint) => (v / 10n ** 18n).toLocaleString();
 
 /**
  * The wallet a bidder wants on a spot sale's list, when it isn't the one they bid from (say they bid from a fresh
@@ -63,7 +68,9 @@ function ShareDrop({ s }: { s: DropState }) {
 }
 
 export function Drop({ drop }: { drop: Address }) {
-  const { wallet, connect, toast } = useApp();
+  const { wallet, connect, toast, priv, unlock } = useApp();
+  const [asHolder, setAsHolder] = useState(false);
+  const [nftTo, setNftTo] = useState("");
   const [s, setS] = useState<DropState | null>(null);
   const [details, setDetails] = useState<DropDetails>({});
   const [me, setMe] = useState<Me | null>(null);
@@ -157,9 +164,13 @@ export function Drop({ drop }: { drop: Address }) {
     }, 15000);
     return () => (clearInterval(t), r());
   }, [drop, wallet]);
-  useEffect(() => { if (s && !price) setPrice(hype(s.floor, 6).replace(/,/g, "")); }, [s]);
+  // plain digits, never the locale's separators
+  useEffect(() => { if (s && !price) setPrice(formatEther(s.floor)); }, [s]);
 
-  async function run(what: string, f: () => Promise<Hex | void>) {
+  function run(...a: Parameters<typeof run_>) {
+    return once("Drop:run:169", () => run_(...a));
+  }
+  async function run_(what: string, f: () => Promise<Hex | void>) {
     if (going.current) return;
     setErr("");
     setTx(null);
@@ -270,6 +281,7 @@ export function Drop({ drop }: { drop: Address }) {
         <div><span className="xs mute">Sealed bids</span><b className="mono">{s.bids}</b></div>
         {s.hasGtd && <div><span className="xs mute">GTD minted</span><b className="mono">{s.gtdMinted} <small>at {hype(s.gtdPrice)}</small></b></div>}
         {s.hasWl && <div><span className="xs mute">WL bid boost</span><b className="mono">{pct(s.wlBoostBps)}</b></div>}
+        {s.holder && <div><span className="xs mute">$CLOAK holder boost</span><b className="mono">{pct(s.holder.boostBps)}</b></div>}
         <div><span className="xs mute">Per bid</span><b className="mono">up to {s.maxPerBid}</b></div>
       </div>
       {details.description && <p className="dp-desc">{details.description}</p>}
@@ -332,6 +344,7 @@ export function Drop({ drop }: { drop: Address }) {
                   {s.hasGtd && <li>GTD wallets mint their spots at {hype(s.gtdPrice)} HYPE. Unused spots roll into the auction.</li>}
                   <li>Everyone else bids sealed, at {hype(s.floor)} HYPE or more. Nobody sees any bid until bidding closes.</li>
                   {s.hasWl && <li>WL bids rank {pct(s.wlBoostBps)} higher, and WL winners pay {pct(s.wlBoostBps)} less, never under the floor.</li>}
+                  {s.holder && <li>Holders of {tokens(s.holder.threshold)} $CLOAK or more can bid privately as holders. Their bids rank {pct(s.holder.boostBps)} higher and they pay {pct(s.holder.boostBps)} less, never under the floor. The holding is proven without showing the balance or the wallet.</li>}
                   <li>The highest bids win, and every winner pays one price: the lowest winning bid. Ties at that price are drawn at random.</li>
                   {esc ? <li>Which winner gets which token is drawn at random once the bids open, so claiming early or late changes nothing. Unsold tokens go back to their owner.</li> : null}
                   <li>Winners get their NFTs, everyone else gets their deposit back, automatically.</li>
@@ -412,8 +425,8 @@ export function Drop({ drop }: { drop: Address }) {
                   ) : gtdLeft > 0 ? (
                     <>
                       <p className="small">You have <b>{gtdLeft}</b> guaranteed spot{gtdLeft > 1 ? "s" : ""} at <b>{hype(s.gtdPrice)} HYPE</b> each.</p>
-                      <div className="field"><label><span>How many</span></label><select className="input" value={gtdQty} onChange={(e) => setGtdQty(Number(e.target.value))}>{Array.from({ length: gtdLeft }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select></div>
-                      <button className="btn btn-ink btn-lg btn-block" disabled={PAUSED || !!busy} onClick={act(`Minted ${gtdQty} GTD`, (w) => dropsClient(w).gtdMint(drop, gtdQty))}>{busy || `Mint ${gtdQty} for ${hype(s.gtdPrice * BigInt(gtdQty))} HYPE`}</button>
+                      <div className="field"><label><span>How many</span></label><Select value={gtdQty} onChange={(e) => setGtdQty(Number(e.target.value))}>{Array.from({ length: gtdLeft }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</Select></div>
+                      <button className="btn btn-ink btn-lg btn-block" disabled={!!busy} onClick={act(`Minted ${gtdQty} GTD`, (w) => dropsClient(w).gtdMint(drop, gtdQty))}>{busy || `Mint ${gtdQty} for ${hype(s.gtdPrice * BigInt(gtdQty))} HYPE`}</button>
                     </>
                   ) : (
                     <p className="small mute">{me && me.gtdSpots ? "You've minted all your GTD spots." : "This wallet isn't on the GTD list."} The sealed auction opens when the GTD window closes{me?.wl ? ", and you're on the WL, so your bids get the boost" : ""}.</p>
@@ -424,9 +437,16 @@ export function Drop({ drop }: { drop: Address }) {
               {s.phase === "bidding" && (
                 <>
                   <div className="card-head"><h3>Place a sealed bid</h3><span className="pill ok"><Icon.lock size={12} />sealed</span></div>
+                  {s.holder && (
+                    <div className="seg" role="tablist" style={{ marginBottom: 12 }}>
+                      <button className={!asHolder ? "on" : ""} onClick={() => setAsHolder(false)}>From my wallet</button>
+                      <button className={asHolder ? "on" : ""} onClick={() => setAsHolder(true)}>Privately as a $CLOAK holder</button>
+                    </div>
+                  )}
+                  {asHolder && s.holder && <p className="small mute" style={{ marginTop: 0 }}>Paid from your private HYPE through a one-time bid account. A proof shows that account holds the right to {tokens(s.holder.threshold)} private $CLOAK, without showing your balance or your wallet. Keep that $CLOAK where it is until the bids open, or the bid counts as a public one.</p>}
                   <div className="field-row">
                     <div className="field"><label><span>Most you'd pay, each</span><span>HYPE, at least {hype(s.floor)}</span></label><input className="input mono" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></div>
-                    <div className="field"><label><span>{sale ? "Spots" : "How many"}</span></label><select className="input" value={qty} onChange={(e) => setQty(Number(e.target.value))}>{Array.from({ length: s.maxPerBid }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select></div>
+                    <div className="field"><label><span>{sale ? "Spots" : "How many"}</span></label><Select value={qty} onChange={(e) => setQty(Number(e.target.value))}>{Array.from({ length: s.maxPerBid }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</Select></div>
                   </div>
                   {details.fields?.map((fd) => (
                     <div className="field" key={fd.label}>
@@ -442,15 +462,34 @@ export function Drop({ drop }: { drop: Address }) {
                       <span className="xs mute">Bidding from a fresh wallet, say from your private balance? Put the wallet you'll mint with. It stays in this browser and nobody else sees it, so losing bids reveal nothing. If you win, this page fills it in and you confirm it once.</span>
                     </div>
                   )}
+                  {asHolder && s.holder && (
+                    <div className="field">
+                      <label><span>Wallet for the NFTs</span><span>kept in this browser</span></label>
+                      <input className="input mono" value={nftTo} onChange={(e) => setNftTo(e.target.value.trim())} placeholder={wallet ? `empty = ${shortAddr(wallet.account.address)}` : "0x…"} />
+                      <span className="xs mute">A private balance holds no NFTs, so what you win goes to this wallet. A fresh one keeps the win apart from your other wallets.</span>
+                    </div>
+                  )}
                   <div className="summary">
                     <div className="row"><span className="mute">Your bid level</span><span className="mono">{hype(level)} HYPE</span></div>
                     {priceWei > level + s.tickSize && tick === s.numTicks - 1 && <div className="row"><span className="mute">Highest level in this drop</span><span className="mono">{hype(level)} HYPE</span></div>}
-                    {wlBid && <div className="row"><span className="mute">Ranks as (WL +{pct(s.wlBoostBps)})</span><span className="mono">{hype(ranks)} HYPE</span></div>}
+                    {asHolder && s.holder ? <div className="row"><span className="mute">Ranks as (holder +{pct(s.holder.boostBps)})</span><span className="mono">{hype((level * BigInt(10_000 + s.holder.boostBps)) / 10_000n)} HYPE</span></div> : wlBid && <div className="row"><span className="mute">Ranks as (WL +{pct(s.wlBoostBps)})</span><span className="mono">{hype(ranks)} HYPE</span></div>}
                     <div className="row"><span className="mute">Deposit (refunded above what you pay)</span><span className="mono">{hype(level * BigInt(qty))} HYPE</span></div>
                   </div>
                   <p className="note">Nobody can read your bid until bidding closes in {duration(s.commitEnd - now)}. Every winner pays one price, the lowest winning bid, so bid what it's really worth to you.{sale ? ` If you win, the wallet you bid from goes on ${sale.partner}'s ${sk} list with nothing more to do, unless you name another one above.` : ""}{wlBid ? " You're on the WL: you pay that price ÷ " + (1 + s.wlBoostBps / 10_000).toFixed(2) + ", never under the floor." : ""}</p>
-                  <PauseNote />
-                  <button className="btn btn-ink btn-lg btn-block" disabled={PAUSED || !!busy} onClick={act("Sealed bid placed", async (w) => {
+                  {asHolder && s.holder ? (
+                    <button className="btn btn-ink btn-lg btn-block" disabled={!!busy} onClick={act("Private holder bid placed", async (w) => {
+                      if (priceWei < s.floor) throw new Hint(`Bid at least the creator's price, ${hype(s.floor)} HYPE.`);
+                      if (details.fields?.some((fd) => fd.required)) throw new Hint("This drop asks every bidder for details, so bid from your wallet instead.");
+                      if (nftTo && !isAddress(nftTo)) throw new Hint("Paste the full 0x address of the wallet for the NFTs, or leave it empty.");
+                      const g = priv ?? (await unlock(w));
+                      if (!g) throw new Hint("Unlock your private account to bid privately.");
+                      setBusy("Loading the proving files…");
+                      const prover = await getFundsProver();
+                      const r = await g.bidDropPrivately(drop, { price: priceWei, quantity: qty, nftTo: getAddress(nftTo || w.account.address), holder: true, prover }, setBusy);
+                      return r.txHash;
+                    })}>{busy || (wallet ? `Seal a holder bid for ${qty} at ${hype(level)} HYPE` : "Connect wallet to bid")}</button>
+                  ) : (
+                  <button className="btn btn-ink btn-lg btn-block" disabled={!!busy} onClick={act("Sealed bid placed", async (w) => {
                     if (priceWei < s.floor) throw new Hint(`Bid at least the creator's price, ${hype(s.floor)} HYPE.`);
                     if (sale && listWallet && !isAddress(listWallet)) throw new Hint(`${listWallet.length > 20 ? `${listWallet.slice(0, 10)}…${listWallet.slice(-6)}` : listWallet} isn't a wallet address. Paste the full 0x address, or leave it empty.`);
                     const c = dropsClient(w);
@@ -462,6 +501,7 @@ export function Drop({ drop }: { drop: Address }) {
                     if (sale && listWallet && getAddress(listWallet) !== getAddress(w.account.address)) saveListWallet(drop, r.id, getAddress(listWallet));
                     return r.txHash;
                   })}>{busy || (wallet ? `Seal a bid for ${qty} at ${hype(level)} HYPE` : "Connect wallet to bid")}</button>
+                  )}
                 </>
               )}
 
@@ -504,10 +544,19 @@ export function Drop({ drop }: { drop: Address }) {
                       <div className="row"><span className="mute">Sold in the auction</span><span className="mono">{s.sold}</span></div>
                       <div className="row"><span className="mute">Public winners paid</span><span className="mono">{hype(s.publicPrice)} HYPE</span></div>
                       {s.hasWl && <div className="row"><span className="mute">WL winners paid</span><span className="mono">{hype(s.wlPrice)} HYPE</span></div>}
+                      {s.holder && <div className="row"><span className="mute">$CLOAK holders paid</span><span className="mono">{hype(s.holder.price)} HYPE</span></div>}
                       {s.tieSupply > 0 && <div className="row"><span className="mute">Tied at the clearing price</span><span className="mono">{s.tieSupply} drawn from {s.tieDemand}</span></div>}
                     </div>
                   )}
                 </>
+              )}
+
+              {!!priv?.dropBids(drop).length && (
+                <div className="summary" style={{ marginTop: 12 }}>
+                  <div className="row"><span className="mute">Your private bids from this browser</span><span className="mono">{priv.dropBids(drop).length}</span></div>
+                  <p className="xs mute" style={{ margin: "6px 0 0" }}>{s.settled ? "The drop is settled. Finishing sends what you won to the wallet you named and puts the refund back in your private balance." : "Once the drop settles, what you win goes to the wallet you named and the refund back to your private balance."}</p>
+                  {s.settled && <button className="btn btn-ghost btn-sm" style={{ marginTop: 8 }} disabled={!!busy} onClick={() => run("Private bids finished", async () => { const r = await priv.finishPending(setBusy); if (r.errors.length) throw new Error(r.errors[0].error); })}>Finish my private bids</button>}
+                </div>
               )}
 
               {mine.length > 0 && (

@@ -2,7 +2,7 @@
  * GloamPrivate: Cloak's private account on Gloam, with the same methods and return shapes the site's pages already call
  * on CloakPrivate, so the site keeps its pages and only its backend changes (one setting, `core: "gloam"`).
  *
- * Underneath are two GloamCores made from the same one wallet signature, so one private address (gloamr1.) receives in
+ * Underneath are two GloamCores made from the same one wallet signature, so one private address (gloamr2., or its classic gloamr1. form) receives in
  * both vaults:
  *   - Gloam's vault, the big shared crowd (HYPE, USDC and what Gloam lists);
  *   - Cloak's launch vault (CloakLaunchVault, Gloam's code and keys), where launch tokens trade from the moment their
@@ -22,21 +22,32 @@ import { encodeAbiParameters, encodeFunctionData, keccak256, parseAbi, toBytes, 
 import * as gloam from "@gloamtrade/sdk";
 import { privateKeyToAccount } from "viem/accounts";
 import { ACCOUNT_TYPED_DATA } from "../private/crypto.js";
-import { splitAmount, type ScheduledPiece, type Status } from "../private/common.js";
+import { SIGNATURE_FORMS, UnstableSignatureError, canonicalSignature, sameSigner, signatureForms, signatureInForm, type SignatureForm, type SignatureFormStore } from "./sigForms.js";
+import { secureRandom, splitAmount, type ScheduledPiece, type Status } from "../private/common.js";
 import { GloamCore, gloamKeysFromSignature, type GloamAccountKeys, type GloamCoreConfig, type OwnedGloamNote } from "./gloam.js";
 import { announce, finishPending, hypeCoreOf, launchRoute, launchRouteV4, launchSwap, type LaunchRecord } from "./launchVault.js";
 import { notesFor, type HolderProver } from "./gloamProofs.js";
+import { quoteV4ExactOut, routeV5CL, routeV5V4, vaultForV5 } from "./routerV5.js";
+import type { GovChoice, GovRecord } from "./gloamGovern.js";
 import { gloamFundsContext, type FundsProof } from "../private/funds.js";
 
 export interface GloamPrivateConfig {
   publicClient: PublicClient;
   chainId: number;
   /** Gloam's vault (or omit it until Gloam's vault is live on this chain). */
-  gloamVault?: { pool: Address; poolBlock: bigint };
-  /** Cloak's launch vault. */
-  launchVault?: { pool: Address; poolBlock: bigint };
+  /** Gloam's vault. `pq` and `provers` for a post-quantum vault (its own provers; the base `provers` stay Groth16
+   *  for the old vaults). */
+  gloamVault?: { pool: Address; poolBlock: bigint; pq?: boolean; provers?: GloamCoreConfig["provers"] };
+  /**
+   * Old (Groth16) vaults whose money moves into the post-quantum vault (docs/POSTQUANTUM-MIGRATION.md section 3), each
+   * with its move router (Gloam's GloamVaultMigrate, old vault to `gloamVault`). Read only to list and move what's in
+   * them: never deposited into or spent from any other way. Their provers are the base `provers` (Groth16) unless given.
+   */
+  legacyVaults?: { pool: Address; poolBlock: bigint; router: Address; provers?: GloamCoreConfig["provers"] }[];
+  /** Cloak's launch vault (`pq` on the post-quantum baseline, where it checks post-quantum proofs). */
+  launchVault?: { pool: Address; poolBlock: bigint; pq?: boolean };
   /** Cloak's ecosystem vault (CloakEcosystemVault): admitted outside tokens such as KNTQ, traded through `router`. */
-  ecosystemVault?: { pool: Address; poolBlock: bigint };
+  ecosystemVault?: { pool: Address; poolBlock: bigint; pq?: boolean };
   payMemo: Address;
   provers: GloamCoreConfig["provers"];
   submit: GloamCoreConfig["submit"];
@@ -67,6 +78,25 @@ export interface GloamPrivateConfig {
   receive?: Address;
   /** CloakGloamBids on the launch vault: sealed bids paid from the private balance. */
   bids?: Address;
+  /** CloakGloamBids on launch vault 2, for premium launches (their tokens are admitted there). */
+  premiumBids?: Address;
+  /**
+   * CloakRouterV5: when set, every private trade goes through it, and the vault an asset trades from is the one the
+   * router names (vaultFor). Its two new vaults are opened as accounts too, so what lands there shows in the balance.
+   */
+  routerV5?: Address;
+  /** The launch hooks whose pools launch vault 2's tokens trade in (the premium launch hook), read with keyFor. */
+  launchHooks?: Address[];
+  /**
+   * Launches into Ramses (docs/specs/RAMSES-LAUNCHES.md): the CloakRamsesSeeders whose launches' tokens trade in their
+   * 2% Ramses pools (read with launchOf), Ramses' QuoterV2, and the WHYPE Ramses pools pair with (Elysium's, not Cloak's).
+   */
+  ramsesSeeders?: Address[];
+  ramsesQuoter?: Address;
+  ramsesWhype?: Address;
+  /** CloakLaunchVault2 (premium launches) and CloakEcosystemVault2, read with routerV5. */
+  launchVault2?: { pool: Address; poolBlock: bigint; pq?: boolean };
+  ecosystemVault2?: { pool: Address; poolBlock: bigint; pq?: boolean };
   /** Sweep received payments on every sync (default true). Tools that read without sending turn it off and sweep with syncAll({ sweep: true }). */
   autoSweep?: boolean;
   /** A claim link's account: spend received payments directly, never sweep them (see GloamCoreConfig). */
@@ -78,6 +108,8 @@ export interface GloamPrivateConfig {
   pendingStore?: (vault: Address) => { load(): string | null; save(s: string): void };
   /** Where the app keeps per-action records for finishPending (a swap's leftover, a bid, a batch order). */
   records?: { load(): LaunchRecord[]; save(r: LaunchRecord[]): void };
+  /** Where the app keeps this account's governance actions (votes, proposals, deposits), to change or bring them back. */
+  govRecords?: { load(): GovRecord[]; save(r: GovRecord[]): void };
   logChunk?: bigint;
 }
 
@@ -94,11 +126,23 @@ export interface GloamMarket {
   ecoKey?: PoolKeyV4;
   /** an asset in Gloam's vault (USDC) with a plain native-HYPE v4 pool, traded through the router */
   hypeKey?: PoolKeyV4;
+  /** a launch token in launch vault 2 (premium launches), traded through its launch's v4 pool via router V5 */
+  v4Key?: PoolKeyV4;
+  /** a launch token in launch vault 2 whose launch settled into Ramses: its 2% Ramses pool, traded via router V5 (kind 2) */
+  clPool?: Address;
+  clSpacing?: number;
 }
 
 /** A Uniswap v4 pool key. */
 export type PoolKeyV4 = { currency0: Address; currency1: Address; fee: number; tickSpacing: number; hooks: Address };
 
+const RAMSES_SEEDER = parseAbi(["function launchOf(address token) view returns ((address pool, uint256 tokenId, address feeTo, uint64 listedAt))"]);
+const CL_POOL = parseAbi(["function tickSpacing() view returns (int24)"]);
+const POOL_ID_OF = parseAbi(["function poolIdOf(address token) view returns (bytes32)"]);
+/** Ramses' QuoterV2: Uniswap's, with a pool's tick spacing where Uniswap has its fee. */
+const RAMSES_QUOTER = parseAbi([
+  "function quoteExactInputSingle((address tokenIn, address tokenOut, uint256 amountIn, int24 tickSpacing, uint160 sqrtPriceLimitX96) params) returns (uint256 amountOut, uint160 sqrtPriceX96After, uint32 initializedTicksCrossed, uint256 gasEstimate)",
+]);
 const EXTSLOAD = parseAbi(["function extsload(bytes32 slot) view returns (bytes32)"]);
 const POOL_KEY_TYPE = [{ type: "tuple", components: [{ name: "currency0", type: "address" }, { name: "currency1", type: "address" }, { name: "fee", type: "uint24" }, { name: "tickSpacing", type: "int24" }, { name: "hooks", type: "address" }] }] as const;
 
@@ -139,6 +183,8 @@ const BATCH = parseAbi([
 const UNSHIELD = parseAbi(["function unshield(bytes proof, bytes32 root, bytes32 nullifier, address asset, address to, uint256 amount)"]);
 
 const lc = (a: string) => a.toLowerCase();
+/** A v4 pool key's fee with this bit set is dynamic: the hook sets it (v4-core LPFeeLibrary.DYNAMIC_FEE_FLAG). */
+const DYNAMIC_FEE_FLAG = 0x800000;
 const NOT_YET = "This part of Cloak isn't on the new private layer yet. It's coming soon.";
 
 /** 1, 2 or 5 times a power of ten, largest first, at most `max` of them, adding up to at most `amount`. */
@@ -184,10 +230,44 @@ export function standardSizesFor(amount: bigint, notes: bigint[], max: number, m
   return { sizes, rest };
 }
 
+/** Receive address numbers from here up are fallbacks, one per auction, drop or proposal (GloamPrivate.fallbackIndex). */
+export const FALLBACK_INDEX_BASE = 2 ** 40;
+/** The fallback tag for a new proposal made on the UTC day of `unixSecs` (its number isn't known when it's made). */
+export const fallbackDayTag = (unixSecs: number): bigint => (1n << 64n) + BigInt(Math.floor(unixSecs / 86_400));
+
+/**
+ * Price impact in basis points from two quotes: `out` for `amountIn` and `probeOut` for `probe` (a thousandth of it),
+ * fees in both so they cancel. The rate ratio is scaled by 10,000 before comparing (the first version compared it
+ * unscaled and read 0 for nearly every trade, second pass F-22). Null when the probe's output is too small to measure
+ * against (under 10,000 units).
+ */
+export function impactFromQuotes(out: bigint, probeOut: bigint, amountIn: bigint, probe: bigint): number | null {
+  if (probe <= 0n || amountIn <= 0n || probeOut < 10_000n) return null;
+  const ratio = (out * probe * 10_000n) / (probeOut * amountIn);
+  return ratio >= 10_000n ? 0 : Number(10_000n - ratio);
+}
+
+/**
+ * No price-impact limit by default (10,000 = off, Bob Dec 12): the app shows the impact and the person decides. A
+ * caller that wants a limit passes `maxImpactBps`; `priceImpactBps` measures it either way.
+ */
+export const DEFAULT_MAX_IMPACT_BPS = 10_000;
+
+/**
+ * Loads the code that private actions use (the prover, bids, drops, governance) ahead of time. Call it once an account
+ * is unlocked: an app that fetches these parts on first use and was updated in the meantime would otherwise find them
+ * gone in the middle of an action. Failures are ignored, and the parts load on use as before.
+ */
+export async function warmPrivateCode(): Promise<void> {
+  await Promise.allSettled([import("snarkjs"), import("../cloak.js"), import("./gloamBids.js"), import("../drops.js"), import("./gloamGovern.js")]);
+}
+
 export class GloamPrivate {
   readonly kind = "gloam" as const;
   /** Gloam's vault core, then the launch vault core (whichever are configured). */
   readonly cores: GloamCore[];
+  /** The old vaults, for moving out only (cfg.legacyVaults). Not in `cores`: no balance, send or deposit uses them. */
+  readonly legacy: { core: GloamCore; router: Address }[];
   markets: GloamMarket[] = [];
   private feeBps = new Map<string, bigint>();
 
@@ -203,15 +283,156 @@ export class GloamPrivate {
     const encPriv = toBytes(keccak256(encodeAbiParameters([{ type: "string" }, { type: "uint256" }], ["cloak-gloam-device-v1", keys.noteSeed])));
     this.keys = { encPriv, encPub: toBytes(keccak256(encPriv)) };
     const base = { publicClient: cfg.publicClient, chainId: cfg.chainId, payMemo: cfg.payMemo, provers: cfg.provers, submit: cfg.submit, logChunk: cfg.logChunk, spendReceived: cfg.spendReceived, autoSweep: cfg.autoSweep };
-    this.cores = [cfg.gloamVault, cfg.launchVault, cfg.ecosystemVault].filter((v): v is { pool: Address; poolBlock: bigint } => !!v).map((v) => new GloamCore({ ...base, pool: v.pool, poolBlock: v.poolBlock, pendingStore: cfg.pendingStore?.(v.pool) }, keys));
+    // each vault opened once (the baseline's router names one launch vault and one ecosystem vault)
+    const vaults = [cfg.gloamVault, cfg.launchVault, cfg.ecosystemVault, cfg.launchVault2, cfg.ecosystemVault2].filter((v): v is { pool: Address; poolBlock: bigint; pq?: boolean; provers?: GloamCoreConfig["provers"] } => !!v);
+    this.cores = vaults.filter((v, i) => vaults.findIndex((w) => lc(w.pool) === lc(v.pool)) === i).map((v) => new GloamCore({ ...base, pool: v.pool, poolBlock: v.poolBlock, pq: v.pq, provers: v.provers ?? base.provers, pendingStore: cfg.pendingStore?.(v.pool) }, keys));
     if (!this.cores.length) throw new Error("No vault configured.");
+    this.legacy = (cfg.legacyVaults ?? []).map((v) => ({ router: v.router, core: new GloamCore({ ...base, pool: v.pool, poolBlock: v.poolBlock, pq: false, provers: v.provers ?? base.provers, pendingStore: cfg.pendingStore?.(v.pool) }, keys) }));
   }
 
-  /** One signature (the same request Cloak's own account uses), for both vaults. */
-  static async unlock(wallet: WalletClient, cfg: GloamPrivateConfig): Promise<GloamPrivate> {
+  /** What this account still holds in each old vault, per asset (synced now). */
+  async legacyBalances(onStatus: Status = () => {}): Promise<{ vault: Address; asset: Address; amount: bigint; notes: number }[]> {
+    const out: { vault: Address; asset: Address; amount: bigint; notes: number }[] = [];
+    for (const { core } of this.legacy) {
+      await core.sync(onStatus);
+      const by = new Map<string, { asset: Address; amount: bigint; notes: number }>();
+      for (const n of core.ownNotes()) {
+        const k = n.asset.toLowerCase();
+        const x = by.get(k) ?? { asset: n.asset, amount: 0n, notes: 0 };
+        x.amount += n.amount;
+        x.notes++;
+        by.set(k, x);
+      }
+      for (const x of by.values()) out.push({ vault: core.config.pool, ...x });
+    }
+    return out;
+  }
+
+  /**
+   * Move everything this account holds in the old vaults into the post-quantum vault, one note per transaction, through
+   * each old vault's move router: the old note's unshield (Groth16) and a new note's deposit (post-quantum) in one call,
+   * so either both happen or neither. The old vault's cash-out fee comes off on the way (Gloam's moveAmount). The new
+   * note is one of this account's own (found again from the seed on any device) and its memo is posted. Notes the new
+   * vault doesn't list stay where they are (`unlisted`), and can still be cashed out of the old vault.
+   */
+  async moveToPostQuantum(onStatus: Status = () => {}, opts: { vault?: Address } = {}): Promise<{ moved: { vault: Address; asset: Address; amountIn: bigint; amountOut: bigint; txHash: Hex }[]; unlisted: { vault: Address; asset: Address; amount: bigint }[] }> {
+    if (!this.cores.some((c) => c.isPq())) throw new Error("No post-quantum vault configured.");
+    const pub = this.cfg.publicClient;
+    const ROUTER = gloam.VAULT_MOVE_ROUTER_ABI;
+    const LIMIT = parseAbi(["function depositLimit(address) view returns (uint128 perDeposit, uint128 total)", "function withdrawFeeBps() view returns (uint16)"]);
+    const moved: { vault: Address; asset: Address; amountIn: bigint; amountOut: bigint; txHash: Hex }[] = [];
+    const unlisted: { vault: Address; asset: Address; amount: bigint }[] = [];
+    for (const { core, router } of this.legacy) {
+      if (opts.vault && core.config.pool.toLowerCase() !== opts.vault.toLowerCase()) continue;
+      const to = (await pub.readContract({ address: router, abi: ROUTER, functionName: "to" })) as Address;
+      const from = (await pub.readContract({ address: router, abi: ROUTER, functionName: "from" })) as Address;
+      // each old vault moves into its own new vault (Gloam's old vault into Gloam's post-quantum vault, Cloak's old
+      // launch vault into the new launch vault): the router names it, and it must be one of this account's post-quantum vaults
+      const target = this.cores.find((c) => c.isPq() && c.config.pool.toLowerCase() === to.toLowerCase());
+      if (!target || from.toLowerCase() !== core.config.pool.toLowerCase()) throw new Error(`The move router ${router} doesn't go from ${core.config.pool} to one of this account's post-quantum vaults.`);
+      await target.sync(onStatus);
+      await core.sync(onStatus);
+      const feeBps = Number(await pub.readContract({ address: core.config.pool, abi: LIMIT, functionName: "withdrawFeeBps" }));
+      const per = new Map<string, bigint>();
+      for (const n of core.ownNotes()) {
+        const k = n.asset.toLowerCase();
+        if (!per.has(k)) per.set(k, (await pub.readContract({ address: target.config.pool, abi: LIMIT, functionName: "depositLimit", args: [n.asset] }))[0]);
+      }
+      const plan = gloam.planVaultMove(core.ownNotes(), (asset) => (per.get(asset.toLowerCase()) ?? 0n) > 0n, feeBps);
+      for (const n of plan.unlisted) unlisted.push({ vault: core.config.pool, asset: n.asset, amount: n.amount });
+      for (const n of plan.move) {
+        const amountOut = gloam.moveAmount(n.amount, feeBps);
+        if (amountOut > (per.get(n.asset.toLowerCase()) ?? 0n)) {
+          unlisted.push({ vault: core.config.pool, asset: n.asset, amount: n.amount }); // over the new vault's per-deposit limit
+          continue;
+        }
+        // the new note first, remembered before anything is sent: whatever happens to the call, a sync finds it
+        const fresh = await target.freshOwn(n.asset, amountOut);
+        target.remember(fresh);
+        onStatus("Proving the move");
+        const path = await core.pathOf(n.commitment);
+        const mv = await gloam.buildVaultMove({
+          router,
+          secretHex: toHex(n.secret, { size: 32 }),
+          amount: n.amount,
+          asset: n.asset,
+          path,
+          feeBps,
+          escrowFor: (k) => pub.readContract({ address: router, abi: ROUTER, functionName: "escrowFor", args: [k.nullifier, k.asset, k.amountIn, k.commitment, k.amountOut] }) as Promise<Address>,
+          proveUnshield: core.config.provers.unshield as never,
+          proveShield: target.config.provers.shield as never,
+          newSecret: fresh.secret,
+        });
+        if (BigInt(mv.newNote.commitment) !== fresh.commitment || mv.newNote.amount !== amountOut) throw new Error("The move's new note isn't the one this account made; nothing was sent.");
+        onStatus("Moving to the post-quantum vault");
+        const txHash = await this.cfg.submit({ kind: "escrow", to: router, data: mv.call.data });
+        target.track({ commitment: fresh.commitment, asset: fresh.asset, amount: fresh.amount, secret: fresh.secret });
+        await target.postSafe(fresh.commitment, [await target.selfTicket(fresh)], onStatus);
+        moved.push({ vault: core.config.pool, asset: n.asset, amountIn: n.amount, amountOut, txHash });
+      }
+    }
+    return { moved, unlisted };
+  }
+
+  /**
+   * Opens the account from the wallet's account signature (the same request Cloak's own account uses), on every vault.
+   *
+   * A wallet can write the same signature in more than one form, and each form would make a different account
+   * (`sigForms.ts`). So, the first time on a device (nothing in `opts.forms`):
+   *   1. it asks for the signature twice and refuses a wallet that signs differently each time
+   *      (`UnstableSignatureError`), before anything is made from it;
+   *   2. it opens the account under each form of the signature and keeps the first that has something in it, so an
+   *      existing account is found whatever form made it;
+   *   3. an account with nothing anywhere is made from the standard form (low s, v 27/28), so later sign-ins agree;
+   *   4. the form found is kept in `opts.forms`, and later sign-ins on the device ask once and use it directly.
+   * `opts.checkStable: false` skips step 1 (one prompt), `opts.search: false` skips step 2 (the signature as given).
+   */
+  static async unlock(wallet: WalletClient, cfg: GloamPrivateConfig, opts: { forms?: SignatureFormStore; checkStable?: boolean; search?: boolean; onStatus?: Status } = {}): Promise<GloamPrivate> {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const sig = (await wallet.signTypedData({ account: wallet.account!, ...ACCOUNT_TYPED_DATA(cfg.chainId) } as any)) as Hex;
-    return new GloamPrivate(cfg, sig);
+    const sign = async () => (await wallet.signTypedData({ account: wallet.account!, ...ACCOUNT_TYPED_DATA(cfg.chainId) } as any)) as Hex;
+    const sig = await sign();
+    let remembered: SignatureForm | null | undefined = null;
+    try {
+      remembered = opts.forms?.get();
+    } catch {
+      /* no storage: search again */
+    }
+    if (remembered && SIGNATURE_FORMS.includes(remembered)) return new GloamPrivate(cfg, signatureInForm(sig, remembered));
+    if (opts.checkStable !== false && !sameSigner(sig, await sign())) throw new UnstableSignatureError();
+    const found = opts.search === false ? { account: new GloamPrivate(cfg, sig), form: "as-signed" as SignatureForm } : await GloamPrivate.findAccount(cfg, sig, opts.onStatus);
+    try {
+      opts.forms?.set(found.form);
+    } catch {
+      /* no storage: search again next time */
+    }
+    return found.account;
+  }
+
+  /**
+   * The account a signature opens, whatever form made it: the first form whose account has something in a vault
+   * (notes, or payments waiting), else a new account from the standard form. The account returned is already synced.
+   */
+  static async findAccount(cfg: GloamPrivateConfig, sig: Hex, onStatus: Status = () => {}): Promise<{ account: GloamPrivate; form: SignatureForm }> {
+    const forms = signatureForms(sig);
+    const standard = canonicalSignature(sig).toLowerCase();
+    let fresh: { account: GloamPrivate; form: SignatureForm } | null = null;
+    for (const [i, f] of forms.entries()) {
+      onStatus(forms.length > 1 ? `Finding your account (${i + 1} of ${forms.length})` : "Reading your account");
+      const account = new GloamPrivate(cfg, f.sig);
+      if (await account.hasActivity()) return { account, form: f.form };
+      if (f.sig.toLowerCase() === standard) fresh = { account, form: f.form };
+    }
+    return fresh ?? { account: new GloamPrivate(cfg, canonicalSignature(sig)), form: "low-s/27" };
+  }
+
+  /** True when this account has anything in any vault: unspent notes, or payments waiting to be collected. */
+  async hasActivity(): Promise<boolean> {
+    await this.syncAll(() => {}, { sweep: false });
+    for (const c of this.cores) {
+      for (const v of (await c.balances()).values()) if (v > 0n) return true;
+      for (const v of (await c.pending()).values()) if (v > 0n) return true;
+    }
+    return false;
   }
 
   private get launchCore(): GloamCore | undefined {
@@ -229,7 +450,8 @@ export class GloamPrivate {
     const pub = this.cfg.publicClient;
     const out: GloamMarket[] = [{ token: this.cfg.whype, pool: zeroAddress, pair: null, symbol: "HYPE", decimals: 18 }];
     const lv = this.cfg.launchVault?.pool;
-    if (lv) {
+    // the baseline's launch vault is the router's (launchVault2 names it too): its tokens are read below, with their pools
+    if (lv && !(this.cfg.launchVault2 && lc(this.cfg.launchVault2.pool) === lc(lv))) {
       const n = await pub.readContract({ address: lv, abi: VAULT, functionName: "launchTokensCount" }).catch(() => 0n);
       let factory: Address | null = null;
       if (this.cfg.launchSwap) factory = await pub.readContract({ address: this.cfg.launchSwap, abi: V2, functionName: "factory" }).catch(() => null);
@@ -245,7 +467,7 @@ export class GloamPrivate {
     }
     // outside tokens admitted to the ecosystem vault, each with its plain HYPE pool
     const ev = this.cfg.ecosystemVault?.pool;
-    if (ev && this.cfg.router) {
+    if (ev && (this.cfg.router || this.cfg.routerV5)) {
       const n = await pub.readContract({ address: ev, abi: ECO, functionName: "ecosystemTokensCount" }).catch(() => 0n);
       for (let i = 0n; i < n; i++) {
         const token = await pub.readContract({ address: ev, abi: ECO, functionName: "ecosystemTokens", args: [i] });
@@ -255,6 +477,37 @@ export class GloamPrivate {
           pub.readContract({ address: ev, abi: ECO, functionName: "poolKeyOf", args: [token] }),
         ]);
         out.push({ token, pool: token, pair: null, symbol, decimals: Number(decimals), v4: true, ecoKey });
+      }
+    }
+    // launch vault 2 (premium launches, through router V5): each token's pool from its launch hook
+    const lv2 = this.cfg.launchVault2?.pool;
+    if (lv2 && this.cfg.routerV5 && this.cfg.launchHooks?.length) {
+      const KEY = parseAbi(["function keyFor(address token) view returns ((address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks))"]);
+      const n = await pub.readContract({ address: lv2, abi: VAULT, functionName: "launchTokensCount" }).catch(() => 0n);
+      for (let i = 0n; i < n; i++) {
+        const token = await pub.readContract({ address: lv2, abi: VAULT, functionName: "launchTokens", args: [i] });
+        // a launch that settled into Ramses first: the seeder that opened its pool knows it
+        let cl: { clPool: Address; clSpacing: number } | undefined;
+        for (const sd of this.cfg.ramsesSeeders ?? []) {
+          const l = (await pub.readContract({ address: sd, abi: RAMSES_SEEDER, functionName: "launchOf", args: [token] }).catch(() => null)) as { pool: Address } | null;
+          if (l && l.pool !== zeroAddress) {
+            cl = { clPool: l.pool, clSpacing: Number(await pub.readContract({ address: l.pool, abi: CL_POOL, functionName: "tickSpacing" })) };
+            break;
+          }
+        }
+        // else its launch hook's pool, from a hook that listed it (keyFor builds a key for any token, listed or not)
+        let v4Key: PoolKeyV4 | undefined;
+        for (const h of cl ? [] : this.cfg.launchHooks) {
+          const id = (await pub.readContract({ address: h, abi: POOL_ID_OF, functionName: "poolIdOf", args: [token] }).catch(() => null)) as Hex | null;
+          if (!id || BigInt(id) === 0n) continue;
+          const k = (await pub.readContract({ address: h, abi: KEY, functionName: "keyFor", args: [token] }).catch(() => null)) as PoolKeyV4 | null;
+          if (k && lc(k.hooks) === lc(h) && (lc(k.currency1) === lc(token) || lc(k.currency0) === lc(token))) {
+            v4Key = k;
+            break;
+          }
+        }
+        const [symbol, decimals] = await Promise.all([pub.readContract({ address: token, abi: ERC20, functionName: "symbol" }).catch(() => "token"), pub.readContract({ address: token, abi: ERC20, functionName: "decimals" }).catch(() => 18)]);
+        out.push({ token, pool: token, pair: null, symbol, decimals: Number(decimals), v4: !cl, ...(v4Key ? { v4Key } : {}), ...(cl ?? {}) });
       }
     }
     for (const m of this.markets) if (!out.some((x) => lc(x.token) === lc(m.token))) out.push(m);
@@ -294,11 +547,14 @@ export class GloamPrivate {
   }
 
   /**
-   * An asset with no launch market (USDC): its pool id is its token. With `pool` (its plain native-HYPE v4 pool, no
-   * hook) and the router set, it trades privately against HYPE and, through HYPE, against every other market.
+   * An asset with no launch market (USDC): its pool id is its token. With `pool` (its native-HYPE v4 pool) and the
+   * router set, it trades privately against HYPE and, through HYPE, against every other market. A pool behind a hook
+   * (`pool.hooks`, $CLOAK's Montra pool on mainnet) trades only through router V5, once its settings approve the hook.
    */
-  addAsset(a: { symbol: string; token: Address; decimals: number; pool?: { fee: number; tickSpacing: number } }): GloamMarket {
-    const hypeKey = a.pool && this.cfg.router ? { currency0: zeroAddress, currency1: a.token, fee: a.pool.fee, tickSpacing: a.pool.tickSpacing, hooks: zeroAddress } : undefined;
+  addAsset(a: { symbol: string; token: Address; decimals: number; pool?: { fee: number; tickSpacing: number; hooks?: Address } }): GloamMarket {
+    const hooked = !!a.pool?.hooks && lc(a.pool.hooks) !== lc(zeroAddress);
+    const router = hooked ? this.cfg.routerV5 : (this.cfg.router ?? this.cfg.routerV5);
+    const hypeKey = a.pool && router ? { currency0: zeroAddress, currency1: a.token, fee: a.pool.fee, tickSpacing: a.pool.tickSpacing, hooks: hooked ? a.pool.hooks! : zeroAddress } : undefined;
     const m: GloamMarket = { token: a.token, pool: a.token, pair: null, symbol: a.symbol, decimals: a.decimals, v4: !!hypeKey, hypeKey };
     const i = this.markets.findIndex((x) => lc(x.token) === lc(a.token));
     if (i < 0) this.markets.push(m);
@@ -309,16 +565,26 @@ export class GloamPrivate {
   // ── balances ───────────────────────────────────────────────────────────
 
   /**
-   * This account's private address in the site's format: `cloak:` then Gloam's receive tag (`gloamr1.…`). Any Gloam app
-   * pays the part after `cloak:`; Cloak takes either form.
+   * This account's private address in the site's format: `cloak:` then Gloam's post-quantum receive tag (`gloamr2.…`).
+   * Gloam apps from SDK 0.12 pay the part after `cloak:`. The classic `gloamr1.` form is retired: still received on,
+   * never shown or shared.
    */
   async address(): Promise<string> {
     return `cloak:${await this.cores[0].address()}`;
   }
 
-  /** A recipient as GloamCore takes it: the gloamr1. tag, with or without Cloak's `cloak:` in front. */
+  /**
+   * The same account's classic address (`cloak:gloamr1.…`).
+   * @deprecated Retired since post-quantum addresses (docs/specs/POSTQUANTUM.md): don't show or share it. The account
+   * keeps receiving on it, so anything already sent to it arrives. Share address() instead.
+   */
+  async classicAddress(): Promise<string> {
+    return `cloak:${await this.cores[0].address({ classic: true })}`;
+  }
+
+  /** A recipient as GloamCore takes it: the gloamr1. or gloamr2. tag, with or without Cloak's `cloak:` in front. */
   static tagOf(to: string): string {
-    return to.startsWith("cloak:gloamr1.") ? to.slice("cloak:".length) : to;
+    return /^cloak:gloamr[12]\./.test(to) ? to.slice("cloak:".length) : to;
   }
 
   /** Reads both vaults; received payments are swept into own notes (GloamCore's autoSweep). */
@@ -364,11 +630,12 @@ export class GloamPrivate {
    * Where this account's spent notes in `pool` went, from the vault's own events: a cash out names its wallet, a private
    * transfer shows only that it happened.
    */
-  async claims(pool: Address): Promise<{ amount: bigint; to: "private" | Address; at: number; tx: Hex }[]> {
+  async claims(pool: Address, known?: { amount: bigint; nullifier: bigint; vault: Address; spent?: boolean }[]): Promise<{ amount: bigint; to: "private" | Address; at: number; tx: Hex }[]> {
     const pub = this.cfg.publicClient;
     const EV = parseAbi(["event Transferred(bytes32 indexed nullifier, bytes32[2] newCommitments)", "event Unshielded(bytes32 indexed nullifier, address indexed asset, address indexed to, uint256 amount)"]);
     const out: { amount: bigint; to: "private" | Address; at: number; tx: Hex }[] = [];
-    for (const n of (await this.history(pool)).filter((x) => x.spent)) {
+    // `known`: the notes a history() just read, so the vault isn't read again
+    for (const n of (known ?? (await this.history(pool))).filter((x) => x.spent)) {
       const nullifier = toHex(n.nullifier, { size: 32 });
       const from = this.cores.find((c) => c.config.pool === n.vault)!.config.poolBlock;
       const [tr, un] = await Promise.all([
@@ -419,7 +686,7 @@ export class GloamPrivate {
     const LIMIT = parseAbi(["function depositLimit(address) view returns (uint128 perDeposit, uint128 total)", "function deposited(address) view returns (uint256)"]);
     let first: GloamCore | undefined;
     try {
-      first = this.tradeCore(asset);
+      first = await this.tradeCore(asset);
     } catch {
       first = undefined; // not a market token: no preference
     }
@@ -507,7 +774,7 @@ export class GloamPrivate {
     return hs[token === zeroAddress ? 0 : 1] ?? hs[0];
   }
 
-  /** Private send to a gloamr1. address. Returns the first transaction. */
+  /** Private send to a gloamr1. or gloamr2. address. Returns the first transaction. */
   async send(token: Address, to: string, amount: bigint, onStatus: Status = () => {}): Promise<Hex> {
     const asset = this.assetOf(token);
     const c = await this.coreFor(asset, amount);
@@ -585,7 +852,19 @@ export class GloamPrivate {
   private async v2Quote(token: Address, side: "buy" | "sell", amountIn: bigint): Promise<bigint> {
     const m = this.market(token);
     const pub = this.cfg.publicClient;
-    const plain = m.ecoKey ?? m.hypeKey;
+    if (m.clPool) {
+      // a Ramses pool: Ramses' own quoter runs the swap (eth_call), at the pool's current fee, through every tick
+      if (!this.cfg.ramsesQuoter || !this.cfg.ramsesWhype) throw new Error("Ramses quotes aren't set up on this deployment.");
+      const [tokenIn, tokenOut] = side === "buy" ? [this.cfg.ramsesWhype, token] : [token, this.cfg.ramsesWhype];
+      const { result } = await pub.simulateContract({ address: this.cfg.ramsesQuoter, abi: RAMSES_QUOTER, functionName: "quoteExactInputSingle", args: [{ tokenIn, tokenOut, amountIn, tickSpacing: m.clSpacing ?? 200, sqrtPriceLimitX96: 0n }] });
+      return result[0];
+    }
+    const plain = m.ecoKey ?? m.hypeKey ?? m.v4Key;
+    if (plain && lc(plain.hooks) !== lc(zeroAddress) && (plain.fee & DYNAMIC_FEE_FLAG) !== 0 && !(m.v4Key && !m.ecoKey && !m.hypeKey)) {
+      // another launchpad's pool behind its own hook with a dynamic fee ($CLOAK on Montra): its fee and any cut the hook
+      // takes are known only by running the swap, so ask the pool, through the quoter router V5 quotes with
+      return this.hookedQuote(plain, side, amountIn);
+    }
     if (plain) {
       // a plain v4 pool: its in-range reserves (L / sqrtP HYPE, L * sqrtP token) and its fee; exact for a trade that
       // stays in the current range, and the swap's slippage allowance covers the rest (a short output reverts whole)
@@ -593,7 +872,9 @@ export class GloamPrivate {
       if (sqrtP === 0n || liq === 0n) throw new Error("This token's pool has no liquidity right now.");
       const rH = (liq << 96n) / sqrtP;
       const rT = (liq * sqrtP) >> 96n;
-      const x = (amountIn * BigInt(1_000_000 - plain.fee)) / 1_000_000n;
+      // a launch hook's pool has a dynamic fee (the key carries only the flag): the hook says what it charges now
+      const fee = m.v4Key && !m.ecoKey && !m.hypeKey ? Number(await pub.readContract({ address: plain.hooks, abi: parseAbi(["function currentFee(address token) view returns (uint24)"]), functionName: "currentFee", args: [token] })) : plain.fee;
+      const x = (amountIn * BigInt(1_000_000 - fee)) / 1_000_000n;
       const [rIn, rOut] = side === "buy" ? [rH, rT] : [rT, rH];
       return (x * rOut) / (rIn + x);
     }
@@ -610,6 +891,32 @@ export class GloamPrivate {
     const [rIn, rOut] = side === "buy" ? (hypeIs0 ? [r0, r1] : [r1, r0]) : hypeIs0 ? [r1, r0] : [r0, r1];
     const x = amountIn * 997n;
     return (x * BigInt(rOut)) / (BigInt(rIn) * 1000n + x);
+  }
+
+  /**
+   * Exact input on a hooked pool, from exact-output quotes of the real swap (CloakQuoterV5, run with eth_call): a first
+   * guess from the pool's reserves at a 3% fee, then scaled until the input it needs is just within `amountIn`. Rounded
+   * down, so the trade's exact output always fits what the note brings; the input it didn't need comes back as a note.
+   */
+  private async hookedQuote(key: PoolKeyV4, side: "buy" | "sell", amountIn: bigint): Promise<bigint> {
+    const pub = this.cfg.publicClient;
+    if (!this.cfg.poolManager) throw new Error("No pool reader configured (poolManager).");
+    const [sqrtP, liq] = await this.poolState(key);
+    if (sqrtP === 0n || liq === 0n) throw new Error("This token's pool has no liquidity right now.");
+    const rH = (liq << 96n) / sqrtP;
+    const rT = (liq * sqrtP) >> 96n;
+    const [rIn, rOut] = side === "buy" ? [rH, rT] : [rT, rH];
+    const x = (amountIn * 970n) / 1000n;
+    let out = (x * rOut) / (rIn + x);
+    const [assetIn, assetOut] = side === "buy" ? [zeroAddress, key.currency1] : [key.currency1, zeroAddress];
+    const need = (o: bigint) => quoteV4ExactOut(pub, { poolManager: this.cfg.poolManager!, weth: this.cfg.whype, keys: [key], assetIn, assetOut, amountOut: o });
+    for (let i = 0; i < 4 && out > 0n; i++) {
+      const n = await need(out);
+      if (n <= amountIn && n * 1000n >= amountIn * 998n) return out;
+      out = (out * amountIn * 999n) / (n * 1000n);
+    }
+    while (out > 0n && (await need(out)) > amountIn) out = (out * 99n) / 100n;
+    return out;
   }
 
   /** A plain v4 pool's price and in-range liquidity, read from the PoolManager (or the ecosystem vault). */
@@ -647,35 +954,59 @@ export class GloamPrivate {
 
   /** Cloak's trade fee on a sale whose output is `gross` in all: the router's own reading, 0 when none applies. */
   async tradeFeeOn(assetIn: Address, assetOut: Address, gross: bigint): Promise<bigint> {
-    if (!this.cfg.router || !this.cfg.gloamVault || gross === 0n) return 0n;
+    const router = this.cfg.routerV5 ?? this.cfg.router;
+    if (!router || !this.cfg.gloamVault || gross === 0n) return 0n;
     const pub = this.cfg.publicClient;
     // the fee the router adds to a note of `gross`: a note of gross - fee then needs gross - fee + (a fee no larger),
     // which fits in `gross`
-    const [fee] = await pub.readContract({ address: this.cfg.router, abi: TRADE_FEE, functionName: "tradeFee", args: [assetIn, assetOut, gross] }).catch(() => [0n, zeroAddress] as const);
+    const [fee] = await pub.readContract({ address: router, abi: TRADE_FEE, functionName: "tradeFee", args: [assetIn, assetOut, gross] }).catch(() => [0n, zeroAddress] as const);
     return fee;
   }
 
-  buy(token: Address, hypeIn: bigint, opts: { slippageBps?: number; onStatus?: Status } = {}) {
+  /**
+   * How far a trade of `amountIn` moves the price, in basis points: its rate against the rate of a trade a thousandth
+   * its size, fees included in both so they cancel. Null when the small trade can't be quoted (too small to measure).
+   */
+  async priceImpactBps(assetIn: Address, assetOut: Address, amountIn: bigint, quoted?: bigint): Promise<number | null> {
+    const probe = amountIn / 1000n;
+    if (probe === 0n) return null;
+    const [q, qs] = await Promise.all([quoted ?? this.quoteTrade(assetIn, assetOut, amountIn), this.quoteTrade(assetIn, assetOut, probe).catch(() => 0n)]);
+    return impactFromQuotes(q, qs, amountIn, probe);
+  }
+
+  buy(token: Address, hypeIn: bigint, opts: { slippageBps?: number; maxImpactBps?: number; onStatus?: Status } = {}) {
     return this.trade(zeroAddress, token, hypeIn, opts);
   }
 
-  sell(token: Address, tokensIn: bigint, opts: { slippageBps?: number; onStatus?: Status } = {}) {
+  sell(token: Address, tokensIn: bigint, opts: { slippageBps?: number; maxImpactBps?: number; onStatus?: Status } = {}) {
     return this.trade(token, zeroAddress, tokensIn, opts);
   }
 
   /** The vault that holds `asset` for trading: with the router, HYPE and USDC in Gloam's, outside tokens in the ecosystem vault, launch tokens in the launch vault. */
-  private tradeCore(asset: Address): GloamCore | undefined {
+  private v5Vaults = new Map<string, Address | null>();
+  private async tradeCore(asset: Address): Promise<GloamCore | undefined> {
     const find = (v?: { pool: Address }) => (v ? this.cores.find((c) => lc(c.config.pool) === lc(v.pool)) : undefined);
+    if (this.cfg.routerV5) {
+      // the router's own answer: the first vault that lists the asset (Cloak's launch and ecosystem vaults, then Gloam's)
+      if (!this.v5Vaults.has(lc(asset))) this.v5Vaults.set(lc(asset), await vaultForV5(this.cfg.publicClient, this.cfg.routerV5, asset));
+      const v = this.v5Vaults.get(lc(asset));
+      return v ? find({ pool: v }) : undefined;
+    }
     if (!this.cfg.router) return this.launchCore;
     if (asset === zeroAddress || this.market(asset).hypeKey) return find(this.cfg.gloamVault);
     if (this.market(asset).ecoKey) return find(this.cfg.ecosystemVault);
     return this.launchCore;
   }
 
+  /** The Ramses pool between `asset` and HYPE, or undefined for an asset that doesn't trade on Ramses. */
+  private clPoolOf(asset: Address): Address | undefined {
+    return asset === zeroAddress ? undefined : this.market(asset).clPool;
+  }
+
   /** The pool between `asset` and HYPE, as a route hop. */
   private async hopOf(asset: Address): Promise<PoolKeyV4> {
     const m = this.market(asset);
-    const k = m.ecoKey ?? m.hypeKey;
+    const k = m.ecoKey ?? m.hypeKey ?? m.v4Key;
     if (k) return k;
     if (m.v4 && m.pair) return this.cfg.publicClient.readContract({ address: m.pair, abi: V4MARKET, functionName: "key" });
     throw new Error(`${m.symbol ?? "This token"} has no pool the router can trade yet.`);
@@ -700,8 +1031,8 @@ export class GloamPrivate {
    */
   async tradePlanWhy(tokenIn: Address, tokenOut: Address, amountIn: bigint, onStatus?: Status): Promise<{ parts: bigint[]; why: "one" | "notes" | "cap" | "both"; notes: number; largestNote: bigint; perDeposit: bigint }> {
     const [assetIn, assetOut] = [this.assetOf(tokenIn), this.assetOf(tokenOut)];
-    const src = this.tradeCore(assetIn);
-    const dest = this.tradeCore(assetOut);
+    const src = await this.tradeCore(assetIn);
+    const dest = await this.tradeCore(assetOut);
     const none = { parts: [amountIn], why: "one" as const, notes: 0, largestNote: 0n, perDeposit: 0n };
     if (!src || !dest || amountIn <= 0n) return none;
     await src.sync(onStatus ?? (() => {}));
@@ -748,12 +1079,20 @@ export class GloamPrivate {
    * to a launch token. Exact input, exact output: the output is the quote on what the vault releases, less the slippage
    * allowance, and whatever the swap didn't need comes back as a note (finishPending).
    */
-  async trade(tokenIn: Address, tokenOut: Address, amountIn: bigint, opts: { slippageBps?: number; onStatus?: Status; whole?: boolean } = {}): Promise<{ txHash: Hex; amountOut: bigint; expectedOut: bigint; minOut: bigint; relayerFee: bigint; pieces?: number }> {
+  async trade(tokenIn: Address, tokenOut: Address, amountIn: bigint, opts: { slippageBps?: number; maxImpactBps?: number; onStatus?: Status; whole?: boolean } = {}): Promise<{ txHash: Hex; amountOut: bigint; expectedOut: bigint; minOut: bigint; relayerFee: bigint; pieces?: number }> {
     const [assetIn, assetOut] = [this.assetOf(tokenIn), this.assetOf(tokenOut)];
     if (assetIn === assetOut) throw new Error("Pick two different tokens.");
     if (!opts.whole) {
       const parts = await this.tradePlan(tokenIn, tokenOut, amountIn, opts.onStatus);
       if (parts.length > 1) {
+        // the limit is on the whole trade: each piece alone moves the price less than all of them together, so ten
+        // pieces could each pass while the trade moved it 50% (third pass)
+        const maxImpact = opts.maxImpactBps ?? DEFAULT_MAX_IMPACT_BPS;
+        if (maxImpact < 10_000) {
+          const whole = await this.priceImpactBps(assetIn, assetOut, amountIn);
+          if (whole === null) throw new Error("This trade's price impact couldn't be measured. Try again, or trade a larger amount.");
+          if (whole > maxImpact) throw new Error(`This trade moves the price ${(whole / 100).toFixed(1)}%, over the ${(maxImpact / 100).toFixed(0)}% limit. Trade less, or raise the limit.`);
+        }
         let total = 0n;
         let last: { txHash: Hex; amountOut: bigint; expectedOut: bigint; minOut: bigint; relayerFee: bigint } | undefined;
         for (let i = 0; i < parts.length; i++) {
@@ -764,10 +1103,27 @@ export class GloamPrivate {
         return { ...last!, amountOut: total, expectedOut: total, minOut: total, pieces: parts.length };
       }
     }
-    const viaRouter = !!(this.cfg.router && this.cfg.gloamVault);
+    const viaRouter = !!((this.cfg.routerV5 || this.cfg.router) && this.cfg.gloamVault);
     let router: Address | undefined;
     let route: Hex;
-    if (viaRouter) {
+    if (this.cfg.routerV5 && this.cfg.gloamVault) {
+      // router V5: the same pools through HYPE, with the route's kind byte (v4 pools)
+      router = this.cfg.routerV5;
+      const [clIn, clOut] = [this.clPoolOf(assetIn), this.clPoolOf(assetOut)];
+      if (clIn || clOut) {
+        // a Ramses-launched token: Ramses pools only, one kind per route (the router doesn't mix kinds in one swap).
+        // HYPE to the token is one pool; two Ramses tokens are two pools through Ramses' WHYPE
+        if ((assetIn !== zeroAddress && !clIn) || (assetOut !== zeroAddress && !clOut)) {
+          throw new Error("This pair trades in two steps: trade one token for HYPE, then HYPE for the other.");
+        }
+        route = routeV5CL([clIn, clOut].filter((p): p is Address => !!p));
+      } else {
+        const hops: PoolKeyV4[] = [];
+        if (assetIn !== zeroAddress) hops.push(await this.hopOf(assetIn));
+        if (assetOut !== zeroAddress) hops.push(await this.hopOf(assetOut));
+        route = routeV5V4(hops);
+      }
+    } else if (viaRouter) {
       router = this.cfg.router;
       const hops: PoolKeyV4[] = [];
       if (assetIn !== zeroAddress) hops.push(await this.hopOf(assetIn));
@@ -783,8 +1139,8 @@ export class GloamPrivate {
       // V2: the path through WHYPE. v4: the launch's own pool key (native HYPE, behind Cloak's hook)
       route = m.v4 ? launchRouteV4([await this.hopOf(token)]) : launchRoute(assetIn === zeroAddress ? [this.cfg.whype, token] : [token, this.cfg.whype]);
     }
-    const from = this.tradeCore(assetIn);
-    const to = this.tradeCore(assetOut);
+    const from = await this.tradeCore(assetIn);
+    const to = await this.tradeCore(assetOut);
     if (!from || !to || !router) throw new Error("Private trading isn't set up on this deployment yet.");
     const onStatus = opts.onStatus ?? (() => {});
     await from.sync(onStatus);
@@ -792,6 +1148,13 @@ export class GloamPrivate {
     const bps = await this.feeBpsOf(from);
     const released = amountIn - ((amountIn / 10_000n) * bps + ((amountIn % 10_000n) * bps) / 10_000n);
     const expected = await this.quoteTrade(assetIn, assetOut, released);
+    // price impact against a quote a thousandth the size: a thin or pushed pool is refused, not traded into (review
+    // U-2, S-12). The minimum below only guards against moves after this quote, not against the quote itself
+    const impact = await this.priceImpactBps(assetIn, assetOut, released, expected);
+    const maxImpact = opts.maxImpactBps ?? DEFAULT_MAX_IMPACT_BPS;
+    // not measurable (a quote failed, or the trade is too small to measure) counts as unsafe unless the check is off
+    if (impact === null && maxImpact < 10_000) throw new Error("This trade's price impact couldn't be measured. Try again, or trade a larger amount.");
+    if (impact !== null && impact > maxImpact) throw new Error(`This trade moves the price ${(impact / 100).toFixed(1)}%, over the ${(maxImpact / 100).toFixed(0)}% limit. Trade less, or raise the limit.`);
     // two pools: the allowance covers both
     const slip = BigInt(opts.slippageBps ?? (assetIn !== zeroAddress && assetOut !== zeroAddress ? 150 : 100));
     const amountOut = (expected * (10_000n - slip)) / 10_000n;
@@ -959,14 +1322,21 @@ export class GloamPrivate {
    * and the refund come back into the vault as notes (finishPending, or finishPrivateBids). If nobody finishes it, its
    * timeout exit goes to this account's receive address, which moves back in on the next open.
    */
-  async bidPrivately(auction: Address, opts: { maxPrice: bigint; quantity: bigint; deposit?: bigint; single?: boolean }, onStatus: Status = () => {}): Promise<{ secret: { auction: Address; bidder: Address; tick: number; quantity: bigint; salt: Hex; id: bigint; deposit: bigint; commitment: Hex; txHash: Hex }; bidWallet: Address; n: number; fundTx: Hex; bids?: number; secrets?: { auction: Address; bidder: Address; tick: number; quantity: bigint; salt: Hex; id: bigint; deposit: bigint; commitment: Hex; txHash: Hex }[] }> {
+  async bidPrivately(auction: Address, opts: { maxPrice: bigint; quantity: bigint; deposit?: bigint; single?: boolean; holder?: boolean; prover?: HolderProver }, onStatus: Status = () => {}): Promise<{ secret: { auction: Address; bidder: Address; tick: number; quantity: bigint; salt: Hex; id: bigint; deposit: bigint; commitment: Hex; txHash: Hex }; bidWallet: Address; n: number; fundTx: Hex; bids?: number; secrets?: { auction: Address; bidder: Address; tick: number; quantity: bigint; salt: Hex; id: bigint; deposit: bigint; commitment: Hex; txHash: Hex }[] }> {
     const launch = this.launchCore;
-    if (!launch || !this.cfg.bids) throw new Error(NOT_YET);
-    // the bid's HYPE comes from the bids contract's HYPE vault (Gloam's, on one built for it)
-    const core = await hypeCoreOf(this.cfg.bids, launch, this.cores);
     const { Cloak } = await import("../cloak.js");
     const reader = new Cloak(this.cfg.publicClient as never);
+    // a premium launch's tokens go into launch vault 2, so its bids go through the bids contract bound to that vault
+    const bids = (await reader.isPremium(auction)) ? this.cfg.premiumBids : this.cfg.bids;
+    if (!launch || !bids) throw new Error(NOT_YET);
+    // the bid's HYPE comes from the bids contract's HYPE vault (Gloam's, on one built for it)
+    const core = await hypeCoreOf(bids, launch, this.cores);
     const s = await reader.getAuction(auction);
+    // a $CLOAK holder's bid (premium launches): one bid account, one gate entry. The gate never lets the same notes
+    // back two accounts in one sale, so a holder bid can't be split over several HYPE notes the way a plain one is.
+    const terms = opts.holder ? await reader.holderTerms(auction) : undefined;
+    if (opts.holder && !terms) throw new Error("This launch has no $CLOAK holder bids.");
+    if (opts.holder && !opts.prover) throw new Error("A holder bid needs the funds prover.");
     if (s.phase !== "commit") throw new Error("commit phase is over");
     const q = reader.quoteBid(s, opts.maxPrice, opts.quantity);
     const deposit = opts.deposit ?? q.deposit;
@@ -978,7 +1348,12 @@ export class GloamPrivate {
     // A bid is paid from one note, and a vault's notes are never bigger than its per-deposit cap (Gloam's vault takes
     // 12 HYPE at a time for now). A bid bigger than the biggest note goes in as several sealed bids at the same price,
     // one note each: with one clearing price, that's the same as one bid for the total.
-    if (!opts.single) {
+    if (opts.holder) {
+      await core.sync(onStatus);
+      const largest = core.ownNotes(zeroAddress).reduce((m, n) => (n.amount > m ? n.amount : m), 0n);
+      if (amount > largest) throw new Error("A holder bid is paid from one private HYPE note, and your largest is smaller than this bid. Bid a little less, or bid without the holder boost.");
+    }
+    if (!opts.single && !opts.holder) {
       await core.sync(onStatus);
       const notes = core.ownNotes(zeroAddress).map((n) => n.amount).sort((a, b) => (a > b ? -1 : a < b ? 1 : 0));
       if (notes.length && amount > notes[0]) {
@@ -1005,12 +1380,180 @@ export class GloamPrivate {
         return { ...first, bids: count, secrets };
       }
     }
-    const fallbackTo = this.cfg.receive ? await this.receiveAddress(0) : this.receiveKey(0).address;
-    const { gloamBid } = await import("./gloamBids.js");
-    const rec = await gloamBid(core, { bids: this.cfg.bids, auction, tick: q.tick, quantity: opts.quantity, tlockRound: s.tlockRound, amount, fallbackTo, exitAfter: BigInt(s.revealEnd) + 30n * 86_400n }, onStatus);
+    const fallbackTo = await this.fallbackAddress(auction, 0n);
+    const { gloamBid, gloamHolderBid } = await import("./gloamBids.js");
+    const base = { bids, auction, tick: q.tick, quantity: opts.quantity, tlockRound: s.tlockRound, amount, fallbackTo, exitAfter: BigInt(s.revealEnd) + 30n * 86_400n };
+    const rec = terms
+      ? await gloamHolderBid(core, { ...base, prover: opts.prover!, holderCore: await this.holderCoreFor(terms.gate, terms.gateId, onStatus) }, onStatus)
+      : await gloamBid(core, base, onStatus);
     this.remember({ kind: "bid", ...rec });
     const secret = { auction, bidder: rec.account, tick: rec.tick, quantity: rec.quantity, salt: rec.salt, id: 0n, deposit, commitment: "0x" as Hex, txHash: rec.txHash };
     return { secret, bidWallet: rec.account, n: 0, fundTx: rec.txHash };
+  }
+
+  /**
+   * A sealed bid on an NFT drop, paid from the private HYPE balance through a one-time bid account (as bidPrivately).
+   * `holder` makes it a $CLOAK holder's bid on a premium drop: the bid account first enters the drop's holder gate with a
+   * funds proof from this account's private $CLOAK (the holding stays private, and is linked to this bid only). Keep
+   * that $CLOAK unspent until the bid is opened, or it counts as a public bid. Won NFTs go to `nftTo` (a vault holds no
+   * NFTs), and the refund comes back as a note, both on a later open (finishPending).
+   */
+  async bidDropPrivately(drop: Address, o: { price: bigint; quantity: number; nftTo: Address; holder?: boolean; prover?: HolderProver }, onStatus: Status = () => {}): Promise<{ bidAccount: Address; txHash: Hex; gateTx?: Hex }> {
+    const launch = this.launchCore;
+    if (!launch || !this.cfg.bids) throw new Error(NOT_YET);
+    const core = await hypeCoreOf(this.cfg.bids, launch, this.cores);
+    const { CloakDrops } = await import("../drops.js");
+    const reader = new CloakDrops(this.cfg.publicClient as never, undefined as never, zeroAddress);
+    const s = await reader.get(drop);
+    if (s.phase !== "bidding") throw new Error(s.phase === "gtd" ? "Bidding opens when the GTD window closes." : "Bidding has closed.");
+    if (!Number.isInteger(o.quantity) || o.quantity < 1 || o.quantity > s.maxPerBid) throw new Error(`Bid for 1 to ${s.maxPerBid} NFTs.`);
+    const tick = CloakDrops.tickFor(s, o.price);
+    const cost = CloakDrops.priceAt(s, tick) * BigInt(o.quantity);
+    const bps = await this.feeBpsOf(core);
+    const amount = (cost * 10_000n + (10_000n - bps) - 1n) / (10_000n - bps);
+    const fallbackTo = await this.fallbackAddress(drop, 0n);
+    const p = { bids: this.cfg.bids, auction: drop, tick, quantity: BigInt(o.quantity), tlockRound: s.tlockRound, amount, fallbackTo, exitAfter: BigInt(s.revealEnd) + 30n * 86_400n };
+    const { dropBidCall, gloamBid, gloamHolderDropBid } = await import("./gloamBids.js");
+    let rec;
+    let gateTx: Hex | undefined;
+    if (o.holder) {
+      if (!s.holder) throw new Error("This drop has no $CLOAK holder bids.");
+      if (!o.prover) throw new Error("A holder bid needs the funds prover.");
+      const holderCore = await this.holderCoreFor(s.holder.gate, s.holder.gateId, onStatus);
+      rec = await gloamHolderDropBid(core, { ...p, prover: o.prover, holderCore }, onStatus);
+      gateTx = rec.gateTx;
+    } else rec = await gloamBid(core, { ...p, bidCall: dropBidCall }, onStatus);
+    this.remember({ kind: "dropBid", nftTo: o.nftTo, ...(o.holder ? { holder: true } : {}), ...rec });
+    return { bidAccount: rec.account, txHash: rec.txHash, ...(gateTx ? { gateTx } : {}) };
+  }
+
+  /** The vault holding enough of this account's private $CLOAK for a holder gate: one of the two vaults the gate reads. */
+  private async holderCoreFor(gate: Address, gateId: bigint, onStatus: Status): Promise<GloamCore> {
+    const G = parseAbi(["function vaultA() view returns (address)", "function vaultB() view returns (address)", "function gates(uint256) view returns (address creator, address asset, uint128 threshold, uint64 closesAt, uint32 joined, uint32 confirmed)"]);
+    const [va, vb, g] = await Promise.all([
+      this.cfg.publicClient.readContract({ address: gate, abi: G, functionName: "vaultA" }),
+      this.cfg.publicClient.readContract({ address: gate, abi: G, functionName: "vaultB" }),
+      this.cfg.publicClient.readContract({ address: gate, abi: G, functionName: "gates", args: [gateId] }),
+    ]);
+    let why = "You don't hold enough $CLOAK privately for a holder bid.";
+    for (const c of this.cores.filter((c) => lc(c.config.pool) === lc(va) || lc(c.config.pool) === lc(vb))) {
+      await c.sync(onStatus);
+      try {
+        if (notesFor(c, g[1], g[2]).length) return c;
+      } catch (e) {
+        if (/four largest/.test((e as Error).message)) why = (e as Error).message; // enough, but in too many notes
+      }
+    }
+    throw new Error(why);
+  }
+
+  /** This device's private bids on a drop. */
+  dropBids(drop: Address): Extract<LaunchRecord, { kind: "dropBid" }>[] {
+    return (this.cfg.records?.load() ?? []).filter((r): r is Extract<LaunchRecord, { kind: "dropBid" }> => r.kind === "dropBid" && lc(r.key.auction) === lc(drop));
+  }
+
+  // ── private governance (CloakGovernor, $CLOAK from Gloam's vault) ─────
+
+  /** Gloam's vault: where private $CLOAK lives. */
+  private get mainCore(): GloamCore {
+    const c = this.cfg.gloamVault ? this.cores.find((x) => lc(x.config.pool) === lc(this.cfg.gloamVault!.pool)) : undefined;
+    if (!c) throw new Error(NOT_YET);
+    return c;
+  }
+
+  /**
+   * If the app is lost, a governance action's $CLOAK can go to a receive address of this account after 400 days: one
+   * per proposal (a vote or a decision deposit), or per day for a new proposal, whose number isn't known yet.
+   */
+  private async govFallback(governor: Address, id?: bigint): Promise<{ fallbackTo: Address; exitAfter: bigint }> {
+    const now = Math.floor(Date.now() / 1000);
+    const fallbackTo = await this.fallbackAddress(governor, id ?? fallbackDayTag(now));
+    return { fallbackTo, exitAfter: BigInt(now) + 400n * 86_400n };
+  }
+
+  /**
+   * The receive address number a bid's or a governance action's fallback goes to (review S-2): made from the account's
+   * seed and the auction or proposal, so it says nothing about the account, differs for every auction and proposal,
+   * and can be found again from public lists after this device's records are gone (`collectFallbacks`). Bids and
+   * votes made before this used receive address 0.
+   */
+  fallbackIndex(scope: Address, tag: bigint): number {
+    const h = BigInt(keccak256(encodeAbiParameters([{ type: "string" }, { type: "uint256" }, { type: "address" }, { type: "uint256" }], ["cloak-fallback-v1", this.cores[0].keys.noteSeed, scope, tag])));
+    return FALLBACK_INDEX_BASE + Number(h & 0xffffffffn);
+  }
+
+  /** Where a fallback for `scope` (an auction, a drop or the governor) and `tag` goes. */
+  async fallbackAddress(scope: Address, tag: bigint): Promise<Address> {
+    const n = this.fallbackIndex(scope, tag);
+    return this.cfg.receive ? this.receiveAddress(n) : this.receiveKey(n).address;
+  }
+
+  /**
+   * Moves into the private balance whatever a fallback paid out: for each auction or drop this account may have bid on
+   * (tag 0n), each proposal it may have voted on (its id), and each day it may have proposed on (`fallbackDayTag`).
+   * Only addresses holding something are collected, so a long list costs reads, not transactions.
+   */
+  async collectFallbacks(items: { scope: Address; tag: bigint }[], onStatus: Status = () => {}): Promise<{ asset: Address; amount: bigint; txHash: Hex }[]> {
+    if (!this.cfg.receive) return [];
+    const out: { asset: Address; amount: bigint; txHash: Hex }[] = [];
+    for (const it of items) out.push(...(await this.collectReceived(this.fallbackIndex(it.scope, it.tag), onStatus)));
+    return out;
+  }
+
+  private rememberGov(r: GovRecord) {
+    if (this.cfg.govRecords) this.cfg.govRecords.save([...this.cfg.govRecords.load(), r]);
+  }
+
+  /** This account's governance actions on `governor` (kept on this device). */
+  govMine(governor: Address): GovRecord[] {
+    return (this.cfg.govRecords?.load() ?? []).filter((r) => lc(r.governor) === lc(governor));
+  }
+
+  /** Vote on a proposal with `amount` of private $CLOAK (the governor counts it less the vault's cash-out fee). */
+  /** The key this account signs comments with (one per account, the same on every device). */
+  commentKey(): Hex {
+    return this.mainCore.commentKey();
+  }
+
+  async govVote(governor: Address, id: bigint, choice: GovChoice, conviction: number, amount: bigint, onStatus: Status = () => {}): Promise<GovRecord> {
+    const { govVote } = await import("./gloamGovern.js");
+    const rec = await govVote(this.mainCore, { governor, amount, id, choice, conviction, ...(await this.govFallback(governor, id)) }, onStatus);
+    this.rememberGov(rec);
+    return rec;
+  }
+
+  /** Open a proposal with a submission deposit of `amount` private $CLOAK. */
+  async govPropose(governor: Address, text: string, uri: string, amount: bigint, onStatus: Status = () => {}): Promise<GovRecord> {
+    const { govPropose } = await import("./gloamGovern.js");
+    const rec = await govPropose(this.mainCore, { governor, amount, text, uri, ...(await this.govFallback(governor)) }, onStatus);
+    this.rememberGov(rec);
+    return rec;
+  }
+
+  /** Place a proposal's decision deposit of `amount` private $CLOAK. */
+  async govDecide(governor: Address, id: bigint, amount: bigint, onStatus: Status = () => {}): Promise<GovRecord> {
+    const { govDecide } = await import("./gloamGovern.js");
+    const rec = await govDecide(this.mainCore, { governor, amount, id, ...(await this.govFallback(governor, id)) }, onStatus);
+    this.rememberGov(rec);
+    return rec;
+  }
+
+  async govRevote(rec: GovRecord, choice: GovChoice, conviction: number): Promise<Hex> {
+    const { govRevote } = await import("./gloamGovern.js");
+    return govRevote(this.mainCore, rec, choice, conviction);
+  }
+
+  async govRemoveVote(rec: GovRecord): Promise<Hex> {
+    const { govRemoveVote } = await import("./gloamGovern.js");
+    return govRemoveVote(this.mainCore, rec);
+  }
+
+  /** Bring a free action's $CLOAK back into the private balance, and forget the action. */
+  async govRelease(rec: GovRecord, onStatus: Status = () => {}): Promise<Hex[]> {
+    const { govRelease } = await import("./gloamGovern.js");
+    const out = await govRelease(this.mainCore, rec, onStatus);
+    if (this.cfg.govRecords) this.cfg.govRecords.save(this.cfg.govRecords.load().filter((r) => lc(r.account) !== lc(rec.account)));
+    return out;
   }
 
   private async feeBpsOf(c: GloamCore): Promise<bigint> {
@@ -1069,7 +1612,7 @@ export class GloamPrivate {
     }
     // times are spread over the window by the chain's clock, not the device's
     const now = Number((await this.cfg.publicClient.getBlock()).timestamp);
-    const times = Array.from({ length: notes.length }, () => now + 60 + Math.floor(Math.random() * (windowSecs - 60))).sort((a, b) => a - b);
+    const times = Array.from({ length: notes.length }, () => now + 60 + Math.floor(secureRandom() * (windowSecs - 60))).sort((a, b) => a - b);
     const out: ScheduledPiece[] = [];
     for (let i = 0; i < notes.length; i++) {
       onStatus(`Proving withdrawal ${i + 1} of ${notes.length}…`);
@@ -1171,3 +1714,6 @@ export class GloamPrivate {
     return this.cores.map((c) => c.config.pool);
   }
 }
+
+/** What lands in the post-quantum vault when `amount` moves out of an old vault charging `feeBps` (Gloam's moveAmount). */
+export const moveAmountOf = (amount: bigint, feeBps: number): bigint => gloam.moveAmount(amount, feeBps);

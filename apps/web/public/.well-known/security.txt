@@ -1,0 +1,6 @@
+Contact: https://x.com/cloakonelysium
+Contact: https://github.com/cloakonelysium-beep/Cloak/security/advisories/new
+Expires: 2027-12-01T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://oncloak.xyz/.well-known/security.txt
+Policy: https://oncloak.xyz/security#report

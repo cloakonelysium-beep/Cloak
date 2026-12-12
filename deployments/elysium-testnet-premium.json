@@ -1,0 +1,14 @@
+{
+ "chainId": 99801,
+ "note": "Premium bids on testnet: CloakPremiumConfig and CloakPremiumDropFactory. Premium launches wait (docs/token/PREMIUM-BIDS.md section 5).",
+ "block": 33660661,
+ "premium": "0x6ff2fd609eb06e85ecd024f891df8f12e30371ca",
+ "dropFactory": "0x9a66137517c1951da295c97c85cc61eb72262539",
+ "dropFactoryBlock": 33660667,
+ "cloak": "0xf1d464a1588f2ecf0be4e83516f15bbc207b2c3d",
+ "fundsGate": "0xe2e5c9531348197e7913a0464961c7fdd2a23deb",
+ "owner": "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
+ "boostBps": 1500,
+ "threshold": "1000000000000000000000000",
+ "costHype": "0.00141824211204"
+}

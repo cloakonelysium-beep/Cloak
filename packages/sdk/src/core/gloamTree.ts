@@ -48,6 +48,7 @@ export class GloamTree implements GloamTreeView {
   private next: bigint;
   private mismatches = 0;
   private updating: Promise<void> | null = null;
+  private queued: Promise<void> | null = null;
   readonly indexByCommitment = new Map<string, number>();
   /** bumped whenever leaves are added or the tree is reset, so a caller knows when to save */
   version = 0;
@@ -107,10 +108,22 @@ export class GloamTree implements GloamTreeView {
     if (list.length) this.version++;
   }
 
-  /** Reads new blocks. Concurrent calls share one read. */
+  /**
+   * Reads new blocks, always from a read that started after this call: a caller that just saw its transaction land
+   * must find its note. Calls made while a read is running share one more read that starts when it ends (joining the
+   * running one would hand back a view from before the caller's transaction: the "split did not land" and "0 arrived"
+   * failures of the mainnet-fork stress run, Dec 4).
+   */
   update(client: PublicClient): Promise<void> {
-    this.updating ??= this.read(client).finally(() => (this.updating = null));
-    return this.updating;
+    if (!this.updating) {
+      this.updating = this.read(client).finally(() => (this.updating = null));
+      return this.updating;
+    }
+    this.queued ??= this.updating.catch(() => {}).then(() => {
+      this.queued = null;
+      return this.update(client);
+    });
+    return this.queued;
   }
 
   private async read(client: PublicClient) {

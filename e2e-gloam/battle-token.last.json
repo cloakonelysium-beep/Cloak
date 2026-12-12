@@ -1,0 +1,101 @@
+{
+ "at": "2026-12-03T12:22:58.684Z",
+ "log": [
+  {
+   "check": "burner: 1,000 tCLOAK burned, the supply down by exactly that",
+   "ok": true,
+   "tx": "0xc45eaa5cc612315af63869f19fca3f810376feed36cdcc9a6a7fea57b43e27b2",
+   "note": ""
+  },
+  {
+   "check": "burner: burn() with nothing in it is refused",
+   "ok": true,
+   "tx": "",
+   "note": ""
+  },
+  {
+   "check": "buyback: 0.02 HYPE split 40 / 60 to the wei",
+   "ok": true,
+   "tx": "0xd617b1405caa7dc9d777f7c36b8a0616060d8d44b6a44ca5afb8f75125727151",
+   "note": ""
+  },
+  {
+   "check": "buyback: split() with nothing new is refused",
+   "ok": true,
+   "tx": "",
+   "note": ""
+  },
+  {
+   "check": "buyback: 5,000 tCLOAK revenue all burned",
+   "ok": true,
+   "tx": "0x9cd9b72a9bddeb9bbb48ad5ebcad582293c4882ea2a0a6687121c3878cf6f045",
+   "note": ""
+  },
+  {
+   "check": "buyback: sweep() refuses $CLOAK",
+   "ok": true,
+   "tx": "",
+   "note": ""
+  },
+  {
+   "check": "buyback: a stranger can't sell tokens",
+   "ok": true,
+   "tx": "",
+   "note": ""
+  },
+  {
+   "check": "buyback: a stranger can't name the keeper",
+   "ok": true,
+   "tx": "",
+   "note": ""
+  },
+  {
+   "check": "buyback: a stranger can't buy within 2 days of the deploy",
+   "ok": true,
+   "tx": "",
+   "note": ""
+  },
+  {
+   "check": "buyback: a stranger can't run the swap callback",
+   "ok": true,
+   "tx": "",
+   "note": ""
+  },
+  {
+   "check": "buyback: the treasury changes the keeper and back",
+   "ok": true,
+   "tx": "0x3175b2ab0d7ea8bd91050f9a22bf0a96d9bcda9521bf6614a298a447138f17af 0x073e127c84b2d38acf5374254c39769246a4e734ec6ca042de0a3f7047593b66",
+   "note": ""
+  },
+  {
+   "check": "buyback: 4 price samples, 5 minutes apart",
+   "ok": true,
+   "tx": "0x0760a7561b433eacb13adf7e44276eb7e53a7c08acd1f723d38bc7e24d34e906 0x59b789e33530294163b241114643db73d1ac0ccc9b924838530a748eb7915f12 0x2fac68388c942b949b87b53dfd1ec6c53ae3b386300e9c0798735cd615c12860 0x30cea12b05ce1cb629c6ac5c7ec0f9398b184f75975295d8f03ea8f61af3145e",
+   "note": ""
+  },
+  {
+   "check": "buyback: a second sample within the gap isn't recorded",
+   "ok": true,
+   "tx": "",
+   "note": ""
+  },
+  {
+   "check": "buyback: the keeper buys 496.027303890107812554 tCLOAK for 0.0005 HYPE, at least 492.5",
+   "ok": true,
+   "tx": "0xfbbf4e8745e72b0e7eafe419b44e6359eecb97b0e44d34aaf038bde4794f7555",
+   "note": ""
+  },
+  {
+   "check": "buyback: 75% burned in the same transaction, 25% to the treasury",
+   "ok": true,
+   "tx": "",
+   "note": ""
+  },
+  {
+   "check": "buyback: a second buy within the hour is refused",
+   "ok": true,
+   "tx": "",
+   "note": ""
+  }
+ ]
+}

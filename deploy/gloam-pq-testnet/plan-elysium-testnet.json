@@ -1,0 +1,24 @@
+{
+  "note": "Cloak's copy of Gloam's post-quantum stack on Elysium testnet (docs/POSTQUANTUM-MIGRATION.md section 12c, Bob Dec 11). Read on chain Dec 11 from Cloak's old test vault 0xA5eb...1678 (Cloak's copy of Gloam's old ShieldPoolPayments): its PoseidonT3, its 0.5% fee to the testnet main wallet, and every listed asset's deposit limits. The guard's controller and the move router's treasury are the testnet main wallet.",
+  "treasury": "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
+  "network": {
+    "network": "Elysium testnet (Cloak's copy)",
+    "chainId": 99801,
+    "testnet": true,
+    "oldVault": "0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678",
+    "oldVaultKind": "ShieldPoolPayments",
+    "oldVaultGuard": "0x8660964d071B9FD6f8aB3E63b368bd8aab911cCD",
+    "poseidon2": "0xA404Af78405AB37e37958Ee4C96870182625440a",
+    "controller": "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
+    "controllerKind": "EOA",
+    "withdrawFeeBps": 50,
+    "feeRecipient": "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
+    "allowNative": true,
+    "assets": [
+      { "symbol": "HYPE", "address": "0x0000000000000000000000000000000000000000", "decimals": 18, "perDeposit": "12000000000000000000", "total": "600000000000000000000" },
+      { "symbol": "USDC (test)", "address": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2", "decimals": 6, "perDeposit": "500000000", "total": "25000000000" },
+      { "symbol": "KNTQ (test)", "address": "0x2bd92af06c47a8ad26101a7e2084aff66b5f2c1f", "decimals": 18, "perDeposit": "1400000000000000000000", "total": "70000000000000000000000" },
+      { "symbol": "tCLOAK", "address": "0xf1d464a1588f2ecf0be4e83516f15bbc207b2c3d", "decimals": 18, "perDeposit": "2500000000000000000000000", "total": "200000000000000000000000000" }
+    ]
+  }
+}

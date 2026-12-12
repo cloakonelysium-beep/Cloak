@@ -22,6 +22,19 @@ export function saved<T>(k: string): T | undefined {
   }
 }
 
+type Kind = "string" | "number" | "bigint" | "boolean";
+/**
+ * A saved list, only if every entry has the fields this build draws, with the right types. A copy saved by another
+ * version of the app (or edited by an extension) would otherwise break the page on every visit; it's ignored instead
+ * and fresh data replaces it.
+ */
+export function savedList<T>(k: string, need: Record<string, Kind>): T[] | undefined {
+  const v = saved<unknown>(k);
+  if (!Array.isArray(v)) return undefined;
+  const ok = v.every((x) => x && typeof x === "object" && Object.entries(need).every(([f, t]) => typeof (x as Record<string, unknown>)[f] === t));
+  return ok ? (v as T[]) : undefined;
+}
+
 export function save(k: string, value: unknown) {
   try {
     localStorage.setItem(key(k), JSON.stringify(value, replace));

@@ -49,8 +49,10 @@ export function startSchedule({ gloam, log = () => {}, now: clock = () => Math.f
         if ((e?.status === 409 && /spent/i.test(msg)) || /already spent|NullifierAlreadySpent|AlreadySpent/i.test(msg)) {
           p.state = "dropped";
           p.error = "its note was spent (cancelled)";
-        } else if (e?.status === 429) {
-          p.notBefore = now + 120; // the relay's budget is busy: wait, it isn't this piece's fault (review O-10)
+        } else if (e?.status === 429 || e?.status === 503) {
+          // the relay's budget is busy, or its wallet is at the reserve kept for reveals: wait, it isn't this piece's
+          // fault (review O-10), and a low wallet must never drop someone's withdrawal (keeper audit, Dec 12)
+          p.notBefore = now + 120;
         } else if (++p.tries >= MAX_TRIES) {
           p.state = "dropped";
           p.error = msg;

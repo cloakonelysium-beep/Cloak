@@ -2,13 +2,17 @@ import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useRoute } from "../router";
 import { every } from "../every";
 import { useApp } from "../state";
-import { GITHUB, Icon, LINKEDIN, Logo, MenuButton, Sheet, SocialIcon, TELEGRAM, ThemeSeg, ThemeToggle, WalletButton, X_URL, useSheet } from "../ui";
+import { FOMO, GITHUB, Icon, LINKEDIN, Logo, MenuButton, Sheet, SocialIcon, TELEGRAM, ThemeSeg, ThemeToggle, WalletButton, X_URL, useSheet } from "../ui";
 import { STEPS, guideShown, hideGuide, markDone, useGuide, type Step } from "../guide";
 import { navigate } from "../router";
 import { CHAIN_ID, IS_MAINNET, KEEPER_URL, SITE, chain } from "../config";
 import { MAINNET, SITES, TESTNET } from "../../api/_net.js";
 import { deployments } from "@cloakely/sdk";
 import { Bell } from "../bell";
+import { ErrorBoundary } from "../boundary";
+
+// kept for this visit too, so the welcome doesn't come back on a browser that blocks storage
+let welcomedThisVisit = false;
 
 function Welcome({ onClose }: { onClose: () => void }) {
   return (
@@ -43,22 +47,26 @@ type Item = { to: string; label: string; I: (p: { size?: number }) => JSX.Elemen
 const GROUPS: [string, Item[]][] = [
   ["Private", [
     { to: "/app", label: "Portfolio", I: Icon.wallet, on: (p) => p === "/app" || (p.startsWith("/app/portfolio") && p !== "/app/portfolio/prove" && p !== "/app/portfolio/receive") },
-    { to: "/app/trade", label: "Trade", I: Icon.swap, on: (p) => p.startsWith("/app/trade") },
     { to: "/app/deposit", label: "Deposit", I: Icon.arrowDown, on: (p) => p.startsWith("/app/deposit") || p === "/app/bridge" || p === "/app/portfolio/receive" },
+    { to: "/app/trade", label: "Trade", I: Icon.swap, on: (p) => p.startsWith("/app/trade") },
     { to: "/app/links", label: "Payment links", I: Icon.link, on: (p) => p === "/app/links" || p === "/claim" || p === "/pay" },
     { to: "/app/portfolio/prove", label: "Prove funds", I: Icon.shield, on: (p) => p === "/app/portfolio/prove" || p === "/proof" },
-    { to: "/agents", label: "Agents", I: Icon.users, on: (p) => p === "/agents" },
   ]],
   ["Launch", [
     { to: "/app/launches", label: "Launches", I: Icon.launch, on: (p) => p.startsWith("/app/launch") },
     { to: "/app/create", label: "Create a launch", I: Icon.plus, on: (p) => p === "/app/create" },
     { to: "/app/drops", label: "NFT drops", I: Icon.rocket, on: (p) => p.startsWith("/app/drop") },
-    { to: "/app/volume", label: "Volume", I: Icon.layers, on: (p) => p.startsWith("/app/volume") },
+    { to: "/app/otc", label: "OTC", I: Icon.swap, on: (p) => p.startsWith("/app/otc") },
+    { to: "/app/govern", label: "Governance", I: Icon.ballot, on: (p) => p.startsWith("/app/govern") },
   ]],
 ];
+// Private is your money, Launch is selling and deciding, Learn is reading and building.
+// Security, Pitch, Roadmap and the brand kit live in the footer (Bob, Dec 9); Volume sits right after Getting started.
 const LEARN: Item[] = [
+  { to: "/app/volume", label: "Volume", I: Icon.layers, on: (p) => p.startsWith("/app/volume") },
   { to: "/docs", label: "Docs", I: Icon.book, on: (p) => p === "/docs" },
   { to: "/sdk", label: "SDK", I: Icon.code, on: (p) => p === "/sdk" },
+  { to: "/agents", label: "Agents", I: Icon.users, on: (p) => p === "/agents" },
   { to: "/token", label: "$CLOAK", I: Icon.layers, on: (p) => p === "/token" },
 ];
 
@@ -206,8 +214,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const bar = useRef<HTMLElement>(null);
   const [keeper, setKeeper] = useState<"up" | "down" | "?">("?");
   // someone opening a claim link, a payment request or a proof came for that: no welcome or checklist on top of it
-  const arrival = /^\/(claim|pay|proof)$/.test(path);
+  const arrival = /^\/(claim|pay|proof|security)$/.test(path);
   const [welcome, setWelcome] = useState(() => {
+    if (welcomedThisVisit) return false;
     try {
       return localStorage.getItem("cloak.welcomed") !== "1";
     } catch {
@@ -283,21 +292,27 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button className="btn btn-text xs" onClick={() => setError("")}>Dismiss</button>
           </div>
         )}
-        <Suspense fallback={<div className="skel" style={{ height: 240 }} aria-busy="true" />}>{children}</Suspense>
+        <ErrorBoundary at={path}><Suspense fallback={<div className="skel" style={{ height: 240 }} aria-busy="true" />}>{children}</Suspense></ErrorBoundary>
         <footer className="app-foot">
-          <span>Cloak on Elysium. Not investment advice.</span>
+          <span>Cloak on Elysium. Beta. Not investment advice. <a href="/legal#risks">Risks</a></span>
           <span className="row-flex" style={{ gap: 16 }}>
             <Link to="/docs">Docs</Link>
             <a href="/docs#walkthrough">Walkthrough</a>
+            <Link to="/security">Security</Link>
+            <a href="/roadmap">Roadmap</a>
+            <a href="/legal">Terms and risks</a>
+            <a href="/legal#privacy">Privacy</a>
+            <Link to="/pitch">Pitch</Link>
             <a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>
             <a href={X_URL} target="_blank" rel="noreferrer">X</a>
             <a href={TELEGRAM} target="_blank" rel="noreferrer" aria-label="Cloak's Telegram channel" className="row-flex" style={{ gap: 6 }}><SocialIcon.telegram size={14} />Telegram</a>
             <a href={LINKEDIN} target="_blank" rel="noreferrer" aria-label="Cloak on LinkedIn" className="row-flex" style={{ gap: 6 }}><SocialIcon.linkedin size={13} />LinkedIn</a>
+            <a href={FOMO} target="_blank" rel="noreferrer" aria-label="Cloak on FOMO" className="row-flex" style={{ gap: 6 }}><SocialIcon.fomo size={16} />FOMO</a>
           </span>
         </footer>
       </main>
       {guideOpen && !welcome && <GettingStarted onClose={() => setGuideOpen(false)} />}
-      {welcome && !arrival && <Welcome onClose={() => { setWelcome(false); try { localStorage.setItem("cloak.welcomed", "1"); } catch {} }} />}
+      {welcome && !arrival && <Welcome onClose={() => { setWelcome(false); welcomedThisVisit = true; try { localStorage.setItem("cloak.welcomed", "1"); } catch {} }} />}
     </div>
   );
 }

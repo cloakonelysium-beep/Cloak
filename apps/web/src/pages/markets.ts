@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import type { Address } from "viem";
 import { encodeAbiParameters, keccak256, parseAbi, toHex } from "viem";
 import { cloakPairAbi, cloakTokenAbi } from "@cloakely/sdk";
-import { ASSETS, DEPLOYMENT, GLOAM } from "../config";
+import { ASSETS, BASELINE, DEPLOYMENT, GLOAM, ROUTER } from "../config";
 import { cloakAssetReady } from "../cloakAsset";
 import { publicClient } from "../wallet";
 import { friendly } from "../errors";
-import { save, saved } from "../snapshot";
+import { save, savedList } from "../snapshot";
 import { every } from "../every";
 
 const BATCHER_V4 = parseAbi(["function marketOf(address) view returns (address)"]);
@@ -29,6 +29,8 @@ export interface Market {
   kind: "launch" | "eco" | "asset";
   /** Outside tokens and USDC: the plain native-HYPE v4 pool (no hook) the router trades it through. */
   hop?: PoolKey;
+  /** The vault the token lives in, when it isn't the one its kind implies (launch vault 2's premium launches). */
+  vault?: Address;
 }
 
 export type PoolKey = { currency0: Address; currency1: Address; fee: number; tickSpacing: number; hooks: Address };
@@ -36,7 +38,8 @@ export type PoolKey = { currency0: Address; currency1: Address; fee: number; tic
 /** The vault a market's balance trades from: with the router, HYPE and USDC in Gloam's, each token in its own vault. */
 export function vaultOf(m: Market | null): Address | undefined {
   if (!GLOAM) return undefined;
-  if (!GLOAM.router) return GLOAM.launchVault;
+  if (!ROUTER) return GLOAM.launchVault;
+  if (m?.vault) return m.vault;
   if (!m || m.kind === "asset") return GLOAM.gloamVault;
   if (m.kind === "eco") return GLOAM.ecosystemVault;
   return GLOAM.launchVault;
@@ -73,7 +76,7 @@ const priceOf = (rH: bigint, rT: bigint, decimals: number) => (rT > 0n ? (rH * 1
 
 /** USDC and the deployment's other assets with a plain HYPE pool: tradeable through the router. */
 async function assetMarkets(): Promise<Market[]> {
-  if (!GLOAM?.router) return [];
+  if (!ROUTER) return [];
   await cloakAssetReady(); // $CLOAK with a plain HYPE pool (testnet) trades like USDC once listed
   return Promise.all(
     ASSETS.filter((a) => a.hop).map(async (a): Promise<Market> => {
@@ -116,8 +119,8 @@ const LAUNCHES = parseAbi([
 ]);
 
 /** Admitted launch tokens with their launch's v4 market (auction.pair(), a CloakV4Market): reserves, price, quotes. */
-async function gloamV4Markets(lv: Address): Promise<Market[]> {
-  const factory = await publicClient.readContract({ address: lv, abi: LAUNCHES, functionName: "factory" });
+async function gloamV4Markets(lv: Address, factoryOf?: Address): Promise<Market[]> {
+  const factory = factoryOf ?? (await publicClient.readContract({ address: lv, abi: LAUNCHES, functionName: "factory" }));
   const n = await publicClient.readContract({ address: factory, abi: LAUNCHES, functionName: "launchesCount" });
   const rows = await Promise.all(
     Array.from({ length: Number(n) }, async (_, i): Promise<Market | null> => {
@@ -138,7 +141,7 @@ async function gloamV4Markets(lv: Address): Promise<Market[]> {
       const batchable = GLOAM?.batcherV4
         ? (await publicClient.readContract({ address: GLOAM.batcherV4, abi: BATCHER_V4, functionName: "marketOf", args: [token] }).catch(() => ZERO)) !== ZERO
         : false;
-      return { token, pool: token, pair, symbol, name, price, reserveHype, reserveToken, batchable, decimals: 18, kind: "launch" };
+      return { token, pool: token, pair, symbol, name, price, reserveHype, reserveToken, batchable, decimals: 18, kind: "launch", ...(factoryOf ? { vault: lv } : {}) };
     }),
   );
   return rows.filter((x): x is Market => x !== null).reverse();
@@ -152,23 +155,35 @@ async function gloamV4Markets(lv: Address): Promise<Market[]> {
 export async function loadMarkets(force = false): Promise<Market[]> {
   if (!GLOAM) return [];
   if (!force && cache && Date.now() - cache.at < 15_000) return cache.data;
-  const [launch, eco, assets] = await Promise.all([
-    gloamV4Markets(GLOAM.launchVault),
-    GLOAM.ecosystemVault && GLOAM.router ? ecoMarkets(GLOAM.ecosystemVault).catch(() => []) : Promise.resolve([]),
-    assetMarkets().catch(() => []),
+  const v5 = GLOAM.v5;
+  // a source that fails counts as none, but if nothing came back and something failed, that's the network, not "no markets"
+  let failed: unknown;
+  const none = (e: unknown) => ((failed ??= e), [] as Market[]);
+  const [launch, premium, eco, assets] = await Promise.all([
+    // the baseline: one launch vault, its factory's launches all premium (below); else the first launch vault's
+    BASELINE ? Promise.resolve([]) : gloamV4Markets(GLOAM.launchVault),
+    // premium launches (D-18): the baseline's launch vault, or router V5's launch vault 2 before it
+    // (mainnet's baseline keeps the earlier factory beside the premium one: both are read; Ramses launches trade in
+    // Ramses pools, which the SDK reads itself)
+    BASELINE && DEPLOYMENT
+      ? Promise.all([...new Set([BASELINE.premiumLaunchFactory ?? DEPLOYMENT.factory, DEPLOYMENT.factory].map((f) => f.toLowerCase()))].map((f) => gloamV4Markets(GLOAM.launchVault, f as Address).catch(none))).then((xs) => xs.flat())
+      : v5 ? gloamV4Markets(v5.launchVault2, v5.premiumLaunchFactory).catch(none) : Promise.resolve([]),
+    GLOAM.ecosystemVault && ROUTER ? ecoMarkets(GLOAM.ecosystemVault).catch(none) : Promise.resolve([]),
+    assetMarkets().catch(none),
   ]);
-  const data = [...launch, ...eco, ...assets];
+  const data = [...premium, ...launch, ...eco, ...assets];
+  if (!data.length && failed) throw failed;
   cache = { at: Date.now(), data };
   save("markets", data);
   return data;
 }
 
 export function useMarkets() {
-  const [markets, setMarkets] = useState<Market[] | null>(cache?.data ?? saved<Market[]>("markets") ?? null);
+  const [markets, setMarkets] = useState<Market[] | null>(cache?.data ?? savedList<Market>("markets", { token: "string", pool: "string", symbol: "string", name: "string", kind: "string", decimals: "number", price: "bigint", reserveHype: "bigint" }) ?? null);
   const [err, setErr] = useState("");
   useEffect(() => {
     let alive = true;
-    const go = () => loadMarkets().then((m) => alive && setMarkets(m)).catch((e) => alive && setErr(friendly(e)));
+    const go = () => loadMarkets().then((m) => alive && (setMarkets(m), setErr(""))).catch((e) => alive && setErr(friendly(e)));
     go();
     // a minute is plenty for other people's trades: after your own the app reads the chain at once (loadMarkets(true))
     const stop = every(go, 60_000);
@@ -224,8 +239,9 @@ const TRADE_FEE = parseAbi(["function tradeFee(address assetIn, address assetOut
 
 /** Cloak's trade fee on a sale out of Cloak's vaults (a launch or outside token into HYPE or USDC), in the output. */
 export async function cloakFeeOn(from: Market | null, to: Market | null, gross: bigint): Promise<bigint> {
-  if (!GLOAM?.router || !from || gross <= 0n) return 0n;
-  const [fee] = await publicClient.readContract({ address: GLOAM.router, abi: TRADE_FEE, functionName: "tradeFee", args: [from.token, to?.token ?? ZERO, gross] }).catch(() => [0n, ZERO] as const);
+  if (!ROUTER || !from || gross <= 0n) return 0n;
+  // the router trades go through (V5 where deployed), so the fee shown is the one charged
+  const [fee] = await publicClient.readContract({ address: ROUTER, abi: TRADE_FEE, functionName: "tradeFee", args: [from.token, to?.token ?? ZERO, gross] }).catch(() => [0n, ZERO] as const);
   return fee;
 }
 

@@ -288,7 +288,7 @@ export function Token() {
             <div><span>Team share and presale</span><span>None</span></div>
             <div><span>Mint, owner, pause</span><span>None</span></div>
             <div><span>Transfer tax</span><span>None</span></div>
-            <div><span>Holder rewards</span><span>{CHAIN_ID === 99901 ? "Paid in HYPE" : "None on testnet"}</span></div>
+            <div><span>Holder rewards</span><span>{CHAIN_ID === 99901 ? "HYPE, from the token's own trading fees" : "None on testnet"}</span></div>
           </div>
         </div></section>
 

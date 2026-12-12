@@ -8,7 +8,9 @@
 //      rounds, settles rounds, confirms allocation gates and collects the launch vault's fee for the relay;
 //   4. holds split withdrawals until their time (POST/GET /schedule), serves the vaults' public leaf lists (GET /leaves)
 //      and the sealed bids the beacon couldn't open (GET /unopenable);
-//   5. sealed NFT drops too, when DROP_FACTORY is set (or the SDK's record has one).
+//   5. sealed NFT drops too, when DROP_FACTORY is set (or the SDK's record has one);
+//   6. the weekly $CLOAK buyback round (buyback.mjs), when this key is CloakBuyback's keeper: Saturday, at a hidden hour,
+//      only with at least BUYBACK_MIN_BUDGET HYPE in the budget.
 // Anyone can run one; several keepers racing is harmless (reveal, settle and claim are idempotent on chain).
 //
 //   KEEPER_PK=0x… FACTORY=0x… [START_BLOCK=…] GLOAM_VAULT=… GLOAM_LAUNCH_VAULT=… GLOAM_MEMO=… [RPC_URL=…] [RPC_BACKUP=url,url] [PORT=3001]
@@ -17,7 +19,13 @@ import { createServer } from "node:http";
 import { startLeaves } from "./leaves.mjs";
 import { startSchedule } from "./schedule.mjs";
 import { createGloamRelay } from "./gloam.mjs";
+import { createGloamPartner } from "./gloamPartner.mjs";
+import { createOtcGasless } from "./otc.mjs";
 import { createGloamLoop } from "./gloamLoop.mjs";
+import { createBuybackJob } from "./buyback.mjs";
+import { createGovUpkeep } from "./govUpkeep.mjs";
+import { createSaleCheck } from "./sales.mjs";
+import { inTurn, makeQueue } from "./sendQueue.mjs";
 import { createPublicClient, createWalletClient, encodeFunctionData, fallback, formatEther, http, keccak256, parseEther } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { Cloak, CloakDrops, anvilLocal, deploymentFor, elysium, elysiumTestnet, drandRoundTime, cloakAuctionAbi, cloakDropFactoryAbi, cloakFactoryAbi } from "@cloakely/sdk";
@@ -76,14 +84,38 @@ const leafVaults = [
   [process.env.GLOAM_VAULT, process.env.GLOAM_VAULT_BLOCK],
   [process.env.GLOAM_LAUNCH_VAULT, process.env.GLOAM_LAUNCH_VAULT_BLOCK ?? process.env.GLOAM_VAULT_BLOCK],
   [process.env.GLOAM_ECOSYSTEM_VAULT, process.env.GLOAM_ECOSYSTEM_VAULT_BLOCK],
-].filter(([a, b]) => a && b).map(([address, block]) => ({ address, block }));
+  // router V5's two vaults, from the SDK's record unless set (GLOAM_LAUNCH_VAULT2 / GLOAM_ECOSYSTEM_VAULT2 and _BLOCK)
+  [process.env.GLOAM_LAUNCH_VAULT2 || KNOWN?.gloam?.v5?.launchVault2, process.env.GLOAM_LAUNCH_VAULT2_BLOCK ?? KNOWN?.gloam?.v5?.launchVault2Block],
+  [process.env.GLOAM_ECOSYSTEM_VAULT2 || KNOWN?.gloam?.v5?.ecosystemVault2, process.env.GLOAM_ECOSYSTEM_VAULT2_BLOCK ?? KNOWN?.gloam?.v5?.ecosystemVault2Block],
+].filter(([a, b]) => a && b !== undefined && b !== null).map(([address, block]) => ({ address, block: BigInt(block) }));
 const leaves = leafVaults.length ? startLeaves(publicClient, { vaults: leafVaults }) : null;
 
 const account = privateKeyToAccount(PK);
-const walletClient = createWalletClient({ chain, transport, account });
+// every send from the keeper's wallet waits its turn (sendQueue.mjs): its jobs and the relay share one nonce
+const walletClient = inTurn(createWalletClient({ chain, transport, account }));
+
+// Bids are relayed only on sales Cloak's factories made (sales.mjs). The settings are read when a request arrives,
+// after they're all set below. RELAY_SALE_FACTORIES adds more factories of either kind, comma separated.
+let saleCheck = null;
+const isCloakSale = (addr) => {
+  saleCheck ??= createSaleCheck({
+    publicClient,
+    launchFactories: [FACTORY, PREMIUM_LAUNCH_FACTORY, RAMSES_LAUNCH_FACTORY, ...list(process.env.RELAY_SALE_FACTORIES)],
+    listFactories: [
+      process.env.DROP_FACTORY || knownDeployment?.dropFactory,
+      process.env.ESCROW_DROP_FACTORY || knownDeployment?.escrowDropFactory,
+      process.env.PREMIUM_DROP_FACTORY || knownDeployment?.premiumDropFactory,
+      process.env.PREMIUM_ESCROW_DROP_FACTORY || knownDeployment?.premiumEscrowDropFactory,
+      process.env.OTC_FACTORY || knownDeployment?.otc?.saleFactory,
+      ...list(process.env.RELAY_SALE_FACTORIES),
+    ],
+  });
+  return saleCheck(addr);
+};
 
 // POST /gloam/relay, on when GLOAM_MEMO and a vault (GLOAM_VAULT, Gloam's, and or GLOAM_LAUNCH_VAULT,
-// Cloak's) are set. GLOAM_ESCROWS: Cloak's escrows, GLOAM_ROUTERS: Gloam's own routers (comma separated).
+// Cloak's) are set. GLOAM_ESCROWS: Cloak's escrows, GLOAM_ROUTERS: Gloam's own routers, GLOAM_EXTRA_VAULTS: more of
+// Cloak's vaults (router V5's launch vault 2 and ecosystem vault 2), all comma separated.
 const list = (v) => (v ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 const gloamRelay = process.env.GLOAM_MEMO && (process.env.GLOAM_VAULT || process.env.GLOAM_LAUNCH_VAULT)
   ? createGloamRelay({
@@ -92,9 +124,13 @@ const gloamRelay = process.env.GLOAM_MEMO && (process.env.GLOAM_VAULT || process
       vault: process.env.GLOAM_VAULT,
       launchVault: process.env.GLOAM_LAUNCH_VAULT,
       ecosystemVault: process.env.GLOAM_ECOSYSTEM_VAULT,
+      extraVaults: list(process.env.GLOAM_EXTRA_VAULTS),
       memoBoard: process.env.GLOAM_MEMO,
       escrows: list(process.env.GLOAM_ESCROWS),
       gloamEscrows: list(process.env.GLOAM_ROUTERS),
+      // Gloam's partner relay for plain cash outs (the partner note, kept privately, Plan 2): off unless both are set
+      partner: createGloamPartner({ apiKey: process.env.GLOAM_API_KEY, vault: process.env.GLOAM_PARTNER_VAULT, chainId: CHAIN_ID, log: console.log }),
+      isCloakSale,
       log: console.log,
     })
   : null;
@@ -117,12 +153,7 @@ const schedule = startSchedule({
 
 // One wallet sends everything (reveals, settles, payouts and relays, which arrive at any time), so its transactions go
 // out one at a time, each mined before the next: two sends can never pick the same nonce.
-let queue = Promise.resolve();
-const serial = (fn) => {
-  const run = queue.then(fn, fn);
-  queue = run.catch(() => {});
-  return run;
-};
+const serial = makeQueue();
 /**
  * A contract call, signed here first so its hash is known before it goes out. If the node drops the reply, the same
  * signed bytes are looked up and, if missing, sent again: identical bytes carry the same nonce, so they can land once
@@ -159,7 +190,16 @@ for (const m of ["writeContract", "sendTransaction"]) {
       return hash;
     });
 }
-const cloak = new Cloak(publicClient, walletClient, FACTORY);
+// premium launches (D-18: every launch offers the $CLOAK holder class), opened and settled like any other.
+// PREMIUM_LAUNCH_FACTORY=0 leaves them alone.
+// On the post-quantum baseline the one launch factory is the premium one, and its launches are admitted to the one
+// launch vault by factory and index (as launch vault 2 did).
+const BASELINE = KNOWN?.layout === "baseline";
+const PREMIUM_LAUNCH_FACTORY = process.env.PREMIUM_LAUNCH_FACTORY === "0" ? undefined : process.env.PREMIUM_LAUNCH_FACTORY || (BASELINE ? KNOWN?.gloam?.baseline?.premiumLaunchFactory ?? FACTORY : KNOWN?.gloam?.v5?.premiumLaunchFactory);
+// launches into Ramses (docs/specs/RAMSES-LAUNCHES.md): the second premium factory, opened, settled and admitted to launch
+// vault 2 like premium launches. RAMSES_LAUNCH_FACTORY=0 leaves them alone.
+const RAMSES_LAUNCH_FACTORY = process.env.RAMSES_LAUNCH_FACTORY === "0" ? undefined : process.env.RAMSES_LAUNCH_FACTORY || (BASELINE ? KNOWN?.gloam?.baseline?.ramsesLaunchFactory : KNOWN?.gloam?.v5?.ramsesLaunchFactory);
+const cloak = new Cloak(publicClient, walletClient, FACTORY, undefined, PREMIUM_LAUNCH_FACTORY, RAMSES_LAUNCH_FACTORY);
 
 // The Gloam loop: follow-ups that need no user secret (gloamLoop.mjs). On when GLOAM_LAUNCH_VAULT or
 // GLOAM_BATCHER or GLOAM_FUNDS_GATE is set. Every GLOAM_LOOP_SECS (default 60): admit settled launches, settle batch
@@ -169,8 +209,13 @@ const gloamLoop = process.env.GLOAM_LAUNCH_VAULT || process.env.GLOAM_BATCHER ||
       publicClient,
       account,
       send: (call) => walletClient.writeContract(call),
-      launchVault: process.env.GLOAM_LAUNCH_VAULT,
+      // the baseline's launch vault admits by factory and index, so it's driven as launch vault 2 was
+      launchVault: BASELINE ? undefined : process.env.GLOAM_LAUNCH_VAULT,
       launchFactory: process.env.GLOAM_LAUNCH_FACTORY ?? FACTORY,
+      // router V5's launch vault: premium launches are admitted there (GLOAM_LAUNCH_VAULT2, default the SDK's record)
+      launchVault2: BASELINE ? process.env.GLOAM_LAUNCH_VAULT || KNOWN?.gloam?.launchVault : process.env.GLOAM_LAUNCH_VAULT2 || KNOWN?.gloam?.v5?.launchVault2,
+      // on mainnet's baseline the earlier factory's launches are admitted to the new launch vault too
+      launchVault2Factories: [PREMIUM_LAUNCH_FACTORY, RAMSES_LAUNCH_FACTORY, BASELINE && FACTORY && PREMIUM_LAUNCH_FACTORY && FACTORY.toLowerCase() !== PREMIUM_LAUNCH_FACTORY.toLowerCase() ? FACTORY : undefined].filter(Boolean),
       batcher: process.env.GLOAM_BATCHER,
       batcherBlock: BigInt(process.env.GLOAM_BATCHER_BLOCK ?? "0"),
       batcherV4: process.env.GLOAM_BATCHER_V4,
@@ -199,7 +244,7 @@ const waitUntil = new Map(); // auctions with nothing to do until a later time (
 const log = (a, m) => console.log(`[${new Date().toISOString()}] ${a.slice(0, 10)} ${m}`);
 
 // the launch list only grows, so it is read again only when a factory's count changes (or every 5 minutes, to be safe),
-// not every tick: re-reading every launch every 3 s was the keeper's biggest steady RPC cost (OPTIMIZATION.md K1)
+// not every tick: re-reading every launch every 3 s was the keeper's biggest steady RPC cost (docs/WHITEPAPER.md, section 11)
 const listCache = { key: "", at: 0, list: [] };
 async function launchList() {
   // a count that can't be read forces a full read, as before this cache existed
@@ -213,7 +258,7 @@ async function launchList() {
   return listCache.list;
 }
 
-// when nothing is in progress (no launch past bidding, no drop to open or pay, no relay in the last two minutes) the loop waits IDLE_MS instead of POLL_MS between rounds (OPTIMIZATION.md K1)
+// when nothing is in progress (no launch past bidding, no drop to open or pay, no relay in the last two minutes) the loop waits IDLE_MS instead of POLL_MS between rounds (docs/WHITEPAPER.md, section 11)
 const IDLE_MS = Number(process.env.IDLE_MS ?? POLL_MS * 5); // 15 s at the default 3 s poll
 const work = { busy: false, relayAt: 0 };
 
@@ -286,7 +331,13 @@ const knownDeployment = KNOWN;
 const DROPS_ON = process.env.DROPS !== "0";
 const DROP_FACTORY = DROPS_ON ? process.env.DROP_FACTORY || knownDeployment?.dropFactory : undefined;
 const ESCROW_DROP_FACTORY = DROPS_ON ? process.env.ESCROW_DROP_FACTORY || knownDeployment?.escrowDropFactory : undefined;
-const drops = DROP_FACTORY ? new CloakDrops(publicClient, walletClient, DROP_FACTORY, BigInt(process.env.DROP_FACTORY_BLOCK ?? knownDeployment?.dropFactoryBlock ?? 0), ESCROW_DROP_FACTORY) : null;
+const PREMIUM_DROP_FACTORY = DROPS_ON ? process.env.PREMIUM_DROP_FACTORY || knownDeployment?.premiumDropFactory : undefined;
+const PREMIUM_ESCROW_DROP_FACTORY = DROPS_ON ? process.env.PREMIUM_ESCROW_DROP_FACTORY || knownDeployment?.premiumEscrowDropFactory : undefined;
+// Cloak OTC token sales: the same bid surface as drops, so they open, settle and deliver in this same loop
+const OTC_FACTORY = DROPS_ON ? process.env.OTC_FACTORY || knownDeployment?.otc?.saleFactory : undefined;
+const drops = DROP_FACTORY ? new CloakDrops(publicClient, walletClient, DROP_FACTORY, BigInt(process.env.DROP_FACTORY_BLOCK ?? knownDeployment?.dropFactoryBlock ?? 0), ESCROW_DROP_FACTORY, PREMIUM_DROP_FACTORY, PREMIUM_ESCROW_DROP_FACTORY, OTC_FACTORY) : null;
+// gasless OTC sales: the keeper sends what a seller signed (otc.mjs). OTC_GASLESS=0 turns it off
+const otcGasless = OTC_FACTORY && process.env.OTC_GASLESS !== "0" ? createOtcGasless({ publicClient, walletClient, factory: OTC_FACTORY, log: console.log }) : null;
 const dropsDone = new Set();
 const dropWait = new Map();
 const dropSettledAt = new Map();
@@ -294,7 +345,7 @@ const dropSettledAt = new Map();
 const dropList = { key: "", at: 0, list: [] };
 async function tickDrops() {
   if (!drops) return;
-  const counts = await Promise.all([DROP_FACTORY, ESCROW_DROP_FACTORY].filter(Boolean).map((f) => publicClient.readContract({ address: f, abi: cloakDropFactoryAbi, functionName: "dropsCount" }).catch(() => `?${Date.now()}`)));
+  const counts = await Promise.all([DROP_FACTORY, ESCROW_DROP_FACTORY, PREMIUM_DROP_FACTORY, PREMIUM_ESCROW_DROP_FACTORY, OTC_FACTORY].filter(Boolean).map((f) => publicClient.readContract({ address: f, abi: cloakDropFactoryAbi, functionName: "dropsCount" }).catch(() => `?${Date.now()}`)));
   const key = counts.join(",");
   if (key !== dropList.key || Date.now() - dropList.at > 300_000) Object.assign(dropList, { list: await drops.list(), key, at: Date.now() });
   const list = dropList.list;
@@ -335,6 +386,74 @@ async function tickDrops() {
   }
 }
 
+// ───────────── the weekly buyback round (D-24) ─────────────
+// BUYBACK (default: the SDK's record) and BUYBACK_MIN_BUDGET in HYPE (default: one full buy, the contract's maxPerBuy).
+// BUYBACK=0 turns it off. It runs only when this key is the contract's keeper.
+let buyback = null;
+const BUYBACK = process.env.BUYBACK === "0" ? undefined : process.env.BUYBACK || knownDeployment?.token?.buyback;
+if (BUYBACK) {
+  (async () => {
+    const A = (await import("./buyback.mjs")).BUYBACK_ABI;
+    const k = await publicClient.readContract({ address: BUYBACK, abi: A, functionName: "keeper" });
+    if (k.toLowerCase() !== account.address.toLowerCase()) return console.log(`buyback: ${BUYBACK}'s keeper is ${k}, not this key: not running the weekly round`);
+    const minBudget = process.env.BUYBACK_MIN_BUDGET ? parseEther(process.env.BUYBACK_MIN_BUDGET) : await publicClient.readContract({ address: BUYBACK, abi: A, functionName: "maxPerBuy" });
+    // the hour's secret: from the key unless set, so it can't be guessed and stays the same across restarts
+    const secret = process.env.BUYBACK_SECRET || keccak256(new TextEncoder().encode(`cloak-buyback:${PK}`));
+    buyback = createBuybackJob({ publicClient, account, send: (call) => walletClient.writeContract(call), buyback: BUYBACK, minBudget, secret, log: (m) => log(BUYBACK, m) });
+    status.buyback = { address: BUYBACK, day: "Saturday (UTC), at an hour kept private", ...buyback.status };
+    console.log(`buyback: weekly round on for ${BUYBACK}, minimum budget ${formatEther(minBudget)} HYPE`);
+    setInterval(async () => {
+      try {
+        const now = Number((await publicClient.getBlock()).timestamp);
+        await buyback.tick(now);
+        Object.assign(status.buyback, buyback.status);
+      } catch (e) {
+        log(BUYBACK, `buyback error: ${e.shortMessage ?? e.message}`);
+      }
+    }, Number(process.env.BUYBACK_POLL_MS ?? 60_000)).unref();
+  })().catch((e) => console.error("buyback setup failed:", e.shortMessage ?? e.message));
+}
+
+// ───────────── the governor's holder rewards (D-17) ─────────────
+// Lockers earn the HYPE $CLOAK pays the governor. Every lock change counts it first; this also counts it once a day
+// (GOV_COLLECT_HOURS, 0 turns it off), so rewardsOf stays current between changes. Skipped on a governor without it.
+const GOVERNOR = knownDeployment?.token?.governor;
+const GOV_COLLECT_HOURS = Number(process.env.GOV_COLLECT_HOURS ?? 24);
+if (GOVERNOR && GOV_COLLECT_HOURS > 0) {
+  const call = { address: GOVERNOR, abi: [{ type: "function", name: "collectHolderRewards", stateMutability: "nonpayable", inputs: [], outputs: [] }], functionName: "collectHolderRewards", account };
+  const collect = async () => {
+    try {
+      await publicClient.simulateContract(call);
+    } catch {
+      return log(GOVERNOR, "governor: no holder rewards to count here (or an older governor): skipped");
+    }
+    const hash = await walletClient.writeContract(call);
+    log(GOVERNOR, `governor: holder rewards counted (${hash})`);
+  };
+  setInterval(() => collect().catch((e) => log(GOVERNOR, `governor collect error: ${e.shortMessage ?? e.message}`)), GOV_COLLECT_HOURS * 3_600_000).unref();
+}
+
+// the governor's upkeep (finish, expire, advance), pressed on schedule so nobody else picks the moment
+// (govUpkeep.mjs). GOV_UPKEEP_MIN, default 10; 0 turns it off. Sent from this wallet, one at a time with the rest.
+const GOV_UPKEEP_MIN = Number(process.env.GOV_UPKEEP_MIN ?? 10);
+if (GOVERNOR && GOV_UPKEEP_MIN > 0) {
+  const upkeep = createGovUpkeep({
+    publicClient,
+    governor: GOVERNOR,
+    account,
+    now: () => chainClock(),
+    // walletClient.writeContract is already in the one-at-a-time queue (above): wrapping it in serial again made the
+    // first upkeep send wait on itself, and the keeper stopped sending anything (final sweep FS-O-1)
+    send: async (c) => {
+      const hash = await walletClient.writeContract({ ...c, account });
+      await publicClient.waitForTransactionReceipt({ hash });
+      return hash;
+    },
+    log: (m) => log(GOVERNOR, m),
+  });
+  setInterval(() => upkeep.tick().catch((e) => log(GOVERNOR, `governor upkeep error: ${e.shortMessage ?? e.message}`)), GOV_UPKEEP_MIN * 60_000).unref();
+}
+
 (async function loop() {
   for (;;) {
     await tick().catch((e) => console.error("tick failed:", e.shortMessage ?? e.message));
@@ -351,7 +470,7 @@ async function tickDrops() {
 // queued, a relay in the last 15 minutes) it requests its own public address every
 // 10 minutes, which counts as incoming. With nothing pending it lets the host stop it: the next visitor's request starts
 // it again (about a minute on Render), and the site then re-sends anything the keeper forgot. KEEP_AWAKE=0 turns it off;
-// KEEP_AWAKE_URL overrides the address (Render sets RENDER_EXTERNAL_URL itself). OPTIMIZATION.md H1.
+// KEEP_AWAKE_URL overrides the address (Render sets RENDER_EXTERNAL_URL itself). docs/WHITEPAPER.md, section 11.
 const SELF_URL = (process.env.KEEP_AWAKE_URL ?? process.env.RENDER_EXTERNAL_URL ?? "").replace(/\/+$/, "");
 function pendingWork() {
   const why = [];
@@ -361,6 +480,7 @@ function pendingWork() {
   if (gloamLoop?.pendingRounds().length) why.push("gloam rounds");
   if (schedule?.waiting?.()) why.push("scheduled pieces");
   if (Date.now() - work.relayAt < 15 * 60_000) why.push("recent relay");
+  if (buyback?.busy(Math.floor(Date.now() / 1000))) why.push("buyback round");
   return why;
 }
 status.awake = { selfUrl: !!SELF_URL, why: [] };
@@ -401,6 +521,10 @@ function sendCached(req, res, { json, gz, etag }, extra = {}) {
 
 const ORIGINS = (process.env.CORS_ORIGINS ?? "https://oncloak.xyz,https://testnet.oncloak.xyz,http://localhost:5173,http://localhost:4173").split(",").map((s) => s.trim());
 const MAX_BODY = 64 * 1024;
+// a relayed vault call carries its proof: a post-quantum one is about 152 KB (twice that in hex), and the relay itself
+// takes calls of up to 600 KB (gloam.mjs MAX_CALL_BYTES), so its endpoint takes that much JSON; a schedule up to 4 of them
+const RELAY_MAX_BODY = 2 * 600_000 + 64 * 1024;
+const SCHEDULE_MAX_BODY = 4 * RELAY_MAX_BODY;
 const LIMIT = Number(process.env.RELAY_PER_MIN ?? 20); // relay requests per IP per minute
 const hits = new Map();
 setInterval(() => hits.clear(), 60_000).unref();
@@ -457,17 +581,24 @@ createServer((req, res) => {
   if (req.method === "GET" && path === "/gloam/relay/stats") {
     if (!gloamRelay) return send(req, res, 503, { error: "Gloam relay is off on this keeper" });
     const st = gloamRelay.stats();
-    return send(req, res, 200, Object.fromEntries(Object.entries(st).map(([k, v]) => [k, String(v)])));
+    return send(req, res, 200, Object.fromEntries(Object.entries(st).map(([k, v]) => [k, v && typeof v === "object" ? v : String(v)])));
   }
   if (req.method === "POST" && path === "/gloam/relay") {
     if (!gloamRelay) return send(req, res, 503, { error: "Gloam relay is off on this keeper" });
     if (limited(req)) return refused("gloam relay", 429, "rate limit"), send(req, res, 429, { error: "too many requests, try again in a minute" });
     let body = "";
+    let size = 0;
     req.on("data", (c) => {
+      size += c.length;
+      if (size > RELAY_MAX_BODY) {
+        if (!res.headersSent) send(req, res, 413, { error: "request too large" });
+        req.destroy();
+        return;
+      }
       body += c;
-      if (body.length > MAX_BODY) req.destroy();
     });
     req.on("end", async () => {
+      if (size > RELAY_MAX_BODY) return;
       try {
         let parsed;
         try {
@@ -487,6 +618,25 @@ createServer((req, res) => {
     });
     return;
   }
+  if (req.method === "POST" && path === "/otc/sale") {
+    if (!otcGasless) return send(req, res, 503, { error: "gasless OTC sales are off on this keeper" });
+    if (limited(req)) return send(req, res, 429, { error: "too many requests, try again in a minute" });
+    let body = "";
+    req.on("data", (c) => {
+      body += c;
+      if (body.length > MAX_BODY) req.destroy();
+    });
+    req.on("end", async () => {
+      try {
+        const r = await otcGasless.send(JSON.parse(body));
+        send(req, res, 200, r);
+      } catch (e) {
+        if (!e.status) console.error(`[otc] ${e.shortMessage ?? e.message}`);
+        send(req, res, e.status ?? 503, { error: e.status ? e.message : "the keeper hit a problem sending this sale, try again" });
+      }
+    });
+    return;
+  }
   if (path === "/schedule" && (req.method === "POST" || req.method === "GET")) {
     if (limited(req)) return send(req, res, 429, { error: "too many requests, try again in a minute" });
     if (req.method === "GET") {
@@ -497,7 +647,7 @@ createServer((req, res) => {
     let size = 0;
     req.on("data", (c) => {
       size += c.length;
-      if (size > MAX_BODY * 4) {
+      if (size > SCHEDULE_MAX_BODY) {
         send(req, res, 413, { error: "request too large" });
         req.destroy();
         return;
@@ -505,7 +655,7 @@ createServer((req, res) => {
       body += c;
     });
     req.on("end", async () => {
-      if (size > MAX_BODY * 4) return;
+      if (size > SCHEDULE_MAX_BODY) return;
       try {
         const ids = await schedule.add(JSON.parse(body), clientIp(req));
         send(req, res, 200, { ids });
@@ -537,7 +687,7 @@ createServer((req, res) => {
   }
   if (req.method === "GET" && (path === "/" || path === "/health")) {
     status.awake.why = pendingWork(); // live, not as of the last self-ping (up to 10 minutes old)
-    keeperGas().then((gas) => send(req, res, 200, { ...status, gas, relay: !!gloamRelay, schedule: !!gloamRelay, leaves: leafVaults.map((v) => v.address), claimDelay: CLAIM_DELAY, pushClaims: PUSH_CLAIMS }));
+    keeperGas().then((gas) => send(req, res, 200, { ...status, gas, relay: !!gloamRelay, partner: gloamRelay?.stats().partner ?? null, schedule: !!gloamRelay, leaves: leafVaults.map((v) => v.address), claimDelay: CLAIM_DELAY, pushClaims: PUSH_CLAIMS }));
     return;
   }
   send(req, res, 404, { error: "not found" });

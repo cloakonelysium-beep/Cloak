@@ -35,7 +35,7 @@ const waitChainTime = async (t) => {
 
 try {
   console.log("Part 2d on a fork of Elysium testnet: a private bid on a real Cloak drop");
-  const BIDS = (await sendAndLog(pub, "deploy CloakGloamBids", L.dep.wallet.deployContract({ ...ourArtifact("CloakGloamBids.sol", "CloakGloamBids"), args: [stack.pool, zeroAddress] }))).contractAddress;
+  const BIDS = (await sendAndLog(pub, "deploy CloakBids", L.dep.wallet.deployContract({ ...ourArtifact("CloakBids.sol", "CloakBids"), args: [stack.pool, zeroAddress] }))).contractAddress;
   const creator = new CloakDrops(pub, creatorC.wallet, deployments[99801].dropFactory);
   const { drop } = await creator.create({ name: "Gloam Drop", symbol: "GDROP", baseURI: "ipfs://gloam-test/", supply: 10, floor: parseEther("0.01"), biddingSecs: 40, revealSecs: 40 });
   console.log("  drop", drop);
@@ -80,7 +80,7 @@ try {
   const med = (v) => v.slice().sort((a, b) => a - b)[Math.floor(v.length / 2)];
   const gas = {};
   for (const g of gasLog) (gas[g.label] ??= []).push(g.gas);
-  writeMeasurements("part2-drop-fork", { drop: "CloakDrop from Cloak's live drop factory (on a fork)", escrow: "CloakGloamBids", gas: Object.fromEntries(Object.entries(gas).map(([k, v]) => [k, { n: v.length, median: med(v) }])), wallMs: Math.round(performance.now() - t0) });
+  writeMeasurements("part2-drop-fork", { drop: "CloakDrop from Cloak's live drop factory (on a fork)", escrow: "CloakBids", gas: Object.fromEntries(Object.entries(gas).map(([k, v]) => [k, { n: v.length, median: med(v) }])), wallMs: Math.round(performance.now() - t0) });
   console.log("gas:", Object.fromEntries(Object.entries(gas).map(([k, v]) => [k, med(v)])));
   console.log(`\nPart 2d passed in ${Math.round((performance.now() - t0) / 1000)} s`);
 } finally {

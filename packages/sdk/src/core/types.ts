@@ -9,8 +9,12 @@ import type { Status } from "../private/common.js";
  */
 export interface PrivateCore {
   readonly kind: "gloam";
-  /** The shareable private address this account receives at (`gloamr1.`, shown as `cloak:gloamr1.` in Cloak's apps). */
-  address(): Promise<string>;
+  /**
+   * The shareable private address this account receives at: post-quantum `gloamr2.` by default, or the classic
+   * `gloamr1.` with `{ classic: true }` (shown with `cloak:` in front in Cloak's apps). Both reach the same account.
+   * The classic form is retired: apps share only the post-quantum one, and keep receiving on both.
+   */
+  address(opts?: { classic?: boolean }): Promise<string>;
   /** Reads the chain and rebuilds what this account owns. Safe to call again; it picks up where it stopped. */
   sync(onStatus?: Status): Promise<void>;
   /** Spendable private balance per asset (address 0 is native HYPE). */

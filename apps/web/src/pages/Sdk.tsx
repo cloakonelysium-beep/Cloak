@@ -4,9 +4,10 @@ import { GITHUB } from "../ui";
 import { CHAIN_ID } from "../config";
 
 const EX: Record<string, string> = {
-  Launchpad: `import { Cloak, elysiumTestnet } from "@cloakely/sdk";
+  Launchpad: `import { Cloak, deploymentFor } from "@cloakely/sdk";
 
-const cloak = new Cloak(publicClient, walletClient, FACTORY);
+// wired from the deployment record: new launches are premium where the network has them
+const cloak = Cloak.forNetwork(publicClient, walletClient, deploymentFor(chainId));
 
 // a sealed-bid launch with liquidity locked at the clearing price
 const { auction, token } = await cloak.createLaunch({
@@ -27,22 +28,20 @@ const bid = await cloak.bid(auction, {
 await cloak.revealAll(auction);
 await cloak.settle(auction);
 await cloak.claimAll(auction);`,
-  "Private trading": `import { GloamPrivate, deployments, gloamProvers, gloamRelaySubmitter } from "@cloakely/sdk";
+  "Private trading": `import { GloamPrivate, deployments, gloamRelaySubmitter, privateConfigFor, provingFor } from "@cloakely/sdk";
 
-const g = deployments[${CHAIN_ID}].gloam;
-// one signature opens both vaults (Gloam's and Cloak's launch vault): the same account on every device
+const d = deployments[${CHAIN_ID}];
+// one signature opens every vault the network has: the same account on every device
 const priv = await GloamPrivate.unlock(walletClient, {
-  publicClient, chainId: ${CHAIN_ID}, payMemo: g.memoBoard, whype: g.whype,
-  gloamVault: { pool: g.gloamVault, poolBlock: g.block }, launchVault: { pool: g.launchVault, poolBlock: g.launchVaultBlock ?? g.block },
-  launchSwapV4: g.launchSwapV4, batcherV4: g.batcherV4, receive: g.receive, bids: g.bids,
-  provers: gloamProvers(), submit: gloamRelaySubmitter(KEEPER_URL),
+  ...privateConfigFor(d), publicClient, chainId: ${CHAIN_ID},
+  provers: provingFor(d), submit: gloamRelaySubmitter(KEEPER_URL),
 });
 await priv.loadMarkets();
 
 await priv.shieldHype(walletClient, parseEther("1"));      // the one public step
 await priv.buy(token, parseEther("0.25"));                 // instant, wallet never shows up
 await priv.batch(token, "buy", parseEther("0.37"));        // batch: size hidden too
-await priv.send(token, "cloak:gloamr1.…", parseEther("100")); // private transfer
+await priv.send(token, "cloak:gloamr2.…", parseEther("100")); // private transfer to a gloamr2 address (a retired gloamr1 still receives)
 await priv.unshieldHype(freshAddress, parseEther("0.5"));  // back to a wallet`,
   "Payment links": `import { GloamPrivate, buildClaimLink, gloamLinkAddress, gloamLinkKeys, newLinkSecret, openGloamLinkKeys, parseClaimLink } from "@cloakely/sdk";
 
@@ -56,7 +55,9 @@ const l = parseClaimLink(url);
 const link = new GloamPrivate({ ...config, spendReceived: true }, await openGloamLinkKeys(l, "Elysium"));
 await link.loadMarkets();
 await link.sweep(WHYPE, "0xFreshWallet…");                 // or a cloak: address to stay private`,
-  Contracts: `// From Solidity: launch through the factory, with the project as creator
+  Contracts: `// From Solidity: launch through the network's launch factory, with the project as creator.
+// FACTORY is the network's launch factory (deploymentFor(chainId).factory), whose launches take $CLOAK holders'
+// premium bids.
 CloakAuction.Params memory p = CloakAuction.Params({
   creator: project, saleSupply: 1_000_000e18, lpReserve: 1_000_000e18,
   minPrice: 1e12, tickSize: 1e12, numTicks: 100,
