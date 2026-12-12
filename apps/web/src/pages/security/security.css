@@ -46,6 +46,7 @@
 .sec .sec-actions a.btn-ink { color: var(--on-ink); }
 .sec .sec-k { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--mute); margin-right: 8px; }
 .sec .sec-legacy { opacity: 0.75; border-style: dashed; }
+.sec .sec-retired { opacity: 0.55; border-style: dotted; }
 
 /* Dec 9 layout: clear hierarchy per group, contracts as cards in a grid, reviews as cards (Bob) */
 .sec .sec-group { margin: 40px 0 12px; }

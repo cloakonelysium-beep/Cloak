@@ -28,7 +28,7 @@ const GROUPS: [Contract["group"], string, string][] = [
   ["testnet", "On testnet, in testing", "Not on mainnet. Each one goes to mainnet only after its testnet checks pass."],
 ];
 
-const LABEL: Record<Status, string> = { audited: "Audited", pending: "Pending audit", outside: "Third party", testing: "Testnet only", legacy: "Legacy" };
+const LABEL: Record<Status, string> = { audited: "Audited", pending: "Pending audit", outside: "Third party", testing: "Testnet only", legacy: "Legacy", retired: "Retired" };
 
 const NAV: [string, string][] = [
   ["overview", "Overview"],
@@ -77,6 +77,7 @@ function Row({ c }: { c: Contract }) {
       <p className="sec-what">{c.what}</p>
       <p className="sec-control"><span className="sec-k">Control</span>{c.control}</p>
       {c.status === "legacy" && c.replacedBy && <p className="sec-note">Replaced by {c.replacedBy}. It stays on chain and keeps serving what was made with it, but nothing new goes through it.</p>}
+      {c.status === "retired" && c.group !== "testnet" && <p className="sec-note">{c.replacedBy ? `Replaced by ${c.replacedBy}. ` : ""}Nothing on Cloak uses it any more. It stays on chain untouched.</p>}
       {c.note && <p className="sec-note">{c.note}</p>}
       {c.fns.length > 0 && (
         <details className="sec-fns">
@@ -113,7 +114,8 @@ export function Security() {
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
     history.replaceState(null, "", `#${id}`);
   };
-  const live = CONTRACTS.filter((c) => c.group !== "testnet");
+  // retired contracts stay listed, but aren't counted as in use
+  const live = CONTRACTS.filter((c) => c.group !== "testnet" && c.status !== "retired");
   const count = (s: Status) => live.filter((c) => c.status === s).length;
 
   return (

@@ -2,9 +2,9 @@
 """Rewrites the mainnet groups of apps/web/src/pages/security/data.ts for the post-quantum switch (docs/MAINNET-LAUNCH.md
 step 4b, review Q-7), from deployments/elysium-mainnet.json (deploy-baseline-mainnet.mjs) and Gloam's
 vendor/gloam/contracts/deployments/pq-plan.json. Each new contract gets a row with its state-changing functions read
-from its compiled ABI. What the switch replaces is kept and marked legacy, with what replaced it: Gloam's old vault,
-Cloak's old launch and ecosystem vaults, and the old router, batcher, bids, receive, funds gate and trade fee. Today's
-launch factory, hook and drop factories stay as they are: they keep working beside the premium ones.
+from its compiled ABI. Nothing the switch replaces is removed: each old contract is
+kept and marked legacy (still working for what was made with it, or still holding money) or retired (nothing uses it),
+with what replaced it. The list and the reasons are in docs/MAINNET-CONTRACTS.md. Mainnet only: testnet never uses retired.
 
     python3 scripts/security-mainnet.py
     python3 scripts/security-mainnet.py --from deployments/elysium-mainnet-baseline.rehearsal.json --out /tmp/data.ts   # a dry run
@@ -90,20 +90,40 @@ new = {
     ],
 }
 
-# what the switch replaces: kept, marked legacy, with what replaced it (matched by address, so a rerun is a no-op)
+# What the switch replaces, mainnet only (testnet clears its old contracts instead). Nothing is deleted, so the switch
+# can be undone (Bob, Dec 12). Matched by address, so a rerun is a no-op.
+#   legacy:  old, still working for what was made with it or still holding money (docs/MAINNET-CONTRACTS.md says why)
+#   retired: old, nothing on Cloak uses it any more, left on chain untouched
 low = lambda a: (a or "").lower()
-replaced = {
+GM = json.load(open(os.path.join(ROOT, "deployments/elysium-mainnet-gloam.json")))
+DR = json.load(open(os.path.join(ROOT, "deployments/elysium-mainnet-drops.json")))
+V2 = json.load(open(os.path.join(ROOT, "deployments/elysium-mainnet-v2-factory.json")))
+legacy = {
     low(PQ["oldVault"]): "Gloam's post-quantum vault (ShieldPoolPayments)",
     low(D["legacy"]["launchVault"]): "CloakLaunchVault",
     low(D["legacy"]["ecosystemVault"]): "CloakEcosystemVault",
+    low(GM["launchVaultGuard"]): "Launch vault owner (VaultOwnerGuard)",
+    low(GM["ecosystemVaultGuard"]): "Ecosystem vault owner (VaultOwnerGuard)",
+    low(GM["receive"]): "CloakReceive",
+    low(V2["factory"]): "CloakFactory (premium launches)",
+    low(V2["config"]): "CloakConfig (premium launches)",
+    low(V2["v4Hook"]): "CloakV4Hook (premium launches)",
+    low(V2["vestingDeployer"]): "CloakFactory (premium launches)",
+    low(DR["dropFactory"]): "CloakDropFactory (premium)",
+    low(DR["escrowDropFactory"]): "CloakEscrowDropFactory (premium)",
 }
-GM = json.load(open(os.path.join(ROOT, "deployments/elysium-mainnet-gloam.json")))
-for k, by in [("router", "CloakRouter"), ("launchSwapV4", "CloakRouter"), ("batcherV4", "CloakBatcher"), ("bids", "CloakBids"),
-              ("receive", "CloakReceive"), ("fundsGate", "CloakFundsGate"), ("receiptCheck", "CloakReceiptCheck"),
-              ("fundsVerifier", "Funds proof checker (GloamFundsVerifierFinal)"), ("receiptVerifier", "Receipt proof checker (GloamReceiptVerifierFinal)"),
-              ("launchVaultGuard", "Launch vault owner (VaultOwnerGuard)"), ("ecosystemVaultGuard", "Ecosystem vault owner (VaultOwnerGuard)")]:
-    if GM.get(k):
-        replaced[low(GM[k])] = by
+retired = {
+    low(GM["router"]): "CloakRouter",
+    low(GM["launchSwapV4"]): "CloakRouter",
+    low(GM["batcherV4"]): "CloakBatcher",
+    low(GM["bids"]): "CloakBids",
+    low(GM["fundsGate"]): "CloakFundsGate",
+    low(GM["receiptCheck"]): "CloakReceiptCheck",
+    low(GM["fundsVerifier"]): "Funds proof checker (GloamFundsVerifierFinal)",
+    low(GM["receiptVerifier"]): "Receipt proof checker (GloamReceiptVerifierFinal)",
+    low(GM["tradeFee"]["address"]): "CloakTradeFee",
+    low(DR["spotBook"]): None,  # spot selling left the site (Dec), nothing replaced it
+}
 
 s = open(DATA).read()
 a = s.index("export const CONTRACTS: Contract[] = ") + len("export const CONTRACTS: Contract[] = ")
@@ -113,19 +133,20 @@ fresh = {low(r["address"]) for rs in new.values() for r in rs}
 arr = [c for c in arr if c["group"] == "testnet" or low(c["address"]) not in fresh]  # a rerun replaces its own rows
 marked = 0
 for c in arr:
-    if c["group"] != "testnet" and low(c["address"]) in replaced:
-        c["status"], c["replacedBy"] = "legacy", replaced[low(c["address"])]
+    if c["group"] == "testnet":
+        continue
+    k = low(c["address"])
+    if k in legacy:
+        c["status"], c["replacedBy"] = "legacy", legacy[k]
         marked += 1
-# the old trade fee is replaced too (its address isn't in the Gloam record)
-for c in arr:
-    if c["group"] == "private" and c["name"] == "CloakTradeFee" and low(c["address"]) != low(D["CloakTradeFee"]):
-        c["status"], c["replacedBy"] = "legacy", "CloakTradeFee"
+    elif k in retired:
+        c["status"], c["replacedBy"] = "retired", retired[k]
         marked += 1
 out = []
 for g in ["gloam", "circuits", "private", "launches", "drops", "token", "outside", "testnet"]:
     rows = new.get(g, [])
     olds = [c for c in arr if c["group"] == g]
-    out += rows + [c for c in olds if c["status"] != "legacy"] + [c for c in olds if c["status"] == "legacy"]
+    out += rows + [c for c in olds if c["status"] not in ("legacy", "retired")] + [c for c in olds if c["status"] == "legacy"] + [c for c in olds if c["status"] == "retired"]
 out += [c for c in arr if c["group"] not in {"gloam", "circuits", "private", "launches", "drops", "token", "outside", "testnet"}]
 open(OUT, "w").write(s[:a] + json.dumps(out, indent=1, ensure_ascii=False) + s[b:])
-print(f"{sum(len(r) for r in new.values())} new mainnet rows, {marked} marked legacy, {len(out)} in all. Wrote {os.path.relpath(OUT, ROOT)}")
+print(f"{sum(len(r) for r in new.values())} new mainnet rows, {marked} marked legacy or retired, {len(out)} in all. Wrote {os.path.relpath(OUT, ROOT)}")
