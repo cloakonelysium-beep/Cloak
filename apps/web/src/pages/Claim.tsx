@@ -11,6 +11,7 @@ import { Icon } from "../ui";
 import { publicClient } from "../wallet";
 import { recipientNow } from "../names";
 import { RecipientNote } from "../recipient";
+import { once } from "../once";
 
 const fmt = (t: LinkToken, v: bigint) => {
   const s = formatUnits(v, TOKEN_DECIMALS[t]);
@@ -170,7 +171,10 @@ export function Claim() {
     }
   }
 
-  async function claim() {
+  function claim(...a: Parameters<typeof claim_>) {
+    return once("Claim:claim:173", () => claim_(...a));
+  }
+  async function claim_() {
     if (!acct || !bals) return;
     if (going.current) return;
     setErr("");

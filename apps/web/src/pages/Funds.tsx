@@ -12,6 +12,7 @@ import { QR } from "../qr";
 import { Gate } from "../gate";
 import { usePrivateBalances } from "../balances";
 import { useMarkets } from "./markets";
+import { once } from "../once";
 
 // Gloam's funds circuit (final keys, from jsDelivr at Gloam's pinned commit, hash-checked) loads on the first proof
 let fundsProver: HolderProver | null = null;
@@ -42,7 +43,10 @@ export function ProveFunds() {
   const [copied, setCopied] = useState(false);
   const cur = assets.find((a) => a.key === asset) ?? assets[0];
 
-  async function make() {
+  function make(...a: Parameters<typeof make_>) {
+    return once("Funds:make:45", () => make_(...a));
+  }
+  async function make_() {
     if (!priv || !cur) return;
     setErr("");
     let threshold: bigint;

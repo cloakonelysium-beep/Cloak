@@ -12,6 +12,7 @@ import { useApp } from "../state";
 import { Icon, Select } from "../ui";
 import { coverStyle, DropArt, Verified, phaseBadge, phaseText, soldShare } from "./Drops";
 import { Who } from "../who";
+import { once } from "../once";
 
 // Gloam's funds circuit (final keys, hash-checked) loads on the first holder bid
 let fundsProver: HolderProver | null = null;
@@ -166,7 +167,10 @@ export function Drop({ drop }: { drop: Address }) {
   // plain digits, never the locale's separators
   useEffect(() => { if (s && !price) setPrice(formatEther(s.floor)); }, [s]);
 
-  async function run(what: string, f: () => Promise<Hex | void>) {
+  function run(...a: Parameters<typeof run_>) {
+    return once("Drop:run:169", () => run_(...a));
+  }
+  async function run_(what: string, f: () => Promise<Hex | void>) {
     if (going.current) return;
     setErr("");
     setTx(null);

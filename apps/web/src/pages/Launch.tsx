@@ -17,6 +17,7 @@ import { publicClient, readCloak } from "../wallet";
 import { every } from "../every";
 import { GloakCard, useGloak } from "../gloak";
 import { LaunchTerms } from "../launchTerms";
+import { once } from "../once";
 
 type MyBidsT = Awaited<ReturnType<typeof readCloak.bidsOf>>;
 const ZERO = "0x0000000000000000000000000000000000000000";
@@ -106,7 +107,10 @@ export function Launch({ auction }: { auction: Address }) {
       .catch(() => {});
   }, [s?.settled, s?.token]);
 
-  async function run(label: string, fn: (c: Cloak) => Promise<unknown>) {
+  function run(...a: Parameters<typeof run_>) {
+    return once("Launch:run:109", () => run_(...a));
+  }
+  async function run_(label: string, fn: (c: Cloak) => Promise<unknown>) {
     if (!wallet) return;
     setBusy(label);
     try {
@@ -120,7 +124,10 @@ export function Launch({ auction }: { auction: Address }) {
   }
 
   /** Admits this settled launch to the launch vault now (permissionless; the keeper does it too, a minute or two later). */
-  async function enablePrivate() {
+  function enablePrivate(...a: Parameters<typeof enablePrivate_>) {
+    return once("Launch:enablePrivate:123", () => enablePrivate_(...a));
+  }
+  async function enablePrivate_() {
     if (!wallet || !GLOAM || !s) return;
     const l = (await readCloak.listLaunches()).find((x) => x.auction.toLowerCase() === s.address.toLowerCase());
     if (!l) return setError("This launch wasn't made with Cloak's factory, so it can't get private trading.");

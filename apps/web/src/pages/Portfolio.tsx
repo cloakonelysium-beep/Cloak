@@ -19,6 +19,7 @@ import { schedule, useScheduled } from "../scheduled";
 import { Skel } from "../skel";
 import { GloakWithdrawNote, useGloak } from "../gloak";
 import { gloakArrives } from "@cloakely/sdk";
+import { once } from "../once";
 
 type Kind = "shield" | "send" | "withdraw";
 type Key = "HYPE" | Address;
@@ -118,22 +119,48 @@ function Locked({ title, sub, back }: { title: string; sub?: string; back?: bool
 /**
  * Money still in a legacy vault (the network's vault before the post-quantum one): shown apart, with one button that
  * moves every note into the post-quantum vault through Gloam's move router (the relay sends it, the wallet never shows).
- * Hidden when there's nothing there.
+ * Always shown once unlocked where the network has old vaults, so people can find it: checking, nothing to move, what's
+ * there with the button, or why it couldn't be read (it used to hide in every case but the third).
  */
 function LegacyMove({ onMoved }: { onMoved: () => void }) {
   const { priv, toast } = useApp();
   const [rows, setRows] = useState<{ vault: Address; asset: Address; amount: bigint; notes: number }[] | null>(null);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
-  const read = () => priv?.legacyBalances().then(setRows).catch(() => setRows([]));
+  const [readErr, setReadErr] = useState("");
+  const read = () => {
+    setReadErr("");
+    return priv?.legacyBalances().then(setRows).catch((e) => {
+      setRows([]);
+      setReadErr(friendly(e));
+    });
+  };
   useEffect(() => {
+    setRows(null);
     read();
   }, [priv]);
-  if (!priv || !rows || !rows.some((r) => r.amount > 0n)) return null;
+  if (!priv) return null;
+  if (!rows || readErr || !rows.some((r) => r.amount > 0n))
+    return (
+      <div className="card" style={{ marginTop: 14 }}>
+        <div className="row-flex"><b>Move from the old vault</b><span className="pill">Legacy</span></div>
+        <p className="small mute" style={{ margin: "6px 0 0" }}>
+          {!rows
+            ? "Checking the vault Cloak used before post-quantum sealing for money of yours…"
+            : readErr
+              ? `Couldn't read the old vault just now. ${readErr}`
+              : "Nothing of yours is left in the vault Cloak used before post-quantum sealing. New deposits go to the post-quantum vault."}
+        </p>
+        {readErr && <div className="wallet-actions" style={{ marginTop: 10 }}><button className="btn btn-ghost btn-sm" onClick={() => { setRows(null); read(); }}>Check again</button></div>}
+      </div>
+    );
   const label = (v: Address) => BASELINE?.legacyVaults.find((x) => x.pool.toLowerCase() === v.toLowerCase())?.label ?? "Legacy vault";
   const symbol = (a: Address) => (/^0x0{40}$/i.test(a) ? "HYPE" : ASSETS.find((x) => x.token.toLowerCase() === a.toLowerCase())?.symbol ?? "tokens");
   const decimals = (a: Address) => ASSETS.find((x) => x.token.toLowerCase() === a.toLowerCase())?.decimals ?? 18;
-  const move = async () => {
+  function move(...a: Parameters<typeof move_>) {
+    return once("Portfolio:move:136", () => move_(...a));
+  }
+  const move_ = async () => {
     setErr("");
     setBusy("Starting the move");
     try {
@@ -396,7 +423,10 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
     setAmt(formatUnits(await priv.maxSpendable(pool).catch(() => have), cur.decimals));
   }
 
-  async function act() {
+  function act(...a: Parameters<typeof act_>) {
+    return once("Portfolio:act:399", () => act_(...a));
+  }
+  async function act_() {
     if (!priv || !wallet || !cur) return setRes({ err: "Pick a token first." });
     setRes({});
     let a: bigint;

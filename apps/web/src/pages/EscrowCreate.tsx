@@ -9,6 +9,7 @@ import { hype, short } from "../format";
 import { navigate } from "../router";
 import { useApp } from "../state";
 import { compressBanner } from "../tokenMeta";
+import { once } from "../once";
 
 const DURATIONS: [string, number][] = [["10 minutes", 600], ["1 hour", 3600], ["6 hours", 21600], ["24 hours", 86400], ["3 days", 259200]];
 
@@ -132,7 +133,10 @@ export function EscrowCreate() {
                         ? `A list holds up to ${DROP_LIST_MAX.toLocaleString()} wallets.`
                         : "";
 
-  async function create() {
+  function create(...a: Parameters<typeof create_>) {
+    return once("EscrowCreate:create:135", () => create_(...a));
+  }
+  async function create_() {
     setErr("");
     try {
       if (problem) throw new Hint(problem);

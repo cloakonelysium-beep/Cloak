@@ -10,6 +10,7 @@ import { markDone } from "./guide";
 import { compressImage, encodeMeta, loadAllMeta } from "./tokenMeta";
 import { Who } from "./who";
 import { More, Select } from "./ui";
+import { once } from "./once";
 
 const WAD = 10n ** 18n;
 const errMsg = friendly;
@@ -186,7 +187,10 @@ export function BidCard({ s, wallet, onDone }: { s: AuctionState; wallet: Wallet
     return "";
   })();
 
-  async function submit() {
+  function submit(...a: Parameters<typeof submit_>) {
+    return once("components:submit:189", () => submit_(...a));
+  }
+  async function submit_() {
     if (!wallet || !quote || problem) return;
     setBusy(true);
     setErr("");
@@ -377,7 +381,10 @@ export function MyBids({ s, wallet, bids, onDone }: { s: AuctionState; wallet: W
   if (!wallet) return null;
   const secrets = loadSecrets(s.address);
 
-  async function act(label: string, fn: (c: Cloak) => Promise<unknown>) {
+  function act(...a: Parameters<typeof act_>) {
+    return once("components:act:380", () => act_(...a));
+  }
+  async function act_(label: string, fn: (c: Cloak) => Promise<unknown>) {
     setBusy(label);
     setErr("");
     try {
@@ -573,7 +580,10 @@ export function TradeCard({ s, wallet }: { s: AuctionState; wallet: Wallet | nul
 
   if (!s.settled || s.pair === zero) return null;
 
-  async function trade() {
+  function trade(...a: Parameters<typeof trade_>) {
+    return once("components:trade:576", () => trade_(...a));
+  }
+  async function trade_() {
     if (!wallet) return;
     setBusy(true);
     setMsg({});
@@ -663,7 +673,10 @@ export function CreateLaunch({ wallet, onCreated }: { wallet: Wallet | null; onC
     return "";
   }
 
-  async function create() {
+  function create(...a: Parameters<typeof create_>) {
+    return once("components:create:666", () => create_(...a));
+  }
+  async function create_() {
     if (!wallet || !FACTORY) return;
     const bad = check();
     if (bad) return setErr(bad);

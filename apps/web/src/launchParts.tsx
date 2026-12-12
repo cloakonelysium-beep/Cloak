@@ -7,6 +7,7 @@ import { friendly } from "./errors";
 import { useApp } from "./state";
 import { publicClient, readCloak } from "./wallet";
 import { every } from "./every";
+import { once } from "./once";
 
 const FROM_BLOCK = DEPLOYMENT?.factoryBlock ?? 0n;
 
@@ -99,7 +100,10 @@ export function CreatorProceedsCard({ s, wallet }: { s: AuctionState; wallet: Wa
   const [paid, setPaid] = useState(false);
   if (!s.settled || s.creatorOwed === 0n || paid) return null;
   const mine = wallet?.account.address.toLowerCase() === s.creator.toLowerCase();
-  async function withdraw() {
+  function withdraw(...a: Parameters<typeof withdraw_>) {
+    return once("launchParts:withdraw:102", () => withdraw_(...a));
+  }
+  async function withdraw_() {
     if (!wallet) return connect();
     setBusy(true);
     setErr("");
@@ -154,7 +158,10 @@ export function CreatorFeesCard({ s, wallet }: { s: AuctionState; wallet: Wallet
   const earned = f.claimableLp > 0n && (f.tokens > 0n || f.whype > 0n);
   // amounts too small to print in full read as "under 0.000001", never as a misleading 0
   const amt = (x: bigint, fmt: (v: bigint) => string) => (x === 0n ? "0" : fmt(x) === "0" ? "under 0.000001" : fmt(x));
-  async function claim() {
+  function claim(...a: Parameters<typeof claim_>) {
+    return once("launchParts:claim:157", () => claim_(...a));
+  }
+  async function claim_() {
     if (!wallet) return connect();
     setBusy(true);
     setErr("");
@@ -213,7 +220,10 @@ export function PrivateBids({ s, onDone }: { s: AuctionState; onDone: () => void
   }, [priv, s.address, s.commits, s.settled, s.reveals]);
   if (!priv || (rows.length === 0 && leftover <= 10n ** 15n)) return null;
   const todo = (s.settled && rows.some((b) => !b.claimed)) || ((s.settled || rows.length === 0) && leftover > 10n ** 15n);
-  async function finish() {
+  function finish(...a: Parameters<typeof finish_>) {
+    return once("launchParts:finish:216", () => finish_(...a));
+  }
+  async function finish_() {
     setBusy("finish");
     setErr("");
     try {

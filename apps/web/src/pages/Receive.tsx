@@ -17,6 +17,7 @@ import { SpiceBridge, SpicenetDocs, useCardLimit } from "../spicenet";
 import { CloakCard } from "../cloakCard";
 import { Gate } from "../gate";
 import { friendly } from "../errors";
+import { once } from "../once";
 
 /** The receive-address contract (CloakGloamReceive). */
 const RECEIVE = GLOAM?.receive;
@@ -96,7 +97,10 @@ function DepositWay({ view }: { view: Exclude<DepositView, "menu"> }) {
   const { refresh } = usePrivateBalances();
   const delivered = useRef(-1);
 
-  async function fresh(p: GloamPrivate, list: Issued[], relay = false): Promise<Address | undefined> {
+  function fresh(...a: Parameters<typeof fresh_>) {
+    return once("Receive:fresh:99", () => fresh_(...a));
+  }
+  async function fresh_(p: GloamPrivate, list: Issued[], relay = false): Promise<Address | undefined> {
     setBusy(true);
     setErr("");
     try {

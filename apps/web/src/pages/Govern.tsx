@@ -24,6 +24,7 @@ import { useApp } from "../state";
 import { Link, navigate } from "../router";
 import { publicClient } from "../wallet";
 import { cloakAsset, cloakAssetReady } from "../cloakAsset";
+import { once } from "../once";
 
 /**
  * Private $CLOAK governance (CloakGovernor, docs/GOVERNANCE.md). Every proposal, deposit and vote is paid from the
@@ -556,7 +557,10 @@ function Comments({ id }: { id: bigint }) {
   }, [url]);
   useEffect(load, [load]);
 
-  const post = async () => {
+  function post(...a: Parameters<typeof post_>) {
+    return once("Govern:post:559", () => post_(...a));
+  }
+  const post_ = async () => {
     if (!priv || !GOVERNOR) return;
     setErr("");
     const body = text.trim();
@@ -648,7 +652,10 @@ function SeedPanel({ p, governor, onDone }: { p: GovProposal; governor: Address;
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const deadline = Number(p.submittedAt) + p.params.decideTimeout;
-  const seed = async () => {
+  function seed(...a: Parameters<typeof seed_>) {
+    return once("Govern:seed:651", () => seed_(...a));
+  }
+  const seed_ = async () => {
     if (!priv) return;
     setErr("");
     try {
@@ -704,7 +711,10 @@ function VotePanel({ p, governor, onDone }: { p: GovProposal; governor: Address;
   const lockFor = conv === 0 ? 0 : p.params.lockPeriod * lockPeriods(conv);
   const until = Number(p.endsAt) + lockFor;
 
-  const vote = async () => {
+  function vote(...a: Parameters<typeof vote_>) {
+    return once("Govern:vote:707", () => vote_(...a));
+  }
+  const vote_ = async () => {
     if (!priv) return;
     setErr("");
     try {
@@ -832,7 +842,10 @@ function MyLocks({ governor, recs, onDone }: { governor: Address; recs: GovRecor
     })();
   }, [recs]);
 
-  const run = async (f: () => Promise<unknown>) => {
+  function run(...a: Parameters<typeof run_>) {
+    return once("Govern:run:835", () => run_(...a));
+  }
+  const run_ = async (f: () => Promise<unknown>) => {
     setErr("");
     try {
       await f();
@@ -897,7 +910,10 @@ function ProposeCard({ governor, onDone }: { governor: Address; onDone: () => vo
       .catch(() => {});
   }, [governor]);
 
-  const propose = async () => {
+  function propose(...a: Parameters<typeof propose_>) {
+    return once("Govern:propose:900", () => propose_(...a));
+  }
+  const propose_ = async () => {
     if (!priv || deposit === null) return;
     setErr("");
     try {

@@ -9,6 +9,7 @@ import { useApp } from "../state";
 import { Icon } from "../ui";
 import { publicClient } from "../wallet";
 import { RetiredNote } from "../recipient";
+import { once } from "../once";
 
 /** Paying a request link: privately to a cloak: address, or from the private balance to a wallet. */
 export function Pay() {
@@ -81,7 +82,10 @@ export function Pay() {
     return { p, token, pool, units, gross, need: gross + fee, a };
   }
 
-  async function pay(shieldFirst = false) {
+  function pay(...a: Parameters<typeof pay_>) {
+    return once("Pay:pay:84", () => pay_(...a));
+  }
+  async function pay_(shieldFirst = false) {
     if (going.current) return;
     setErr("");
     try {
@@ -113,7 +117,10 @@ export function Pay() {
   }
 
   /** A plain public transfer from the wallet, for payees with a 0x address. */
-  async function payPublic() {
+  function payPublic(...a: Parameters<typeof payPublic_>) {
+    return once("Pay:payPublic:116", () => payPublic_(...a));
+  }
+  async function payPublic_() {
     if (going.current) return;
     setErr("");
     try {

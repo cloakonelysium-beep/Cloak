@@ -13,6 +13,7 @@ import { ago } from "./Claim";
 import { useApp } from "../state";
 import { Icon } from "../ui";
 import { Who } from "../who";
+import { once } from "../once";
 
 type Tab = "send" | "request";
 
@@ -101,7 +102,10 @@ export function Links() {
     if (innerWidth < 900) document.getElementById("link-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  async function createClaim() {
+  function createClaim(...a: Parameters<typeof createClaim_>) {
+    return once("Links:createClaim:104", () => createClaim_(...a));
+  }
+  async function createClaim_() {
     // one link at a time: a quick second click must not start a second set of sends
     if (making.current) return;
     setErr("");
@@ -184,7 +188,10 @@ export function Links() {
     }
   }
 
-  async function createRequest() {
+  function createRequest(...a: Parameters<typeof createRequest_>) {
+    return once("Links:createRequest:187", () => createRequest_(...a));
+  }
+  async function createRequest_() {
     setErr("");
     setMade(null);
     try {
@@ -411,7 +418,10 @@ function YourLinks({ list, onChange }: { list: LinkRecord[]; onChange: () => voi
     }
   }
 
-  async function takeBack(l: SentLink) {
+  function takeBack(...a: Parameters<typeof takeBack_>) {
+    return once("Links:takeBack:414", () => takeBack_(...a));
+  }
+  async function takeBack_(l: SentLink) {
     if (!priv) return;
     setBusy((b) => ({ ...b, [l.id]: "Taking it back…" }));
     setMsg((m) => ({ ...m, [l.id]: "" }));

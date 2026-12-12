@@ -10,6 +10,7 @@ import { Link, navigate } from "../router";
 import { TokenIcon } from "../ui";
 import { publicClient } from "../wallet";
 import { erc20Abi } from "viem";
+import { once } from "../once";
 
 type Tab = "tokens" | "wanted";
 
@@ -241,7 +242,10 @@ function Sell() {
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
-  async function go() {
+  function go(...a: Parameters<typeof go_>) {
+    return once("Otc:go:244", () => go_(...a));
+  }
+  async function go_() {
     setErr("");
     try {
       const w = wallet ?? (await connect());
@@ -290,7 +294,10 @@ function MakeDeal() {
   const [err, setErr] = useState("");
   const [made, setMade] = useState<{ url: string; tx: Hex } | null>(null);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
-  async function go() {
+  function go(...a: Parameters<typeof go_>) {
+    return once("Otc:go:293", () => go_(...a));
+  }
+  async function go_() {
     setErr("");
     try {
       const w = wallet ?? (await connect());
@@ -361,7 +368,8 @@ function Wanted() {
   useEffect(() => {
     load().catch((e) => setErr(friendly(e)));
   }, []);
-  const run = (label: string, fn: () => Promise<unknown>) => async () => {
+  const run = (...a: Parameters<typeof run_>) => () => once("Otc:run:364", run_(...a));
+  const run_ = (label: string, fn: () => Promise<unknown>) => async () => {
     setErr("");
     try {
       setBusy(label);
@@ -452,7 +460,8 @@ function PostWanted() {
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
-  const run = (label: string, fn: () => Promise<unknown>) => async () => {
+  const run = (...a: Parameters<typeof run_>) => () => once("Otc:run:455", run_(...a));
+  const run_ = (label: string, fn: () => Promise<unknown>) => async () => {
     setErr("");
     try {
       setBusy(label);
@@ -516,7 +525,8 @@ export function OtcSale({ sale }: { sale: Address }) {
   if (!s || !info) return <p className="mute">Loading the sale…</p>;
   const t = now();
   const perLot = Number(formatUnits(info.lotSize, info.decimals)).toLocaleString();
-  const run = (label: string, fn: () => Promise<Hex | void>) => async () => {
+  const run = (...a: Parameters<typeof run_>) => () => once("Otc:run:519", run_(...a));
+  const run_ = (label: string, fn: () => Promise<Hex | void>) => async () => {
     setErr("");
     try {
       setBusy(label);
@@ -648,7 +658,7 @@ export function OtcDeal({ id }: { id: bigint }) {
           <div className="row"><span className="mute">Status</span><span>{d.state === "open" ? (expired ? "Expired" : `Open for ${duration(Number(d.expiry) - t)}`) : DEAL_STATES.includes(d.state) && d.state === "taken" ? "Taken" : "Given back to the seller"}</span></div>
         </div>
         {d.state === "open" && !expired && !mineToGive && (
-          <button className="btn btn-ink btn-lg btn-block" style={{ marginTop: 16 }} disabled={!!busy} onClick={async () => {
+          <button className="btn btn-ink btn-lg btn-block" style={{ marginTop: 16 }} disabled={!!busy} onClick={() => once("Otc:takeDeal", async () => {
             setErr("");
             try {
               const w = wallet ?? (await connect());
@@ -662,10 +672,10 @@ export function OtcDeal({ id }: { id: bigint }) {
             } finally {
               setBusy("");
             }
-          }}>{busy || (wallet ? `Pay ${hype(d.price)} HYPE and take it` : "Connect wallet")}</button>
+          })}>{busy || (wallet ? `Pay ${hype(d.price)} HYPE and take it` : "Connect wallet")}</button>
         )}
         {d.state === "open" && (mineToGive || expired) && (
-          <button className="btn btn-ghost btn-block" style={{ marginTop: 16 }} disabled={!!busy} onClick={async () => {
+          <button className="btn btn-ghost btn-block" style={{ marginTop: 16 }} disabled={!!busy} onClick={() => once("Otc:giveBack", async () => {
             setErr("");
             try {
               const w = wallet ?? (await connect());
@@ -678,7 +688,7 @@ export function OtcDeal({ id }: { id: bigint }) {
             } finally {
               setBusy("");
             }
-          }}>{busy || "Send the tokens back to the seller"}</button>
+          })}>{busy || "Send the tokens back to the seller"}</button>
         )}
         {tx && <p className="small" style={{ marginTop: 12 }}><TxLink hash={tx} /></p>}
         {err && <div className="err">{err}</div>}

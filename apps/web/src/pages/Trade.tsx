@@ -33,6 +33,7 @@ const GLOAM_BATCHER = parseAbi([
   "event OrderPlaced(bytes32 indexed id, address indexed token, uint64 indexed round, bool buy, uint256 size, uint256 net)",
 ]);
 import { every } from "../every";
+import { once } from "../once";
 
 /** An amount of a market's token (null is HYPE) for display. */
 function fmtOf(m: Market | null, x: bigint): string {
@@ -246,7 +247,10 @@ export function Trade() {
   const fmtOut = (x: bigint) => fmtOf(to, x);
   const short = fromBal !== undefined && amountIn > fromBal;
 
-  async function swap() {
+  function swap(...a: Parameters<typeof swap_>) {
+    return once("Trade:swap:249", () => swap_(...a));
+  }
+  async function swap_() {
     if (!market) return;
     setRes({});
     setTrack(null);

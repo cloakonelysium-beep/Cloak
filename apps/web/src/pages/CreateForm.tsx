@@ -9,6 +9,7 @@ import { friendly } from "../errors";
 import { useApp } from "../state";
 import { compressImage, encodeMeta, loadAllMeta } from "../tokenMeta";
 import { publicClient, readCloak } from "../wallet";
+import { once } from "../once";
 
 /**
  * Create a launch: a preset for most people, every technical setting for those who want them, and a live summary of
@@ -168,7 +169,10 @@ export function CreateForm({ wallet, onCreated }: { wallet: Wallet | null; onCre
     return { problem: problem || unreachable, ok: true as const, levels, tick, top, start, sale, lpBps, minimum, minRaise: raiseAt(start), maxRaise: raiseAt(top), poolMin: pool(start), poolMax: pool(top), creatorAlloc, supply: sold + creatorAlloc };
   }, [f, name, symbol, floors]);
 
-  async function create() {
+  function create(...a: Parameters<typeof create_>) {
+    return once("CreateForm:create:171", () => create_(...a));
+  }
+  async function create_() {
     if (!wallet || !FACTORY || !plan.ok || plan.problem) return;
     setBusy(true);
     setErr("");

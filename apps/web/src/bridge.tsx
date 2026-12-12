@@ -11,6 +11,7 @@ import { TokenSheet, type SheetToken } from "./tokenPicker";
 import { every } from "./every";
 import { showBalance, sourceBalance } from "./bridgeBalances";
 import { friendly } from "./errors";
+import { once } from "./once";
 
 /** Shown on Elysium mainnet (Relay doesn't serve the testnet), or anywhere with VITE_BRIDGE_PREVIEW=1 to review it. */
 const PREVIEW = import.meta.env.VITE_BRIDGE_PREVIEW === "1";
@@ -223,7 +224,10 @@ export function BridgeIn({ recipient, onArrived }: { recipient: (avoid: string[]
   }
 
   /** The wallet signs Relay's transactions on the source chain, then goes back to Elysium. */
-  async function pay(x: RelayQuote) {
+  function pay(...a: Parameters<typeof pay_>) {
+    return once("bridge:pay:226", () => pay_(...a));
+  }
+  async function pay_(x: RelayQuote) {
     if (!provider || !wallet?.account || !x.txs) return;
     if (!LIVE) throw new Error("Bridging opens on Elysium mainnet. This preview only prices the route.");
     setBusy(`Switch your wallet to ${x.send.chain}`);
@@ -441,7 +445,10 @@ export function RelayDepositAddress({ recipient, onArrived }: { recipient: (avoi
     return every(go, 6_000);
   }, [pending.map((p) => p.stage).join()]);
 
-  async function make() {
+  function make(...a: Parameters<typeof make_>) {
+    return once("bridge:make:444", () => make_(...a));
+  }
+  async function make_() {
     setErr("");
     setQ(null);
     setBusy(true);

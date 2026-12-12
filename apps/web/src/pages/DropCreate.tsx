@@ -11,6 +11,7 @@ import { compressBanner, compressImage } from "../tokenMeta";
 import { Icon, Select } from "../ui";
 import { EscrowCreate } from "./EscrowCreate";
 import { ESCROW_DROP_FACTORY, PREMIUM_DROP_FACTORY } from "../config";
+import { once } from "../once";
 
 const WALLET_DAYS = [1, 2, 3, 7, 14];
 const DURATIONS: [string, number][] = [["10 minutes", 600], ["1 hour", 3600], ["6 hours", 21600], ["24 hours", 86400], ["3 days", 259200]];
@@ -165,7 +166,10 @@ export function DropCreate() {
     }
   }
 
-  async function create() {
+  function create(...a: Parameters<typeof create_>) {
+    return once("DropCreate:create:168", () => create_(...a));
+  }
+  async function create_() {
     setErr("");
     try {
       if (plan.problem) throw new Hint(plan.problem);
