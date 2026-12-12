@@ -101,7 +101,7 @@ export const ROUTER = (BASELINE?.router ?? D?.gloam?.v5?.router ?? D?.gloam?.rou
 /**
  * $CLOAK on this network, for the token page (/token). Mainnet: the token on Montra and CloakBurner (D-09, D-11 in
  * docs/token/DECISIONS.md). Testnet: test $CLOAK and the token stack on testnet (deployments/elysium-testnet-token.json).
- * The buyback and the governor are on testnet only (D-08, D-15).
+ * The vault, buyback and governor come from the SDK's record for the network.
  */
 export interface CloakTokenConfig {
   token: Address;
@@ -133,7 +133,10 @@ export const CLOAK_TOKEN: CloakTokenConfig | undefined = IS_MAINNET
       poolId: "0xe7b54685ab653ace76253da797c738405b17768f4642c9a5e91d2ef7bd72e156",
       hook: "0x6b1216A40B65c83e9c9e18a562C446697B8cf8EC",
       treasury: "0xBB5Df281F605B886C3a4E73ECD6560847719936b",
-      vault: "0x89d3042390204f57b8b4F8949D3c2203E4002164",
+      // the vault, buyback and governor follow the SDK's record, so the post-quantum switch moves them (review Q-7)
+      vault: (D?.gloam?.gloamVault ?? "0x89d3042390204f57b8b4F8949D3c2203E4002164") as Address,
+      buyback: D?.token?.buyback,
+      governor: D?.token?.governor,
       buyUrl: "https://montramarkets.xyz/token/0x5ded55d1b995088658fd9cd7c4df7d7005a8d877",
     }
   : CHAIN_ID === TESTNET
@@ -146,8 +149,8 @@ export const CLOAK_TOKEN: CloakTokenConfig | undefined = IS_MAINNET
         poolManager: "0x51027076df8416e42ea8438b27a0c433d9662e68",
         poolId: "0x49a0c51aedc7f16627cd5974afeee4b4f99c85cb5a28b1df3ee8aa5ca9bdb837",
         treasury: "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
-        vault: "0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678",
-        buyback: "0x3af8fd3dd678671990e80bbfc57d9eacdbfa522f",
-        governor: "0xde689841e8f3b17e4a3d08ae8f944a6b1f5ce663",
+        vault: (D?.gloam?.gloamVault ?? "0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678") as Address,
+        buyback: D?.token?.buyback,
+        governor: D?.token?.governor,
       }
     : undefined;

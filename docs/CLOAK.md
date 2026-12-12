@@ -20,6 +20,10 @@ $CLOAK is Cloak's own token. There are 500,000 of them. It launches after the au
 
 - **Holder fee discounts or launch priority.** To get a discount you'd have to prove you hold $CLOAK, which ties your wallet to your private trades. That breaks the point of Cloak. Doing it privately needs a new zero-knowledge circuit, which is a big build for a small perk.
 - **Staking for yield.** Paying holders from revenue looks like a security. Burning does the same job (less supply) without the promise.
+  *Since then (Dec 12):* $CLOAK launched on Montra with holder rewards built into the token itself, paid in HYPE from
+  the token's own trading fees (`docs/token/MAINNET-TOKEN.md`), not from Cloak's revenue, which still only buys and
+  burns. Locking $CLOAK to vote keeps the rewards it would earn anyway (D-17): it's staking for governance, not a new
+  yield paid by Cloak.
 
 ## Where $CLOAK lives in Cloak
 

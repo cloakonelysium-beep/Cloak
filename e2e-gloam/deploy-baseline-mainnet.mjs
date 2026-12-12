@@ -26,11 +26,12 @@
 //   The real deploy needs Bob's go-ahead, his key in DEPLOYER_PK and CLOAK_MAINNET_GO=1, after a clean rehearsal.
 //
 // The governor's rules, the 300M lockable cap, the buyback's limits and batch rounds for new launches: confirmed by Bob, Dec 11.
-import { readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createWalletClient, encodeFunctionData, formatEther, getContractAddress, http, parseAbi, parseEther, zeroAddress } from "viem";
 import { deployV2Factory } from "./v2factory.mjs";
-import { REPO, chainFor, clients, gloamArtifact, linkLibrary, ourArtifact, rpc, sendAndLog, startAnvil } from "./lib.mjs";
+import { REPO, chainFor, clients, gasLog, gloamArtifact, linkLibrary, ourArtifact, rpc, sendAndLog, startAnvil } from "./lib.mjs";
 
 const REHEARSE = process.argv.includes("--rehearse");
 const PLAN = process.argv.includes("--plan");
@@ -44,6 +45,14 @@ const DROPS_URI = rd("deployments/elysium-mainnet-drops.input.json").defaultBase
 const PQP = rd("vendor/gloam/contracts/deployments/pq-plan.json").networks["elysium-mainnet"];
 const OUT = process.env.REHEARSAL_OUT ?? join(REPO, REHEARSE ? "deployments/elysium-mainnet-baseline.rehearsal.json" : "deployments/elysium-mainnet.json");
 
+const GLOAM_COMMIT = execFileSync("git", ["-C", join(REPO, "vendor/gloam"), "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+/** Each source tree's compiler settings, read from its foundry.toml (section 10). */
+const COMPILER = Object.fromEntries(["contracts-gloam", "contracts", "contracts-v4", "vendor/gloam/contracts"].map((d) => {
+  const all = readFileSync(join(REPO, d, "foundry.toml"), "utf8");
+  const t = all.slice(Math.max(0, all.indexOf("[profile.default]"))).split(/\n\[/)[0];
+  const get = (k) => t.match(new RegExp(`^${k}\\s*=\\s*"?([^"\\n]+)"?`, "m"))?.[1];
+  return [d, { solc: get("solc_version") ?? get("solc"), optimizer: get("optimizer"), runs: get("optimizer_runs"), viaIR: get("via_ir") ?? "false", evm: get("evm_version") }];
+}));
 const DEPLOYER = V2.hookAdmin; // 0xBCB8, the mainnet deploy wallet
 const OWNER = V2.owner; // 0x430c, the owner wallet
 const TREASURY = V2.treasury; // 0xBB5D
@@ -131,7 +140,16 @@ if (REHEARSE) {
   own = null; // the owner wallet accepts its offers itself, after the run (the record lists them)
 }
 const pub = clients(rpcUrl, "0x" + "11".repeat(32), CHAIN_ID).pub;
-const deployR = (label, a, args = []) => sendAndLog(pub, `deploy ${label}`, dep.deployContract({ ...a, args, account: dep.account }));
+// every contract as it lands, so a run that stops part way leaves the addresses it made (review Q-5). Nothing points at
+// a half-made set, so a stopped run costs only its gas: the next run starts again from the top
+const PARTIAL = OUT.replace(/\.json$/, ".partial.json");
+const landed = [];
+const deployR = async (label, a, args = []) => {
+  const r = await sendAndLog(pub, `deploy ${label}`, dep.deployContract({ ...a, args, account: dep.account }));
+  landed.push({ label, address: r.contractAddress, block: Number(r.blockNumber), tx: r.transactionHash });
+  writeFileSync(PARTIAL, JSON.stringify({ note: "a deploy that hasn't finished: the record is written at the end", landed }, null, 1) + "\n");
+  return r;
+};
 const deploy = async (label, a, args = []) => (await deployR(label, a, args)).contractAddress;
 const write = (w, address, abi, functionName, args = []) => sendAndLog(pub, functionName, w.writeContract({ address, abi, functionName, args, account: w.account }));
 const read = (address, abi, functionName, args = []) => pub.readContract({ address, abi, functionName, args });
@@ -148,11 +166,31 @@ try {
   const pqVerifier = await read(PQ.vault, VR, "verifier");
   const pqShield = await read(PQ.vault, VR, "shieldVerifier");
   if ((await read(PQ.vault, VR, "setupMode")) !== false) throw new Error("Gloam's post-quantum vault is still in setup");
+  // the vault's code is Gloam's published ShieldPoolPayments (vendor/gloam), byte for byte once its immutables are set
+  // aside (review Q-8, section 9 step 1 of docs/POSTQUANTUM-MIGRATION.md)
+  gloamArtifact("ShieldPoolPayments.sol", "ShieldPoolPayments"); // builds vendor/gloam if it isn't yet
+  const SPP = JSON.parse(readFileSync(join(REPO, "vendor/gloam/contracts/out/ShieldPoolPayments.sol/ShieldPoolPayments.json"), "utf8")).deployedBytecode;
+  const mask = (hex) => {
+    const c = hex.slice(2).split("");
+    for (const r of Object.values(SPP.immutableReferences ?? {}).flat()) for (let i = r.start * 2; i < (r.start + r.length) * 2; i++) c[i] = "0";
+    return c.join("");
+  };
+  if (mask((await pub.getCode({ address: PQ.vault })) ?? "0x") !== mask(SPP.object)) throw new Error("Gloam's post-quantum vault's code isn't the ShieldPoolPayments in vendor/gloam");
   if ((await read(PQ.vault, VR, "depositLimit", [CLOAK]))[1] === 0n) throw new Error("$CLOAK isn't listed in Gloam's post-quantum vault");
   const LC = parseAbi(["function launchPerDeposit() view returns (uint128)", "function launchTotal() view returns (uint128)"]);
-  const per = await read(OLD.launchVault, LC, "launchPerDeposit").catch(() => parseEther("1000000000"));
-  const total = await read(OLD.launchVault, LC, "launchTotal").catch(() => parseEther("100000000000"));
+  // the new launch vault copies the old one's caps: if they can't be read, stop rather than guess (review Q-6)
+  const per = await read(OLD.launchVault, LC, "launchPerDeposit");
+  const total = await read(OLD.launchVault, LC, "launchTotal");
   const start = await pub.getBalance({ address: DEPLOYER });
+  // enough HYPE for the whole run, from the gas the last rehearsal used (not its cost, which a fork's drifting base fee
+  // understates, review Q-4), at today's gas price, with half again as margin
+  if (!REHEARSE) {
+    const R = existsSync(join(REPO, "deployments/elysium-mainnet-baseline.rehearsal.json")) ? rd("deployments/elysium-mainnet-baseline.rehearsal.json") : {};
+    if (!R.gasUsed) throw new Error("run --rehearse first: its record gives the gas this deploy needs");
+    const price = await pub.getGasPrice();
+    const need = (BigInt(R.gasUsed) * price * 3n) / 2n;
+    if (start < need) throw new Error(`the deploy wallet holds ${formatEther(start)} HYPE and the run needs about ${formatEther(need)} (${R.gasUsed} gas at ${formatEther(price * 10n ** 9n)} gwei, plus half): top it up first`);
+  }
   const block = await pub.getBlockNumber();
   console.log(`Cloak's post-quantum baseline on ${REHEARSE ? "a fork of " : ""}MAINNET, from ${DEPLOYER} (${formatEther(start)} HYPE), block ${block}. Gloam's post-quantum vault ${PQ.vault}: proof checks ${pqVerifier} and ${pqShield}`);
 
@@ -312,9 +350,16 @@ try {
     legacy: { gloamOldVault: PQ.oldVault, launchVault: OLD.launchVault, ecosystemVault: OLD.ecosystemVault },
     ownerStillToAccept: own ? [] : pendingForOwner,
     costHype: formatEther(start - (await pub.getBalance({ address: DEPLOYER }))),
+    // the gas itself, and what it costs at mainnet's 0.5 gwei base fee: a fork's cost drifts with its base fee
+    gasUsed: gasLog.reduce((a, g) => a + g.gas, 0),
+    // how each part was built, for source verification (docs/POSTQUANTUM-MIGRATION.md section 10)
+    compiler: COMPILER,
+    gloamVaultCode: `ShieldPoolPayments, vendor/gloam ${GLOAM_COMMIT}, matches byte for byte (immutables aside)`,
+    costAt05Gwei: formatEther(BigInt(gasLog.reduce((a, g) => a + g.gas, 0)) * 500_000_000n),
   };
   writeFileSync(OUT, JSON.stringify(out, null, 1) + "\n");
-  console.log(`\n${Object.keys(checks).length} of ${Object.keys(checks).length} checks passed. ${out.costHype} HYPE. Wrote ${OUT.replace(REPO + "/", "")}`);
+  rmSync(PARTIAL, { force: true });
+  console.log(`\n${Object.keys(checks).length} of ${Object.keys(checks).length} checks passed. ${out.gasUsed} gas, ${out.costAt05Gwei} HYPE at 0.5 gwei. Wrote ${OUT.replace(REPO + "/", "")}`);
 } finally {
   anvil?.stop();
 }

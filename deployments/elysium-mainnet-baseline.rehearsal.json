@@ -5,8 +5,8 @@
  "owner": "0x430c0A8547674ac2Fc09ad55eaF71FaAfB6bDf16",
  "treasury": "0xBB5Df281F605B886C3a4E73ECD6560847719936b",
  "keeper": "0x4039f9dd5198108e417a6e568d53b4a8fd0f5442",
- "block": 22545218,
- "endBlock": 22545275,
+ "block": 22934667,
+ "endBlock": 22934724,
  "gloamVault": "0x10c4b04c78c9d4713877f36f0ded13ac61f487e1",
  "gloamVaultBlock": 20559329,
  "moveRouter": "0xf693e718f0a5608b435a1de9f9935b728cdf7611",
@@ -15,10 +15,10 @@
  "pqVerifier": "0xe93ade32AF03Eb0E8bbCF0f90f5D7eadd7B8561e",
  "pqShieldVerifier": "0x4F122D9ea2a3D638fD9eBA4fD7dAc655E131968e",
  "CloakLaunchVault": "0x41e25d3ff3347c763e13399a778cde65b603da7e",
- "CloakLaunchVaultBlock": 22545245,
+ "CloakLaunchVaultBlock": 22934694,
  "CloakLaunchVaultGuard": "0x5139dfc2972c0710130933609fc8142cf347b622",
  "CloakEcosystemVault": "0x1f22d16d653ed8324f7c276e24fdb81cf39b06db",
- "CloakEcosystemVaultBlock": 22545253,
+ "CloakEcosystemVaultBlock": 22934702,
  "CloakEcosystemVaultGuard": "0x80c702fbbd2630465465877d97009758df9200cc",
  "CloakVaultMove": {
   "launchVault": "0x86f4c68291a9fa4a5c5a0a6ee9e353b514a5fa73",
@@ -27,7 +27,7 @@
  "withdrawFeeBps": 0,
  "CloakFactory": "0x01BbBA502E4a9bef60F261Cf04d8D04e48F2fB12",
  "CloakFactoryPremium": "0x227d626da8fd6204fc0a68d5ef2019bbe1d13540",
- "CloakFactoryPremiumBlock": 22545229,
+ "CloakFactoryPremiumBlock": 22934678,
  "CloakConfigPremium": "0x0334c4fc6749ca90c5cdd85d2f83338d83431376",
  "CloakV4HookPremium": "0xEF1a6351886FC97635442AFa271f574c51F72a80",
  "CloakFactoryRamses": "0xbe1d846afc3302fb19eff7445ff8bb45b4260690",
@@ -35,20 +35,20 @@
  "CloakConfigRamses": "0x0e50c579795c3c7fb940b21358abf2b406d46534",
  "CloakPremiumConfig": "0x2d125ee28fff53ceed96c8ed3a3d6dd876aad69b",
  "CloakDropFactory": "0xb7e295d0337cd7c1c82c6ca6972f1c576d37a49d",
- "CloakDropFactoryBlock": 22545264,
+ "CloakDropFactoryBlock": 22934713,
  "CloakEscrowDropFactory": "0x3052c60b298bbe12bccd3814747f6a0b0a4d50c6",
  "CloakFundsGate": "0xf4c5064805df42d2df731acd7a948a3873779e36",
  "GloamFundsVerifierFinal": "0x97702dc376c4479f98a1f48c80b9cc28f45fdce4",
  "CloakReceiptCheck": "0x6cc75be38b99053aa60562fe64bfd1f8bf715b0e",
  "GloamReceiptVerifierFinal": "0x7c9381d7472c271a8c0f5186429a41e5cac9a76a",
  "CloakRouter": "0xcaac86c744c54ed779cfa311e4f399c6f5f8964e",
- "CloakRouterBlock": 22545271,
+ "CloakRouterBlock": 22934720,
  "CloakRoutePools": "0x3e78f474124119e8963ef74bf0071d2b41667429",
  "CloakRouterSettings": "0xe1b964433bdbee455df0edec8f129f04b9587016",
  "CloakQuoter": "0x6d7cae8b84992ac88c60f4e4c416ffdfd4ceb7d7",
  "CloakTradeFee": "0x6395e345ba9ee2a8eeeab3dbc0fb12ef4a8e4ec2",
  "CloakBatcher": "0x287d4b6374b6550f120843167ea7cfefe3eeeafb",
- "CloakBatcherBlock": 22545273,
+ "CloakBatcherBlock": 22934722,
  "batcherRounds": {
   "roundSecs": 60,
   "maxSlippageBps": 200,
@@ -60,7 +60,7 @@
  "CloakBurner": "0x93a79e56efe7e185653c22b6e5966bd2778d48f9",
  "CloakBuyback": "0x2a8e7c5e0b7a580948c52f6418a788a8edeb6a8a",
  "CloakGovernor": "0x8babb8bafdbfa589ba419bc85d034971f5545601",
- "CloakGovernorBlock": 22545267,
+ "CloakGovernorBlock": 22934716,
  "governorRules": {
   "submissionDeposit": "10000000000000000000000",
   "decisionDeposit": "500000000000000000000000",
@@ -72,8 +72,8 @@
   "maxDeciding": "3",
   "minApprovalBps": "5000",
   "minSupportBps": "100",
-  "maxLocked": "50000000000000000000000000",
-  "status": "TO CONFIRM"
+  "maxLocked": "300000000000000000000000000",
+  "status": "confirmed (Bob, Dec 11)"
  },
  "buybackLimits": {
   "maxPerBuy": "100000000000000000",
@@ -85,7 +85,7 @@
   "obsGap": "300",
   "window": "1800",
   "minObs": "4",
-  "status": "TO CONFIRM"
+  "status": "confirmed (Bob, Dec 11)"
  },
  "legacy": {
   "gloamOldVault": "0x89d3042390204f57b8b4F8949D3c2203E4002164",
@@ -93,5 +93,38 @@
   "ecosystemVault": "0x5ab0ecc7cc6654cf1bfc7247cfeee1ab2887046d"
  },
  "ownerStillToAccept": [],
- "costHype": "0.004608140031094361"
+ "costHype": "0.004608600597673327",
+ "gasUsed": 109940015,
+ "compiler": {
+  "contracts-gloam": {
+   "solc": "0.8.24",
+   "optimizer": "true",
+   "runs": "200",
+   "viaIR": "false",
+   "evm": "shanghai"
+  },
+  "contracts": {
+   "solc": "0.8.24",
+   "optimizer": "true",
+   "runs": "200",
+   "viaIR": "true",
+   "evm": "shanghai"
+  },
+  "contracts-v4": {
+   "solc": "0.8.26",
+   "optimizer": "true",
+   "runs": "200",
+   "viaIR": "true",
+   "evm": "cancun"
+  },
+  "vendor/gloam/contracts": {
+   "solc": "0.8.24",
+   "optimizer": "true",
+   "runs": "200",
+   "viaIR": "false",
+   "evm": "shanghai"
+  }
+ },
+ "gloamVaultCode": "ShieldPoolPayments, vendor/gloam 5e82e3cc19fdc4ad98e395b0b95ca94971a228c4, matches byte for byte (immutables aside)",
+ "costAt05Gwei": "0.0549700075"
 }
