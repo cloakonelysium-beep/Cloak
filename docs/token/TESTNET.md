@@ -207,3 +207,4 @@ claimers racing the sender, every share paid once, books exact to the wei); trad
 signatures refused, locks, releases back as notes, books exact). Two fixes came out of it: a claimer who lost a race
 for a link share was told they'd claimed it (`landedAnyway` now checks this call's own change note or recipient), and a
 trade refused for a moved price now says so instead of "Something went wrong".
+| Dec 12, 2026 | D-27 on testnet: the launch config's (`0x6cb4…8098`) fees to `CloakBuyback` queued from the main wallet (tx `0x2b95b3c3…4eea`), runs from Dec 15 04:55 UTC (`e2e-gloam/testnet-fee-route.mjs`) | queued | pending |
