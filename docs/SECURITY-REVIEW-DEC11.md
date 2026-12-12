@@ -65,3 +65,15 @@ lack the new admission and listing rules (21 and 6 functions) and are only kept 
   vault holds about 4.7 HYPE of deposits.
 - **Process.** A live test lost 0.015 testnet HYPE when its throwaway key was kept in memory only. Every live script
   now writes its keys before funding.
+
+## Known and deferred (second outside pass, Dec 12)
+
+Found by the outside reviewers, confirmed, and left as they are on Bob's call (Dec 12): nobody has met them. Fixed
+when someone reports one.
+
+| Their ID | What happens | Where |
+|---|---|---|
+| Amounts with a space or apostrophe | A space or `'` inside a typed amount is deleted, not refused: "0 5" reads as 5, "1'5" as 15. Commas are handled (S-15). The confirm button names the amount it read, on Shield, Send and Withdraw | `typedDecimal`, `packages/sdk/src/private/links.ts` |
+| Payment link amounts with a space | A link whose amount carries an encoded space (`1%C2%A0000`, `1%205`) reads it as 1000 or 15. Links Cloak makes never contain one | `parseRequestLink`, the same file |
+
+The reviewers' regression for both is `audit/poc/regression/comma-amount.regression.ts` (15 of 18 hold; these 3 open).
