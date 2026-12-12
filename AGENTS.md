@@ -55,6 +55,12 @@ Setup: Node 22, pnpm, Foundry. `pnpm install`, then `pnpm build` and `pnpm test`
   Mainnet's live contracts keep their earlier names until the switch. Retired e2e scripts: `e2e-gloam/RETIRED.md`.
 - **On-screen copy** (the site, posts): no em dashes, no colons, no semicolons. Plain words, facts only, never "audited"
   for Cloak's own contracts until the audit is done.
+- **State the risk before you enforce against it** (Bob, Dec 12). When a user's own choice carries a risk (a thin pool,
+  a big price impact, an unusual amount), show it plainly and let them decide: a warning, the number, at most a tick
+  for something severe. Don't refuse what a person can knowingly choose, and don't add a wall to something that
+  already works. Hard refusals are for what protects other people's money or Cloak's: someone else's funds, the
+  relay's gas, a contract's rules. Before adding a restriction to the keeper or the relay, check every real flow that
+  goes through it still works (`docs/KEEPER-AUDIT-DEC12.md`), large and high-gas ones first.
 - **Keep the docs in step:** a change to a rule or a number updates `docs/RULES.md`, and a finished or new to-do updates
   `docs/ROADMAP.md`, the public roadmap (`apps/web/public/roadmap.html`) and the pitch's roadmap slide.
 
