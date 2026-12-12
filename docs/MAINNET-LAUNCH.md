@@ -25,6 +25,23 @@ Gloam's live vault (29 of 29), the security review (`docs/SECURITY-REVIEW-DEC11.
   SCRATCH=/tmp NODE_USE_ENV_PROXY=1 node e2e-gloam/mainnet-baseline-flows.mjs
   ```
 
+## Bob's checklist before the merge (Dec 12)
+
+1. **Deploy wallet** `0xBCB8…259d` topped up to 0.1 HYPE (it had 0.0198 on Dec 12; the script refuses under about
+   0.082).
+2. **Vercel takes deploys again.** It hit the free plan's 100 a day on Dec 12. Redeploy the testnet project's latest
+   commit from the dashboard: if it builds, the limit has cleared. Never merge to `main` while Vercel refuses, or the
+   keeper switches and the site doesn't.
+3. **Render, `cloak-mainnet-keeper`:** add the secret `GLOAM_API_KEY` (today's keeper ignores it).
+4. **A private copy of the keeper's Environment page** (names and values, never the secrets), for a revert.
+   `GLOAM_ESCROWS` on mainnet comes from `render.yaml`, so the merge sets it by itself: the six new escrows (router,
+   batcher, bids, receive, funds gate, governor) and the six old ones, kept for refunds and claims. Any address added
+   by hand in the dashboard is replaced by the merge: tell Claude which it was, so it goes into
+   `scripts/keeper-env.mjs`. (On testnet `GLOAM_ESCROWS` is set by hand in the dashboard, sync false.)
+5. **A fresh chain snapshot** the same day: `NODE_USE_ENV_PROXY=1 node e2e-gloam/mainnet-snapshot.mjs --write`.
+6. **The pause post on X** (the Poster session's draft), then the merge, then Bob's own tests, then the "we're back"
+   post.
+
 ## The steps
 
 Render's Blueprint syncs `main`'s copy of `render.yaml`, and the mainnet keeper builds from `main`. So the keeper's new

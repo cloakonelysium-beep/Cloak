@@ -119,8 +119,7 @@ function Locked({ title, sub, back }: { title: string; sub?: string; back?: bool
 /**
  * Money still in a legacy vault (the network's vault before the post-quantum one): shown apart, with one button that
  * moves every note into the post-quantum vault through Gloam's move router (the relay sends it, the wallet never shows).
- * Always shown once unlocked where the network has old vaults, so people can find it: checking, nothing to move, what's
- * there with the button, or why it couldn't be read (it used to hide in every case but the third).
+ * Shown only to an account that has money in an old vault, like Gloam's own card (Bob, Dec 12).
  */
 function LegacyMove({ onMoved }: { onMoved: () => void }) {
   const { priv, toast } = useApp();
@@ -139,21 +138,9 @@ function LegacyMove({ onMoved }: { onMoved: () => void }) {
     setRows(null);
     read();
   }, [priv]);
-  if (!priv) return null;
-  if (!rows || readErr || !rows.some((r) => r.amount > 0n))
-    return (
-      <div className="card">
-        <div className="card-head"><h3>Move from the old vault</h3><span className="pill">Legacy</span></div>
-        <p className="small soft" style={{ margin: 0 }}>
-          {!rows
-            ? "Checking the vault Cloak used before post-quantum sealing for money of yours…"
-            : readErr
-              ? `Couldn't read the old vault just now. ${readErr}`
-              : "Nothing of yours is left in the vault Cloak used before post-quantum sealing. New deposits go to the post-quantum vault."}
-        </p>
-        {readErr && <div className="wallet-actions" style={{ marginTop: 10 }}><button className="btn btn-ghost btn-sm" onClick={() => { setRows(null); read(); }}>Check again</button></div>}
-      </div>
-    );
+  // like Gloam's own move card: only for an account with money in an old vault, hidden for everyone else (Bob, Dec 12).
+  // A read that fails stays quiet too and is tried again on the next visit or refresh.
+  if (!priv || !rows || readErr || !rows.some((r) => r.amount > 0n)) return null;
   const label = (v: Address) => BASELINE?.legacyVaults.find((x) => x.pool.toLowerCase() === v.toLowerCase())?.label ?? "Legacy vault";
   const symbol = (a: Address) => (/^0x0{40}$/i.test(a) ? "HYPE" : ASSETS.find((x) => x.token.toLowerCase() === a.toLowerCase())?.symbol ?? "tokens");
   const decimals = (a: Address) => ASSETS.find((x) => x.token.toLowerCase() === a.toLowerCase())?.decimals ?? 18;
