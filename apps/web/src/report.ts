@@ -14,7 +14,7 @@ const seen = new Set<string>();
 const NOT_A_CRASH = /user rejected|user denied|rejected the request|user cancel|request already pending|ResizeObserver loop/i;
 
 // long hex (addresses, keys, secrets) and receive addresses (gloamr1. and gloamr2.) never leave the page
-const redact = (s: string) => s.replace(/0x[0-9a-fA-F]{40,}/g, "0x…").replace(/gloamr\d\.[A-Za-z0-9_-]+/g, "gloamr…").slice(0, 1000);
+const redact = (s: string) => s.replace(/0x[0-9a-fA-F]{40,}/g, "0x…").replace(/gloamr\d\.[A-Za-z0-9_-]+/g, "gloamr…").replace(/gloam1\.[\w-]+/g, "gloam1…").replace(/#[cv][0-9A-Za-z_-]{20,}/g, "#…").replace(/\d{20,}/g, "…").slice(0, 1000);
 
 export function reportError(e: unknown, where: string) {
   try {

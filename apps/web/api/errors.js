@@ -8,7 +8,7 @@
 export const config = { maxDuration: 5 };
 
 const MAX_BODY = 8_000;
-const redact = (v, n) => String(v ?? "").replace(/0x[0-9a-fA-F]{40,}/g, "0x…").replace(/gloamr\d\.[A-Za-z0-9_-]+/g, "gloamr…").replace(/[\r\n\t]+/g, " ").slice(0, n);
+const redact = (v, n) => String(v ?? "").replace(/0x[0-9a-fA-F]{40,}/g, "0x…").replace(/gloamr\d\.[A-Za-z0-9_-]+/g, "gloamr…").replace(/gloam1\.[\w-]+/g, "gloam1…").replace(/#[cv][0-9A-Za-z_-]{20,}/g, "#…").replace(/\d{20,}/g, "…").replace(/[\r\n\t]+/g, " ").slice(0, n);
 
 export async function POST(req) {
   try {

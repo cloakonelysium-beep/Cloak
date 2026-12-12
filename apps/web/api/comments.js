@@ -12,6 +12,7 @@
 // Checks: the signature must be over exactly the message commentMessage() in the SDK builds (keep them in step), the
 // governor must be the one this network's deployment names, the text 1 to 500 characters, the time within 10 minutes
 // of now, at most 10 comments an hour per author, and the same signature only once.
+import { createHash } from "node:crypto";
 import { getAddress, isAddress, recoverMessageAddress } from "viem";
 
 export const config = { maxDuration: 10 };
@@ -19,9 +20,10 @@ export const config = { maxDuration: 10 };
 const MAX = 500;
 const PER_HOUR = 10;
 const SHOWN = 200;
-// governors comments may be left on, per chain: testnet only until governance reaches mainnet
+// governors comments may be left on, per chain (testnet: today's post-quantum governor and the one before it). An empty
+// list takes no comments at all: mainnet's is set in Vercel (GOVERNORS_99901) once its governor is deployed (final sweep)
 const GOVERNORS = {
-  99801: (process.env.GOVERNORS_99801 ?? "0xde689841e8f3b17e4a3d08ae8f944a6b1f5ce663").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean),
+  99801: (process.env.GOVERNORS_99801 ?? "0x5043997e59ece60402cb4e176bfb885cf68341a8,0xde689841e8f3b17e4a3d08ae8f944a6b1f5ce663").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean),
   99901: (process.env.GOVERNORS_99901 ?? "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean),
 };
 
@@ -45,7 +47,7 @@ function where(chain, governor, id) {
   if (!(c in GOVERNORS)) return null;
   if (typeof governor !== "string" || !isAddress(governor)) return null;
   const g = governor.toLowerCase();
-  if (GOVERNORS[c].length && !GOVERNORS[c].includes(g)) return null;
+  if (!GOVERNORS[c].includes(g)) return null;
   if (!/^\d{1,9}$/.test(String(id))) return null;
   return { chain: c, governor: g, id: String(id), key: `c:${c}:${g}:${id}` };
 }
@@ -96,7 +98,8 @@ export async function POST(req) {
   }
   try {
     const rate = `r:${author}`;
-    const seen = `s:${b.sig.toLowerCase()}`;
+    // what was said, not the signature's bytes: every signature has a second valid form (its high-s twin)
+    const seen = `s:${author}:${at}:${createHash("sha256").update(text).digest("hex")}`;
     const [count, , fresh] = await redis([["INCR", rate], ["EXPIRE", rate, "3600", "NX"], ["SET", seen, "1", "NX", "EX", "86400"]]);
     if (Number(count) > PER_HOUR) return json({ error: "That's 10 comments this hour. Try again later" }, 429);
     if (fresh !== "OK") return json({ error: "This comment was already posted" }, 409);
