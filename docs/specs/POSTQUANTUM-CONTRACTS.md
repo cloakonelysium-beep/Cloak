@@ -1,5 +1,7 @@
 # Post-quantum: what Cloak's mainnet contracts need
 
+> **Names (Dec 11).** Written before the post-quantum baseline, under the names of its day. The baseline renames them: `CloakRouterV4`/`CloakRouterV5` → `CloakRouter`, `CloakLaunchVault2` → `CloakLaunchVault`, `CloakEcosystemVault2` → `CloakEcosystemVault`, `CloakGloamBatcherV4` → `CloakBatcher`, `CloakGloamBids` → `CloakBids`, `CloakGloamReceive` → `CloakReceive` (`docs/POSTQUANTUM-MIGRATION.md`, section 1).
+
 Status: **inventory only** (Dec 7, 2026). No contract was deployed or changed, and no transaction was sent. Balances
 and owners were read from mainnet with view calls.
 

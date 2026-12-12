@@ -1,5 +1,6 @@
-// Live post-quantum stress on Elysium testnet (chain 99801): fresh accounts, test KNTQ (anyone can mint it), Cloak's
-// test vault, and the live testnet relay (cloak-testnet-keeper). Nothing here touches mainnet.
+// Live post-quantum stress on Elysium testnet (chain 99801): fresh accounts, test KNTQ (anyone can mint it), the
+// baseline's post-quantum vault with post-quantum proofs, and the live testnet relay (cloak-testnet-keeper). Nothing
+// here touches mainnet.
 //
 //   NODE_USE_ENV_PROXY=1 node e2e-gloam/live-pq-stress.mjs     (TESTNET_KEEPER_PK funds the accounts' gas)
 //
@@ -13,17 +14,17 @@
 import { createPublicClient, createWalletClient, http, parseEther, parseUnits, formatUnits, toHex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { writeFileSync } from "node:fs";
-import { GLOAM_MEMO_ABI, GloamCore, deployments, gloamRelaySubmitter } from "@cloakely/sdk";
-import { ELYSIUM_TESTNET_ID, ERC20_ABI, assert, finalProver } from "./lib.mjs";
+import { GLOAM_MEMO_ABI, GloamCore, deployments, gloamPqProvers, gloamRelaySubmitter, isBaseline } from "@cloakely/sdk";
+import { ELYSIUM_TESTNET_ID, ERC20_ABI, GLOAM, assert, finalProver } from "./lib.mjs";
 
 const N = Number(process.env.STRESS_N ?? 6);
 const RPC = "https://testnet-rpc.elysium.kinetiq.xyz";
 const D = deployments[ELYSIUM_TESTNET_ID];
 const G = D.gloam;
-const kntq = D.assets.find((a) => a.symbol === "KNTQ").token; // the test KNTQ in Cloak's test vault
+const kntq = D.assets.find((a) => a.symbol === "KNTQ").token; // the test KNTQ, listed in the post-quantum vault
 const relayUrl = D.relayerUrl;
 const chain = { id: ELYSIUM_TESTNET_ID, name: "Elysium testnet", nativeCurrency: { name: "HYPE", symbol: "HYPE", decimals: 18 }, rpcUrls: { default: { http: [RPC] } } };
-const pub = createPublicClient({ chain, transport: http(RPC, { retryCount: 5, retryDelay: 1500, timeout: 30_000 }) });
+const pub = createPublicClient({ chain, transport: http(RPC, { retryCount: 12, retryDelay: 3000, timeout: 30_000 }) });
 const walletOf = (pk) => createWalletClient({ chain, account: privateKeyToAccount(pk), transport: http(RPC, { timeout: 30_000 }) });
 const fpk = process.env.TESTNET_KEEPER_PK;
 if (!fpk) throw new Error("TESTNET_KEEPER_PK is not set");
@@ -51,18 +52,21 @@ const submit = async (call) => {
     throw e;
   }
 };
-const provers = { shield: await finalProver("shield"), transfer: await finalProver("transfer"), unshield: await finalProver("unshield") };
-const cfg = { publicClient: pub, chainId: ELYSIUM_TESTNET_ID, pool: G.gloamVault, poolBlock: G.block, payMemo: G.memoBoard, provers, submit };
+// the baseline's vault checks post-quantum proofs (before it, Gloam's Groth16 final keys)
+const PQ = isBaseline(D);
+const provers = PQ ? gloamPqProvers([`file://${GLOAM}/app/public/circuits`]) : { shield: await finalProver("shield"), transfer: await finalProver("transfer"), unshield: await finalProver("unshield") };
+const cfg = { publicClient: pub, chainId: ELYSIUM_TESTNET_ID, pool: G.gloamVault, poolBlock: G.block, payMemo: G.memoBoard, provers, submit, pq: PQ, logChunk: 2_000_000n };
 const wait = (hash) => pub.waitForTransactionReceipt({ hash, timeout: 120_000 });
 const unit = (x) => parseUnits(String(x), 18);
 
 console.log(`Live post-quantum stress on testnet: ${N} accounts, test KNTQ ${kntq}, vault ${G.gloamVault}, relay ${relayUrl}`);
 // ── 1. accounts ───────────────────────────────────────────────────────────────────────────────────────────────
 const keys = Array.from({ length: N }, () => generatePrivateKey());
-if (process.env.STRESS_KEYS_OUT) writeFileSync(process.env.STRESS_KEYS_OUT, JSON.stringify(keys));
+// written down before anything is funded, so a failed run's HYPE can be taken back
+writeFileSync(process.env.STRESS_KEYS_OUT ?? "/tmp/cloak-pq-stress-keys.json", JSON.stringify(keys), { mode: 0o600 });
 const W = keys.map(walletOf);
 await time("fund gas", async () => {
-  for (const w of W) await wait(await funder.sendTransaction({ to: w.account.address, value: parseEther(process.env.STRESS_GAS ?? "0.004") }));
+  for (const w of W) await wait(await funder.sendTransaction({ to: w.account.address, value: parseEther(process.env.STRESS_GAS ?? "0.006") }));
 });
 const SHIELD = unit(300);
 await time("mint", () => Promise.all(W.map(async (w) => wait(await w.writeContract({ address: kntq, abi: ERC20_ABI, functionName: "mint", args: [w.account.address, SHIELD] })))));

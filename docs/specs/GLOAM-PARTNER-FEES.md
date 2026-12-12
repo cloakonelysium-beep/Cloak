@@ -12,10 +12,14 @@ Status: **agreed with Gloam on Dec 11, 2026** (answers below). The report script
 2. **Paid monthly, in each asset, to Cloak's Gloam address on Elysium.** Cloak sends that address with the first
    report.
 3. **Back pay from block 6,038,202 on the same rule.** Cloak sends the report and the script, Gloam reruns it and pays.
+   **Confirmed by Gloam Dec 11:** all 62 withdrawals checked on chain, totals stand (0.131986656127855069 HYPE,
+   0.019222 USDC, 0.012794712506873116 KNTQ, matching `reports/gloam-partner/backpay-to-22095174.md`), to be sent to
+   Cloak's Gloam address on Elysium.
 4. The partner account is approved once the "Cloak" sign-up comes through. Gloam is adding Elysium payout addresses
    to the dashboard.
 5. **Once Cloak's routers are redeployed on the post-quantum vault, Gloam checks them and adds them to what its relay
-   accepts**, so Cloak's swaps count on Gloam's dashboard too.
+   accepts**, so Cloak's swaps count on Gloam's dashboard too. Gloam asked for the addresses once live (Dec 11):
+   `node scripts/keeper-env.mjs mainnet --gloam`, step 8b of `docs/MAINNET-LAUNCH.md`.
 6. **Both vaults count:** the post-quantum vault `0x10c4b04c78c9d4713877f36f0ded13ac61f487e1` (Gloam's Elysium vault
    since Dec 9) and the old vault `0x89d3042390204f57b8b4F8949D3c2203E4002164`, which still pays out money that hasn't
    moved. The script reads both.
@@ -223,7 +227,8 @@ counted by anyone.
 1. Bob: partner account, approval of the name "Cloak", Cloak's Elysium Gloam address for fees, a live key and a test
    key. Done, waiting for Gloam's approval of the name.
 2. Send Gloam the note (`GLOAM-PARTNER-NOTE.md`) and agree the rule. **Done, agreed Dec 11.**
-3. Run back pay from block 6,038,202 and send Gloam the report, the script and Cloak's Elysium Gloam address. Then the
+3. Run back pay from block 6,038,202 and send Gloam the report, the script and Cloak's Elysium Gloam address. **Done,
+   Gloam confirmed the totals Dec 11 and is sending them.** Then the
    first monthly report on the 1st of January, for December.
 4. The Volume page adds a "through Cloak" figure. Every existing figure stays, and keeps counting after the
    post-quantum move.

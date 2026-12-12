@@ -1,5 +1,7 @@
 # $CLOAK build: what's done and what's left
 
+> **Names (Dec 11).** Written before the post-quantum baseline, under the names of its day. The baseline renames them: `CloakRouterV4`/`CloakRouterV5` → `CloakRouter`, `CloakLaunchVault2` → `CloakLaunchVault`, `CloakEcosystemVault2` → `CloakEcosystemVault`, `CloakGloamBatcherV4` → `CloakBatcher`, `CloakGloamBids` → `CloakBids`, `CloakGloamReceive` → `CloakReceive` (`docs/POSTQUANTUM-MIGRATION.md`, section 1).
+
 Internal, on `cloak-token`. Nothing here is deployed. **Everything below waits for $CLOAK to be in Gloam's vault**
 (their public 3-day listing timelock), so it all switches on together, "soon", with no public date.
 
@@ -68,7 +70,7 @@ Decisions (Bob, Nov 30):
   `bidAsHolder`); a private holder bid from the launch page (`GloamPrivate.bidPrivately({ holder })`, one bid account,
   one note); the keeper opens, settles and admits them to launch vault 2; won tokens come back there through a second
   `CloakGloamBids` bound to launch vault 2 (`0x629ef526b0844c541940161d333ea1d85aa41156`, deployed Dec 4); the trade
-  page lists launch vault 2's tokens. End to end on a fork of testnet: `e2e-gloam/part28-premium-launch.mjs`.
+  page lists launch vault 2's tokens. End to end on a fork of testnet: `e2e-gloam/part28-premium-launch.mjs` (retired, `e2e-gloam/RETIRED.md`).
 
 **App and SDK**
 - [x] One $CLOAK entry per network in the SDK (`deployments[chain].cloak`). The test $CLOAK is listed in Cloak's test

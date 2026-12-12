@@ -4,6 +4,14 @@ Cloak v2, live on Elysium mainnet (chain `99901`). This paper explains what Cloa
 it was built that way. Every number here is checked against `docs/RULES.md`, which has the full list of rules with the
 contract each one lives in. Last revised Nov 29, 2026.
 
+
+> **Post-quantum baseline (Dec 11).** This paper describes mainnet's contracts as they run today. Testnet runs the
+> post-quantum baseline, and mainnet moves to it at the switch (`docs/POSTQUANTUM-MIGRATION.md`, `docs/MAINNET-LAUNCH.md`):
+> every vault checks Gloam's post-quantum proofs (a spend too large for one transaction is written in parts through
+> `GloamProofStage`), Cloak's vaults sit on Gloam's post-quantum vault, and the escrows take plain names (`CloakRouter`,
+> `CloakBatcher`, `CloakBids`, `CloakReceive`). The mechanisms below are unchanged; holder gates and receipts stay on
+> Gloam's Groth16 final keys.
+
 ## Contents
 
 1. The problem

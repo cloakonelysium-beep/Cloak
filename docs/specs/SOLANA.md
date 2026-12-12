@@ -1,5 +1,7 @@
 # Cloak on Solana: spec
 
+> **Names (Dec 11).** Written before the post-quantum baseline, under the names of its day. The baseline renames them: `CloakRouterV4`/`CloakRouterV5` → `CloakRouter`, `CloakLaunchVault2` → `CloakLaunchVault`, `CloakEcosystemVault2` → `CloakEcosystemVault`, `CloakGloamBatcherV4` → `CloakBatcher`, `CloakGloamBids` → `CloakBids`, `CloakGloamReceive` → `CloakReceive` (`docs/POSTQUANTUM-MIGRATION.md`, section 1).
+
 Status: on hold (Nov 24). Not the hackathon entry; kept as the plan if Cloak moves to Solana. Nothing is built yet.
 Sources: Helius's open-source Rings code (`helius-labs/zolana`, read on Nov 23, 2026), the
 `@heliuslabs/spr` 0.9.0-alpha SDK, and Gloam's Solana integration (`gloamtrade/gloam`, PRs #376,

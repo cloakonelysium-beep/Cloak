@@ -160,7 +160,11 @@ export async function loadMarkets(force = false): Promise<Market[]> {
     // the baseline: one launch vault, its factory's launches all premium (below); else the first launch vault's
     BASELINE ? Promise.resolve([]) : gloamV4Markets(GLOAM.launchVault),
     // premium launches (D-18): the baseline's launch vault, or router V5's launch vault 2 before it
-    BASELINE && DEPLOYMENT ? gloamV4Markets(GLOAM.launchVault, DEPLOYMENT.factory).catch(() => []) : v5 ? gloamV4Markets(v5.launchVault2, v5.premiumLaunchFactory).catch(() => []) : Promise.resolve([]),
+    // (mainnet's baseline keeps the earlier factory beside the premium one: both are read; Ramses launches trade in
+    // Ramses pools, which the SDK reads itself)
+    BASELINE && DEPLOYMENT
+      ? Promise.all([...new Set([BASELINE.premiumLaunchFactory ?? DEPLOYMENT.factory, DEPLOYMENT.factory].map((f) => f.toLowerCase()))].map((f) => gloamV4Markets(GLOAM.launchVault, f as Address).catch(() => []))).then((xs) => xs.flat())
+      : v5 ? gloamV4Markets(v5.launchVault2, v5.premiumLaunchFactory).catch(() => []) : Promise.resolve([]),
     GLOAM.ecosystemVault && ROUTER ? ecoMarkets(GLOAM.ecosystemVault).catch(() => []) : Promise.resolve([]),
     assetMarkets().catch(() => []),
   ]);

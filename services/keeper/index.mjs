@@ -178,10 +178,10 @@ for (const m of ["writeContract", "sendTransaction"]) {
 // On the post-quantum baseline the one launch factory is the premium one, and its launches are admitted to the one
 // launch vault by factory and index (as launch vault 2 did).
 const BASELINE = KNOWN?.layout === "baseline";
-const PREMIUM_LAUNCH_FACTORY = process.env.PREMIUM_LAUNCH_FACTORY === "0" ? undefined : process.env.PREMIUM_LAUNCH_FACTORY || (BASELINE ? FACTORY : KNOWN?.gloam?.v5?.premiumLaunchFactory);
+const PREMIUM_LAUNCH_FACTORY = process.env.PREMIUM_LAUNCH_FACTORY === "0" ? undefined : process.env.PREMIUM_LAUNCH_FACTORY || (BASELINE ? KNOWN?.gloam?.baseline?.premiumLaunchFactory ?? FACTORY : KNOWN?.gloam?.v5?.premiumLaunchFactory);
 // launches into Ramses (docs/specs/RAMSES-LAUNCHES.md): the second premium factory, opened, settled and admitted to launch
 // vault 2 like premium launches. RAMSES_LAUNCH_FACTORY=0 leaves them alone.
-const RAMSES_LAUNCH_FACTORY = process.env.RAMSES_LAUNCH_FACTORY === "0" ? undefined : process.env.RAMSES_LAUNCH_FACTORY || KNOWN?.gloam?.v5?.ramsesLaunchFactory;
+const RAMSES_LAUNCH_FACTORY = process.env.RAMSES_LAUNCH_FACTORY === "0" ? undefined : process.env.RAMSES_LAUNCH_FACTORY || (BASELINE ? KNOWN?.gloam?.baseline?.ramsesLaunchFactory : KNOWN?.gloam?.v5?.ramsesLaunchFactory);
 const cloak = new Cloak(publicClient, walletClient, FACTORY, undefined, PREMIUM_LAUNCH_FACTORY, RAMSES_LAUNCH_FACTORY);
 
 // The Gloam loop: follow-ups that need no user secret (gloamLoop.mjs). On when GLOAM_LAUNCH_VAULT or
@@ -197,7 +197,8 @@ const gloamLoop = process.env.GLOAM_LAUNCH_VAULT || process.env.GLOAM_BATCHER ||
       launchFactory: process.env.GLOAM_LAUNCH_FACTORY ?? FACTORY,
       // router V5's launch vault: premium launches are admitted there (GLOAM_LAUNCH_VAULT2, default the SDK's record)
       launchVault2: BASELINE ? process.env.GLOAM_LAUNCH_VAULT || KNOWN?.gloam?.launchVault : process.env.GLOAM_LAUNCH_VAULT2 || KNOWN?.gloam?.v5?.launchVault2,
-      launchVault2Factories: [PREMIUM_LAUNCH_FACTORY, RAMSES_LAUNCH_FACTORY].filter(Boolean),
+      // on mainnet's baseline the earlier factory's launches are admitted to the new launch vault too
+      launchVault2Factories: [PREMIUM_LAUNCH_FACTORY, RAMSES_LAUNCH_FACTORY, BASELINE && FACTORY && PREMIUM_LAUNCH_FACTORY && FACTORY.toLowerCase() !== PREMIUM_LAUNCH_FACTORY.toLowerCase() ? FACTORY : undefined].filter(Boolean),
       batcher: process.env.GLOAM_BATCHER,
       batcherBlock: BigInt(process.env.GLOAM_BATCHER_BLOCK ?? "0"),
       batcherV4: process.env.GLOAM_BATCHER_V4,

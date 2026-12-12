@@ -1,5 +1,7 @@
 # Cloak's new code: security review
 
+> **Names (Dec 11).** Written before the post-quantum baseline, under the names of its day. The baseline renames them: `CloakRouterV4`/`CloakRouterV5` → `CloakRouter`, `CloakLaunchVault2` → `CloakLaunchVault`, `CloakEcosystemVault2` → `CloakEcosystemVault`, `CloakGloamBatcherV4` → `CloakBatcher`, `CloakGloamBids` → `CloakBids`, `CloakGloamReceive` → `CloakReceive` (`docs/POSTQUANTUM-MIGRATION.md`, section 1).
+
 Written Dec 4, 2026, on `continuous-innovation`, by reading every line of the new code against what it is meant to do,
 the tests that cover it, and the contracts as deployed on Elysium testnet. This is Cloak's own review. It is not an
 outside audit and doesn't replace one (`docs/AUDIT-SCOPE.md`). Who may call what is in `ACCESS-REVIEW.md`, which this

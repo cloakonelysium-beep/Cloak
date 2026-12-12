@@ -100,7 +100,7 @@ Gloam's own relay already does all of this for its vault, its move router and it
 ## 1. The baseline names
 
 Every contract in the new system takes the plain name on the left. The Solidity is renamed to match (allowed now,
-nothing is frozen). The old sources move to `legacy/` folders so the contracts live on mainnet today stay buildable and
+nothing is frozen). The old sources were removed (readable at commit `0d450b0`), so the contracts live on mainnet today stay buildable and
 verifiable.
 
 | Baseline name | Built from today's | What it does |
@@ -124,7 +124,7 @@ verifiable.
 | CloakV4Hook, CloakV4Market, CloakSeeder, CloakRamsesSeeder, CloakSpotBook, CloakWHYPE, CloakDelayed, CloakLaunchpadCheck | unchanged | |
 | CloakBurner, CloakBuyback, CloakGovernor | unchanged | $CLOAK |
 
-Retired, not in the baseline, and removed from the repo once nothing holds money in them (rule 8): `CloakRouterV4`, `CloakRouterV4Montra`, `CloakLaunchSwap`, `CloakLaunchSwapV4`,
+Retired, not in the baseline, and removed from the repo (done Dec 11; mainnet's deployed copies stay on chain as legacy, rule 8): `CloakRouterV4`, `CloakRouterV4Montra`, `CloakLaunchSwap`, `CloakLaunchSwapV4`,
 `CloakGloamBatcher`, `CloakV2PairSwap` (if the router's V2 kind covers it), `GloamFundsCheck` and the two
 `Gloam…VerifierFinal` (Groth16). **To check while renaming:** that `CloakRouter` covers everything `CloakLaunchSwapV4`
 and `CloakV2PairSwap` do today. If it doesn't, they stay under plain names.
@@ -301,7 +301,7 @@ is split or redesigned before it ships.
 ## 9. The deploy plan
 
 One script per network deploys the whole baseline in a fixed order: `e2e-gloam/deploy-baseline.mjs`. It replaces the
-many `deploy-*.mjs` scripts (kept in `e2e-gloam/legacy/`). It runs in three modes, like today's scripts:
+many `deploy-*.mjs` scripts (removed; listed in `e2e-gloam/RETIRED.md`). Mainnet's version is `e2e-gloam/deploy-baseline-mainnet.mjs`. It runs in three modes, like today's scripts:
 
 ```bash
 node e2e-gloam/deploy-baseline.mjs --rehearse    # a fork of the target network, as the owner wallet, writes nothing
@@ -362,10 +362,10 @@ Every contract is source-verified on the Elysium explorer as part of its deploy,
 - [x] Merge every branch's real work into `continuous-innovation` (Dec 9: `postquantum`, `Migration`, the Ramses
       proposal)
 - [x] Gloam partner relay in the keeper, off until switched on (Dec 9)
-- [ ] Gloam partner report script and back pay (`GLOAM-PARTNER-FEES.md`, Plan 1)
-- [ ] Rename to the baseline names (section 1), old sources to `legacy/`, all tests passing
-- [ ] One deployment record per network, with the baseline keys
-- [ ] `e2e-gloam/deploy-baseline.mjs` (section 9), `e2e-gloam/verify.mjs` and compiler settings in every deploy
+- [x] Gloam partner report script and back pay (`GLOAM-PARTNER-FEES.md`, Plan 1). Dec 11: `scripts/gloam-partner-report.mjs`, fees agreed, back pay to block 22,095,174 counted (0.132 HYPE, 0.019 USDC, 0.0128 KNTQ)
+- [x] Rename to the baseline names (section 1), all tests passing. Old sources removed rather than moved to `legacy/` (readable at `0d450b0`); the last test copies of retired contracts deleted Dec 11
+- [ ] One deployment record per network, with the baseline keys. Dec 11: testnet done (`layout: "baseline"`); mainnet comes with its deploy
+- [x] `e2e-gloam/deploy-baseline.mjs` (section 9), `e2e-gloam/verify-baseline.mjs` and compiler settings in every deploy (Dec 11)
 - [ ] Move `vendor/gloam` and `@gloamtrade/sdk` to 0.15.0 or later (section 6). Dec 11: vendor/gloam at 5e82e3c (0.15.0), the npm SDK at 0.14.1 (the newest published). Measure every flow's gas on a mainnet
       fork against Gloam's new vault, staged parts included (sections 2b and 5)
 - [ ] Staged sends in the keeper relay and the SDK, through `GloamProofStage` (section 2b), tested on a fork with
@@ -374,7 +374,7 @@ Every contract is source-verified on the Elysium explorer as part of its deploy,
 - [x] Cloak's funds and receipt proofs: stay on Gloam's Groth16 final keys, as Gloam keeps its shareable proofs (section 4, Dec 11)
 - [ ] The move flow in the SDK and site, tested on a fork. Dec 11: in the SDK (`legacyVaults`, `legacyBalances`,
       `moveToPostQuantum`) and live on testnet from the old test vault, 7 of 7 (`e2e-gloam/live-pq-move.mjs`, about
-      6.06M gas a note). The site's move button and Cloak v1's HYPE pool still to do
+      6.06M gas a note). The site's move card is built (Portfolio, "Legacy vault, move it"); Cloak v1's HYPE pool still to do
 
 **Phase 1, testnet (Cloak's copy of Gloam's stack, section 12c) and mainnet forks**
 - [x] Deploy the copy of Gloam's post-quantum stack on Elysium testnet (section 12c), every step read back. Dec 11:
@@ -382,14 +382,21 @@ Every contract is source-verified on the Elysium explorer as part of its deploy,
       GloamProofStage at its mainnet address. Circuit check ALL OK; the vault's code equals Gloam's mainnet vault
       byte for byte except PoseidonT3, the verifiers equal mainnet's outside their data addresses; all source-verified.
       Gloam's swap router (step 5) not deployed: Cloak's swaps go through CloakRouter
-- [ ] Deploy the baseline on testnet against it, verified, and point testnet.oncloak.xyz and the testnet keeper at it
+- [x] Deploy the baseline on testnet against it, verified, and point testnet.oncloak.xyz and the testnet keeper at it (Dec 11: 25 contracts plus OTC source-verified; site and keeper switched; the keeper's relay endpoint fixed for post-quantum request sizes)
 - [ ] Every flow on testnet with real waiting: shield, send, cash out (staged), swap, batch, bid (premium), receive,
-      governance, buyback, OTC, and the move out of each old test vault
-- [ ] `deploy-baseline.mjs --rehearse` on a mainnet fork, clean
-- [ ] Every flow on the fork with real post-quantum proofs: shield, send, cash out, swap, batch, bid (premium), receive,
-      governance, buyback, and the move from each old vault
-- [ ] Gas of every flow recorded (section 5)
-- [ ] Security review of everything changed, findings fixed
+      governance, buyback, OTC, and the move out of each old test vault. Dec 11, live through the live keeper: shield, send,
+      cash out (a link claimed to a gasless wallet), payment links, swap both ways, premium launch and drop with private
+      holder bids, governance with HYPE rewards, the move from the old test vault, the post-quantum stress run. Still:
+      batch, receive addresses, buyback, OTC
+- [x] `deploy-baseline.mjs --rehearse` on a mainnet fork, clean. Dec 11: `e2e-gloam/deploy-baseline-mainnet.mjs --rehearse`, against Gloam's live post-quantum vault with mainnet's roles, 16 of 16 checks; Dec 12 rerun: 110M gas, 0.055 HYPE at 0.5 gwei (the 0.0046 first quoted was a fork whose base fee had drifted)
+- [x] Every flow on the fork with real post-quantum proofs: shield, send, cash out, swap, batch, bid (premium), receive,
+      governance, buyback, and the move from each old vault. Dec 11 (`e2e-gloam/mainnet-baseline-flows.mjs`, 29 checks,
+      507 s, on Gloam's live post-quantum vault): shield, send, cash out, a $CLOAK buy and sell on Montra's pool, a
+      receive address, the moves out of Gloam's old vault and Cloak's old launch vault (ECASH, the only token users hold
+      there; the old ecosystem vault is empty), a premium launch with a private holder bid admitted and finished by the
+      keeper's loop, a batch round on it, a proposal's whole life with HYPE rewards, the buyback's split, buy and burn
+- [x] Gas of every flow recorded (section 5). Dec 11, mainnet fork at 0.5 gwei: shield 5.7M gas (0.0028 HYPE), send 9.7M (0.0049), cash out 8.3M (0.0042), $CLOAK buy or sell 13.7M (0.0069), receive 6.0M (0.0030), move from Gloam's old vault 6.0M (0.0030), propose + deposit + vote 26.5M in 3 txs (0.0133), release 11.2M in 2 (0.0056), buyback buy 0.4M (0.0002), premium holder bid 8.8M (0.0044), a batch sale of 6 standard-size orders 51.3M (0.0257), move from Cloak's old launch vault 6.1M (0.0031). In `e2e-gloam/mainnet-baseline-flows.last.json`
+- [x] Security review of everything changed, findings fixed (Dec 11: `docs/SECURITY-REVIEW-DEC11.md`, 5 found and fixed, launch-day notes on Gloam's vault caps and the relay's budget)
 
 **Phase 2, mainnet (Bob's sign-off)**
 - [ ] Deploy the baseline on mainnet, verified
@@ -445,10 +452,10 @@ feature stays switched off on the site until it's fixed.
 |---|---|---|---|
 | Gloam's own post-quantum vault and the moves out of its old vault | Testnet runs Cloak's copy of the stack (section 12c), not Gloam's real vault and its real old-vault money | Cloak's testnet copy and mainnet forks with real post-quantum proofs (Phase 1) | Shield, send and cash out 1 HYPE each. Move a small balance out of each old vault, Gloam's and Cloak's |
 | Gloam partner relay (cash outs credited to Cloak) | It only serves Gloam's post-quantum vault | The keeper code, against a stand-in | One small cash out, seen on Gloam's partner dashboard (Phase 2) |
-| Ramses pools and launches into Ramses | Ramses is only on mainnet, with no testnet factory | `part32-ramses-launch.mjs` and the router runs on a mainnet fork | A small private buy and sell through a Ramses pool, then one small launch into Ramses. Ramses reaches mainnet only with the baseline (Bob, Dec 7) |
+| Ramses pools and launches into Ramses | Ramses is only on mainnet, with no testnet factory | `part32-ramses-launch.mjs` (retired with router V5, `e2e-gloam/RETIRED.md`) and the router runs on a mainnet fork; the baseline's Ramses factory is deployed in the mainnet rehearsal | A small private buy and sell through a Ramses pool, then one small launch into Ramses. Ramses reaches mainnet only with the baseline (Bob, Dec 7) |
 | Private $CLOAK trading through Montra's hook | Montra and $CLOAK's real pool are only on mainnet | Router runs on a mainnet fork through Montra's real hook | A private buy and sell of a little $CLOAK |
 | CloakBuyback against $CLOAK's real pool | The real pool, its price history and Montra's fee only exist on mainnet. Testnet has no USDC pool, so the USDC sweep was never run | The instant checks on testnet, the USDC sweep and real pool on a mainnet fork | One small buy from the keeper's weekly round, the 75% burn seen on chain, then a small USDC sweep |
-| $CLOAK holder rewards forwarded by the governor | Only the real $CLOAK pays holder rewards | A stand-in token in the unit tests | `forwardHolderRewards` once the governor holds locked $CLOAK, HYPE seen arriving at the buyback |
+| $CLOAK holder rewards earned by lockers (D-17) | Only the real $CLOAK pays holder rewards | A stand-in token in the unit tests; HYPE sent to the governor on testnet and on a mainnet fork | `collectHolderRewards` once the governor holds locked $CLOAK, then a release paying its HYPE as a private note |
 | Solana deposits and the bridge (Relay) | Relay only routes to Elysium mainnet | Quotes only, the key on the server | One small USDC deposit from Solana, one small bridge in and out |
 | Gloam back pay and the monthly partner report | It reads mainnet history | Read-only runs against mainnet | Run it for the first month after the switch and send it to Gloam |
 | Comments | Each network has its own store | The API against a stand-in store (8 of 8) | One comment posted and read back (section 8) |

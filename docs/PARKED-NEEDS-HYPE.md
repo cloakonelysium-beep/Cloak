@@ -29,3 +29,23 @@ Testnet gas is 0.1 gwei, so gas is cheap. Most of the HYPE goes into the runs th
 | Post-quantum stress run (task 44) | 0.1 to 0.3 | many people at once, best after a top-up |
 
 Everything but the stress run fits in about 0.06 HYPE, which the main wallet has now.
+
+## Done Dec 11 afternoon, on about 0.06 HYPE
+
+All of these ran on live testnet through the live keeper on Render. Its relay sent every private spend and its loop
+opened, settled and admitted. First the keeper's relay endpoint was fixed: it cut requests at 64 KB, so every
+post-quantum spend failed with a 502 (f4a8077).
+
+| Run | Result |
+|---|---|
+| Payment link (LIVE=1 baseline-links.mjs) | 8 of 8 |
+| Private tCLOAK buy and sell (LIVE_RELAY=1 live-baseline.mjs) | 7 of 7 |
+| Governor (live-govern.mjs) | passed: proposal, deposit and vote sent by the keeper; HYPE shared by holding; rejected, seed burned keeping its HYPE; vote released with its tCLOAK and HYPE as private notes |
+| Premium launch with a private holder bid (live-launch.mjs) | passed: keeper opened, settled, admitted; bid finished into the launch vault; part sold |
+| Premium drop with a private holder bid (live-drop.mjs) | passed: keeper opened and settled; NFT delivered, refund back as a note |
+
+Lost: 0.015 HYPE on the first link run, whose throwaway key was kept in memory only. Every live script now writes its
+keys and records to disk before funding anything. One holder bid from the first launch run lost its record the same
+way; it exits to its fallback 30 days after its reveal.
+
+The post-quantum stress run passed too, after Bob topped up (5 accounts at once through the live relay, every balance exact). Nothing is parked now.

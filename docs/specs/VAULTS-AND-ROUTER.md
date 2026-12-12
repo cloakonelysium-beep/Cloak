@@ -1,5 +1,7 @@
 # Open listings and one router for every pool (spec, for Bob to review)
 
+> **Names (Dec 11).** Written before the post-quantum baseline, under the names of its day. The baseline renames them: `CloakRouterV4`/`CloakRouterV5` → `CloakRouter`, `CloakLaunchVault2` → `CloakLaunchVault`, `CloakEcosystemVault2` → `CloakEcosystemVault`, `CloakGloamBatcherV4` → `CloakBatcher`, `CloakGloamBids` → `CloakBids`, `CloakGloamReceive` → `CloakReceive` (`docs/POSTQUANTUM-MIGRATION.md`, section 1).
+
 Status: **deployed on testnet** (Dec 4, 2026, block 33869474; `deployments/elysium-testnet-router-v5.json`, router
 `0xfd04912b8f244ff6b87fa98adab56e979e76c254`). Not on mainnet. Section 7 lists what was built and where it
 differs from this design. Written Dec 3, 2026; decisions below. Builds on `CloakEcosystemVault`, `CloakRouterV4` and the
@@ -170,7 +172,7 @@ Tests: `contracts-gloam/test/CloakRouterV5.t.sol` (unit and fuzz), `CloakRouterV
 what it owes, each asset keeps one home), `contracts-v4/test/CloakRouterV5.t.sol` (the real PoolManager and Cloak's hook,
 and a mainnet fork through Montra's real hook: buys, sells, two hops from USDC, a private $CLOAK buy, the quoter against
 the router). The SDK's route finder is `packages/sdk/src/core/routerV5.ts`, checked on a mainnet fork by
-`e2e-gloam/part22-route-finder.mjs`. The testnet deploy is `e2e-gloam/deploy-router-v5.mjs`, rehearsed on a fork.
+`e2e-gloam/part22-route-finder.mjs` (retired, `e2e-gloam/RETIRED.md`). The testnet deploy is `e2e-gloam/deploy-router-v5.mjs`, rehearsed on a fork.
 
 **Where the build differs from the design, and why:**
 - **One kind of pool per route.** A trade between a V2 token and a v4 token goes through HYPE as two swaps, which the app

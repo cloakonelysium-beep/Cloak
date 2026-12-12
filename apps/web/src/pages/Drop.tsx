@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { every } from "../every";
 import { PageSkel } from "../skel";
-import { getAddress, isAddress, parseEther, type Address, type Hex } from "viem";
+import { formatEther, getAddress, isAddress, parseEther, type Address, type Hex } from "viem";
 import { CloakDrops, CloakSpots, drandRoundTime, gloamHolderProver, spotKind, type HolderProver, type DropBid, type DropDetails, type DropState, type SpotSale, type SpotWinner } from "@cloakely/sdk";
 import { addrLink, txLink } from "../config";
 import { collectionInfo, dropsClient, imageSrc, itemPreview, pct, spotsClient, tokenMetas, type ItemMeta } from "../drops";
@@ -163,7 +163,8 @@ export function Drop({ drop }: { drop: Address }) {
     }, 15000);
     return () => (clearInterval(t), r());
   }, [drop, wallet]);
-  useEffect(() => { if (s && !price) setPrice(hype(s.floor, 6).replace(/,/g, "")); }, [s]);
+  // plain digits, never the locale's separators
+  useEffect(() => { if (s && !price) setPrice(formatEther(s.floor)); }, [s]);
 
   async function run(what: string, f: () => Promise<Hex | void>) {
     if (going.current) return;

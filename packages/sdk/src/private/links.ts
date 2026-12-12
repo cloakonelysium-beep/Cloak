@@ -330,9 +330,28 @@ export interface PaymentRequest {
   name?: string;
 }
 
+/**
+ * An amount as a person typed it, with a dot for decimals. Phones in comma-decimal regions offer only a comma, so one
+ * comma with no dot is read as the decimal point ("0,5" is 0.5) unless it could be a thousands separator ("1,000"),
+ * which is refused rather than guessed. Any other comma is refused. Commas were once deleted, so "0,5" became 5
+ * (review S-15).
+ */
+export function typedDecimal(input: string): string {
+  const s = input.trim().replace(/[\s\u00a0\u202f']/g, "");
+  if (!s.includes(",")) return s;
+  const parts = s.split(",");
+  if (parts.length === 2 && !s.includes(".")) {
+    const [i, f] = parts;
+    // "1,000" or "12,500" reads as thousands in some places and decimals in others: ask instead of guessing
+    if (f.length === 3 && /[1-9]/.test(i)) throw new Error(`Did you mean ${i}.${f} or ${i}${f}? Use a dot for decimals, like 0.5, and no thousands commas.`);
+    return `${i}.${f}`;
+  }
+  throw new Error("Use a dot for decimals, like 0.5, and no thousands commas.");
+}
+
 /** Checks an amount and returns it as a plain decimal, or throws a plain-language error. Empty means "payer chooses". */
 export function normalizeLinkAmount(input: string, decimals: number): string {
-  const s = input.trim().replace(/,/g, "");
+  const s = typedDecimal(input);
   if (!s) return "";
   if (!/^(\d+\.?\d*|\.\d+)$/.test(s)) throw new Error("Use numbers and one dot for the amount, like 25 or 0.5.");
   const [i = "", f = ""] = s.split(".");
@@ -397,11 +416,14 @@ export function parseRequestLink(link: string): PaymentRequest {
   if (!(LINK_TOKENS as readonly string[]).includes(asked)) throw new Error(`This request asks for ${asked.slice(0, 12)}, which this version can't pay. Update the app, or ask for ${LINK_TOKENS.join(" or ")}.`);
   const token = asked as LinkToken;
   const raw = p.get("amount") ?? "";
+  // links are made by buildRequestLink, so the amount is always plain digits and a dot: anything else was damaged on
+  // the way, and is said so rather than shown as "any amount" (review U-6)
   let amount: string | undefined;
   try {
+    if (raw.includes(",")) throw new Error();
     amount = normalizeLinkAmount(raw, LINK_TOKEN_DECIMALS[token]) || undefined;
   } catch {
-    amount = undefined;
+    throw new Error("This payment link's amount is damaged. Ask for a new link.");
   }
   return { to, token, amount, note: cleanLinkText(p.get("note"), LINK_MESSAGE_MAX) || undefined, name: cleanLinkText(p.get("name"), LINK_NAME_MAX) || undefined };
 }

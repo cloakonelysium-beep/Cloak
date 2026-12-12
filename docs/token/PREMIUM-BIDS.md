@@ -1,5 +1,7 @@
 # Premium bids for $CLOAK holders: specification
 
+> **Names (Dec 11).** Written before the post-quantum baseline, under the names of its day. The baseline renames them: `CloakRouterV4`/`CloakRouterV5` → `CloakRouter`, `CloakLaunchVault2` → `CloakLaunchVault`, `CloakEcosystemVault2` → `CloakEcosystemVault`, `CloakGloamBatcherV4` → `CloakBatcher`, `CloakGloamBids` → `CloakBids`, `CloakGloamReceive` → `CloakReceive` (`docs/POSTQUANTUM-MIGRATION.md`, section 1).
+
 Status: **built and tested, drops and launches. Not deployed.** Testnet first (D-05), battle-tested before `main`
 (D-08). Decision: D-02 (15% boost for holders of at least 1,000,000 $CLOAK, proven privately, on token launches and NFT
 drops; contracts cap the boost at 30%; every delicate number behind a 3-day public timelock).
@@ -176,7 +178,7 @@ Router V5's stack (Dec 4) put the premium factory and its hook on testnet, with 
   the bidder to the bid, so that was not an option.
 - **Keeper:** lists premium launches (opens and settles them like any other) and admits each settled one to launch
   vault 2 (`gloamLoop`, `admitLaunches2`). The trade page lists launch vault 2's tokens, traded through router V5.
-- **End to end** (`e2e-gloam/part28-premium-launch.mjs`, a fork of testnet, real proofs): tCLOAK's queued listing made
+- **End to end** (`e2e-gloam/part28-premium-launch.mjs` (retired, `e2e-gloam/RETIRED.md`), a fork of testnet, real proofs): tCLOAK's queued listing made
   due on the fork (its timelock entry moved, so drand's real time still opens the bids), a premium launch through the
   SDK, Alice's private holder bid of 600,000 at 10 units against Bob's public 600,000 at 11 (1,000,000 for sale):
   Alice's ranks as 11.5 and fills in full, Bob fills the rest, Alice pays 0.005739 HYPE (11 units x 600,000 / 1.15).

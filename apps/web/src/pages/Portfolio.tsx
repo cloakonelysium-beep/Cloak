@@ -355,19 +355,31 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
   // GLOAK lives in private balances, so it's always offered
   const shieldable = assets.filter((a) => a.kind !== "launch" || (pub[a.key] ?? 0n) > 0n || a.key === asset || gloak.is(a.key));
 
-  if (!wallet || !priv) return <Locked title={TITLES[kind][0]} sub={TITLES[kind][1]} back />;
-
   const list: Asset[] = kind === "shield" ? shieldable : assets.filter((a) => (bals[a.key] ?? 0n) > 0n);
   const balOf = (k: Key) => (kind === "shield" ? pub[k] : bals[k]);
   const options: Option[] = list.map((a) => ({ a, sub: balOf(a.key) === undefined ? "…" : `${amountOf(a, balOf(a.key)!)} ${kind === "shield" ? "in wallet" : "private"}` }));
   const cur = list.find((a) => a.key === asset);
-  // the vault's caps on this asset, shown honestly before a deposit (Gloam's vault: 12 HYPE per deposit for now)
+  // the vault's caps on this asset, shown honestly before a deposit (Gloam's vault: 12 HYPE per deposit for now).
+  // Every hook stays above the locked screen's early return: hooks after it crashed the page on unlock (review U-3)
   const [caps, setCaps] = useState<{ perDeposit: bigint; left: bigint } | null>(null);
   useEffect(() => {
     setCaps(null);
     if (kind !== "shield" || !priv || !cur) return;
     priv.depositCaps(cur.key === "HYPE" ? priv.hypeMarket.token : (cur.key as Address)).then(setCaps).catch(() => {});
   }, [kind, cur?.key, priv]);
+
+  if (!wallet || !priv) return <Locked title={TITLES[kind][0]} sub={TITLES[kind][1]} back />;
+
+  // the amount as it was read, named on the button, so a misread amount shows before anything is signed (review U-1)
+  const readAmt = (() => {
+    if (!cur || !amt.trim()) return "";
+    try {
+      const u = toUnits(amt, cur.decimals);
+      return u > 0n ? `${formatUnits(u, cur.decimals)} ${cur.symbol}` : "";
+    } catch {
+      return "";
+    }
+  })();
 
   async function useMax() {
     if (!cur || !priv) return;
@@ -515,7 +527,7 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
               )}
               {kind === "withdraw" && cur && gloak.is(cur.key) && <GloakWithdrawNote amount={(() => { try { return toUnits(amt, cur.decimals); } catch { return 0n; } })()} info={gloak.info} />}
               <button className="btn btn-ink btn-lg btn-block" disabled={!!busy || !cur} onClick={act}>
-                {busy || (kind === "shield" ? `Shield ${cur?.symbol ?? ""}` : kind === "send" ? "Send privately" : "Withdraw privately")}
+                {busy || (kind === "shield" ? `Shield ${readAmt || cur?.symbol || ""}` : kind === "send" ? `Send ${readAmt ? readAmt + " " : ""}privately` : `Withdraw ${readAmt ? readAmt + " " : ""}privately`)}
               </button>
               {res.err && <div className="err">{res.err}</div>}
               {res.ok && <div className="okmsg">{res.ok} {res.tx && txLink(res.tx) && <a href={txLink(res.tx)} target="_blank" rel="noreferrer">View tx ↗</a>}</div>}

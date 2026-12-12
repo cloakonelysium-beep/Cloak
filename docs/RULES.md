@@ -16,6 +16,13 @@ ended at deploy, and the withdrawal fee on Cloak's vaults is 0%. Mainnet's exact
 
 ---
 
+
+> **Names.** These rules name mainnet's contracts as they run today. The post-quantum baseline (testnet since Dec 11,
+> mainnet at the switch, `docs/MAINNET-LAUNCH.md`) keeps every rule and renames the escrows: `CloakGloamBids` becomes
+> `CloakBids`, `CloakLaunchSwapV4` and `CloakRouterV4` become `CloakRouter`, `CloakGloamBatcherV4` becomes `CloakBatcher`,
+> `CloakGloamReceive` becomes `CloakReceive`, and every vault checks Gloam's post-quantum proofs. Addresses after the
+> switch: `deployments/elysium-mainnet.json`.
+
 ## Governance: who can change what
 
 | Rule | Value | Where |

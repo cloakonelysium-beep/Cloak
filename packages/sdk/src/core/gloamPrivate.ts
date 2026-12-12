@@ -230,6 +230,14 @@ export function standardSizesFor(amount: bigint, notes: bigint[], max: number, m
   return { sizes, rest };
 }
 
+/** Receive address numbers from here up are fallbacks, one per auction, drop or proposal (GloamPrivate.fallbackIndex). */
+export const FALLBACK_INDEX_BASE = 2 ** 40;
+/** The fallback tag for a new proposal made on the UTC day of `unixSecs` (its number isn't known when it's made). */
+export const fallbackDayTag = (unixSecs: number): bigint => (1n << 64n) + BigInt(Math.floor(unixSecs / 86_400));
+
+/** Trades that move the price more than this are refused unless the caller raises `maxImpactBps` (30%). */
+export const DEFAULT_MAX_IMPACT_BPS = 3000;
+
 export class GloamPrivate {
   readonly kind = "gloam" as const;
   /** Gloam's vault core, then the launch vault core (whichever are configured). */
@@ -284,19 +292,21 @@ export class GloamPrivate {
    * vault doesn't list stay where they are (`unlisted`), and can still be cashed out of the old vault.
    */
   async moveToPostQuantum(onStatus: Status = () => {}, opts: { vault?: Address } = {}): Promise<{ moved: { vault: Address; asset: Address; amountIn: bigint; amountOut: bigint; txHash: Hex }[]; unlisted: { vault: Address; asset: Address; amount: bigint }[] }> {
-    const target = this.cores.find((c) => c.isPq());
-    if (!target) throw new Error("No post-quantum vault configured.");
+    if (!this.cores.some((c) => c.isPq())) throw new Error("No post-quantum vault configured.");
     const pub = this.cfg.publicClient;
     const ROUTER = gloam.VAULT_MOVE_ROUTER_ABI;
     const LIMIT = parseAbi(["function depositLimit(address) view returns (uint128 perDeposit, uint128 total)", "function withdrawFeeBps() view returns (uint16)"]);
     const moved: { vault: Address; asset: Address; amountIn: bigint; amountOut: bigint; txHash: Hex }[] = [];
     const unlisted: { vault: Address; asset: Address; amount: bigint }[] = [];
-    await target.sync(onStatus);
     for (const { core, router } of this.legacy) {
       if (opts.vault && core.config.pool.toLowerCase() !== opts.vault.toLowerCase()) continue;
       const to = (await pub.readContract({ address: router, abi: ROUTER, functionName: "to" })) as Address;
       const from = (await pub.readContract({ address: router, abi: ROUTER, functionName: "from" })) as Address;
-      if (to.toLowerCase() !== target.config.pool.toLowerCase() || from.toLowerCase() !== core.config.pool.toLowerCase()) throw new Error(`The move router ${router} doesn't go from ${core.config.pool} to the post-quantum vault.`);
+      // each old vault moves into its own new vault (Gloam's old vault into Gloam's post-quantum vault, Cloak's old
+      // launch vault into the new launch vault): the router names it, and it must be one of this account's post-quantum vaults
+      const target = this.cores.find((c) => c.isPq() && c.config.pool.toLowerCase() === to.toLowerCase());
+      if (!target || from.toLowerCase() !== core.config.pool.toLowerCase()) throw new Error(`The move router ${router} doesn't go from ${core.config.pool} to one of this account's post-quantum vaults.`);
+      await target.sync(onStatus);
       await core.sync(onStatus);
       const feeBps = Number(await pub.readContract({ address: core.config.pool, abi: LIMIT, functionName: "withdrawFeeBps" }));
       const per = new Map<string, bigint>();
@@ -929,11 +939,26 @@ export class GloamPrivate {
     return fee;
   }
 
-  buy(token: Address, hypeIn: bigint, opts: { slippageBps?: number; onStatus?: Status } = {}) {
+  /**
+   * How far a trade of `amountIn` moves the price, in basis points: its rate against the rate of a trade a thousandth
+   * its size, fees included in both so they cancel. Null when the small trade can't be quoted (too small to measure).
+   */
+  async priceImpactBps(assetIn: Address, assetOut: Address, amountIn: bigint, quoted?: bigint): Promise<number | null> {
+    const probe = amountIn / 1000n;
+    if (probe === 0n) return null;
+    const [q, qs] = await Promise.all([quoted ?? this.quoteTrade(assetIn, assetOut, amountIn), this.quoteTrade(assetIn, assetOut, probe).catch(() => 0n)]);
+    // a tiny probe rounds too coarsely to measure against (under 1 part in 10,000)
+    if (qs < 10_000n) return null;
+    const got = q * probe * 10_000n;
+    const fair = qs * amountIn;
+    return got >= fair ? 0 : Number(10_000n - got / fair);
+  }
+
+  buy(token: Address, hypeIn: bigint, opts: { slippageBps?: number; maxImpactBps?: number; onStatus?: Status } = {}) {
     return this.trade(zeroAddress, token, hypeIn, opts);
   }
 
-  sell(token: Address, tokensIn: bigint, opts: { slippageBps?: number; onStatus?: Status } = {}) {
+  sell(token: Address, tokensIn: bigint, opts: { slippageBps?: number; maxImpactBps?: number; onStatus?: Status } = {}) {
     return this.trade(token, zeroAddress, tokensIn, opts);
   }
 
@@ -1034,7 +1059,7 @@ export class GloamPrivate {
    * to a launch token. Exact input, exact output: the output is the quote on what the vault releases, less the slippage
    * allowance, and whatever the swap didn't need comes back as a note (finishPending).
    */
-  async trade(tokenIn: Address, tokenOut: Address, amountIn: bigint, opts: { slippageBps?: number; onStatus?: Status; whole?: boolean } = {}): Promise<{ txHash: Hex; amountOut: bigint; expectedOut: bigint; minOut: bigint; relayerFee: bigint; pieces?: number }> {
+  async trade(tokenIn: Address, tokenOut: Address, amountIn: bigint, opts: { slippageBps?: number; maxImpactBps?: number; onStatus?: Status; whole?: boolean } = {}): Promise<{ txHash: Hex; amountOut: bigint; expectedOut: bigint; minOut: bigint; relayerFee: bigint; pieces?: number }> {
     const [assetIn, assetOut] = [this.assetOf(tokenIn), this.assetOf(tokenOut)];
     if (assetIn === assetOut) throw new Error("Pick two different tokens.");
     if (!opts.whole) {
@@ -1095,6 +1120,11 @@ export class GloamPrivate {
     const bps = await this.feeBpsOf(from);
     const released = amountIn - ((amountIn / 10_000n) * bps + ((amountIn % 10_000n) * bps) / 10_000n);
     const expected = await this.quoteTrade(assetIn, assetOut, released);
+    // price impact against a quote a thousandth the size: a thin or pushed pool is refused, not traded into (review
+    // U-2, S-12). The minimum below only guards against moves after this quote, not against the quote itself
+    const impact = await this.priceImpactBps(assetIn, assetOut, released, expected);
+    const maxImpact = opts.maxImpactBps ?? DEFAULT_MAX_IMPACT_BPS;
+    if (impact !== null && impact > maxImpact) throw new Error(`This trade moves the price ${(impact / 100).toFixed(1)}%, over the ${(maxImpact / 100).toFixed(0)}% limit. Trade less, or raise the limit.`);
     // two pools: the allowance covers both
     const slip = BigInt(opts.slippageBps ?? (assetIn !== zeroAddress && assetOut !== zeroAddress ? 150 : 100));
     const amountOut = (expected * (10_000n - slip)) / 10_000n;
@@ -1320,7 +1350,7 @@ export class GloamPrivate {
         return { ...first, bids: count, secrets };
       }
     }
-    const fallbackTo = this.cfg.receive ? await this.receiveAddress(0) : this.receiveKey(0).address;
+    const fallbackTo = await this.fallbackAddress(auction, 0n);
     const { gloamBid, gloamHolderBid } = await import("./gloamBids.js");
     const base = { bids, auction, tick: q.tick, quantity: opts.quantity, tlockRound: s.tlockRound, amount, fallbackTo, exitAfter: BigInt(s.revealEnd) + 30n * 86_400n };
     const rec = terms
@@ -1351,7 +1381,7 @@ export class GloamPrivate {
     const cost = CloakDrops.priceAt(s, tick) * BigInt(o.quantity);
     const bps = await this.feeBpsOf(core);
     const amount = (cost * 10_000n + (10_000n - bps) - 1n) / (10_000n - bps);
-    const fallbackTo = this.cfg.receive ? await this.receiveAddress(0) : this.receiveKey(0).address;
+    const fallbackTo = await this.fallbackAddress(drop, 0n);
     const p = { bids: this.cfg.bids, auction: drop, tick, quantity: BigInt(o.quantity), tlockRound: s.tlockRound, amount, fallbackTo, exitAfter: BigInt(s.revealEnd) + 30n * 86_400n };
     const { dropBidCall, gloamBid, gloamHolderDropBid } = await import("./gloamBids.js");
     let rec;
@@ -1401,10 +1431,43 @@ export class GloamPrivate {
     return c;
   }
 
-  /** If the app is lost, a governance action's $CLOAK can go to this account's receive address after 400 days. */
-  private async govFallback(): Promise<{ fallbackTo: Address; exitAfter: bigint }> {
-    const fallbackTo = this.cfg.receive ? await this.receiveAddress(0) : this.receiveKey(0).address;
-    return { fallbackTo, exitAfter: BigInt(Math.floor(Date.now() / 1000)) + 400n * 86_400n };
+  /**
+   * If the app is lost, a governance action's $CLOAK can go to a receive address of this account after 400 days: one
+   * per proposal (a vote or a decision deposit), or per day for a new proposal, whose number isn't known yet.
+   */
+  private async govFallback(governor: Address, id?: bigint): Promise<{ fallbackTo: Address; exitAfter: bigint }> {
+    const now = Math.floor(Date.now() / 1000);
+    const fallbackTo = await this.fallbackAddress(governor, id ?? fallbackDayTag(now));
+    return { fallbackTo, exitAfter: BigInt(now) + 400n * 86_400n };
+  }
+
+  /**
+   * The receive address number a bid's or a governance action's fallback goes to (review S-2): made from the account's
+   * seed and the auction or proposal, so it says nothing about the account, differs for every auction and proposal,
+   * and can be found again from public lists after this device's records are gone (`collectFallbacks`). Bids and
+   * votes made before this used receive address 0.
+   */
+  fallbackIndex(scope: Address, tag: bigint): number {
+    const h = BigInt(keccak256(encodeAbiParameters([{ type: "string" }, { type: "uint256" }, { type: "address" }, { type: "uint256" }], ["cloak-fallback-v1", this.cores[0].keys.noteSeed, scope, tag])));
+    return FALLBACK_INDEX_BASE + Number(h & 0xffffffffn);
+  }
+
+  /** Where a fallback for `scope` (an auction, a drop or the governor) and `tag` goes. */
+  async fallbackAddress(scope: Address, tag: bigint): Promise<Address> {
+    const n = this.fallbackIndex(scope, tag);
+    return this.cfg.receive ? this.receiveAddress(n) : this.receiveKey(n).address;
+  }
+
+  /**
+   * Moves into the private balance whatever a fallback paid out: for each auction or drop this account may have bid on
+   * (tag 0n), each proposal it may have voted on (its id), and each day it may have proposed on (`fallbackDayTag`).
+   * Only addresses holding something are collected, so a long list costs reads, not transactions.
+   */
+  async collectFallbacks(items: { scope: Address; tag: bigint }[], onStatus: Status = () => {}): Promise<{ asset: Address; amount: bigint; txHash: Hex }[]> {
+    if (!this.cfg.receive) return [];
+    const out: { asset: Address; amount: bigint; txHash: Hex }[] = [];
+    for (const it of items) out.push(...(await this.collectReceived(this.fallbackIndex(it.scope, it.tag), onStatus)));
+    return out;
   }
 
   private rememberGov(r: GovRecord) {
@@ -1424,7 +1487,7 @@ export class GloamPrivate {
 
   async govVote(governor: Address, id: bigint, choice: GovChoice, conviction: number, amount: bigint, onStatus: Status = () => {}): Promise<GovRecord> {
     const { govVote } = await import("./gloamGovern.js");
-    const rec = await govVote(this.mainCore, { governor, amount, id, choice, conviction, ...(await this.govFallback()) }, onStatus);
+    const rec = await govVote(this.mainCore, { governor, amount, id, choice, conviction, ...(await this.govFallback(governor, id)) }, onStatus);
     this.rememberGov(rec);
     return rec;
   }
@@ -1432,7 +1495,7 @@ export class GloamPrivate {
   /** Open a proposal with a submission deposit of `amount` private $CLOAK. */
   async govPropose(governor: Address, text: string, uri: string, amount: bigint, onStatus: Status = () => {}): Promise<GovRecord> {
     const { govPropose } = await import("./gloamGovern.js");
-    const rec = await govPropose(this.mainCore, { governor, amount, text, uri, ...(await this.govFallback()) }, onStatus);
+    const rec = await govPropose(this.mainCore, { governor, amount, text, uri, ...(await this.govFallback(governor)) }, onStatus);
     this.rememberGov(rec);
     return rec;
   }
@@ -1440,7 +1503,7 @@ export class GloamPrivate {
   /** Place a proposal's decision deposit of `amount` private $CLOAK. */
   async govDecide(governor: Address, id: bigint, amount: bigint, onStatus: Status = () => {}): Promise<GovRecord> {
     const { govDecide } = await import("./gloamGovern.js");
-    const rec = await govDecide(this.mainCore, { governor, amount, id, ...(await this.govFallback()) }, onStatus);
+    const rec = await govDecide(this.mainCore, { governor, amount, id, ...(await this.govFallback(governor, id)) }, onStatus);
     this.rememberGov(rec);
     return rec;
   }

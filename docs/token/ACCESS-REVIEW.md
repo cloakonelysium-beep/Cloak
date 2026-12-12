@@ -1,5 +1,7 @@
 # Cloak's new contracts: access review
 
+> **Names (Dec 11).** Written before the post-quantum baseline, under the names of its day. The baseline renames them: `CloakRouterV4`/`CloakRouterV5` → `CloakRouter`, `CloakLaunchVault2` → `CloakLaunchVault`, `CloakEcosystemVault2` → `CloakEcosystemVault`, `CloakGloamBatcherV4` → `CloakBatcher`, `CloakGloamBids` → `CloakBids`, `CloakGloamReceive` → `CloakReceive` (`docs/POSTQUANTUM-MIGRATION.md`, section 1).
+
 Every function that changes state, who can call it, and the worst it can do. First reviewed Dec 2, 2026, on branch
 `cloak-token`, for `CloakBurner`, `CloakBuyback`, `CloakGovernor` `TestCloak`, and the live $CLOAK token (`MAINNET-TOKEN.md`).
 **Redone Dec 4, 2026, on `continuous-innovation`**, against what is deployed on testnet: the contracts above, plus router

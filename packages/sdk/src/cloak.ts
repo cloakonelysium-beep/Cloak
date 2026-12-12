@@ -350,9 +350,13 @@ export class Cloak {
    * A client for a network's launches, wired from the SDK's deployment record: the launch factory, and the premium
    * launch factory where the network has one (D-18), so new launches are premium by default.
    */
-  static forNetwork(publicClient: PublicClient, walletClient: Wallet | undefined, d: { layout?: "baseline"; factory?: Address; gloam?: { v5?: { premiumLaunchFactory?: Address; ramsesLaunchFactory?: Address } } }): Cloak {
-    // the baseline has one launch factory, and it's the premium one
-    if (d.layout === "baseline") return new Cloak(publicClient, walletClient, d.factory, undefined, d.factory);
+  static forNetwork(publicClient: PublicClient, walletClient: Wallet | undefined, d: { layout?: "baseline"; factory?: Address; gloam?: { v5?: { premiumLaunchFactory?: Address; ramsesLaunchFactory?: Address }; baseline?: { premiumLaunchFactory?: Address; ramsesLaunchFactory?: Address } } }): Cloak {
+    // the baseline: on testnet one launch factory, the premium one; on mainnet the earlier factory stays (`factory`)
+    // beside the premium and Ramses factories
+    if (d.layout === "baseline") {
+      const B = d.gloam?.baseline;
+      return B?.premiumLaunchFactory ? new Cloak(publicClient, walletClient, d.factory, undefined, B.premiumLaunchFactory, B.ramsesLaunchFactory) : new Cloak(publicClient, walletClient, d.factory, undefined, d.factory);
+    }
     return new Cloak(publicClient, walletClient, d.factory, undefined, d.gloam?.v5?.premiumLaunchFactory, d.gloam?.v5?.ramsesLaunchFactory);
   }
 

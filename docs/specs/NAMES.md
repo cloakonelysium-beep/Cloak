@@ -1,6 +1,8 @@
 # Gloam names on Cloak
 
-Status: **waiting for Gloam's post-quantum names** (Bob, Dec 11). First written Dec 9, rewritten Dec 11 after reading
+Status: **unblocked Dec 11, 22:17 UTC: Gloam's post-quantum names are live** (`GloamNamesPQ` on Robinhood Chain at
+`0xEF8103d6563e0C292655c1a8a3624b3a6171cD4a`, checked on chain Dec 12: it reads the registry at `0x62c4…3457`, and no
+name has a post-quantum key set yet, Duke's included). Not started: after launch, on Bob's word. First written Dec 9, rewritten Dec 11 after reading
 how Gloam's names work (Gloam's repository at `5e82e3cc`) and Duke's note that Gloam built the backend for free and
 partners add a frontend fee. Nothing is built yet.
 
@@ -20,7 +22,7 @@ Nobody can read one, check one by eye, or say one out loud. Cloak's private addr
 | **Buying costs $GLOAM, on Robinhood Chain** | `register(name, keyX, keyY, holder, years)` takes $GLOAM from the caller straight to Gloam's treasury: 50 / 15 / 5 $GLOAM a year for 3 / 4 / 5+ characters, 1 to 10 years. `GloamNamesRegistrar` (`0x2B28b693EA3A880085fe582E55B7f0EEC86d3EDB`) buys one from a private $GLOAM note in Gloam's Robinhood Chain vault, so the paying wallet isn't shown |
 | **No fee for partners in the contracts** | Neither contract has a referrer or partner cut. A partner that sells names through its own page charges its own fee on top, as a separate payment in the same flow. That's the "frontend fee" |
 | **Rules** | a to z, 0 to 9 and underscore, 3 to 20 characters (no look-alike letters). 30 days' grace after expiry. Anyone can renew anyone's name. Gloam can reserve unheld names ("support") but can never take, change or re-point a held one |
-| **Post-quantum** | `GloamNamesPQ` lets a holder add the ML-KEM half so the name pays a `gloamr2.` address. **It isn't deployed on mainnet yet** (Gloam's app has it as null on Dec 11), so today a name pays the classic `gloamr1.` address. Payments to it still open in a Cloak account, which keeps receiving on its classic address |
+| **Post-quantum** | `GloamNamesPQ` lets a holder add the ML-KEM half so the name pays a `gloamr2.` address. **Live since Dec 11** at `0xEF8103d6563e0C292655c1a8a3624b3a6171cD4a` (Robinhood Chain), reading the registry above. Until a holder sets the key, a name pays the classic `gloamr1.` address, which Cloak doesn't pay (below). Payments to it still open in a Cloak account, which keeps receiving on its classic address |
 | **What's public** | The wallet that holds a name and the key it points at, both meant to be shared. Payments to the name stay private, exactly like payments to the full address |
 
 The Dec 9 options are settled by this: names already work everywhere from one registry, so Cloak doesn't deploy its
