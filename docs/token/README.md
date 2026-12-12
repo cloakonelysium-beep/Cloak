@@ -9,9 +9,9 @@ deployed. Start here.
 |---|---|
 | [`DECISIONS.md`](DECISIONS.md) | Every decision, numbered and dated, newest first. Wins over the other docs until they're updated |
 | [`../TOKEN-BUILD.md`](../TOKEN-BUILD.md) | The build list: done, to build, testnet, before mainnet |
-| [`CLOAK-TOKEN.md`](CLOAK-TOKEN.md) | What $CLOAK is: supply, launch, the burn engine, holder utility |
-| [`../CLOAK-TOKENOMICS.md`](../CLOAK-TOKENOMICS.md) | The reasoning, comparisons and alternatives behind it |
-| [`X-ARTICLE.md`](X-ARTICLE.md) | The announcement draft |
+| [`CLOAK-TOKEN.md`](CLOAK-TOKEN.md) | What $CLOAK is today: supply and burns, holder rewards, revenue and the buyback, what holding gives, and what changed from the first plan |
+| [`../CLOAK-TOKENOMICS.md`](../CLOAK-TOKENOMICS.md) | The Nov 27 proposal: reasoning and comparisons. Not what launched |
+| [`X-ARTICLE.md`](X-ARTICLE.md) | The announcement as posted, with where it differs from today |
 
 ## Contract specs
 
@@ -19,13 +19,12 @@ One spec per contract: what it does, what nobody can do, its settings, its limit
 
 | Contract | Spec | Code | Status |
 |---|---|---|---|
-| `CloakBuyback` | [`BUYBACK.md`](BUYBACK.md) | `contracts-gloam/src/CloakBuyback.sol` | built and tested |
-| `CloakBurner` | [`BURNER.md`](BURNER.md) | `contracts-gloam/src/CloakBurner.sol` | built and tested |
-| `CloakGovernor` | [`../GOVERNANCE.md`](../GOVERNANCE.md) | `contracts-gloam/src/CloakGovernor.sol` | built and tested |
-| `CloakPremiumConfig` | [`PREMIUM-BIDS.md`](PREMIUM-BIDS.md) | `contracts/src/CloakPremiumConfig.sol` | built and tested |
-| `CloakDropPremium` | [`PREMIUM-BIDS.md`](PREMIUM-BIDS.md) | `contracts/src/CloakDropPremium.sol` | built and tested |
-| `CloakAuctionPremium`, `CloakPremiumFactory` | [`PREMIUM-BIDS.md`](PREMIUM-BIDS.md) section 5 | `contracts/src/CloakAuctionPremium.sol`, `CloakPremiumFactory.sol` | built and tested |
-| `CloakRouterV4Montra` | the contract's own notes | `contracts-gloam/src/CloakRouterV4Montra.sol` | built, fork-tested |
+| `CloakBuyback` | [`BUYBACK.md`](BUYBACK.md) | `contracts-gloam/src/CloakBuyback.sol` | testnet; mainnet with the post-quantum switch |
+| `CloakBurner` | [`BURNER.md`](BURNER.md) | `contracts-gloam/src/CloakBurner.sol` | mainnet (Dec 3) and testnet |
+| `CloakGovernor` | [`../GOVERNANCE.md`](../GOVERNANCE.md) | `contracts-gloam/src/CloakGovernor.sol` | testnet; mainnet with the post-quantum switch |
+| `CloakPremiumConfig` | [`PREMIUM-BIDS.md`](PREMIUM-BIDS.md) | `contracts/src/CloakPremiumConfig.sol` | testnet; mainnet with the post-quantum switch |
+| `CloakDropPremium` | [`PREMIUM-BIDS.md`](PREMIUM-BIDS.md) | `contracts/src/CloakDropPremium.sol` | testnet; mainnet with the post-quantum switch |
+| `CloakAuctionPremium`, `CloakPremiumFactory` | [`PREMIUM-BIDS.md`](PREMIUM-BIDS.md) section 5 | `contracts/src/CloakAuctionPremium.sol`, `CloakPremiumFactory.sol` | testnet; mainnet with the post-quantum switch |
 | `TestCloak` | the contract's own notes | `contracts-gloam/src/TestToken.sol` | testnet's $CLOAK |
 
 ## Security
@@ -40,8 +39,8 @@ One spec per contract: what it does, what nobody can do, its settings, its limit
 
 | Network | Runbook and addresses | Record |
 |---|---|---|
-| Elysium testnet (99801) | [`TESTNET.md`](TESTNET.md) | `deployments/elysium-testnet-token.json` |
-| Elysium mainnet (99901) | $CLOAK itself is live: [`MAINNET-TOKEN.md`](MAINNET-TOKEN.md) (address, pool, holder rewards). Cloak's $CLOAK contracts follow testnet (D-05, D-08) | |
+| Elysium testnet (99801) | [`TESTNET.md`](TESTNET.md), [`TESTNET-ADDRESSES.md`](TESTNET-ADDRESSES.md) | `deployments/elysium-testnet.json` (the post-quantum baseline; `elysium-testnet-token.json` is the first token stack) |
+| Elysium mainnet (99901) | $CLOAK and `CloakBurner` are live: [`MAINNET-TOKEN.md`](MAINNET-TOKEN.md) (address, pool, holder rewards). The buyback, governor and premium bids come with the post-quantum switch (`../MAINNET-LAUNCH.md`, D-26). $CLOAK trades privately through `CloakRouter` on Montra's pool | `deployments/elysium-mainnet-burner.json` |
 
 ## How $CLOAK's money moves
 

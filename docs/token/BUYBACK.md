@@ -1,6 +1,6 @@
 # CloakBuyback: specification
 
-Status: **built and tested, not deployed.** Testnet first (D-05), then mainnet.
+Status: **live on testnet** (`0x6c5d…4b57`, the post-quantum baseline). **Mainnet with the post-quantum switch** (D-26), at most 0.1 HYPE a buy and 0.5 a day.
 Code: `contracts-gloam/src/CloakBuyback.sol`. Tests: `contracts-v4/test/CloakBuyback.t.sol` (real Uniswap v4
 PoolManager). Decisions: D-06 and D-07 in `docs/token/DECISIONS.md`.
 

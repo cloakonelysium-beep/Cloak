@@ -1,7 +1,8 @@
 # $CLOAK governance: private conviction voting (spec, v1)
 
-Internal, on the `cloak-token` branch. Nothing here is deployed or announced. Mainnet waits on $CLOAK's contract
-address and on Gloam listing $CLOAK in their vault.
+Status (Dec 12): **live on testnet** (`CloakGovernor` `0x5043…41a8`, the post-quantum baseline, with lockers earning
+their HYPE, D-17). **Mainnet with the post-quantum switch** (D-26), on Gloam's post-quantum vault, where $CLOAK is
+listed, with at most 300,000,000 $CLOAK locked in all.
 
 ## In one paragraph
 
@@ -26,7 +27,7 @@ Polkadot's values, from its wiki (Nov 2026), are in brackets.
 |---|---|---|
 | Tracks | One, "General" | 15+ tracks by power and amount |
 | Submission deposit | 10,000 $CLOAK (0.001% of 1B). Burned the moment the proposal opens, whatever happens to it (D-12) | 10 DOT, every track, same refund rules |
-| Decision deposit | 500,000 $CLOAK (0.05%). Anyone may seed it, in any amounts, until it's full (D-16). Each seed is back if the proposal passes, is cancelled or the deposit isn't filled in time; the counted part burns if it's rejected or killed (D-12) | 1 DOT (Small Tipper) to 100,000 DOT (Root) |
+| Decision deposit | 500,000 $CLOAK (0.05%). Anyone may seed it, in any amounts, until it's full (D-23). Each seed is back if the proposal passes, is cancelled or the deposit isn't filled in time; the counted part burns if it's rejected or killed (D-12) | 1 DOT (Small Tipper) to 100,000 DOT (Root) |
 | No decision deposit | The proposal expires after 3 days (the submission deposit is already burned) | 3 days |
 | In voting at once | 3; the rest queue in order | Root 1, spenders 2 to 5, tippers 100 to 200 |
 | Voting period | 7 days | 28 days |

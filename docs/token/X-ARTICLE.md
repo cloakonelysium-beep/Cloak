@@ -2,13 +2,17 @@
 
 > **Posted (about Dec 1). Kept as a record.** Checked against the build on Dec 4, 2026: where the build or a later
 > decision differs from what the post says (for later posts and replies, no rewrite needed):
-> - Supply: the article says 1,000,000,000 fixed; the SDK records mainnet $CLOAK's launch supply as 1,000,001,010.
-> - Buybacks: "a random time each day" is now once a week, on Saturday at a hidden hour, above a minimum budget (D-17).
+> - Supply: the article says 1,000,000,000 fixed. It launched with 1,000,001,010, and 10,000,100 were burned on Dec 3
+>   (990,000,910 on Dec 12).
+> - "No yield": $CLOAK pays its holders HYPE from its own trading fees, built into Montra's token (on at launch,
+>   `MAINNET-TOKEN.md`). Cloak's revenue still doesn't go to holders. Locked $CLOAK keeps the rewards (D-17).
+> - Buybacks: "a random time each day" is now once a week, on Saturday at a hidden hour, above a minimum budget (D-24).
 > - Holder boost: "hold 100,000 ... up to 23% less" is now 15% for 1,000,000 $CLOAK (D-18).
 > - "Private from the first trade" through a Montra page: the Montra router was never deployed; router V5 replaces it
 >   and is on testnet only.
 > - Weekly holder lists and guaranteed NFT spots for holders: not built (a later utility).
-> - Holder votes "from day 7": governance is on testnet only.
+> - Holder votes "from day 7": replaced by private on-chain governance, live on testnet, mainnet with the post-quantum
+>   switch (D-26).
 > - The roadmap's premium launches, zero-knowledge holder proofs and private voting are built (testnet), not roadmap.
 > - Unverified here: the 2% ecosystem buy and its lock, Montra's opening anti-snipe fee, the fee contract's details.
 

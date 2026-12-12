@@ -77,7 +77,7 @@ fresh wallet that holds nothing special.
 
 ### CloakGovernor
 - [x] Propose from a private balance (the relay sends it; no wallet shown). Part B, Dec 11.
-- [x] Decision deposit from private balances, seeded by two people (D-16): the first share leaves it waiting, the
+- [x] Decision deposit from private balances, seeded by two people (D-23): the first share leaves it waiting, the
       second fills it, only what was left counts, and the proposal starts deciding. Part B, Dec 11.
 - [x] A fourth proposal queues while three are deciding (maxDeciding 3), and starts in the slot a cancelled one frees.
       Part C, Dec 11.
@@ -134,7 +134,7 @@ Record: `deployments/elysium-testnet-token.json`. Explorer: elysium.kinetiq.xyz/
 | TestPoolSeeder | `0xbf789c0ad77c0aa4d537f48a15c87885d64753c8` |
 | CloakBurner | `0x17d958f94d5cfaf4536d4646c26d12b3b2f3237f` |
 | CloakBuyback | `0x3af8fd3dd678671990e80bbfc57d9eacdbfa522f` |
-| CloakGovernor | `0xde689841e8f3b17e4a3d08ae8f944a6b1f5ce663` (from block 35675627, Dec 11; D-12 deposit rules and seeded decision deposits, D-16. Testnet timings: 1 h to seed, 1 h voting, 10 min confirming, 1 h lock periods. Before it: `0x31ffd5cce54aaa6d4c2d2c17cd2214d9e3851478`, one depositor, parts A and B run on it; `0x9eebb8381addacd4c4b6e44c48e812761d30905b`, old rules, unused) |
+| CloakGovernor | `0xde689841e8f3b17e4a3d08ae8f944a6b1f5ce663` (from block 35675627, Dec 11; D-12 deposit rules and seeded decision deposits, D-23. Testnet timings: 1 h to seed, 1 h voting, 10 min confirming, 1 h lock periods. Before it: `0x31ffd5cce54aaa6d4c2d2c17cd2214d9e3851478`, one depositor, parts A and B run on it; `0x9eebb8381addacd4c4b6e44c48e812761d30905b`, old rules, unused) |
 | Treasury, keeper, guardian | `0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6` (the testnet main wallet, for now) |
 | tCLOAK listing | **executed Dec 6, 2026** on guard `0x8660964d071B9FD6f8aB3E63b368bd8aab911cCD` by the main wallet (`0x3318e2f6d8e252163b52e8655cdb2f54f3ae6b768c1cfd16b873de0e36be1b45`, block 34461888): `depositLimit(tCLOAK)` = 2,500,000 per deposit, 200,000,000 in all |
 
@@ -195,7 +195,7 @@ router stays in the allowlist so swaps already started on it can finish.
 |---|---|---|---|
 | Dec 6, 2026 | CloakRoutePools `0x3d204433…705a`, CloakRouterSettings `0xaaf2a382…cb96`, CloakRouterV5 `0x2b6603eb…2ed1` (block 34486332), every setting read back | deploy | passed |
 | Dec 9, 2026 | governor: the rules queued Dec 6 apply after 3 days, the same numbers | `0xb7546bce54d0400fa7e8d1007fe39174a01fa4cb150f9bec9a33241283ce064b` | passed |
-| Dec 11, 2026 | governor `0xde689841…e663` with seeding (D-16), part B phase 1 on live testnet (`e2e-gloam/battle-govern-b.mjs`): proposals from private balances, D-12 burns, A's title and text on chain, a deposit seeded by two people, 5 weighted votes, revote and removal, three bad revote signatures refused, B expired, A passed, locks held, early release refused, 6 free positions released | `e2e-gloam/battle-govern-b.last.json` | 17 of 17 passed |
+| Dec 11, 2026 | governor `0xde689841…e663` with seeding (D-23), part B phase 1 on live testnet (`e2e-gloam/battle-govern-b.mjs`): proposals from private balances, D-12 burns, A's title and text on chain, a deposit seeded by two people, 5 weighted votes, revote and removal, three bad revote signatures refused, B expired, A passed, locks held, early release refused, 6 free positions released | `e2e-gloam/battle-govern-b.last.json` | 17 of 17 passed |
 | Dec 11, 2026 | the same, phase 2: the locked votes released after their hour, every person's private tCLOAK exact to the wei | `e2e-gloam/battle-govern-b2.last.json` | 2 of 2 passed (the first try's books check hit a passing RPC error after the releases, and the rerun passed) |
 | Dec 11, 2026 | part C phase 1 on live testnet (`e2e-gloam/battle-govern-c.mjs`, 7 people): a fourth proposal queued while three decided and started when one was cancelled; Aye votes at convictions 2 to 6 counted 2x to 6x; bad signatures on removeVote, release and exit refused; a real exit in the clear; cancel (all back whole), kill and reject (counted seed parts burned by `burnForfeited`, 500,000 each); approved after its confirm period; locks of 2 to 32 periods exact, early release refused by the SDK and the governor; the cap lowered, nothing held moved, a larger action answered `OverCap`, the old cap queued back; 12 free positions released | `e2e-gloam/battle-govern-c.last.json` | 34 of 34 governor checks passed (the first run's script crashed printing an error, fixed and resumed; the relay hides custom errors, so `OverCap` was read with an eth_call) |
 | Dec 11 to 12, 2026 | part C phase 2: each locked vote released as its lock ends (2, 4, 8, 16 and 32 hours), then every person's private tCLOAK to the wei | `e2e-gloam/battle-govern-c2.last.json` | running |

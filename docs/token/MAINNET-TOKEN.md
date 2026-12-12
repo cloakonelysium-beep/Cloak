@@ -1,5 +1,10 @@
 # $CLOAK on mainnet: what the chain says
 
+> **Re-read Dec 12, 2026 (block 22,939,489):** total supply 990,000,909.999999999999998804 after the treasury's
+> 10,000,100 burn on Dec 3 (`BURNER.md`). The pool holds about 617.5M, so `eligibleSupply` is about 372.5M (not
+> the 777.9M below). The treasury holds 9.58M, Gloam's old vault 3.75M. The token holds 3.65 HYPE of rewards
+> waiting. Everything else below is as first read.
+
 Read from Elysium mainnet (chain 99901) on Dec 2, 2026, around 09:50 UTC, with read-only calls and simulations (no
 transaction sent). The token's source isn't published (the explorer's API sits behind a bot check), so function names
 come from their selectors, and behaviour from simulating calls against live state. Re-read before relying on a number.
@@ -66,7 +71,7 @@ something. Options:
 2. **Ask Gloam to send that HYPE to `CloakBuyback`.** Private holders still don't get it, but it buys and burns $CLOAK.
 3. **Ask Montra to exclude Gloam's vault** in a later token version. Not possible for this token: the list is fixed.
 
-## Open questions: the buyback (D-17)
+## Open questions: the buyback (D-24)
 
 **Built (Dec 4):** the keeper's Saturday round, `services/keeper/buyback.mjs`. The hour is drawn each week from a
 secret derived from the keeper's key (HMAC of the Saturday's day number), between 1:00 and the latest hour that leaves

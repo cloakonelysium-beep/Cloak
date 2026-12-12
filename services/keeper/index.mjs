@@ -369,7 +369,7 @@ async function tickDrops() {
   }
 }
 
-// ───────────── the weekly buyback round (D-17) ─────────────
+// ───────────── the weekly buyback round (D-24) ─────────────
 // BUYBACK (default: the SDK's record) and BUYBACK_MIN_BUDGET in HYPE (default: one full buy, the contract's maxPerBuy).
 // BUYBACK=0 turns it off. It runs only when this key is the contract's keeper.
 let buyback = null;

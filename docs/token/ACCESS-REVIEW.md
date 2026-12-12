@@ -64,7 +64,7 @@ splits; change the splits, the pool, the burner, the treasury or a limit.
 | Function | Who | What it can do | Worst case |
 |---|---|---|---|
 | `propose` | anyone, with a spend proof | opens a proposal with the action the owner key chose, and burns its submission deposit at once (D-12) | none beyond the rules: the key fixes the action, so a copier can't change it |
-| `placeDecisionDeposit` | anyone, with a spend proof | adds a seed to a proposal's decision deposit; the seed that fills it starts the proposal deciding, or queues it (D-16) | every proposal has already burned its submission deposit; spam that loses burns the decision deposit too |
+| `placeDecisionDeposit` | anyone, with a spend proof | adds a seed to a proposal's decision deposit; the seed that fills it starts the proposal deciding, or queues it (D-23) | every proposal has already burned its submission deposit; spam that loses burns the decision deposit too |
 | `vote` | anyone, with a spend proof | votes as the key says | none: the key fixes the proposal, choice and conviction |
 | `revote`, `removeVote` | anyone sending the owner key's signature | changes or removes that vote while voting is open | none without the owner's signature (nonce, chain and contract are in it) |
 | `finish`, `expire`, `advance` | anyone | moves proposals on when their time comes (a rejected proposal's seeds become forfeit, see `burnForfeited`) | none: they only do what the rules say at that time |
@@ -245,7 +245,8 @@ Everything `CloakEscrowDrop` has, unchanged, plus `commitHolder` (as `CloakDropP
 2. ~~**The guardian can lower the cap at once** (`lowerMaxLocked`), which pauses new governance actions. Keep it?~~
    Closed: kept (D-13).
 3. **Private $CLOAK's holder rewards land in Gloam's vault**, where its owners can't get them. See
-   `docs/token/MAINNET-TOKEN.md`. On hold while Bob and Gloam's founder discuss it (D-14).
+   `docs/token/MAINNET-TOKEN.md`. Closed Dec 11 (D-25): Gloam sends that HYPE to Cloak's buyback through its next
+   Elysium vault.
 4. **The buyback's hidden hour shows on chain about 30 minutes early** (SECURITY-REVIEW.md S-2): its price samples start
    in the `window` before the hour. The contract's bounds keep the cost small. Options: accept it; decoy samples at
    random times every Saturday (keeper only); random gaps between buys. Kept open for later (Bob, Dec 4).
