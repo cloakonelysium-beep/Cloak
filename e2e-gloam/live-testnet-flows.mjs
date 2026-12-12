@@ -115,8 +115,10 @@ try {
     const treasury = await pub.readContract({ address: bb, abi: BB, functionName: "treasury" });
     const in0 = await pub.getBalance({ address: bb });
     const tre0 = await pub.getBalance({ address: treasury });
-    await sendAndLog(pub, "split", main.wallet.writeContract({ address: bb, abi: BB, functionName: "split", account: main.account }));
-    const toTre = (await pub.getBalance({ address: treasury })) - tre0;
+    const sr = await sendAndLog(pub, "split", main.wallet.writeContract({ address: bb, abi: BB, functionName: "split", account: main.account }));
+    // on testnet the treasury is the main wallet, which also paid the split's gas: add that back
+    const paid = treasury.toLowerCase() === main.account.address.toLowerCase() ? sr.gasUsed * sr.effectiveGasPrice : 0n;
+    const toTre = (await pub.getBalance({ address: treasury })) - tre0 + paid;
     check("the split: 40% to the treasury, 60% to the buying budget", toTre === (in0 * 4000n) / 10_000n, `${formatEther(toTre)} of ${formatEther(in0)} HYPE`);
     const gap = Number(await pub.readContract({ address: bb, abi: BB, functionName: "obsGap" }));
     const need = Number(await pub.readContract({ address: bb, abi: BB, functionName: "minObs" }));

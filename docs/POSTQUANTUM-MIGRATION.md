@@ -386,13 +386,12 @@ Every contract is source-verified on the Elysium explorer as part of its deploy,
       byte for byte except PoseidonT3, the verifiers equal mainnet's outside their data addresses; all source-verified.
       Gloam's swap router (step 5) not deployed: Cloak's swaps go through CloakRouter
 - [x] Deploy the baseline on testnet against it, verified, and point testnet.oncloak.xyz and the testnet keeper at it (Dec 11: 25 contracts plus OTC source-verified; site and keeper switched; the keeper's relay endpoint fixed for post-quantum request sizes)
-- [ ] Every flow on testnet with real waiting: shield, send, cash out (staged), swap, batch, bid (premium), receive,
+- [x] Every flow on testnet with real waiting: shield, send, cash out (staged), swap, batch, bid (premium), receive,
       governance, buyback, OTC, and the move out of each old test vault. Dec 11, live through the live keeper: shield, send,
       cash out (a link claimed to a gasless wallet), payment links, swap both ways, premium launch and drop with private
-      holder bids, governance with HYPE rewards, the move from the old test vault, the post-quantum stress run. Not run
-      live on testnet: batch, receive addresses and the buyback (each ran on the mainnet fork with real post-quantum
-      proofs, below) and OTC (not in the mainnet deploy). Going ahead on the fork runs needs Bob's written OK (final
-      sweep FS-Q-9)
+      holder bids, governance with HYPE rewards, the move from the old test vault, the post-quantum stress run. Dec 12, live through the
+      live keeper as well: a receive address, a batch round settled by the keeper, the buyback split, samples and buy
+      (`e2e-gloam/live-testnet-flows.mjs`, 8 of 8), and OTC (`e2e-gloam/otc-live.mjs`, 9 of 9)
 - [x] `deploy-baseline.mjs --rehearse` on a mainnet fork, clean. Dec 11: `e2e-gloam/deploy-baseline-mainnet.mjs --rehearse`, against Gloam's live post-quantum vault with mainnet's roles, 16 of 16 checks; Dec 12 rerun: 21 of 21 checks (the vesting deployers and OTC added), 128M gas, 0.064 HYPE at 0.5 gwei; before OTC, 110M gas, 0.055 HYPE at 0.5 gwei (the 0.0046 first quoted was a fork whose base fee had drifted)
 - [x] Every flow on the fork with real post-quantum proofs: shield, send, cash out, swap, batch, bid (premium), receive,
       governance, buyback, and the move from each old vault. Dec 11 (`e2e-gloam/mainnet-baseline-flows.mjs`, 29 checks,
