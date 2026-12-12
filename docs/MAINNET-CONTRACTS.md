@@ -18,20 +18,19 @@ Each label comes from what the contract holds and has done on chain (read Dec 12
 balances), not from the records alone. What's on mainnet today: 4 launches (ECASH, GLOAK, RLY and CCAT, all settled),
 10.02 ECASH in the old launch vault, and users' balances in Gloam's old vault. No drops, nothing in the old ecosystem
 vault, no vesting, nothing waiting at the old receive addresses, the one private bid through the old bids contract
-claimed, and no order ever in the old batcher. So 6 legacy, 16 retired.
+claimed, and no order ever in the old batcher. So 5 legacy, 17 retired.
 
-## Legacy (6)
+## Legacy (5)
 
 | Contract | Address | Why it's still needed | Replaced by |
 |---|---|---|---|
 | Gloam's old vault | `0x89d3042390204f57b8b4F8949D3c2203E4002164` | Gloam's, not Cloak's. Holds users' HYPE, USDC, $CLOAK and KNTQ (5.63 HYPE on Dec 12) until they move it with Gloam's move router. Gloam decides when it closes | Gloam's post-quantum vault `0x10c4…87e1` |
 | CloakLaunchVault (old) | `0x849097aa6081aa9977ceaf30b6d1cd8467b01726` | Holds 10.02 ECASH of users' notes until they move them (CloakVaultMove). Deposit limits go to zero on launch day; withdrawals and moves never stop | the new CloakLaunchVault |
-| its guard | `0x025b3a8e880b1413feba153800239764b3087a51` | Owns the old launch vault: lowering its deposit limits to zero goes through it | the new vault's guard |
 | CloakFactory (Nov 13) | `0x01BbBA502E4a9bef60F261Cf04d8D04e48F2fB12` | Its 4 launches stay listed. New launches use the premium factory (Bob, Dec 12) | CloakFactory (premium launches) |
 | CloakConfig | `0xbf9d133d2be0572c9ab94adcdb2d00ac8f0e3080` | The 4 launches' settings and where their trading fees go (moving to CloakBuyback after a 3-day wait, launch step 8c) | CloakConfig (premium launches) |
 | CloakV4Hook | `0x0df8E5771Cad0DEb29b7544b3bDe5A993D342a80` | Runs the 4 launches' Uniswap v4 pools. The new router approves it, so they keep trading | CloakV4Hook (premium launches) |
 
-## Retired (16)
+## Retired (17)
 
 | Contract | Address | Use on chain (Dec 12) | Replaced by |
 |---|---|---|---|
@@ -45,6 +44,7 @@ claimed, and no order ever in the old batcher. So 6 legacy, 16 retired.
 | CloakReceiptCheck (old) | `0x3909ec2f2e4d1625b4c4348c561eae8cf5b5efb9` | never used | CloakReceiptCheck |
 | its proof checker | `0x284d356954c27de05bf08b18a75e74db9eab3d71` | | the new one |
 | CloakSpotBook | `0x6c3e17b589c5514b8db61d6533231612f5b012d7` | never used. Spot selling left the site | nothing |
+| CloakLaunchVault's guard (old) | `0x025b3a8e880b1413feba153800239764b3087a51` | used once more on launch day: the owner wallet sets the old launch vault's deposit limits to zero through it (step 8). After that it only matters for a revert (raising them again, 3 days) | the new vault's guard |
 | CloakEcosystemVault (old) | `0x5ab0ecc7cc6654cf1bfc7247cfeee1ab2887046d` | its setup only, never a deposit | the new CloakEcosystemVault |
 | its guard | `0xcea11c29b77734ee712996ad6fd6481cd548fa41` | its setup only | the new vault's guard |
 | CloakGloamReceive | `0xe2a8af9c67e63b7be92c3d1cc308496ba5c8ef9e` | used 16 times, nothing waiting. Users share their new receive address (Bob, Dec 12); a payment sent to an old one waits there safely and the SDK can collect it | CloakReceive |

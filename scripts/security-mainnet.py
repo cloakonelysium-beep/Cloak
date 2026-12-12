@@ -101,7 +101,6 @@ V2 = json.load(open(os.path.join(ROOT, "deployments/elysium-mainnet-v2-factory.j
 legacy = {
     low(PQ["oldVault"]): "Gloam's post-quantum vault (ShieldPoolPayments)",
     low(D["legacy"]["launchVault"]): "CloakLaunchVault",
-    low(GM["launchVaultGuard"]): "Launch vault owner (VaultOwnerGuard)",
     low(V2["factory"]): "CloakFactory (premium launches)",
     low(V2["config"]): "CloakConfig (premium launches)",
     low(V2["v4Hook"]): "CloakV4Hook (premium launches)",
@@ -116,6 +115,8 @@ retired = {
     low(GM["fundsVerifier"]): "Funds proof checker (GloamFundsVerifierFinal)",
     low(GM["receiptVerifier"]): "Receipt proof checker (GloamReceiptVerifierFinal)",
     low(GM["tradeFee"]["address"]): "CloakTradeFee",
+    # used once more on launch day to set the old launch vault's deposit limits to zero, then only for a revert (Bob)
+    low(GM["launchVaultGuard"]): "Launch vault owner (VaultOwnerGuard)",
     low(DR["spotBook"]): None,  # spot selling left the site (Dec), nothing replaced it
     # never used on mainnet (read on chain Dec 12): no deposit, no drop, no vesting
     low(D["legacy"]["ecosystemVault"]): "CloakEcosystemVault",
