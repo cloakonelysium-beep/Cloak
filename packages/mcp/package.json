@@ -18,11 +18,11 @@
   "homepage": "https://oncloak.xyz/sdk",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/NECOKIZZ/Cloak.git",
+    "url": "git+https://github.com/cloakonelysium-beep/Cloak.git",
     "directory": "packages/mcp"
   },
   "bugs": {
-    "url": "https://github.com/NECOKIZZ/cloak/issues"
+    "url": "https://github.com/cloakonelysium-beep/Cloak/issues"
   },
   "author": "Bob Labs",
   "license": "MIT",
