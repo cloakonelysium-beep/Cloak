@@ -51,6 +51,11 @@ Gloam's live vault (29 of 29), the security review and the final sweep before th
    owner wallet, fees 1% and 0.5% to the buyback. Batch rounds, receive addresses, the buyback and OTC ran live on
    testnet (`e2e-gloam/live-testnet-flows.mjs`, `e2e-gloam/otc-live.mjs`).
 
+**The pause on `main` (Dec 12, commit `29e8ac8`):** the site on `main` greys out every way to put money in (shields,
+deposits, private sends and trades, links, launches, bids, drops) while withdrawals, claims and refunds work. UI only,
+one switch: `PAUSED` in `apps/web/src/pause.tsx`. The launch merge (step 6) will conflict on those ten files: take
+`postquantum`'s side for each (the new site has no pause), and drop `pause.tsx`.
+
 ## After the merge (Dec 12 plan)
 
 1. Bob's own tests on the live site pass (step 8 below needs that first).
