@@ -128,7 +128,7 @@ const gloamRelay = process.env.GLOAM_MEMO && (process.env.GLOAM_VAULT || process
       memoBoard: process.env.GLOAM_MEMO,
       escrows: list(process.env.GLOAM_ESCROWS),
       gloamEscrows: list(process.env.GLOAM_ROUTERS),
-      // Gloam's partner relay for plain cash outs (docs/specs/GLOAM-PARTNER-FEES.md, Plan 2): off unless both are set
+      // Gloam's partner relay for plain cash outs (the partner note, kept privately, Plan 2): off unless both are set
       partner: createGloamPartner({ apiKey: process.env.GLOAM_API_KEY, vault: process.env.GLOAM_PARTNER_VAULT, chainId: CHAIN_ID, log: console.log }),
       isCloakSale,
       log: console.log,

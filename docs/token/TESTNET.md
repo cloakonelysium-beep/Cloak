@@ -120,7 +120,7 @@ fresh wallet that holds nothing special.
       the sum of what was sent to it.
 - [ ] The token page's numbers match the chain.
 - [ ] A stress run: many votes and buys in a short time, with the books matching after.
-- [ ] `docs/token/ACCESS-REVIEW.md` redone against the deployed code, with nothing open.
+- [ ] the access review (kept privately) redone against the deployed code, with nothing open.
 - [ ] Bob signs off. Then, and only then, `cloak-token` goes to `main`, and mainnet follows its own checklist.
 
 ## 5. Addresses

@@ -73,5 +73,5 @@ trades included: a private buy pays it on the HYPE it spends. That's Gloam's sta
 
 ## What changes when either is decided
 
-A decision gets an entry in `docs/token/DECISIONS.md` (or the product log), then a spec for any contract, then testnet.
+A decision gets an entry in the decision log (kept privately, with Bob, or the product log), then a spec for any contract, then testnet.
 The Trade page's fee line (`apps/web/src/pages/Trade.tsx`) and `docs/RULES.md` change with any fee change.

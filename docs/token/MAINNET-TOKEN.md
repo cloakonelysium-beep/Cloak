@@ -95,12 +95,7 @@ Weekly buys on Saturday are agreed. Notes for later, none blocking:
    settings, so they can be raised without a redeploy.
 3. **Who pays the keeper's gas.** The keeper pays its own gas (no refund in v1). About 10 transactions a week.
 4. **If the keeper misses a Saturday,** anyone can call `buy()` after 2 days without a buy, so nothing stalls.
-   **Pushback (Dec 4):** with a weekly round, that fallback opens every week. From Monday, two days after Saturday's
-   last buy, anyone can call `buy()` at a moment they choose, which undoes the hidden hour of point 1. The per-buy,
-   per-day, median and slippage limits still bound it, so it is a nuisance, not a loss. The fix belongs in the mainnet
-   buyback (it is redeployed anyway for D-16): the fallback after about 8 days (one missed Saturday), and the minimum
-   budget checked by the contract as a timelocked setting. Until then the minimum is the keeper's setting
-   (`BUYBACK_MIN_BUDGET`), since the deployed contract can't hold one.
+   The per-buy, per-day, median and slippage limits apply to every caller.
 5. **Private holders and fees.** Same question as above: whether private $CLOAK holders should share in revenue (or
    the holder rewards) is open with Gloam (D-14).
 

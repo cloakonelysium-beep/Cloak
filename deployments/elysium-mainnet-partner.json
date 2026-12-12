@@ -1,6 +1,6 @@
 {
   "chainId": 99901,
-  "note": "What counts as Cloak's activity in Gloam's vaults for the partner fee share (docs/specs/GLOAM-PARTNER-FEES.md, Plan 1). Read by scripts/gloam-partner-report.mjs. Add a keeper wallet or a Cloak contract here the day it goes live, with that day's block.",
+  "note": "What counts as Cloak's activity in Gloam's vaults for the partner fee share (the partner note, kept privately, Plan 1). Read by scripts/gloam-partner-report.mjs. Add a keeper wallet or a Cloak contract here the day it goes live, with that day's block.",
   "launchBlock": 6038202,
   "payoutAddress": "gloamr1.MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEnRp8IEoUV8We-HMgRTUlxz1v4J-xD9-KVbO0ISFCKQy1u533xbH5vwt7eeAbpZsFwHVSacmMjtuLpXjGpo2drQ",
   "payoutNote": "Cloak's Gloam address on Elysium for Gloam's monthly fee-share payments (Bob, Dec 11). A gloamr1 address: it upgrades to gloamr2 by itself, with the same key, when Gloam switches post-quantum addresses on.",

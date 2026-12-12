@@ -19,3 +19,7 @@ apps/web/public/circuits/gloam/
 measurements/
 docs/stress/
 .pq-build/
+
+# private reports (partner backpay and the like) stay on Bob's computer
+reports/
+__pycache__/

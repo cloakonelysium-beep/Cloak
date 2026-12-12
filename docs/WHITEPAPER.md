@@ -319,7 +319,7 @@ Cloak runs on Vercel's and Render's free plans, so the code is built to use litt
 - **The sequencer** can delay or reorder transactions, and has a theoretical say in the NFT drops' tie draw (E-1, Low, accepted;
   a later drop factory can seed it from drand).
 - **Not audited yet.** Cloak's own contracts are reviewed internally; an outside audit comes next. Until then the caps
-  stay on. Known issues are in `SECURITY.md`.
+  stay on. Accepted findings are shared with the auditors.
 
 ## 15. Where things live
 

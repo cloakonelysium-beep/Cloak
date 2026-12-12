@@ -5,7 +5,7 @@
 Internal, on `cloak-token`. Nothing here is deployed. **Everything below waits for $CLOAK to be in Gloam's vault**
 (their public 3-day listing timelock), so it all switches on together, "soon", with no public date.
 
-Every decision is logged, numbered and dated, in `docs/token/DECISIONS.md`; the specs and deployments are indexed in
+Every decision is logged, numbered and dated, in the decision log (kept privately, with Bob); the specs and deployments are indexed in
 `docs/token/README.md`.
 
 Decisions (Bob, Dec 2): the ecosystem reserve is the treasury; all revenue goes to `CloakBuyback` first; testnet first
@@ -107,7 +107,7 @@ Decisions (Bob, Nov 30):
   burn button (`CloakBurner`), every buyback and burn round with its transaction, revenue sources and the split
   (40 / 60, 75% of the 60 burned), the ecosystem reserve, and how governance and premium bids use $CLOAK.
 - [x] **`/security` page** (`apps/web/src/pages/security`, Dec 3): every Cloak contract on mainnet named, with its address and explorer link (source-verified),
-  who controls what (owner wallet, guards, timelocks), audit status and scope, the review log and known issues (from
+  who controls what (owner wallet, guards, timelocks), audit status and scope, the review log (from
   `SECURITY.md`), and how to report a vulnerability. Kept in step with `deployments/` and `SECURITY.md`.
 
 **Testnet first (ASAP, Bob's request, Nov 30): for testers and the X article's "[Testnet contract addresses]"**
@@ -123,7 +123,7 @@ Decisions (Bob, Nov 30):
   list (`docs/token/TESTNET-ADDRESSES.md`).
 
 **Before `main` (D-08)**: every line of the battle-test checklist in `docs/token/TESTNET.md`, on the deployed
-testnet contracts, and `docs/token/ACCESS-REVIEW.md` redone with nothing open. Then Bob signs off.
+testnet contracts, and the access review (kept privately) redone with nothing open. Then Bob signs off.
 
 **Before mainnet**
 - [ ] **Legacy tags the day new contracts replace old ones on mainnet** (Bob, Dec 4): on /security (the `legacy` status and
@@ -131,12 +131,12 @@ testnet contracts, and `docs/token/ACCESS-REVIEW.md` redone with nothing open. T
   Testnet's are tagged (README, `docs/token/TESTNET-ADDRESSES.md`).
 - [ ] **Relay key, before Jan 9** (Relay's keyless quote retires; Relay itself says Feb 23, 2027, so Jan 9 leaves room):
   set `RELAY_API_KEY` in Vercel (both environments), and the same day the firewall rate-limit rule on
-  `/api/relay-quote` (`docs/token/SECURITY-REVIEW.md` S-1).
+  `/api/relay-quote` (the token security review, kept privately).
 - [ ] **DeFi Llama, the same day**: add the new mainnet addresses (launch vault 2, ecosystem vault 2, router V5 and its
   trade fee, the premium factories and hooks) next to the old ones in `defillama/` and open the update pull requests.
   Keep the old addresses while they hold funds, so the TVL history doesn't drop.
 - [x] End to end on anvil and a mainnet fork with real proofs, a stress run, and a written security review of every new
-  contract. The review is written (`docs/token/SECURITY-REVIEW.md`, Dec 4: no critical, high or medium findings; S-1
+  contract. The review is written (the token security review, kept privately, Dec 4: no critical, high or medium findings; S-1
   fixed, S-2 an open question for Bob). The anvil and testnet-fork runs pass. The mainnet-fork rehearsal and the
   stress run (8 people at once) pass, Dec 4 (`docs/token/MAINNET-FORK.md`).
 - [ ] Caps on what the governor holds until an outside audit.

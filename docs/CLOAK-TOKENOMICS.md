@@ -2,7 +2,7 @@
 
 > **A proposal from Nov 27, kept for its reasoning. Not what launched.** $CLOAK launched on Montra with 1,000,001,010
 > tokens, not the 500,000 below, and pays its holders HYPE from its own fees. What's true today is in
-> `docs/token/CLOAK-TOKEN.md` (rewritten Dec 12) and `docs/token/DECISIONS.md`.
+> `docs/token/CLOAK-TOKEN.md` (rewritten Dec 12) and the decision log (kept privately, with Bob).
 
 Nov 27. A full design for $CLOAK, built on what Cloak already runs on mainnet. It extends `docs/CLOAK.md` and changes two decisions there (the buyback split, and where $CLOAK launches). **Those changes need Bob's yes before anything is built.**
 
@@ -459,4 +459,4 @@ To build before launch day: `CloakMontraSink` (with forge tests on a fork of Mon
 - Aztec: https://www.techflowpost.com/en-US/article/34324
 - Montra: https://montramarkets.xyz/docs (launching, fees, holders, anti-snipe, reference, builders), and its live configs read on chain through its registry `0xF1E2FA75422F889e565F3142bdbf60B28dce2aa7`
 - Ascend: https://ascendlaunch.gitbook.io/docs (fees, Ascended status, staking, contracts)
-- Cloak: `docs/CLOAK.md`, `docs/MAINNET-DECISIONS.md`, `docs/GLOAK.md`, `contracts/src/CloakAuction.sol` (settlement burns), `contracts/src/CloakFactory.sol` (20% cap, 30-day minimum stream), `contracts-v4/src/CloakV4Hook.sol` (20% share), `contracts-gloam/src/CloakFundsGate.sol`
+- Cloak: `docs/CLOAK.md`, `docs/GLOAK.md`, `contracts/src/CloakAuction.sol` (settlement burns), `contracts/src/CloakFactory.sol` (20% cap, 30-day minimum stream), `contracts-v4/src/CloakV4Hook.sol` (20% share), `contracts-gloam/src/CloakFundsGate.sol`

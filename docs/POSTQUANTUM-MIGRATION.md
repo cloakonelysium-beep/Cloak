@@ -5,7 +5,7 @@ Status: plan, Dec 9, 2026. Nothing in it is deployed. Owner: Bob. Branch: `postq
 
 This is the one document that says what changes when Cloak moves to Gloam's post-quantum vaults, in what order, and
 what "done" means for each step. Everything else (`docs/specs/POSTQUANTUM-CONTRACTS.md`, `POSTQUANTUM.md`,
-`GLOAM-PARTNER-FEES.md`) is detail behind it. When a step is done, tick it here in the same commit.
+the partner note) is detail behind it. When a step is done, tick it here in the same commit.
 
 ## The rules for this move
 
@@ -21,7 +21,7 @@ what "done" means for each step. Everything else (`docs/specs/POSTQUANTUM-CONTRA
 5. **Users' money is never stuck.** The old vaults stay open for withdrawals and moves for as long as Gloam keeps its
    old vault open. Only new deposits stop.
 6. **The Volume page's numbers never go down.** Old contracts stay in its count, new ones are added, and moves aren't
-   counted as new volume (`docs/specs/GLOAM-PARTNER-FEES.md`, Volume page).
+   counted as new volume (the partner note, Volume page).
 8. **Legacy or gone** (Bob, Dec 11). A contract is labelled legacy only while it's still needed or still holds money
    that has to move (or by our own call). Every other deprecated contract is removed completely: from the app, the
    site's pages (`/security`, Volume, docs pages) and the repo (sources, deployment records, SDK entries, scripts), so
@@ -61,7 +61,7 @@ Cloak's own two proof checks, which need new circuits (section 4), and every not
 | Elysium assets (SDK 0.14.1) | The SDK lists HYPE and KNTQ next to USDC on Elysium, with native deposits on | Cloak already lists them; nothing to do beyond moving to 0.14.1 or later |
 | New vault's deposit limits (read Dec 10) | Per deposit / in total: USDC 500 / 25,000, HYPE 12 / 600, KNTQ 1,400 / 70,000, $CLOAK 10,000,000 / 100,000,000 | Cloak's site shows these caps, not the old vault's |
 | Proof checks on Elysium | shield `0x3bf9bd34f90c0387176a258039bbeb917b502b4c`, unshield `0x35c0f48c13ff8a1d02ccbaac6db20a256fa31f05`, transfer `0xe5449fdd96072c44fca678bcc5cc3733ba4a8e7c`. Guard `0xc476553ed6d41ceff5c298aa70a66573077ddac3` | Cloak's new launch and ecosystem vaults point at these same deployed checks (they hold no state), so Cloak deploys no verifier of its own for the vaults |
-| Partner counting (Dec 10) | Gloam's dashboard counts withdrawals from **both** vaults, and has Elysium payout addresses | The monthly report reads both vaults (`GLOAM-PARTNER-FEES.md`) |
+| Partner counting (Dec 10) | Gloam's dashboard counts withdrawals from **both** vaults, and has Elysium payout addresses | The monthly report reads both vaults (the partner note) |
 | A live post-quantum test vault | **Base Sepolia** (84532): vault `0xe5449fdd96072c44fca678bcc5cc3733ba4a8e7c`, move router `0x0d717ffed340fec88c3db612c49c830ae9c974ab`, old vault `0x39E28Cde55CAB798874746ac52cb4B5Cc99a0194`. There's still no Elysium testnet vault | An option for a real-chain rehearsal (decision 6 in section 13) |
 | Gas, measured by Gloam on an Elysium fork | Move 6.15M, deposit 5.63M, cash out 8.90M, private send 10.20M. Gloam's relay sends at most 25M per transaction | Section 5 |
 
@@ -365,7 +365,7 @@ Every contract is source-verified on the Elysium explorer as part of its deploy,
 - [x] Merge every branch's real work into `continuous-innovation` (Dec 9: `postquantum`, `Migration`, the Ramses
       proposal)
 - [x] Gloam partner relay in the keeper, off until switched on (Dec 9)
-- [x] Gloam partner report script and back pay (`GLOAM-PARTNER-FEES.md`, Plan 1). Dec 11: `scripts/gloam-partner-report.mjs`, fees agreed, back pay to block 22,095,174 counted (0.132 HYPE, 0.019 USDC, 0.0128 KNTQ)
+- [x] Gloam partner report script and back pay (the partner note, Plan 1). Dec 11: `scripts/gloam-partner-report.mjs`, fees agreed, back pay to block 22,095,174 counted (0.132 HYPE, 0.019 USDC, 0.0128 KNTQ)
 - [x] Rename to the baseline names (section 1), all tests passing. Old sources removed rather than moved to `legacy/` (readable at `0d450b0`); the last test copies of retired contracts deleted Dec 11
 - [ ] One deployment record per network, with the baseline keys. Dec 11: testnet done (`layout: "baseline"`); mainnet comes with its deploy
 - [x] `e2e-gloam/deploy-baseline.mjs` (section 9), `e2e-gloam/verify-baseline.mjs` and compiler settings in every deploy (Dec 11)
@@ -389,9 +389,11 @@ Every contract is source-verified on the Elysium explorer as part of its deploy,
 - [ ] Every flow on testnet with real waiting: shield, send, cash out (staged), swap, batch, bid (premium), receive,
       governance, buyback, OTC, and the move out of each old test vault. Dec 11, live through the live keeper: shield, send,
       cash out (a link claimed to a gasless wallet), payment links, swap both ways, premium launch and drop with private
-      holder bids, governance with HYPE rewards, the move from the old test vault, the post-quantum stress run. Still:
-      batch, receive addresses, buyback, OTC
-- [x] `deploy-baseline.mjs --rehearse` on a mainnet fork, clean. Dec 11: `e2e-gloam/deploy-baseline-mainnet.mjs --rehearse`, against Gloam's live post-quantum vault with mainnet's roles, 16 of 16 checks; Dec 12 rerun: 110M gas, 0.055 HYPE at 0.5 gwei (the 0.0046 first quoted was a fork whose base fee had drifted)
+      holder bids, governance with HYPE rewards, the move from the old test vault, the post-quantum stress run. Not run
+      live on testnet: batch, receive addresses and the buyback (each ran on the mainnet fork with real post-quantum
+      proofs, below) and OTC (not in the mainnet deploy). Going ahead on the fork runs needs Bob's written OK (final
+      sweep FS-Q-9)
+- [x] `deploy-baseline.mjs --rehearse` on a mainnet fork, clean. Dec 11: `e2e-gloam/deploy-baseline-mainnet.mjs --rehearse`, against Gloam's live post-quantum vault with mainnet's roles, 16 of 16 checks; Dec 12 rerun: 19 of 19 checks (the vesting deployers added), 110M gas, 0.055 HYPE at 0.5 gwei (the 0.0046 first quoted was a fork whose base fee had drifted)
 - [x] Every flow on the fork with real post-quantum proofs: shield, send, cash out, swap, batch, bid (premium), receive,
       governance, buyback, and the move from each old vault. Dec 11 (`e2e-gloam/mainnet-baseline-flows.mjs`, 29 checks,
       507 s, on Gloam's live post-quantum vault): shield, send, cash out, a $CLOAK buy and sell on Montra's pool, a
@@ -399,7 +401,7 @@ Every contract is source-verified on the Elysium explorer as part of its deploy,
       there; the old ecosystem vault is empty), a premium launch with a private holder bid admitted and finished by the
       keeper's loop, a batch round on it, a proposal's whole life with HYPE rewards, the buyback's split, buy and burn
 - [x] Gas of every flow recorded (section 5). Dec 11, mainnet fork at 0.5 gwei: shield 5.7M gas (0.0028 HYPE), send 9.7M (0.0049), cash out 8.3M (0.0042), $CLOAK buy or sell 13.7M (0.0069), receive 6.0M (0.0030), move from Gloam's old vault 6.0M (0.0030), propose + deposit + vote 26.5M in 3 txs (0.0133), release 11.2M in 2 (0.0056), buyback buy 0.4M (0.0002), premium holder bid 8.8M (0.0044), a batch sale of 6 standard-size orders 51.3M (0.0257), move from Cloak's old launch vault 6.1M (0.0031). In `e2e-gloam/mainnet-baseline-flows.last.json`
-- [x] Security review of everything changed, findings fixed (Dec 11: `docs/SECURITY-REVIEW-DEC11.md`, 5 found and fixed, launch-day notes on Gloam's vault caps and the relay's budget)
+- [x] Security review of everything changed, findings fixed (Dec 11: 5 found and fixed; Dec 12: the final sweep, its High and Medium off-chain findings fixed)
 
 **Phase 2, mainnet (Bob's sign-off)**
 - [ ] Deploy the baseline on mainnet, verified

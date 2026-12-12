@@ -7,7 +7,6 @@ deployed. Start here.
 
 | Doc | What it's for |
 |---|---|
-| [`DECISIONS.md`](DECISIONS.md) | Every decision, numbered and dated, newest first. Wins over the other docs until they're updated |
 | [`../TOKEN-BUILD.md`](../TOKEN-BUILD.md) | The build list: done, to build, testnet, before mainnet |
 | [`CLOAK-TOKEN.md`](CLOAK-TOKEN.md) | What $CLOAK is today: supply and burns, holder rewards, revenue and the buyback, what holding gives, and what changed from the first plan |
 | [`../CLOAK-TOKENOMICS.md`](../CLOAK-TOKENOMICS.md) | The Nov 27 proposal: reasoning and comparisons. Not what launched |
@@ -31,7 +30,6 @@ One spec per contract: what it does, what nobody can do, its settings, its limit
 
 | Doc | What it's for |
 |---|---|
-| [`ACCESS-REVIEW.md`](ACCESS-REVIEW.md) | Every state-changing function, who can call it and the worst it can do, the changes the review made, and open questions |
 | [`MAINNET-FORK.md`](MAINNET-FORK.md) | The new stack on a fork of mainnet: the rehearsal and the stress run (8 people at once), what they found and fixed |
 | [`TESTNET.md`](TESTNET.md) | The testnet runbook, addresses, and the battle-test checklist that must pass before `main` (D-08) |
 

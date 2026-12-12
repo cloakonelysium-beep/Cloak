@@ -14,8 +14,8 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
 - **Testnet runs it** (`deployments/elysium-testnet.json`, every contract source-verified). Every flow ran live through
   the live keeper: payment links, private trades, a premium launch and drop with private holder bids, the governor's
   whole cycle with HYPE rewards, the move from the old test vault, a 5-account post-quantum stress run.
-- **Mainnet is ready, not deployed.** Rehearsed on a mainnet fork against Gloam's live post-quantum vault (16 of 16), and
-  every flow on that fork with real post-quantum proofs (29 of 29). Security review: `docs/SECURITY-REVIEW-DEC11.md`.
+- **Mainnet is ready, not deployed.** Rehearsed on a mainnet fork against Gloam's live post-quantum vault (19 of 19 checks), and
+  every flow on that fork with real post-quantum proofs (29 of 29). Security review done, and a final sweep before the freeze.
   Launch day, step by step: `docs/MAINNET-LAUNCH.md`. Waits on **Bob**'s go-ahead.
 - **Gloam:** their post-quantum vault and move router are live on mainnet with $CLOAK listed. Ask them to raise the
   vault's caps if users will pass them (600 HYPE in total, 12 per deposit).
@@ -73,15 +73,10 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
     `SECURITY.md` is the public picture of where Cloak stands on security, so it lists more.
 - [ ] **A 2-of-3 Safe for the owner wallet** (Safe 1.3.0, live on Elysium). Today one software wallet owns the rules,
   both vault guards, the trade fee and the pauser.
-- Open findings that can wait (W-01, W-03, E-1, E-2) are tracked in `SECURITY.md`, "Known issues", not here.
 
 ## Now: operations
 
-- [ ] **Gloam partner fees** (`docs/specs/GLOAM-PARTNER-FEES.md`, the note to Gloam in
-  `docs/specs/GLOAM-PARTNER-NOTE.md`). Gloam owes half its vault fee on Cloak's activity and has paid nothing yet,
-  since its partner program can't see Cloak's flow. Bob is signing up and getting the keys (Dec 9). Then: agree the
-  counting rule with Gloam, the monthly report script and back pay, the Volume page counting Cloak only, and later
-  plain withdrawals through Gloam's relay. **Bob, Gloam.**
+- [ ] **Gloam partner arrangement.** Kept outside the repository, with Bob.
 - [ ] **Bob: publish the SDK and MCP server.** npm still has `@cloakely/sdk` and `@cloakely/mcp` 0.9.2 from Nov 8,
   before mainnet, so neither knows Cloak's mainnet contracts. Bump both (with the mainnet entry, the v2 READMEs and
   R-06) and publish. The MCP server's error for a missing mainnet entry already tells users to update.
@@ -129,7 +124,7 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
     - falls back to the 1%, 3% and 5% tiers if a pool was griefed.
   - **Private trading included:** router V5's CL route, and launch vault 2 lists the Ramses factory.
   - **What's lost:** the anti-snipe fee, which needs a hook.
-  - **Security review:** `docs/specs/RAMSES-SECURITY-REVIEW.md`, with two findings fixed.
+  - **Security review:** a review kept privately, with two findings fixed.
   - **Testnet:** Ramses' contracts exist only on Elysium mainnet, so the parts that call them run on a mainnet fork
     (`part32` and the fork tests). Cloak's own side follows the usual path: the `ramses` branch, then
     `continuous-innovation` (testnet).
@@ -163,8 +158,6 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
 
 ## Open problems (parked, decided by Bob)
 
-Every open problem across the repo, in one list: `docs/OPEN-PROBLEMS.md`.
-
 Kept open on purpose (Dec 3, 2026); nothing is built for them until Bob decides. Details:
 `docs/specs/TRADE-SPLITS-AND-FEES.md`.
 
@@ -173,11 +166,6 @@ Kept open on purpose (Dec 3, 2026); nothing is built for them until Bob decides.
   in one swap (new contract, testnet first). The app already says why a trade splits (`tradePlanWhy`). **Bob.**
 - [x] **$CLOAK's holder fees in Gloam's vault.** Closed Dec 11 (D-25): Gloam sends that HYPE to Cloak's buyback
   through its next Elysium vault.
-
-- [ ] **A $CLOAK pool on Ramses.** Parked (Bob, Dec 7): Cloak has no liquidity to seed it yet. Open: where the seed
-  comes from (treasury, buyback, a partner), and whether it or Montra's $CLOAK pool leads (Montra's already routes
-  through KyberSwap, and two pools split liquidity). Ramses' advice: any seed works, a small very wide position plus a
-  bigger narrower one, and a 1% fee is fine for a volatile token. Internal only, not on the public roadmap. **Bob.**
 
 ## Waiting on Gloam
 

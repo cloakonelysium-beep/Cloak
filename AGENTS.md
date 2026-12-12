@@ -11,15 +11,13 @@ mainnet with beta caps, and Cloak's own contracts aren't externally audited yet.
 | `README.md` | What Cloak v2 is, the contract addresses, the layout, how to run it |
 | `docs/WHITEPAPER.md` | How it's engineered and why: every mechanism, the decisions behind them, the limits |
 | `docs/RULES.md` | Every protocol rule with its number and which contract enforces it. When numbers disagree, the contracts and `deployments/*.json` win, then this file |
-| `SECURITY.md` | What nobody can do, the review log, known issues, how to report a vulnerability |
+| `SECURITY.md` | What nobody can do, the review log, how to report a vulnerability |
 | `docs/AUDIT-SCOPE.md` | What the outside audit covers, at which frozen commit |
 | `docs/ROADMAP.md` | What's done, what's open, who it waits on |
 | `docs/POSTQUANTUM-MIGRATION.md` | The move to Gloam's post-quantum vaults: baseline names, what redeploys, the order of work |
 | `docs/MAINNET-LAUNCH.md` | Launch day for the post-quantum baseline on mainnet, step by step |
 | `docs/MAINNET-REVERT.md` | The state before the mainnet switch (main at `4d8506b`, a chain snapshot) and how to undo it |
 | `docs/MAINNET-CONTRACTS.md` | Every mainnet contract before the switch: kept, legacy (and why) or retired. Nothing deleted |
-| `docs/OPEN-PROBLEMS.md` | Every problem found and not solved yet, in one list, with who decides |
-| `docs/SECURITY-REVIEW-DEC11.md` | The post-quantum baseline's security review |
 
 Specs for work not built yet are in `docs/specs/`. `docs/token/README.md` indexes $CLOAK, Cloak's token (live on mainnet,
 page at `/token`): specs, decisions, deployments and the testnet runbook. GLOAK never launched and is hidden from the site. `docs/GLOAK-EXPERIMENT.md` is kept as history.
@@ -63,7 +61,7 @@ Setup: Node 22, pnpm, Foundry. `pnpm install`, then `pnpm build` and `pnpm test`
   for something severe. Don't refuse what a person can knowingly choose, and don't add a wall to something that
   already works. Hard refusals are for what protects other people's money or Cloak's: someone else's funds, the
   relay's gas, a contract's rules. Before adding a restriction to the keeper or the relay, check every real flow that
-  goes through it still works (`docs/KEEPER-AUDIT-DEC12.md`), large and high-gas ones first.
+  goes through it still works, large and high-gas ones first.
 - **Keep the docs in step:** a change to a rule or a number updates `docs/RULES.md`, and a finished or new to-do updates
   `docs/ROADMAP.md`, the public roadmap (`apps/web/public/roadmap.html`) and the pitch's roadmap slide.
 

@@ -1,5 +1,5 @@
 // Gloam partner report: Cloak's withdrawals from Gloam's vaults on Elysium, and the half of Gloam's vault fee that is
-// Cloak's under the partner deal (docs/specs/GLOAM-PARTNER-FEES.md, Plan 1).
+// Cloak's under the partner deal (the partner note, kept privately, Plan 1).
 //
 // The rule: a withdrawal is Cloak's when its transaction was sent by one of Cloak's keeper wallets, or called one of
 // Cloak's contracts (both listed in deployments/elysium-mainnet-partner.json, each from the block it started). The fee
@@ -13,7 +13,7 @@
 //   ... --rpc https://rpc.elysium.kinetiq.xyz                             # another RPC (default: Elysium's public one)
 //   ... --dashboard gloam-export.csv                                      # merge Gloam's dashboard export (month end)
 //
-// Month end, without double counting (docs/specs/GLOAM-PARTNER-FEES.md, "Counting at month end"): every withdrawal is
+// Month end, without double counting (the partner note, kept privately, "Counting at month end"): every withdrawal is
 // one transaction, and each is counted once by its hash. The rule finds what Cloak's keeper sent and what called
 // Cloak's contracts. Gloam's dashboard has what Gloam's partner relay sent with Cloak's key. --dashboard reads any CSV
 // export of it (the column holding 0x + 64 hex transaction hashes), checks each of those transactions on chain, adds

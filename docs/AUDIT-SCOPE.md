@@ -1,92 +1,162 @@
-# Cloak v2: audit scope
+# Cloak: audit scope for the post-quantum baseline
 
-> **Unfrozen, Dec 9, 2026 (Bob).** There is no auditor yet, and Cloak is moving to a post-quantum baseline (new
-> vaults, renamed contracts, a full redeploy, tested on testnet first). The commit below is no longer frozen. This
-> scope gets rewritten for the baseline, and the audit freezes that commit instead. Kept below as the record of what
-> is on mainnet today.
+**Repository:** https://github.com/cloakonelysium-beep/Cloak, branch `postquantum`
+**Commit:** `<filled at freeze>`. The audit freezes one commit; this file is updated in the same commit with its hash,
+and the mainnet deploy runs from a clean checkout of it (the deploy script refuses uncommitted contract changes and
+builds every tree itself).
 
-**Repository:** https://github.com/cloakonelysium-beep/Cloak
-**Commit:** `3d5d4e2f2966a4d9f9030cd9eb474d4a250e7917` (`main`, Nov 13, 2026). This is the code deployed on Elysium
-mainnet (the explorer's verified source matches it), and the code in scope is frozen at this commit until the audit is
-done. Every later commit on `main` up to Nov 29 leaves `contracts/src` and `contracts-v4/src` unchanged.
-
-**Changed since the scope of Nov 12** (`e55dde9`, which is no longer on any branch): the fixes from the GLOAK audit of
-Nov 13. `CloakAuction` sends a failed launch's tokens to the dead address when the token came through the factory's
-one-time door (GLOAK); `CloakVesting`'s one-time door checks the factory and maker it's given; `CloakV4Market` honours
-a token's own swap gate and measures what a buy actually delivers. About 40 lines in all.
-
-This replaces the scope we shared on Nov 6, which was for Cloak v1 (github.com/NECOKIZZ/Cloak). Cloak v2 is a new
-repository: launches now settle into Uniswap v4 pools, and private balances run on Gloam's shielded vault instead of our
-own vaults and circuits.
+Written Dec 12, 2026 from what `e2e-gloam/deploy-baseline-mainnet.mjs` deploys (with `e2e-gloam/v2factory.mjs`), plus
+every file those contracts import and the contracts their factories create. It replaces the Nov 13 scope, which covered
+only the launch and drop contracts on today's mainnet.
 
 ## What Cloak does
 
-Cloak launches tokens on Elysium (an Arbitrum Orbit chain with a single sequencer) through a sealed-bid,
-uniform-price auction:
+Cloak runs on Elysium (an Arbitrum Orbit chain with a single sequencer), on top of Gloam's shielded vault:
 
-1. **Commit.** Bidders lock a HYPE deposit with a hash of their bid and a drand-timelocked ciphertext of it.
-2. **Reveal.** Once the drand round passes, the keeper (or anyone) opens each bid with its preimage. A bid that's never
-   revealed loses a penalty from its deposit.
-3. **Settle.** The auction walks price ticks from high to low to find one clearing price, then opens a Uniswap v4 pool
-   at that price through Cloak's hook.
-4. **Claim.** Every winner pays the same price, and the rest of each deposit comes back.
+- **Sealed-bid launches.** Bidders lock a HYPE deposit with a hash of their bid and a drand-timelocked ciphertext. The
+  keeper (or anyone) opens the bids after bidding closes, one clearing price is found, and the pool opens at that price
+  (Uniswap v4 through Cloak's hook, or Ramses V3). An unopened bid loses at least 20%.
+- **Premium bids.** A $CLOAK holder proves privately that they hold at least the threshold and their bid ranks higher.
+- **Private balances.** Notes in Gloam's post-quantum vault and in Cloak's two vaults (launch tokens, outside tokens).
+  Swaps, batch rounds, bids, receive addresses and governance all spend notes with Gloam's proofs, sent by a relayer.
+- **NFT drops.** The same sealed bids, for a new collection or NFTs that already exist.
+- **$CLOAK.** A capped buyback that burns, and a governor for private conviction voting.
 
-NFT drops use the same sealed bids: a new collection sold through `CloakDrop`, or NFTs that already exist sold through `CloakEscrowDrop`.
-
-The full rules are in [`docs/RULES.md`](RULES.md), and the design and its decisions in [`docs/WHITEPAPER.md`](WHITEPAPER.md).
+The full rules: [`docs/RULES.md`](RULES.md). The design: [`docs/WHITEPAPER.md`](WHITEPAPER.md). The move to
+post-quantum vaults: [`docs/POSTQUANTUM-MIGRATION.md`](POSTQUANTUM-MIGRATION.md).
 
 ## In scope
 
-Counted without blank lines or comments:
+Counted without blank lines or comments. **41 files, about 9,074 lines.**
+
+### Launches
 
 | File | Lines | What it does |
 |---|---|---|
-| `contracts/src/CloakConfig.sol` | 334 | Launch rules (launch fee, bid and deposit caps). Loosening a rule waits a 3-day timelock once setup ends. |
-| `contracts/src/CloakFactory.sol` | 105 | Creates a launch: the token, its auction and its vesting. |
-| `contracts/src/CloakAuction.sol` | 460 | Commit, reveal, settle and claim, the no-reveal penalty, and pull-based payouts. |
+| `contracts/src/CloakConfig.sol` | 334 | Launch rules (fee, bid and deposit caps, floors). Loosening waits a 3-day timelock, tightening is instant. |
+| `contracts/src/CloakFactory.sol` | 105 | Today's launch factory (already on mainnet), still listed by the new launch vault. |
+| `contracts/src/CloakPremiumFactory.sol` | 134 | Creates premium launches (Uniswap v4 or Ramses market), each with its token, auction and vesting. |
+| `contracts/src/CloakAuction.sol` | 460 | Commit, reveal, settle and claim, the no-reveal penalty, pull-based payouts. |
+| `contracts/src/CloakAuctionPremium.sol` | 525 | The auction with $CLOAK holders' private premium bids (a funds proof boosts a bid). |
+| `contracts/src/CloakPremiumConfig.sol` | 86 | Premium bid settings (boost, threshold, proof checker). Loosening waits 3 days. |
 | `contracts/src/CloakToken.sol` | 49 | The launched ERC-20. |
-| `contracts/src/CloakVesting.sol` | 98 | Linear vesting for a creator's allocation, and the deployer that makes launch tokens and vesting contracts for the factory. |
-| `contracts/src/CloakDrop.sol` | 555 | `CloakDrop` and `CloakDropFactory`: one NFT collection and its sealed sale (guaranteed spots, sealed bids with a whitelist boost, one clearing price, a fair draw for ties). |
-| `contracts/src/CloakEscrowDrop.sol` | 535 | `CloakEscrowDrop` and `CloakEscrowDropFactory`: a sealed auction of NFTs that already exist, held in escrow from creation. |
-| `contracts/src/CloakSpotBook.sol` | 87 | Whitelist spot sales on drops: winners name the wallets to whitelist. |
-| `contracts-v4/src/CloakV4Hook.sol` | 351 | The factory's seeder and Uniswap v4 hook: at settlement it opens a HYPE / token pool at the clearing price as one permanent full-range position, then runs the anti-snipe fee and splits trading fees (20% to Cloak, the rest to the creator). |
-| `contracts-v4/src/CloakV4Market.sol` | 143 | A launch's v4 pool as Cloak's contracts and SDK see a market: native HYPE in and out, reserves and a time-weighted price. |
-| **Total** | **about 2,720** | |
+| `contracts/src/CloakVesting.sol` | 98 | A creator's linear vesting, and the deployer that makes tokens and vesting contracts for a factory. |
+| `contracts/src/CodeStore.sol` | 45 | Stores creation code in a contract so the factories fit the size limit. |
+| `contracts/src/CloakRamsesSeeder.sol` | 317 | Opens a Ramses launch's concentrated-liquidity pool at the clearing price and holds the position. |
+| `contracts/src/CloakPair.sol` | 133 | Compiled in: the auction imports it for its token interface and the V2 fallback. Not deployed on its own. |
+| `contracts/src/CloakV2Market.sol` | 128 | Compiled in: `CloakRamsesSeeder` uses its `mulDiv`. Not deployed on its own. |
+| `contracts/src/uniswap/IUniswapV2.sol` | 27 | Interfaces only. |
+| **Launches** | **2,441** | |
 
-**Compiler settings:**
-- `contracts/`: solc 0.8.24, `shanghai`, optimizer at 200 runs, `via_ir`.
-- `contracts-v4/`: solc 0.8.26, `cancun`, the same settings as Uniswap's v4-core.
+### Uniswap v4
 
-**Deployment, for context:** `e2e-gloam/deploy-v2-factory.mjs` (with `e2e-gloam/v2factory.mjs`) deploys the config, the hook at its flagged address and the factory, and hands the config's ownership over. `e2e-gloam/deploy-drops.mjs` deploys the two drop factories and `CloakSpotBook` on the same config; none of them has an owner or admin.
-Please flag anything you see in how roles are assigned.
+| File | Lines | What it does |
+|---|---|---|
+| `contracts-v4/src/CloakV4Hook.sol` | 351 | Seeder and Uniswap v4 hook: opens the pool at the clearing price, anti-snipe fee, fee split. |
+| `contracts-v4/src/CloakV4Market.sol` | 143 | A launch's v4 pool as a market: native HYPE in and out, reserves, a time-weighted price. |
+| **Uniswap v4** | **494** | |
+
+### NFT drops
+
+| File | Lines | What it does |
+|---|---|---|
+| `contracts/src/CloakDrop.sol` | 555 | Sealed NFT drop (base contract of the premium drop). |
+| `contracts/src/CloakDropPremium.sol` | 618 | Sealed NFT drop with premium bids, and its factory. |
+| `contracts/src/CloakEscrowDrop.sol` | 535 | Sealed auction of NFTs that already exist (base contract of the premium one). |
+| `contracts/src/CloakEscrowDropPremium.sol` | 588 | The same with premium bids, and its factory. |
+| **NFT drops** | **2,296** | |
+
+### Vaults, trading and private proofs (on Gloam's vault)
+
+| File | Lines | What it does |
+|---|---|---|
+| `contracts-gloam/src/CloakLaunchVault.sol` | 156 | Gloam's vault code (`ShieldPoolCore`) plus launch-token admission from listed factories. |
+| `contracts-gloam/src/CloakEcosystemVault.sol` | 92 | Gloam's vault code plus fixed listing checks for outside tokens. |
+| `contracts-gloam/src/CloakDelayed.sol` | 72 | The 3-day delayed settings both vaults and the router settings use. |
+| `contracts-gloam/src/CloakRouter.sol` | 125 | Private buys and sells across the vaults, with the trade fee on sales. |
+| `contracts-gloam/src/CloakRoutePools.sol` | 209 | Route-finding library linked into the router (v4 hooks, Ramses V3). |
+| `contracts-gloam/src/CloakRouterSettings.sol` | 168 | Approved hooks and pools for the router, timelocked. |
+| `contracts-gloam/src/CloakSwapBase.sol` | 252 | Shared swap escrow logic. |
+| `contracts-gloam/src/CloakSwapV4.sol` | 177 | Uniswap v4 swaps for the escrows. |
+| `contracts-gloam/src/CloakQuoter.sol` | 44 | Read-only quotes. |
+| `contracts-gloam/src/CloakTradeFee.sol` | 82 | The trade fee rate and treasury, timelocked. |
+| `contracts-gloam/src/CloakBatcherBase.sol` | 411 | Batch rounds: standard sizes, a time-weighted price window, net trade only. |
+| `contracts-gloam/src/CloakBatcher.sol` | 89 | The batcher on the launch vault. |
+| `contracts-gloam/src/CloakBids.sol` | 230 | Private bids: a note pays into a one-time bid account, finished or exited with the owner key. |
+| `contracts-gloam/src/CloakReceive.sol` | 133 | Receive addresses: a normal address that sweeps into a private balance. |
+| `contracts-gloam/src/CloakFundsGate.sol` | 155 | Private proof of holding funds (premium bids, governance). |
+| `contracts-gloam/src/CloakReceiptCheck.sol` | 44 | Private payment receipts. |
+| `contracts-gloam/src/GloamFundsVerifierFinal.sol` | 122 | Groth16 verifier for the funds proof (generated, on Gloam's final keys). |
+| `contracts-gloam/src/GloamReceiptVerifierFinal.sol` | 118 | Groth16 verifier for the receipt proof (generated). |
+| **Vaults, trading and private proofs (on Gloam's vault)** | **2,679** | |
+
+### $CLOAK
+
+| File | Lines | What it does |
+|---|---|---|
+| `contracts-gloam/src/CloakBuyback.sol` | 385 | Takes Cloak's revenue: 40% to the treasury, 60% buys $CLOAK, 75% of that burned. Capped. |
+| `contracts-gloam/src/CloakGovernor.sol` | 674 | Private conviction voting with $CLOAK held privately; HYPE rewards passed to lockers. |
+| `contracts-gloam/src/CloakBurner.sol` | 57 | Burns $CLOAK. Already on mainnet; the buyback sends to it. |
+| `contracts-gloam/src/CloakWHYPE.sol` | 48 | The routers' fixed WHYPE (a WETH9 port). Already on mainnet. |
+| **$CLOAK** | **1,164** | |
+
+The generated verifiers (about 240 lines) are standard snarkjs output; the auditor may treat them as a check that the
+right keys are embedded rather than line by line.
+
+## Compiler settings
+
+| Tree | solc | EVM | Optimizer | via-IR |
+|---|---|---|---|---|
+| `contracts/` | 0.8.24 | shanghai | 200 runs | on |
+| `contracts-v4/` | 0.8.26 | cancun | 200 runs | on |
+| `contracts-gloam/` | 0.8.24 | shanghai | 200 runs | off, except `CloakGovernor.sol` (on, it is over the size limit without it) |
+
+The deploy record writes these per tree, read from each `foundry.toml`.
+
+## Deployment and roles, also in scope
+
+- `e2e-gloam/deploy-baseline-mainnet.mjs` and `e2e-gloam/v2factory.mjs`: what is deployed, in which order, with which
+  settings, and the 19 read-back checks at the end.
+- Who owns what after the deploy: the owner wallet takes the two new configs and both vault guards (two-step), the
+  keeper is named in the buyback, the governor's guardian is the owner wallet. Please flag anything in how roles are
+  assigned.
 
 ## Out of scope
 
-- **Everything built on Gloam's shielded vault:** `contracts-gloam/` (the launch vault, escrows, batchers, routers and
-  receipt checks) and Gloam's own vault, circuits and keys (`vendor/gloam`). These go through Gloam's own audit
-  process.
-- **Code that doesn't ship to mainnet:** the Uniswap V2 path (`CloakPair`, `CloakSeeder`, `CloakV2Market`,
-  `CloakFeeLocker`), `contracts-v4/src/experiment` and `TestToken`. `CloakAuction` imports `CloakPair.sol` only for its token interface and the V2 fallback.
-- Uniswap v4-core and v4-periphery, solmate and forge-std, used as they are.
-- The TypeScript SDK, keeper, relay and site.
+- **Gloam's vault, circuits and keys** (`vendor/gloam`, pinned at `5e82e3c`). Audited by Gloam's auditor. Cloak's two
+  vaults inherit Gloam's `ShieldPoolCore`, so only Cloak's additions in `CloakLaunchVault` and
+  `CloakEcosystemVault` are in scope.
+- **Third-party libraries** used as they are: Uniswap v4-core and v4-periphery, forge-std.
+- **Code in the source folders that mainnet doesn't deploy:** `CloakSeeder`, `CloakFeeLocker` (no fee locker on mainnet;
+  the hook pays creators), `CloakSpotBook` (spot sales left the site), the OTC contracts (`CloakOtcTokenSale`,
+  `CloakOtcTokenList`, `CloakDealLink`, `CloakWantedPost`, testnet only), `CloakLaunchpadCheck`,
+  `contracts-v4/src/experiment`, and the test helpers `TestToken`, `TestPoolSeeder` and `TestPriceMover`.
+- The TypeScript SDK, keeper, relay and site. They are reviewed separately; their reports go to the auditor directly.
 
 ## Running the tests
 
 ```bash
 git clone https://github.com/cloakonelysium-beep/Cloak && cd Cloak
-git checkout 3d5d4e2f2966a4d9f9030cd9eb474d4a250e7917
-cd contracts && forge test
-cd ../contracts-v4 && forge test
+git checkout <the frozen commit>
+git submodule update --init --recursive
+(cd vendor/gloam/contracts && forge build)
+(cd contracts && forge test)
+(cd contracts-v4 && forge test)
+(cd contracts-gloam && forge test)
 ```
 
-`contracts-v4` reads Cloak's launch contracts from `../contracts/src`. Its `CloakV4Mainnet` tests run against a fork
-of Elysium mainnet and are skipped unless `MAINNET_RPC` is set.
+`contracts-gloam` at full invariant depth takes over 40 minutes; `FOUNDRY_PROFILE=ci forge test` runs it shorter.
+`contracts-v4`'s mainnet tests run against a fork of Elysium mainnet and need `MAINNET_RPC`. The SDK, MCP server,
+keeper and site tests: `pnpm install`, then `pnpm --filter @cloakely/sdk test`, `pnpm --filter @cloakely/mcp test`,
+`pnpm --filter @cloakely/web test` and `cd services/keeper && npm test`. The deploy itself, rehearsed on a fork of
+mainnet: `node e2e-gloam/deploy-baseline-mainnet.mjs --rehearse`.
+
+**CI:** `.github/workflows/ci.yml`, by hand (Actions, CI, Run workflow). The run link for the frozen commit goes here.
 
 ## Earlier reviews
 
-All findings so far and what we did about each are in [`SECURITY.md`](../SECURITY.md): the review log, and every
-finding in detail under "Findings in detail". Known issues we've accepted for the beta are listed there too, such as
-W-01, where one well-funded bidder can fill a launch's deposit cap while the beta caps are on.
+The review log is in [`SECURITY.md`](../SECURITY.md). The detailed reports, including the findings we accepted for the
+beta, go to the auditor directly rather than living in this public repository.
 
 ## Contact
 

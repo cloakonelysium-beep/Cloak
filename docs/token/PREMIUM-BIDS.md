@@ -191,4 +191,4 @@ Router V5's stack (Dec 4) put the premium factory and its hook on testnet, with 
 - [x] The keeper opens holder bids like any other (reveal is unchanged).
 - [x] The app: a "Bid as a $CLOAK holder" option that makes the proof and uses `commitHolder` (drops; launches follow
   the premium launch deploy).
-- `docs/token/ACCESS-REVIEW.md` covers these contracts.
+- the access review (kept privately) covers these contracts.

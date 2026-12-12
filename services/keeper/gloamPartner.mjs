@@ -2,7 +2,7 @@
 //
 // Why: a cash out sent through Gloam's relay with Cloak's API key is counted to Cloak on Gloam's partner dashboard,
 // with Gloam's 0.5% vault fee on it (the record for the agreed fee share), and Gloam's relay pays the gas instead of
-// the keeper. Spec: docs/specs/GLOAM-PARTNER-FEES.md (Plan 2).
+// the keeper. Spec: the partner note, kept privately (Plan 2).
 //
 // What it sends: only a vault `unshield` whose vault is the one Gloam's partner relay serves for this chain
 // (GLOAM_PARTNER_VAULT). Gloam's partner relay serves its current vault only, so on Elysium today that is its

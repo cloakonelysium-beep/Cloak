@@ -78,5 +78,4 @@ Bob's idea (Nov 10). **GLOAK is an experiment, not $CLOAK and not an ecosystem t
 ## Still open (Bob's questions, moved here from the mainnet decisions file)
 
 All answered (Dec 12 check): $CLOAK launched on Montra on Dec 2 (`docs/token/MAINNET-TOKEN.md`), Gloam listed it in its
-post-quantum vault, and `CloakBuyback` is built and deploys with the baseline. What's still open is in
-`docs/OPEN-PROBLEMS.md`.
+post-quantum vault, and `CloakBuyback` is built and deploys with the baseline. What's still open is tracked privately, with Bob.

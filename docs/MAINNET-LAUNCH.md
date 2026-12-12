@@ -1,8 +1,8 @@
 # Mainnet launch day: the post-quantum baseline
 
 The steps in order, each with who does it and how to undo it. Everything before step 1 is done and tested (Dec 11, review fixes Dec 12):
-the deploy rehearsed on a mainnet fork (16 of 16 checks), every flow on that fork with real post-quantum proofs on
-Gloam's live vault (29 of 29), the security review (`docs/SECURITY-REVIEW-DEC11.md`).
+the deploy rehearsed on a mainnet fork (19 of 19 checks), every flow on that fork with real post-quantum proofs on
+Gloam's live vault (29 of 29), the security review and the final sweep before the freeze.
 
 ## Before
 
@@ -15,6 +15,8 @@ Gloam's live vault (29 of 29), the security review (`docs/SECURITY-REVIEW-DEC11.
   Nothing else is changed in the dashboard: every other value comes with the merge (step 5).
 - The keeper wallet (`0x4039…5442`) holds at least 0.5 HYPE. The relay stops at 0.05 (`GLOAM_RELAY_RESERVE`), kept for
   reveals and settles.
+- A clean checkout of the frozen commit. The script refuses uncommitted changes under `contracts`, `contracts-v4`
+  and `contracts-gloam`, and builds all four contract trees itself before it reads any bytecode.
 - A fresh rehearsal against today's chain, clean. It also checks Gloam's vault code against `vendor/gloam`:
 
   ```bash
@@ -54,15 +56,15 @@ today's keeper (64 KB relay limit) against the new contracts. Merging first woul
 | 2 | The owner wallet accepts what it's offered: `acceptVaultOwnership` on both new guards, `acceptOwnership` on both new CloakConfigs (listed under `ownerStillToAccept` in the record) | Bob, the owner wallet (`0x430c…`) | None needed |
 | 3 | Verify every contract on the explorer (`NET=mainnet node e2e-gloam/verify-baseline.mjs`) | Claude | None needed |
 | 4 | The SDK's mainnet entry: `node scripts/mainnet-record.mjs --write`, rebuild, SDK tests | Claude | Revert the commit |
-| 4b | The site's pages: Docs and /token read the SDK's entry by themselves. The /security page's mainnet group: `python3 scripts/security-mainnet.py` | Claude | Revert the commit |
+| 4b | The site's pages: Docs and /token read the SDK's entry by themselves. The /security page's mainnet group: `python3 scripts/security-mainnet.py`. Proposal comments: set `GOVERNORS_99901` in the mainnet Vercel project to the new `CloakGovernor` (an empty list takes no comments) | Claude, Bob for the Vercel setting | Revert the commit |
 | 5 | The keeper's values into `render.yaml`: `node scripts/keeper-env.mjs mainnet --write-render`, committed on `postquantum` with steps 4 and 4b | Claude | Revert the commit |
-| 6 | **One merge**: `postquantum` into `continuous-innovation`, then to `main` (Bob approves). It carries the site, the keeper's code and its values together. Render syncs and redeploys the keeper, Vercel builds the site. Then: the keeper's `/health` shows the new commit, `/gloam/relay/stats` answers, and unlock, Volume, Trade, Launch and the move card work. In the dashboard, remove `GLOAM_LAUNCH_VAULT2`, `GLOAM_ECOSYSTEM_VAULT2` and their `_BLOCK` if set | Bob approves, Claude merges | Revert the merge (below) |
+| 6 | **One merge**: `postquantum` into `continuous-innovation`, then to `main` (Bob approves, the one exception in `docs/PIPELINE.md`). It carries the site, the keeper's code and its values together. Render syncs and redeploys the keeper, Vercel builds the site. Then: the keeper's `/health` shows the new commit, `/gloam/relay/stats` answers, and unlock, Volume, Trade, Launch and the move card work. In the dashboard, remove `GLOAM_LAUNCH_VAULT2`, `GLOAM_ECOSYSTEM_VAULT2` and their `_BLOCK` if set | Bob approves, Claude merges | Revert the merge (below) |
 | 7 | First real runs, small, in order (section 12b of `POSTQUANTUM-MIGRATION.md`): shield, send and cash out 1 HYPE; a $CLOAK buy and sell; move a small balance out of Gloam's old vault and the ECASH out of Cloak's old launch vault; one cash out through Gloam's partner relay, seen on Gloam's dashboard | Bob or Claude, with small amounts | Each is a normal user action |
 | 8 | **Only after Bob's own tests on the live site pass** (until then the switch can be undone, `docs/MAINNET-REVERT.md`). Old Cloak vaults: deposit limits to zero (`lowerDepositLimit` through each old guard; the old ecosystem vault's are already zero). The old escrows stay on the relay for the drain (claims, exits and refunds only) | Bob, the owner wallet | Raised again through the 3-day timelock |
 | 8b | Send Gloam the contracts to add on its relay side: `node scripts/keeper-env.mjs mainnet --gloam` (router, batcher, bids, receive, funds gate, governor). Gloam asked for them once live (Duke, Dec 11). Until Gloam adds them, Cloak's keeper sends those calls, so nothing waits | Bob, to Duke | None needed |
 | 8c | Every revenue to the buyback (D-27), what the deploy can't set: (1) the owner wallet queues `feeRecipient` → `CloakBuyback` on today's CloakConfig (`0xbf9d…`), executed after 3 days (rehearsed on a fork: `BUYBACK=<its address> node e2e-gloam/mainnet-fee-route.mjs`); (2) each month, Cloak's Gloam share is cashed out from Cloak's Gloam account to `CloakBuyback`; (3) $CLOAK's Montra creator fees: check on a fork that pointing `updateRecipient` at `CloakBuyback` still pays out without the buyback claiming, then the treasury calls it, or else keeps forwarding by hand | Bob, the owner wallet and the treasury | Queue the change back (3 days) |
-| 8d | The old ecosystem vault never held anything (read on chain Dec 12), but the deploy still wires it in, as it was rehearsed (18 of 18): the new ecosystem vault names it as a neighbour, a move contract out of it is made (about 0.0015 HYPE), and the site lists it among the old vaults to move from, finding nothing. Harmless. After launch: take it out of the site's old-vault list (`legacyVaults` in `scripts/mainnet-record.mjs`), and zero its deposit limits in step 8 like the launch vault's. `docs/MAINNET-CONTRACTS.md` | Claude, Bob for step 8 | None needed |
-| 9 | npm: `@cloakely/sdk` and `@cloakely/mcp` 1.0.0 | Claude | A patch release |
+| 8d | The old ecosystem vault never held anything (read on chain Dec 12), but the deploy still wires it in, as it was rehearsed (19 of 19): the new ecosystem vault names it as a neighbour, a move contract out of it is made (about 0.0015 HYPE), and the site lists it among the old vaults to move from, finding nothing. Harmless. After launch: take it out of the site's old-vault list (`legacyVaults` in `scripts/mainnet-record.mjs`), and zero its deposit limits in step 8 like the launch vault's. `docs/MAINNET-CONTRACTS.md` | Claude, Bob for step 8 | None needed |
+| 9 | npm: `@cloakely/sdk` and `@cloakely/mcp` 1.0.0, with `pnpm publish` from each package (it rewrites the `workspace:` versions; plain `npm publish` doesn't), and the release noted in `CHANGELOG.md` | Claude | A patch release |
 | 10 | Announce | Bob | |
 
 ## If it goes wrong (review Q-11)

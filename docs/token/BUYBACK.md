@@ -2,7 +2,7 @@
 
 Status: **live on testnet** (`0x6c5d…4b57`, the post-quantum baseline). **Mainnet with the post-quantum switch** (D-26), at most 0.1 HYPE a buy and 0.5 a day.
 Code: `contracts-gloam/src/CloakBuyback.sol`. Tests: `contracts-v4/test/CloakBuyback.t.sol` (real Uniswap v4
-PoolManager). Decisions: D-06 and D-07 in `docs/token/DECISIONS.md`.
+PoolManager). Decisions: D-06 and D-07 in the decision log (kept privately, with Bob).
 
 ## 1. What it does
 
@@ -54,7 +54,10 @@ treasury.
 
 **Samples.** `observe()` records the pool's price, at most once per `obsGap`. Anyone may call it; the keeper does every
 `obsGap`. The buy uses the **median**, so one sample pushed off by a flash trade can't move it (tested). To move the
-median, someone has to hold the price off across most of the window, paying the pool's fee each way every time.
+median, someone has to skew more than half the window's samples. Each one can be skewed inside a single transaction
+(push the price, call `observe()`, push it back), paying the pool's fee each way, so it takes several paid trades, not
+one. The buy also needs the price at that moment within `maxDeviationBps` of the median, and the per-buy, per-day and
+slippage limits cap what a skewed median could cost the buyback.
 
 `nextBuy()` shows the piece and the least $CLOAK the next buy would accept, or zero if it can't run now.
 
@@ -89,7 +92,7 @@ Fixed at deploy. The testnet values are for the test pool; mainnet's are propose
 | `obsGap` / `window` / `minObs` | 5 min / 30 min / 4 | the same | the 30-minute reference |
 | Sell hooks | none | Cloak's launch hook, Montra's hook | where launch-token fees trade |
 
-## 6. Limits and known issues
+## 6. Limits
 
 - **No gas refund to the caller.** The tokenomics sketch had one; v1 leaves it out. The keeper pays its own gas from
   the treasury.

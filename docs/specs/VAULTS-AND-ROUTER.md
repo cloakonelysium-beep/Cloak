@@ -111,7 +111,7 @@ Shipped in the same testnet release as this router:
 - **Router V5** checks launch vault V2 next to V1 in 3.1's first step.
 - Old launches stay in the old vault and keep working.
 
-The open findings W-01, W-03, E-1 and E-2 (`SECURITY.md`, Known issues) are **not** part of this release.
+Findings accepted for the beta are **not** part of this release.
 
 ### 3.4 Fees
 
