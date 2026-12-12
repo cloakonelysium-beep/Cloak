@@ -43,7 +43,7 @@ for (const [what, n] of [["a call that fits", 30_000], ["one proof's call (156 K
   test(`${what}: the target gets exactly the call`, async () => {
     const { publicClient, walletClient } = clients();
     const logs = [];
-    const relay = createGloamRelay({ publicClient, walletClient, escrows: [SINK], hourlySpendWei: 10n ** 20n, log: (x) => logs.push(x) });
+    const relay = createGloamRelay({ publicClient, walletClient, escrows: [SINK], hourlySpendWei: 10n ** 20n, allowEscrowCall: () => true, log: (x) => logs.push(x) });
     const data = toHex(randomBytes(n));
     const plan = cloakStagePlan(99801, SINK, data);
     const hash = await relay({ kind: "escrow", to: SINK, data }, { sender: "t" });
@@ -62,7 +62,7 @@ test("a retry writes only the parts not written yet", async () => {
   const h = await walletClient.sendTransaction({ to: plan.stage, data: plan.writes[0].data });
   await publicClient.waitForTransactionReceipt({ hash: h });
   const logs = [];
-  const relay = createGloamRelay({ publicClient, walletClient, escrows: [SINK], hourlySpendWei: 10n ** 20n, log: (x) => logs.push(x) });
+  const relay = createGloamRelay({ publicClient, walletClient, escrows: [SINK], hourlySpendWei: 10n ** 20n, allowEscrowCall: () => true, log: (x) => logs.push(x) });
   await relay({ kind: "escrow", to: SINK, data }, { sender: "t" });
   assert.equal(await publicClient.getStorageAt({ address: SINK, slot: "0x0" }), keccak256(data));
   assert.match(logs.at(-1), new RegExp(`after ${plan.writes.length - 1} staged part writes`));
@@ -74,7 +74,7 @@ test("without GloamProofStage on the chain, a large call is refused before anyth
   await rpc("anvil_setCode", [PROOF_STAGE_ADDRESS, "0x"]);
   try {
     const before = await publicClient.getTransactionCount({ address: walletClient.account.address });
-    const relay = createGloamRelay({ publicClient, walletClient, escrows: [SINK], hourlySpendWei: 10n ** 20n });
+    const relay = createGloamRelay({ publicClient, walletClient, escrows: [SINK], hourlySpendWei: 10n ** 20n, allowEscrowCall: () => true });
     await assert.rejects(relay({ kind: "escrow", to: SINK, data: toHex(randomBytes(156_000)) }), /cannot send post-quantum payments yet/);
     assert.equal(await publicClient.getTransactionCount({ address: walletClient.account.address }), before);
   } finally {

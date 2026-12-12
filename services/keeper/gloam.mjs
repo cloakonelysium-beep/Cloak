@@ -85,6 +85,56 @@ const EXIT_SELECTORS = new Set(
 );
 
 /**
+ * The only escrow functions the relay pays for (review S-1): each spends a note, carries the owner's signature or a
+ * proof, or is a once-only exit of a real position. Anything that succeeds without any of those (a round's settle or
+ * checkpoint, a gate's creation, governor upkeep, GloamProofStage's writes) is sent by whoever wants it, from their own
+ * wallet: the relay would otherwise pay for calls that cost nothing to make up. The same signatures serve Cloak's
+ * current escrows and the older ones they replace, so exits from the older ones keep working through the drain.
+ */
+export const ESCROW_SELECTORS = new Set(
+  [
+    // routers (CloakRouter, and the older CloakLaunchSwap, CloakLaunchSwapV4, CloakRouterV4 and V5)
+    "swap((bytes,bytes32,bytes32,address,uint256),(bytes,bytes32,address,uint256),bytes,address,uint256)",
+    "claim(bytes32,(bytes,bytes32,address,uint256),bytes)",
+    "exit(bytes32,address,bytes)",
+    "rescue((bytes32,address,uint256,bytes32,address,uint256,bytes32,address,uint256))",
+    // batchers (CloakBatcher, CloakGloamBatcher). cancel only for a round that holds orders, checked below
+    "place((bytes,bytes32,bytes32,address,uint256),(bytes32,address,bool,uint128,address,address))",
+    "claim((bytes32,address,bool,uint128,address,address),(bytes,bytes32,address,uint256),bytes)",
+    "claimMany((bytes32,address,bool,uint128,address,address),(bytes,bytes32,address,uint256)[],bytes)",
+    "exit((bytes32,address,bool,uint128,address,address),address,bytes)",
+    "exitAfterTimeout((bytes32,address,bool,uint128,address,address))",
+    "cancel(address,uint64)",
+    // bids (CloakBids, CloakGloamBids)
+    "place((bytes,bytes32,bytes32,address,uint256),(bytes32,uint256,address,address,address,uint256),bytes,bytes)",
+    "finish((bytes32,uint256,address,address,address,uint256),(bytes,bytes32,address,uint256)[],bytes)",
+    "exit((bytes32,uint256,address,address,address,uint256),address,address[],bytes)",
+    "exitAfterTimeout((bytes32,uint256,address,address,address,uint256),address[])",
+    "ownerCall((bytes32,uint256,address,address,address,uint256),address,uint256,bytes,bytes)",
+    // receive (CloakReceive, CloakGloamReceive): both owner-signed
+    "shield(address,uint256,address,address,uint256,bytes32,bytes,bytes)",
+    "sweep(address,uint256,address,uint256,bytes,bytes)",
+    // proof of funds: joining a gate takes a proof (creating one doesn't, so it isn't here)
+    "enter(uint256,address,address,uint256[2],uint256[2][2],uint256[2],uint256[8])",
+    // governor: spends and owner-signed changes
+    "propose((bytes,bytes32,bytes32,uint256),(bytes32,uint256,address,address,uint256,bytes32),bytes32,string)",
+    "placeDecisionDeposit((bytes,bytes32,bytes32,uint256),(bytes32,uint256,address,address,uint256,bytes32),uint256)",
+    "vote((bytes,bytes32,bytes32,uint256),(bytes32,uint256,address,address,uint256,bytes32),uint256,uint8,uint8)",
+    "revote((bytes32,uint256,address,address,uint256,bytes32),uint8,uint8,bytes)",
+    "removeVote((bytes32,uint256,address,address,uint256,bytes32),bytes)",
+    "release((bytes32,uint256,address,address,uint256,bytes32),(bytes,bytes32,uint256)[],(bytes,bytes32,uint256)[],bytes)",
+    "exit((bytes32,uint256,address,address,uint256,bytes32),address,bytes)",
+    "exitAfterTimeout((bytes32,uint256,address,address,uint256,bytes32))",
+    // moves out of an old vault (Gloam's GloamVaultMigrate, and Cloak's CloakVaultMove built from it)
+    "migrate((bytes,bytes32,bytes32,address,uint256),(bytes,bytes32,uint256))",
+  ].map((sig) => toFunctionSelector(`function ${sig}`)),
+);
+const CANCEL_ROUND = toFunctionSelector("function cancel(address,uint64)");
+const BATCH_ABI = parseAbi([
+  "function batches(address,uint64) view returns (uint128 buyHype, uint128 sellTokens, uint128 tokensForBuyers, uint128 hypeForSellers, uint256 spotStart, uint64 settledAt, bool settled, bool cancelled, uint256 cumStart, uint64 tStart, uint256 refStart)",
+]);
+
+/**
  * @param vault Gloam's vault (base budget only), or omit it
  * @param launchVault Cloak's launch vault (CloakLaunchVault), or omit it
  * @param escrows Cloak's escrow contracts (fee-backed budget). Each checks its own authorization, and the simulation
@@ -116,6 +166,10 @@ export function createGloamRelay({
   lockTtlMs = DAY_MS,
   /** Gloam's partner relay (gloamPartner.mjs): plain cash outs on the vault it serves go through it first */
   partner = null,
+  /** which escrow calls are relayed (ESCROW_SELECTORS); tests of the sending path pass their own */
+  allowEscrowCall = (selector) => ESCROW_SELECTORS.has(selector),
+  /** HYPE the relay never spends below, kept for the keeper's own reveals and settles (review S-1) */
+  reserveWei = parseEther(process.env.GLOAM_RELAY_RESERVE ?? "0.05"),
   log = () => {},
 }) {
   const { newSends: NEW_SEND_PCT, sender: SENDER_PCT, back: BACK_PCT, memo: MEMO_PCT, reverts: REVERT_PCT } = { ...SHARES, ...shares };
@@ -249,7 +303,22 @@ export function createGloamRelay({
     }
     // an escrow call (a swap, an order, a bid, a claim) locks on the call itself: copies of it sent together would all
     // pass the simulation, then all but one revert on chain and burn the relay's gas (review R-03)
-    if (t.role === "escrow") spendKey = `${lc(t.address)}:call:${keccak256(body.data)}`;
+    if (t.role === "escrow") {
+      const selector = body.data.slice(0, 10).toLowerCase();
+      if (!allowEscrowCall(selector)) throw fail(400, "not a call this relay serves");
+      // a round with no orders "cancels" successfully and refunds nobody: refused, so it can't be used to spend gas
+      if (selector === CANCEL_ROUND) {
+        let b;
+        try {
+          const { args } = decodeFunctionData({ abi: parseAbi(["function cancel(address,uint64)"]), data: body.data });
+          b = await publicClient.readContract({ address: t.address, abi: BATCH_ABI, functionName: "batches", args });
+        } catch {
+          throw fail(400, "not a call this relay serves");
+        }
+        if (b[0] === 0n && b[1] === 0n) throw fail(400, "this round has no orders to refund");
+      }
+      spendKey = `${lc(t.address)}:call:${keccak256(body.data)}`;
+    }
     if (spendKey) {
       expireLocks();
       if (inflight.has(spendKey)) throw fail(409, "this spend is already being relayed");
@@ -289,6 +358,14 @@ export function createGloamRelay({
           return viaGloam;
         }
       }
+
+      // the keeper's own reveals and settles come from this wallet too: below the reserve, the relay stops, so a drained
+      // relay can't leave sealed bids unopened (review S-1)
+      let balance = null;
+      try {
+        balance = await publicClient.getBalance({ address: walletClient.account.address });
+      } catch {}
+      if (balance !== null && balance < reserveWei) throw fail(503, "the relay is low on gas right now, try again later or send it yourself");
 
       roll();
     cls = classOf(t, decoded, body.data);

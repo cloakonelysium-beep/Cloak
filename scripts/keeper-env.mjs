@@ -3,9 +3,10 @@
 //   node scripts/keeper-env.mjs testnet
 //   node scripts/keeper-env.mjs mainnet --json
 //   node scripts/keeper-env.mjs mainnet --gloam   # the contracts Gloam adds on its relay side
+//   node scripts/keeper-env.mjs mainnet --write-render   # the mainnet keeper's values into render.yaml (launch merge)
 //   node scripts/keeper-env.mjs mainnet --from deployments/elysium-mainnet-baseline.rehearsal.json   # a rehearsal's
 // Secrets (KEEPER_PK, RPC_BACKUP) are never here: they go in Render's dashboard only.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -52,10 +53,16 @@ if (baseline) {
     GLOAM_ECOSYSTEM_VAULT: B.CloakEcosystemVault,
     GLOAM_ECOSYSTEM_VAULT_BLOCK: String(B.CloakEcosystemVaultBlock),
     GLOAM_MEMO: B.memoBoard ?? GM?.memoBoard,
-    // Cloak's escrows the relay sends for: the router, batch rounds, bids, receive addresses, the funds gate, the governor
-    GLOAM_ESCROWS: [B.CloakRouter, B.CloakBatcher, B.CloakBids, B.CloakReceive, B.CloakFundsGate, B.CloakGovernor].join(","),
-    // Gloam's own: the move router (legacy vault to the post-quantum vault) and the proof stage (a spend in parts)
-    GLOAM_ROUTERS: [B.moveRouter, ...Object.values(B.CloakVaultMove ?? {}), B.proofStage].join(","),
+    // Cloak's escrows the relay sends for: the router, batch rounds, bids, receive addresses, the funds gate, the
+    // governor. On mainnet the earlier ones stay for the drain (review Q-10): orders, bids and receive addresses made
+    // before the switch still claim, exit and refund through the relay. Only exits and signed calls are relayed (S-1)
+    GLOAM_ESCROWS: [
+      B.CloakRouter, B.CloakBatcher, B.CloakBids, B.CloakReceive, B.CloakFundsGate, B.CloakGovernor,
+      ...(mainnet ? [GM.launchSwapV4, GM.router, GM.batcherV4, GM.bids, GM.receive, GM.fundsGate] : []),
+    ].join(","),
+    // the move routers (each old vault to its post-quantum one). GloamProofStage isn't relayed: the relay writes a
+    // large call's parts itself (review S-1)
+    GLOAM_ROUTERS: [B.moveRouter, ...Object.values(B.CloakVaultMove ?? {})].join(","),
     // the legacy vaults, for moves and withdrawals only
     GLOAM_EXTRA_VAULTS: mainnet ? [B.legacy.gloamOldVault, B.legacy.launchVault, B.legacy.ecosystemVault].join(",") : B.legacy.testVault,
     // Gloam's partner relay for plain cash outs (its key, GLOAM_API_KEY, goes in Render as a secret)
@@ -68,6 +75,25 @@ if (baseline) {
   // --gloam: the list for Gloam to add on its relay side, Cloak's contracts that spend from Gloam's vault
   if (process.argv.includes("--gloam")) {
     for (const k of ["CloakRouter", "CloakBatcher", "CloakBids", "CloakReceive", "CloakFundsGate", "CloakGovernor"]) console.log(`${k.padEnd(15)} ${B[k]}`);
+    process.exit(0);
+  }
+  // --write-render (mainnet): the mainnet keeper's block in render.yaml, from these values (review Q-1, Q-2). Render's
+  // Blueprint syncs main's copy of render.yaml, so the merge that brings the new keeper code to main must bring these
+  // values with it, or the sync puts the old addresses back. Secrets stay "sync: false", set in Render's dashboard.
+  if (process.argv.includes("--write-render")) {
+    if (!mainnet) throw new Error("--write-render is for mainnet: testnet's values are set on the service itself");
+    if (/REHEARSAL/.test(B.note ?? "")) throw new Error("refusing to write a rehearsal's addresses into render.yaml");
+    const path = join(REPO, "render.yaml");
+    const yaml = readFileSync(path, "utf8");
+    const svc = yaml.indexOf("    name: cloak-mainnet-keeper");
+    const at = yaml.indexOf("    envVars:\n", svc);
+    if (svc < 0 || at < 0) throw new Error("render.yaml has no cloak-mainnet-keeper envVars block");
+    if (yaml.indexOf("  - type:", at) >= 0) throw new Error("render.yaml: the mainnet keeper isn't the last service any more, update --write-render");
+    const lines = ["    envVars:"];
+    for (const k of ["KEEPER_PK", "RPC_BACKUP", "GLOAM_API_KEY"]) lines.push(`      - key: ${k}`, "        sync: false");
+    for (const [k, v] of Object.entries(env)) lines.push(`      - key: ${k}`, `        value: ${JSON.stringify(v)}`);
+    writeFileSync(path, yaml.slice(0, at) + lines.join("\n") + "\n");
+    console.log(`render.yaml: the mainnet keeper's ${Object.keys(env).length} values written from ${FROM}. Commit it in the same merge as the keeper code.`);
     process.exit(0);
   }
   if (process.argv.includes("--json")) console.log(JSON.stringify(env, null, 2));
