@@ -166,16 +166,13 @@ const BID_SIGNED_EXIT = sel("exit((bytes32,uint256,address,address,address,uint2
 /** How often one bid account's no-spend calls are relayed in a day: a real bid needs one timeout exit, and a claim
  *  plus one call per NFT it won (third pass: a made-up bid must not loop) */
 const PER_ACCOUNT_DAY = new Map([
-  [BID_EXIT, 2],
+  [BID_EXIT, 3],
   [BID_OWNER_CALL, 40],
   [BID_SIGNED_EXIT, 4],
 ]);
-/** The most gas these may use, from their real worst case (a bid's exit with its won tokens; a claim or one NFT out). */
-const GAS_CAP = new Map([
-  [BID_EXIT, 1_500_000n],
-  [BID_OWNER_CALL, 600_000n],
-  [GOV_EXIT, 1_500_000n],
-]);
+// No gas caps on these: a real drop win claims up to 20 NFTs in one call (about 1.3M gas), and a timeout exit claims
+// first, so a cap sized for small wins refused big ones. Each now needs a real bid on one of Cloak's sales, so a loop
+// costs real money, and the per-account limits below bound what's left (keeper audit, Dec 12)
 
 /**
  * @param vault Gloam's vault (base budget only), or omit it
@@ -314,6 +311,7 @@ export function createGloamRelay({
     let memoCommit = null;
     let cloakCall = t.cloak;
     let decoded;
+    let countKey = null; // a bid account's daily allowance, taken once the call is sent
     if (t.role === "vault") {
       try {
         decoded = decodeFunctionData({ abi: VAULT_ABI, data: body.data });
@@ -400,8 +398,8 @@ export function createGloamRelay({
             const c = perAccount.get(key);
             const n = c && c.day === day ? c.n : 0;
             if (n >= max) throw fail(429, "this bid account has had all the relayed calls it needs today, send it yourself");
-            if (!ctx.dryRun) perAccount.set(key, { day, n: n + 1 });
-            if (perAccount.size > 100_000) perAccount.clear();
+            // counted when it's sent (below), so a refusal or a failed send never uses up a real bidder's allowance
+            countKey = key;
           }
         }
       }
@@ -549,8 +547,6 @@ export function createGloamRelay({
         writes = await Promise.all(left.map(async (w) => ({ data: w.data, gas: await publicClient.estimateGas({ account: walletClient.account, to: plan.stage, data: w.data }) })));
       }
       const writeGas = writes.reduce((a, w) => a + (w.gas * 12n) / 10n, 0n);
-      const cap = GAS_CAP.get(body.data.slice(0, 10).toLowerCase());
-      if (cap !== undefined && gas > cap) throw fail(400, "this call uses more gas than it ever needs, so the relay won't send it");
       // the reserve counts this call's own cost: one call can't take the wallet under it (second pass)
       {
         const price = await publicClient.getGasPrice().catch(() => null);
@@ -644,6 +640,12 @@ export function createGloamRelay({
       if (reverted) mine.reverted += cost;
       bySender.set(sender, mine);
       log(`[gloam relay] ${t.role}${cloakCall ? " (cloak)" : ""} ${hash} gas ${r.gasUsed}${staged.parts ? ` after ${staged.parts} staged part writes` : ""}${fromFees ? " paid from fees" : ""}`);
+      if (countKey) {
+        const day = Math.floor(Date.now() / DAY_MS);
+        const c = perAccount.get(countKey);
+        perAccount.set(countKey, { day, n: (c && c.day === day ? c.n : 0) + 1 });
+        if (perAccount.size > 100_000) perAccount.clear();
+      }
       if (reverted) throw fail(400, `reverted on chain (${hash})`);
       return hash;
     } catch (e) {

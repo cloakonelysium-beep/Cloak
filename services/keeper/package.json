@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "node index.mjs",
-    "test": "node --test sendQueue.test.mjs gloamPartner.test.mjs stage.test.mjs relay-guard.test.mjs leaves.test.mjs govUpkeep.test.mjs"
+    "test": "node --test sendQueue.test.mjs gloamPartner.test.mjs stage.test.mjs relay-guard.test.mjs leaves.test.mjs govUpkeep.test.mjs schedule.test.mjs"
   },
   "dependencies": {
     "@cloakely/sdk": "workspace:*",

@@ -1,0 +1,76 @@
+# Keeper audit, Dec 12: does everything still go through?
+
+After three rounds of relay restrictions (outside review, Dec 12), every transaction the keeper signs or relays was
+checked against them, so none of Cloak's own functions is blocked by the guards meant for attackers. Bob's ask: start
+from the basics, and watch anything that costs a lot of gas.
+
+## 1. What the keeper signs for itself (never through the relay's rules)
+
+Sent straight from the keeper's wallet by its own loops. The relay's allowlist, sale check, limits and reserve don't
+apply to these. The reserve exists for them: below 0.05 HYPE the relay stops, so these keep their gas.
+
+| Job | Where | Checked by |
+|---|---|---|
+| Launches: reveal sealed bids, settle, collect Cloak's fee, withdraw proceeds, sweep dust | `index.mjs` (the tick), the SDK's `Cloak` | `baseline-launch.mjs` (reveal, settle) |
+| Drops and OTC sales: reveal, settle | `index.mjs` (`tickDrops`), the SDK's `CloakDrops` | live drop runs (Dec 11), section 3 |
+| Launch vault: admit each settled launch | `gloamLoop.mjs` (`admitLaunch`) | `baseline-launch.mjs` |
+| Batch rounds: register a market, settle a round, cancel one that couldn't settle | `gloamLoop.mjs` | `mainnet-baseline-flows.mjs` (a round of 6 orders) |
+| Proof of funds: confirm a gate's entrants | `gloamLoop.mjs` (`confirm`) | `baseline-launch.mjs` (the holder gate) |
+| Buyback: observe, split, buy | `buyback.mjs` | `mainnet-baseline-flows.mjs` |
+| Governor: count holder rewards; finish, expire and advance on schedule | `index.mjs`, `govUpkeep.mjs` | `govUpkeep.test.mjs`, a dry run on the live testnet governor |
+| Gasless OTC sales: send what a seller signed | `otc.mjs` | its own tests (unchanged today) |
+| Launch vault fees for relay gas: `collectFees` | `gloam.mjs` | unchanged today |
+
+None of these changed today except the governor upkeep (new).
+
+## 2. What the keeper relays for users (through the relay's rules)
+
+Every private action in the app reaches the chain one way: the SDK's `submit()` to the keeper's `/gloam/relay`. Every
+function the SDK sends that way, and the rule it meets:
+
+| User action | Function | Rule | Can a real user be refused? |
+|---|---|---|---|
+| Private send, cash out | vault `transfer`, `unshield` | a spend of the user's note | no |
+| Spread-out cash outs | vault `unshield`, held by `/schedule` | as above; a refusal for low gas or a busy budget waits and retries, never drops (fixed today, see 4) | no |
+| Payment memos | memo board `postMemo` | the memo budget | no |
+| Swaps | router `swap`, `claim`, `exit`, `rescue` | allowlisted; each spends or is owner-signed | no |
+| Batch orders | batcher `place`, `claim`, `claimMany` (and `exit`, `exitAfterTimeout`, `cancel` of a round with orders) | allowlisted | no |
+| Bids (launches, drops, OTC sales) | bids `place` | a sale made by Cloak's factories, and the note spent in the same call. The app always spends and bids together | no |
+| Bid results | bids `finish` | allowlisted (a proof and a signature) | no |
+| Drop wins: claim, then each NFT out | bids `ownerCall` | a real open bid on a Cloak sale, to that sale or its collection; 40 a day per bid | no: a bid wins at most 20 NFTs, so at most 21 calls |
+| Bid refunds after a timeout | bids `exitAfterTimeout`, `exit` | a real open bid on a Cloak sale; 3 and 4 a day per bid | no: one is needed |
+| Receive addresses | receive `shield` | owner-signed | no |
+| Proof of funds | gate `enter` | a proof | no |
+| Governance | `propose`, `placeDecisionDeposit`, `vote`, `revote`, `removeVote`, `release`, `exit`, `exitAfterTimeout` | spends or owner-signed; a timeout exit needs a position that holds something | no |
+| Moves out of an old vault | move routers `migrate` | a spend | no |
+| Large post-quantum calls | written in parts by the relay itself through GloamProofStage | the call's own rule | no |
+
+Not relayed, by design: `CloakReceive.sweep` (the app never sends it; the owner sends it from any wallet), anything
+that succeeds without a spend or a signature (settle, checkpoint, gate creation, governor upkeep: the keeper does
+those itself, section 1).
+
+## 3. High gas
+
+No relayed call has a gas cap. The ones added in the second pass were removed today: a drop win's claim mints every
+NFT it won in one call, about 120k gas plus 55k per NFT (from the drop contract's tests), so a win of 9 or more NFTs
+(up to 20 allowed) needs more than the 600k cap had allowed, and a timeout exit claims first. The largest calls
+measured on the mainnet fork go through: a 6-order batch round (51.6M gas over 6 transactions), a private $CLOAK
+trade (13.8M), a governance release with HYPE (11.2M over 2), a staged cash out (8.3M).
+
+What bounds a loop now is that every guarded call needs a real bid or position, which costs real money to make, plus
+the per-account limits, the hourly budget and the reserve.
+
+## 4. Found and fixed in this audit
+
+- **Gas caps would have refused big drop wins** (section 3). Removed.
+- **A scheduled withdrawal could be dropped** if the relay refused it for low gas: the schedule counted it as a failed
+  try and dropped it after 8 (about 36 minutes). Now a low-gas refusal waits and retries like a busy budget does
+  (`schedule.test.mjs`).
+- **A bid account's daily allowance counted refusals.** It's now taken only when the call is sent, so a refused or
+  failed send never uses up a real bidder's allowance.
+
+## 5. Runs
+
+Results of the end-to-end runs with the exact rules the keeper runs (the sale check wired in), Dec 12:
+
+(filled in below)

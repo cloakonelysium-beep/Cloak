@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { parseEther, parseUnits } from "viem";
 import { deployments } from "@cloakely/sdk";
 import { createGloamRelay } from "../services/keeper/gloam.mjs";
+import { createSaleCheck, saleFactoriesOf } from "../services/keeper/sales.mjs";
 import { ANVIL_KEYS, ELYSIUM_TESTNET_ID, ELYSIUM_TESTNET_RPC, GLOAM, REPO, assert, chainFor, clients, startAnvil, writeMeasurements } from "./lib.mjs";
 
 const MCP_SDK = `${REPO}/packages/mcp/node_modules/@modelcontextprotocol/sdk/dist/esm`;
@@ -32,7 +33,7 @@ const pub = keeper.pub;
 let http;
 try {
   console.log("The baseline on a fork of Elysium testnet: the MCP server's tools");
-  const relay = createGloamRelay({ publicClient: pub, walletClient: keeper.wallet, vault: G.gloamVault, launchVault: G.launchVault, ecosystemVault: G.ecosystemVault, memoBoard: G.memoBoard, escrows: [B.router, G.batcherV4, G.bids, G.receive, G.fundsGate], gloamEscrows: [B.moveRouter, B.proofStage], hourlySpendWei: parseEther("5") });
+  const relay = createGloamRelay({ isCloakSale: createSaleCheck({ publicClient: pub, ...saleFactoriesOf(D) }), publicClient: pub, walletClient: keeper.wallet, vault: G.gloamVault, launchVault: G.launchVault, ecosystemVault: G.ecosystemVault, memoBoard: G.memoBoard, escrows: [B.router, G.batcherV4, G.bids, G.receive, G.fundsGate], gloamEscrows: [B.moveRouter, B.proofStage], hourlySpendWei: parseEther("5") });
   http = createServer((req, res) => {
     let body = "";
     req.on("data", (x) => (body += x));

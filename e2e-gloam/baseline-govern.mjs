@@ -12,6 +12,7 @@
 import { createWalletClient, formatEther, http, parseAbi, parseEther } from "viem";
 import { GloamPrivate, GovChoice, deployments, gloamPqProvers, govDecide, govPropose, govRelease, govRewards, govVote, privateConfigFor } from "@cloakely/sdk";
 import { createGloamRelay } from "../services/keeper/gloam.mjs";
+import { createSaleCheck, saleFactoriesOf } from "../services/keeper/sales.mjs";
 import { ANVIL_KEYS, ELYSIUM_TESTNET_ID, ELYSIUM_TESTNET_RPC, GLOAM, assert, chainFor, clients, rpc, sendAndLog, startAnvil, writeMeasurements } from "./lib.mjs";
 
 const D = deployments[ELYSIUM_TESTNET_ID];
@@ -45,7 +46,7 @@ try {
   await rpc(rpcUrl, "anvil_impersonateAccount", [OWNER]);
   await rpc(rpcUrl, "anvil_setBalance", [OWNER, "0x" + parseEther("100").toString(16)]);
   const owner = createWalletClient({ chain: chainFor(rpcUrl, ELYSIUM_TESTNET_ID), account: OWNER, transport: http(rpcUrl) });
-  const relay = createGloamRelay({ publicClient: pub, walletClient: keeper.wallet, vault: G.gloamVault, launchVault: G.launchVault, ecosystemVault: G.ecosystemVault, memoBoard: G.memoBoard, escrows: [B.router, G.bids, G.receive, G.fundsGate, GOVERNOR], gloamEscrows: [B.moveRouter, B.proofStage], hourlySpendWei: parseEther("5") });
+  const relay = createGloamRelay({ isCloakSale: createSaleCheck({ publicClient: pub, ...saleFactoriesOf(D) }), publicClient: pub, walletClient: keeper.wallet, vault: G.gloamVault, launchVault: G.launchVault, ecosystemVault: G.ecosystemVault, memoBoard: G.memoBoard, escrows: [B.router, G.bids, G.receive, G.fundsGate, GOVERNOR], gloamEscrows: [B.moveRouter, B.proofStage], hourlySpendWei: parseEther("5") });
   let saved = [];
   const A = await GloamPrivate.unlock(alice.wallet, {
     ...privateConfigFor(D),

@@ -14,6 +14,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { generatePrivateKey } from "viem/accounts";
 import { GloamPrivate, buildClaimLinkV2, deployments, gloamPqProvers, gloamRelaySubmitter, linkV2Base, linkV2Check, linkV2Keys, linkV2Notes, linkV2State, newLinkSeed, openLinkV2, parseClaimLink, privateConfigFor } from "@cloakely/sdk";
 import { createGloamRelay } from "../services/keeper/gloam.mjs";
+import { createSaleCheck, saleFactoriesOf } from "../services/keeper/sales.mjs";
 import { ANVIL_KEYS, ELYSIUM_TESTNET_ID, ELYSIUM_TESTNET_RPC, GLOAM, assert, clients, rejects, startAnvil, writeMeasurements } from "./lib.mjs";
 
 const D = deployments[ELYSIUM_TESTNET_ID];
@@ -51,7 +52,7 @@ try {
     }
     console.log(`  Alice ${alice.account.address} holds ${formatEther(await pub.getBalance({ address: alice.account.address }))} HYPE (keys in ${KEYS})`);
   }
-  const relay = LIVE ? null : createGloamRelay({ publicClient: pub, walletClient: keeper.wallet, vault: G.gloamVault, launchVault: G.launchVault, ecosystemVault: G.ecosystemVault, memoBoard: G.memoBoard, escrows: [B.router, G.bids, G.receive, G.fundsGate], gloamEscrows: [B.moveRouter, B.proofStage], hourlySpendWei: parseEther("5") });
+  const relay = LIVE ? null : createGloamRelay({ isCloakSale: createSaleCheck({ publicClient: pub, ...saleFactoriesOf(D) }), publicClient: pub, walletClient: keeper.wallet, vault: G.gloamVault, launchVault: G.launchVault, ecosystemVault: G.ecosystemVault, memoBoard: G.memoBoard, escrows: [B.router, G.bids, G.receive, G.fundsGate], gloamEscrows: [B.moveRouter, B.proofStage], hourlySpendWei: parseEther("5") });
   const provers = gloamPqProvers([`file://${GLOAM}/app/public/circuits`]);
   const submit = LIVE ? gloamRelaySubmitter(D.relayerUrl) : (call) => relay({ kind: call.kind, to: call.to, data: call.data });
   const cfg = { ...privateConfigFor(D), publicClient: pub, chainId: ELYSIUM_TESTNET_ID, provers, submit, logChunk: 1_000_000n };

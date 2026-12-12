@@ -20,6 +20,7 @@ import { Cloak, GloamPrivate, GovChoice, deployments, drandRoundTime, gloamPqPro
 import { createGloamLoop } from "../services/keeper/gloamLoop.mjs";
 import { buildMainnetRecord } from "../scripts/mainnet-record.mjs";
 import { createGloamRelay } from "../services/keeper/gloam.mjs";
+import { createSaleCheck, saleFactoriesOf } from "../services/keeper/sales.mjs";
 import { ANVIL_KEYS, CIRCUITS, GLOAM, REPO, assert, chainFor, clients, finalProver, rpc, sendAndLog, startAnvil } from "./lib.mjs";
 
 const snarkjs = await import("snarkjs");
@@ -55,7 +56,7 @@ try {
   const who = (i) => clients(rpcUrl, ANVIL_KEYS[i], CHAIN);
   const [alice, bob, keeper] = [who(1), who(2), who(8)];
   pub = alice.pub;
-  const relay = createGloamRelay({
+  const relay = createGloamRelay({ isCloakSale: createSaleCheck({ publicClient: pub, ...saleFactoriesOf(D) }),
     publicClient: pub, walletClient: keeper.wallet, vault: R.gloamVault, launchVault: R.CloakLaunchVault, ecosystemVault: R.CloakEcosystemVault,
     extraVaults: [M.gloam.gloamVault, R.legacy.launchVault, R.legacy.ecosystemVault], memoBoard: M.gloam.memoBoard,
     escrows: [R.CloakRouter, R.CloakBatcher, R.CloakBids, R.CloakReceive, R.CloakFundsGate, R.CloakGovernor],

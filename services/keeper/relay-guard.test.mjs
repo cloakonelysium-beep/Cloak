@@ -166,13 +166,23 @@ test("the owner-signed exit needs a real open bid too", async () => {
   await assert.rejects(relayOf(w, { isCloakSale: w.isCloakSale })({ to: ESCROW, data: signedExit }, { sender: "a" }), /no open bid/);
 });
 
-test("a bid account's timeout exit is relayed at most twice a day, its owner calls 40 times", async () => {
+test("a bid account's timeout exit goes out at most 3 times a day; only calls that went out count", async () => {
   const w = bidWorld();
+  w.publicClient.waitForTransactionReceipt = async () => ({ status: "success", gasUsed: 100_000n, effectiveGasPrice: 100_000_000n });
+  w.publicClient.getTransaction = async () => ({ nonce: 0 });
+  w.publicClient.getTransactionCount = async () => 0;
+  // a send that fails never uses up a real bidder's allowance
+  let fail = true;
+  const send = w.walletClient.sendTransaction;
+  w.walletClient.sendTransaction = async (tx) => { if (fail) throw new Error("node down"); return send(tx); };
   const r = relayOf(w, { isCloakSale: w.isCloakSale, hourlySpendWei: parseEther("1000") });
-  // dry runs don't count; real sends do. Count by sending (mock wallet) and expect the third to be refused
-  let refused = 0;
-  for (let i = 0; i < 3; i++) await r({ to: ESCROW, data: bidExit }, { sender: "s" + i }).catch((e) => { if (/all the relayed calls it needs today/.test(e.message)) refused++; });
-  assert.equal(refused, 1);
+  for (let i = 0; i < 5; i++) await r({ to: ESCROW, data: encodeFunctionData({ abi: parseAbi([`function exitAfterTimeout(${BID} k, address[] tokens)`]), functionName: "exitAfterTimeout", args: [bidKey, [`0x${String(i + 50).padStart(40, "0")}`]] }) }, { sender: "f" + i }).catch(() => {});
+  fail = false;
+  const out = [];
+  // each with a different token list, as a real retry or a loop would be (identical calls are locked a day already)
+  const exitWith = (i) => encodeFunctionData({ abi: parseAbi([`function exitAfterTimeout(${BID} k, address[] tokens)`]), functionName: "exitAfterTimeout", args: [bidKey, [`0x${String(i + 1).padStart(40, "0")}`]] });
+  for (let i = 0; i < 4; i++) out.push(await r({ to: ESCROW, data: exitWith(i) }, { sender: "s" + i }).then(() => "sent", (e) => (/all the relayed calls it needs today/.test(e.message) ? "limit" : `other: ${e.message}`)));
+  assert.deepEqual(out, ["sent", "sent", "sent", "limit"]);
 });
 
 test("calls arriving together can't all pass the reserve: sends still going out count against it", async () => {

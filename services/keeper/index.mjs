@@ -24,6 +24,7 @@ import { createOtcGasless } from "./otc.mjs";
 import { createGloamLoop } from "./gloamLoop.mjs";
 import { createBuybackJob } from "./buyback.mjs";
 import { createGovUpkeep } from "./govUpkeep.mjs";
+import { createSaleCheck } from "./sales.mjs";
 import { inTurn } from "./sendQueue.mjs";
 import { createPublicClient, createWalletClient, encodeFunctionData, fallback, formatEther, http, keccak256, parseEther } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
@@ -93,45 +94,24 @@ const account = privateKeyToAccount(PK);
 // every send from the keeper's wallet waits its turn (sendQueue.mjs): its jobs and the relay share one nonce
 const walletClient = inTurn(createWalletClient({ chain, transport, account }));
 
-// Whether an address is a sale one of Cloak's factories made: a launch (each launch factory answers isAuction), or a
-// drop, an auction of existing NFTs or an OTC sale (those factories list them in drops(i); the lists are cached and
-// re-read on an address not seen yet, so a sale made a minute ago is found). Bids on anything else aren't relayed
-// (third pass). RELAY_SALE_FACTORIES adds more factories of either kind, comma separated.
-const saleCache = new Map(); // factory -> { n, set }
-async function isCloakSale(addr) {
-  const a = String(addr).toLowerCase();
-  const launch = [FACTORY, PREMIUM_LAUNCH_FACTORY, RAMSES_LAUNCH_FACTORY, ...list(process.env.RELAY_SALE_FACTORIES)].filter(Boolean);
-  const listed = [
-    process.env.DROP_FACTORY || knownDeployment?.dropFactory,
-    process.env.ESCROW_DROP_FACTORY || knownDeployment?.escrowDropFactory,
-    process.env.PREMIUM_DROP_FACTORY || knownDeployment?.premiumDropFactory,
-    process.env.PREMIUM_ESCROW_DROP_FACTORY || knownDeployment?.premiumEscrowDropFactory,
-    process.env.OTC_FACTORY || knownDeployment?.otc?.saleFactory,
-    ...list(process.env.RELAY_SALE_FACTORIES),
-  ].filter(Boolean);
-  const IS = [{ type: "function", name: "isAuction", stateMutability: "view", inputs: [{ type: "address" }], outputs: [{ type: "bool" }] }];
-  for (const f of [...new Set(launch.map((x) => x.toLowerCase()))]) {
-    if (await publicClient.readContract({ address: f, abi: IS, functionName: "isAuction", args: [addr] }).catch(() => false)) return true;
-  }
-  const L = [
-    { type: "function", name: "dropsCount", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
-    { type: "function", name: "drops", stateMutability: "view", inputs: [{ type: "uint256" }], outputs: [{ type: "address" }] },
-  ];
-  for (const f of [...new Set(listed.map((x) => x.toLowerCase()))]) {
-    const c = saleCache.get(f) ?? { n: 0n, set: new Set() };
-    if (c.set.has(a)) return true;
-    const n = await publicClient.readContract({ address: f, abi: L, functionName: "dropsCount" }).catch(() => c.n);
-    for (let i = c.n; i < n; i++) {
-      const d = await publicClient.readContract({ address: f, abi: L, functionName: "drops", args: [i] }).catch(() => null);
-      if (!d) break;
-      c.set.add(d.toLowerCase());
-      c.n = i + 1n;
-    }
-    saleCache.set(f, c);
-    if (c.set.has(a)) return true;
-  }
-  return false;
-}
+// Bids are relayed only on sales Cloak's factories made (sales.mjs). The settings are read when a request arrives,
+// after they're all set below. RELAY_SALE_FACTORIES adds more factories of either kind, comma separated.
+let saleCheck = null;
+const isCloakSale = (addr) => {
+  saleCheck ??= createSaleCheck({
+    publicClient,
+    launchFactories: [FACTORY, PREMIUM_LAUNCH_FACTORY, RAMSES_LAUNCH_FACTORY, ...list(process.env.RELAY_SALE_FACTORIES)],
+    listFactories: [
+      process.env.DROP_FACTORY || knownDeployment?.dropFactory,
+      process.env.ESCROW_DROP_FACTORY || knownDeployment?.escrowDropFactory,
+      process.env.PREMIUM_DROP_FACTORY || knownDeployment?.premiumDropFactory,
+      process.env.PREMIUM_ESCROW_DROP_FACTORY || knownDeployment?.premiumEscrowDropFactory,
+      process.env.OTC_FACTORY || knownDeployment?.otc?.saleFactory,
+      ...list(process.env.RELAY_SALE_FACTORIES),
+    ],
+  });
+  return saleCheck(addr);
+};
 
 // POST /gloam/relay, on when GLOAM_MEMO and a vault (GLOAM_VAULT, Gloam's, and or GLOAM_LAUNCH_VAULT,
 // Cloak's) are set. GLOAM_ESCROWS: Cloak's escrows, GLOAM_ROUTERS: Gloam's own routers, GLOAM_EXTRA_VAULTS: more of

@@ -13,6 +13,7 @@
 import { createWalletClient, formatEther, http, parseAbi, parseEther, zeroAddress } from "viem";
 import { Cloak, GloamPrivate, deployments, drandRoundTime, gloamPqProvers, privateConfigFor } from "@cloakely/sdk";
 import { createGloamRelay } from "../services/keeper/gloam.mjs";
+import { createSaleCheck, saleFactoriesOf } from "../services/keeper/sales.mjs";
 import { createGloamLoop } from "../services/keeper/gloamLoop.mjs";
 import { ANVIL_KEYS, CIRCUITS, ELYSIUM_TESTNET_ID, ELYSIUM_TESTNET_RPC, GLOAM, assert, chainFor, clients, rpc, sendAndLog, startAnvil, writeMeasurements } from "./lib.mjs";
 import { join } from "node:path";
@@ -61,9 +62,7 @@ try {
   assert((await pub.readContract({ address: G.gloamVault, abi: LIMIT, functionName: "depositLimit", args: [TCLOAK] }))[1] > 0n, "tCLOAK is listed in the post-quantum vault");
 
   // the keeper's relay and loop, as scripts/keeper-env.mjs sets them up for the baseline
-  const relay = createGloamRelay({ publicClient: pub, walletClient: keeper.wallet, vault: G.gloamVault, launchVault: G.launchVault, ecosystemVault: G.ecosystemVault, extraVaults: B.legacyVaults.map((v) => v.pool), memoBoard: G.memoBoard, escrows: [B.router, G.batcherV4, G.bids, G.receive, G.fundsGate, D.token.governor], gloamEscrows: [B.moveRouter, B.proofStage], hourlySpendWei: parseEther("5"),
-    // the keeper's check that a bid is on one of Cloak's sales (third pass), as services/keeper/index.mjs builds it
-    isCloakSale: (a) => pub.readContract({ address: D.factory, abi: parseAbi(["function isAuction(address) view returns (bool)"]), functionName: "isAuction", args: [a] }) });
+  const relay = createGloamRelay({ isCloakSale: createSaleCheck({ publicClient: pub, ...saleFactoriesOf(D) }), publicClient: pub, walletClient: keeper.wallet, vault: G.gloamVault, launchVault: G.launchVault, ecosystemVault: G.ecosystemVault, extraVaults: B.legacyVaults.map((v) => v.pool), memoBoard: G.memoBoard, escrows: [B.router, G.batcherV4, G.bids, G.receive, G.fundsGate, D.token.governor], gloamEscrows: [B.moveRouter, B.proofStage], hourlySpendWei: parseEther("5") });
   const loop = createGloamLoop({ publicClient: pub, account: keeper.account, send: async (call) => (await sendAndLog(pub, call.functionName, keeper.wallet.writeContract(call))).transactionHash, launchVault2: G.launchVault, launchVault2Factories: [D.factory] });
 
   // 4. Alice's private account, as the app opens it
