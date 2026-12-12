@@ -145,7 +145,10 @@ if (REHEARSE) {
   // FORK_RPC: deploy into a fork a flow test already started (mainnet-baseline-flows.mjs), and leave it running
   if (process.env.FORK_RPC) rpcUrl = process.env.FORK_RPC;
   else {
-    anvil = await startAnvil({ port: 8621, forkUrl: rpcUrl, chainId: CHAIN_ID });
+    // FORK_BLOCK: fork from an earlier block. With REPLAY_AS_REAL=1 the run is the real deploy replayed at the block before
+    // it landed: same deployer nonces, so the same addresses, and the owner wallet doesn't sign (as on the day). It rebuilds
+    // the record when a real run stopped after its contracts landed
+    anvil = await startAnvil({ port: 8621, forkUrl: rpcUrl, forkBlock: process.env.FORK_BLOCK, chainId: CHAIN_ID });
     rpcUrl = anvil.rpcUrl;
   }
   const as = async (a) => {
@@ -154,7 +157,7 @@ if (REHEARSE) {
     return createWalletClient({ chain: chainFor(rpcUrl, CHAIN_ID), account: a, transport: http(rpcUrl) });
   };
   dep = await as(DEPLOYER);
-  own = await as(OWNER);
+  own = process.env.REPLAY_AS_REAL === "1" ? null : await as(OWNER);
 } else {
   if (process.env.CLOAK_MAINNET_GO !== "1") throw new Error("the mainnet deploy needs Bob's go-ahead: CLOAK_MAINNET_GO=1, after a clean --rehearse");
   const raw = process.env.DEPLOYER_PK?.trim();
@@ -346,10 +349,14 @@ try {
     "function maxLocked() view returns (uint256)", "function treasury() view returns (address)", "function keeper() view returns (address)", "function from() view returns (address)", "function to() view returns (address)",
     "function controller() view returns (address)", "function owner() view returns (address)",
   ]);
-  const guardOk = async (guard) => (own ? same(await read(guard, A, "controller"), OWNER) : true);
+  // on the day the owner wallet hasn't signed yet: the vault is offered to its guard (owner still the deploy wallet, the
+  // guard pending) until it calls acceptVaultOwnership. The guard answers to the owner wallet from its constructor
+  const PO = parseAbi(["function pendingOwner() view returns (address)"]);
+  const handedOk = async (v, abi, guard) =>
+    own ? same(await read(v, abi, "owner"), guard) : same(await read(v, abi, "owner"), DEPLOYER) && same(await read(v, PO, "pendingOwner"), guard);
   const vaultOk = async (v, abi, guard) =>
     same(await read(v, A, "verifier"), pqVerifier) && same(await read(v, A, "shieldVerifier"), pqShield) && (await read(v, abi, "setupMode")) === false &&
-    Number(await read(v, abi, "withdrawFeeBps")) === WITHDRAW_FEE_BPS && same(await read(v, abi, "owner"), guard) && (await guardOk(guard));
+    Number(await read(v, abi, "withdrawFeeBps")) === WITHDRAW_FEE_BPS && (await handedOk(v, abi, guard)) && same(await read(guard, A, "controller"), OWNER);
   const VDA = parseAbi(["function vestingDeployer() view returns (address)"]);
   const OTCA = parseAbi(["function allowed(address) view returns (bool)", "function owner() view returns (address)", "function config() view returns (address)", "function premium() view returns (address)", "function codeChunks() view returns (address[])", "function feeBps() view returns (uint16)", "function tokens() view returns (address)", "function feeOwner() view returns (address)", "function feeRecipient() view returns (address)"]);
   const CFG = parseAbi(["function feeRecipient() view returns (address)"]);

@@ -75,6 +75,11 @@ const mainnetList = async () => {
     ["CloakBatcher", G, "src/CloakBatcher.sol:CloakBatcher"],
     ["CloakReceive", G, "src/CloakReceive.sol:CloakReceive"],
     ["CloakBids", G, "src/CloakBids.sol:CloakBids"],
+    // OTC, step 10b of the mainnet deploy
+    ["otc.tokenList", C, "src/CloakOtcTokenList.sol:CloakOtcTokenList"],
+    ["otc.saleFactory", C, "src/CloakOtcTokenSale.sol:CloakOtcTokenSaleFactory"],
+    ["otc.dealLink", C, "src/CloakDealLink.sol:CloakDealLink"],
+    ["otc.wantedPost", C, "src/CloakWantedPost.sol:CloakWantedPost"],
   ];
 };
 

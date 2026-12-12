@@ -98,12 +98,13 @@ function steady(pub) {
 }
 
 /** Starts anvil as Elysium testnet (chain id 99801). Returns { rpcUrl, stop }. */
-export async function startAnvil({ port = 8547, blockTime, forkUrl, chainId = ELYSIUM_TESTNET_ID } = {}) {
+export async function startAnvil({ port = 8547, blockTime, forkUrl, forkBlock, chainId = ELYSIUM_TESTNET_ID } = {}) {
   // ANVIL_LOG=<file>: anvil's own log (every RPC call it serves) goes there, for a run that stalls
   const log = process.env.ANVIL_LOG;
   const args = ["--chain-id", String(chainId), "--port", String(port), "--balance", "1000000", ...(log ? [] : ["--silent"])];
   if (blockTime) args.push("--block-time", String(blockTime));
   if (forkUrl) args.push("--fork-url", forkUrl);
+  if (forkUrl && forkBlock) args.push("--fork-block-number", String(forkBlock));
   // a fork left running by an earlier run would answer below and be taken for this one, with all its old state
   const taken = await fetch(`http://127.0.0.1:${port}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_chainId", params: [] }) }).then(() => true, () => false);
   if (taken) throw new Error(`port ${port} is already in use (an anvil left from an earlier run?): stop it first`);
