@@ -66,6 +66,7 @@ function keeper(partner) {
     readContract: async ({ functionName }) => (functionName === "isKnownRoot" ? true : functionName === "isSpent" ? false : 0n),
     estimateGas: async () => 100_000n,
     getGasPrice: async () => 1n,
+    getBalance: async () => 10n ** 18n, // above the relay's reserve (it refuses when it can't read the balance)
     getTransaction: async () => ({ nonce: 0 }),
     waitForTransactionReceipt: async () => ({ status: "success", gasUsed: 100_000n, effectiveGasPrice: 1n }),
     getTransactionReceipt: async () => null,

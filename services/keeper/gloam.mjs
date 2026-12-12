@@ -73,8 +73,6 @@ const EXIT_SELECTORS = new Set(
     "cancel(address,uint64)",
     "claimMany((bytes32,address,bool,uint128,address,address),(bytes,bytes32,address,uint256)[],bytes)",
     "exit((bytes32,address,bool,uint128,address,address),address,bytes)",
-    // CloakGloamReceive: an owner-signed sweep of what no vault takes
-    "sweep(address,uint256,address,uint256,bytes,bytes)",
     // CloakGloamBids
     "finish((bytes32,uint256,address,address,address,uint256),(bytes,bytes32,address,uint256)[],bytes)",
     "exit((bytes32,uint256,address,address,address,uint256),address,address[],bytes)",
@@ -111,9 +109,9 @@ export const ESCROW_SELECTORS = new Set(
     "exit((bytes32,uint256,address,address,address,uint256),address,address[],bytes)",
     "exitAfterTimeout((bytes32,uint256,address,address,address,uint256),address[])",
     "ownerCall((bytes32,uint256,address,address,address,uint256),address,uint256,bytes,bytes)",
-    // receive (CloakReceive, CloakGloamReceive): both owner-signed
+    // receive (CloakReceive, CloakGloamReceive): the owner-signed shield. Its sweep (any target, the owner's own key)
+    // isn't relayed: the app never sends it, and a made-up key could point it anywhere (second pass F-21)
     "shield(address,uint256,address,address,uint256,bytes32,bytes,bytes)",
-    "sweep(address,uint256,address,uint256,bytes,bytes)",
     // proof of funds: joining a gate takes a proof (creating one doesn't, so it isn't here)
     "enter(uint256,address,address,uint256[2],uint256[2][2],uint256[2],uint256[8])",
     // governor: spends and owner-signed changes
@@ -134,6 +132,35 @@ export const ESCROW_SELECTORS = new Set(
 const CANCEL_ROUND = toFunctionSelector("function cancel(address,uint64)");
 const BATCH_ABI = parseAbi([
   "function batches(address,uint64) view returns (uint128 buyHype, uint128 sellTokens, uint128 tokensForBuyers, uint128 hypeForSellers, uint256 spotStart, uint64 settledAt, bool settled, bool cancelled, uint256 cumStart, uint64 tStart, uint256 refStart)",
+]);
+// Calls that need a real position behind them (second pass F-21): with a made-up key they succeed on chain and move
+// nothing, or run a target the caller chose. Each is checked against the escrow's own records before it's relayed.
+const BID_KEY = "(bytes32 nullifier, uint256 amount, address auction, address ownerKey, address fallbackTo, uint256 exitAfter)";
+const GOV_KEY = "(bytes32 nullifier, uint256 amount, address ownerKey, address fallbackTo, uint256 exitAfter, bytes32 action)";
+const GUARDED_ABI = parseAbi([
+  `function exitAfterTimeout(${BID_KEY} k, address[] tokens)`,
+  `function ownerCall(${BID_KEY} k, address target, uint256 value, bytes data, bytes signature)`,
+  `function exitAfterTimeout(${GOV_KEY} k)`,
+]);
+const BIDS_READ = parseAbi([
+  `function accountFor(${BID_KEY} k) view returns (address)`,
+  "function bidIdPlus1(address) view returns (uint256)",
+  "function closed(address) view returns (bool)",
+]);
+const GOV_READ = parseAbi([
+  `function accountFor(${GOV_KEY} k) view returns (address)`,
+  "function positions(address) view returns (uint8 kind, uint8 choice, uint8 conviction, bool removed, uint256 proposalId, uint256 amount)",
+]);
+const COLLECTION_ABI = parseAbi(["function collection() view returns (address)"]);
+const sel = (sig) => toFunctionSelector(`function ${sig}`);
+const BID_EXIT = sel("exitAfterTimeout((bytes32,uint256,address,address,address,uint256),address[])");
+const BID_OWNER_CALL = sel("ownerCall((bytes32,uint256,address,address,address,uint256),address,uint256,bytes,bytes)");
+const GOV_EXIT = sel("exitAfterTimeout((bytes32,uint256,address,address,uint256,bytes32))");
+/** The most gas these may use, from their real worst case (a bid's exit with its won tokens; a claim or one NFT out). */
+const GAS_CAP = new Map([
+  [BID_EXIT, 1_500_000n],
+  [BID_OWNER_CALL, 600_000n],
+  [GOV_EXIT, 1_500_000n],
 ]);
 
 /**
@@ -319,6 +346,36 @@ export function createGloamRelay({
         }
         if (b[0] === 0n && b[1] === 0n) throw fail(400, "this round has no orders to refund");
       }
+      if (selector === BID_EXIT || selector === BID_OWNER_CALL) {
+        let args;
+        try {
+          ({ args } = decodeFunctionData({ abi: GUARDED_ABI, data: body.data }));
+        } catch {
+          throw fail(400, "not a call this relay serves");
+        }
+        const k = args[0];
+        const account = await publicClient.readContract({ address: t.address, abi: BIDS_READ, functionName: "accountFor", args: [k] }).catch(() => null);
+        const placed = account ? await publicClient.readContract({ address: t.address, abi: BIDS_READ, functionName: "bidIdPlus1", args: [account] }).catch(() => 0n) : 0n;
+        const done = account ? await publicClient.readContract({ address: t.address, abi: BIDS_READ, functionName: "closed", args: [account] }).catch(() => true) : true;
+        if (!placed || done) throw fail(400, "no open bid with this key");
+        if (selector === BID_OWNER_CALL) {
+          // only the bid's own sale: its claim, or its NFTs out of the sale's collection
+          const target = lc(args[1]);
+          const collection = await publicClient.readContract({ address: k.auction, abi: COLLECTION_ABI, functionName: "collection" }).catch(() => k.auction);
+          if (target !== lc(k.auction) && target !== lc(collection)) throw fail(400, "a bid account's call goes only to its own sale");
+        }
+      }
+      if (selector === GOV_EXIT) {
+        let args;
+        try {
+          ({ args } = decodeFunctionData({ abi: GUARDED_ABI, data: body.data }));
+        } catch {
+          throw fail(400, "not a call this relay serves");
+        }
+        const account = await publicClient.readContract({ address: t.address, abi: GOV_READ, functionName: "accountFor", args: [args[0]] }).catch(() => null);
+        const pos = account ? await publicClient.readContract({ address: t.address, abi: GOV_READ, functionName: "positions", args: [account] }).catch(() => null) : null;
+        if (!pos || pos[5] === 0n) throw fail(400, "nothing held for this key");
+      }
       spendKey = `${lc(t.address)}:call:${keccak256(body.data)}`;
     }
     if (spendKey) {
@@ -367,7 +424,8 @@ export function createGloamRelay({
       try {
         balance = await publicClient.getBalance({ address: walletClient.account.address });
       } catch {}
-      if (balance !== null && balance < reserveWei) throw fail(503, "the relay is low on gas right now, try again later or send it yourself");
+      // fail closed: a balance that can't be read is treated as too low (second pass)
+      if (balance === null || balance < reserveWei) throw fail(503, "the relay is low on gas right now, try again later or send it yourself");
 
       roll();
     cls = classOf(t, decoded, body.data);
@@ -450,6 +508,14 @@ export function createGloamRelay({
         writes = await Promise.all(left.map(async (w) => ({ data: w.data, gas: await publicClient.estimateGas({ account: walletClient.account, to: plan.stage, data: w.data }) })));
       }
       const writeGas = writes.reduce((a, w) => a + (w.gas * 12n) / 10n, 0n);
+      const cap = GAS_CAP.get(body.data.slice(0, 10).toLowerCase());
+      if (cap !== undefined && gas > cap) throw fail(400, "this call uses more gas than it ever needs, so the relay won't send it");
+      // the reserve counts this call's own cost: one call can't take the wallet under it (second pass)
+      {
+        const price = await publicClient.getGasPrice().catch(() => null);
+        const bal = await publicClient.getBalance({ address: walletClient.account.address }).catch(() => null);
+        if (price === null || bal === null || bal - ((gas * 12n) / 10n + writeGas) * price < reserveWei) throw fail(503, "the relay is low on gas right now, try again later or send it yourself");
+      }
       // now that the cost is known, hold it all and check again (no await between the two): calls arriving together
       // can't all pass on a guess
       if (reserved) {

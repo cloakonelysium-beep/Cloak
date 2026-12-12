@@ -235,6 +235,18 @@ export const FALLBACK_INDEX_BASE = 2 ** 40;
 /** The fallback tag for a new proposal made on the UTC day of `unixSecs` (its number isn't known when it's made). */
 export const fallbackDayTag = (unixSecs: number): bigint => (1n << 64n) + BigInt(Math.floor(unixSecs / 86_400));
 
+/**
+ * Price impact in basis points from two quotes: `out` for `amountIn` and `probeOut` for `probe` (a thousandth of it),
+ * fees in both so they cancel. The rate ratio is scaled by 10,000 before comparing (the first version compared it
+ * unscaled and read 0 for nearly every trade, second pass F-22). Null when the probe's output is too small to measure
+ * against (under 10,000 units).
+ */
+export function impactFromQuotes(out: bigint, probeOut: bigint, amountIn: bigint, probe: bigint): number | null {
+  if (probe <= 0n || amountIn <= 0n || probeOut < 10_000n) return null;
+  const ratio = (out * probe * 10_000n) / (probeOut * amountIn);
+  return ratio >= 10_000n ? 0 : Number(10_000n - ratio);
+}
+
 /** Trades that move the price more than this are refused unless the caller raises `maxImpactBps` (30%). */
 export const DEFAULT_MAX_IMPACT_BPS = 3000;
 
@@ -947,11 +959,7 @@ export class GloamPrivate {
     const probe = amountIn / 1000n;
     if (probe === 0n) return null;
     const [q, qs] = await Promise.all([quoted ?? this.quoteTrade(assetIn, assetOut, amountIn), this.quoteTrade(assetIn, assetOut, probe).catch(() => 0n)]);
-    // a tiny probe rounds too coarsely to measure against (under 1 part in 10,000)
-    if (qs < 10_000n) return null;
-    const got = q * probe * 10_000n;
-    const fair = qs * amountIn;
-    return got >= fair ? 0 : Number(10_000n - got / fair);
+    return impactFromQuotes(q, qs, amountIn, probe);
   }
 
   buy(token: Address, hypeIn: bigint, opts: { slippageBps?: number; maxImpactBps?: number; onStatus?: Status } = {}) {
@@ -1124,6 +1132,8 @@ export class GloamPrivate {
     // U-2, S-12). The minimum below only guards against moves after this quote, not against the quote itself
     const impact = await this.priceImpactBps(assetIn, assetOut, released, expected);
     const maxImpact = opts.maxImpactBps ?? DEFAULT_MAX_IMPACT_BPS;
+    // not measurable (a quote failed, or the trade is too small to measure) counts as unsafe unless the check is off
+    if (impact === null && maxImpact < 10_000) throw new Error("This trade's price impact couldn't be measured. Try again, or trade a larger amount.");
     if (impact !== null && impact > maxImpact) throw new Error(`This trade moves the price ${(impact / 100).toFixed(1)}%, over the ${(maxImpact / 100).toFixed(0)}% limit. Trade less, or raise the limit.`);
     // two pools: the allowance covers both
     const slip = BigInt(opts.slippageBps ?? (assetIn !== zeroAddress && assetOut !== zeroAddress ? 150 : 100));
