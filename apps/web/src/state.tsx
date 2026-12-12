@@ -108,8 +108,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [wrongChain, setWrongChain] = useState(false);
   const [modal, setModal] = useState(false);
   const pending = useRef<((w: Wallet | null) => void) | null>(null);
+  // bumped whenever the wallet changes (connect, switch account, disconnect): an unlock that started before the change
+  // finishes into nothing, so one account's private balance never shows under another
+  const walletGen = useRef(0);
+  const account = useRef("");
 
   const attach = useCallback((eth: Eip1193, w: Wallet, info: { name: string; icon?: string }, id: string) => {
+    const addr = w.account.address.toLowerCase();
+    if (addr !== account.current) {
+      walletGen.current++;
+      setPriv(null);
+      setPrivAddress("");
+    }
+    account.current = addr;
     setProvider(eth);
     setWallet(w);
     setWalletInfo(info);
@@ -122,6 +133,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const disconnect = useCallback(() => {
     provider?.disconnect?.().catch(() => {});
+    walletGen.current++;
+    account.current = "";
     setProvider(null);
     setWallet(null);
     setWalletInfo(null);
@@ -138,9 +151,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!provider?.on) return;
     const onAccounts = (accs: string[]) => {
       if (!accs?.length) return disconnect();
+      if (accs[0].toLowerCase() === account.current) return; // some wallets repeat the same account: nothing changed
+      walletGen.current++;
+      account.current = accs[0].toLowerCase();
       setWallet(walletFor(provider, accs[0] as `0x${string}`));
       setPriv(null); // private keys come from the wallet, so a new account means a new private account
-        setPrivAddress("");
+      setPrivAddress("");
     };
     const onChain = (id: string) => setWrongChain(Number(id) !== chain.id);
     provider.on("accountsChanged", onAccounts as never);
@@ -210,6 +226,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     const w = fresh ?? wallet ?? (await connect());
     if (!w) return null;
+    const gen = walletGen.current;
     setUnlocking(true);
     let firstTime = true;
     try {
@@ -237,7 +254,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await g.loadMarkets();
       await cloakAssetReady(); // $CLOAK joins the assets once a vault lists it
       ASSETS.forEach((a) => g.addAsset({ ...a, pool: a.hop }));
-      setPrivAddress(await g.address());
+      const addr = await g.address();
+      // the wallet changed while this unlock ran: its private account belongs to the old wallet, so drop it
+      if (gen !== walletGen.current) return null;
+      setPrivAddress(addr);
       setPriv(g);
       warmPrivateCode().catch(() => {}); // so a deploy can't pull the prover out from under the first private action
       g.finishPending().catch(() => {}); // a swap's buffer, a bid, a batch payout: whatever can finish now
