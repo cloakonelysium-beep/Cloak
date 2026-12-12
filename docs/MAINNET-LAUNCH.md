@@ -43,6 +43,24 @@ Gloam's live vault (29 of 29), the security review and the final sweep before th
 5. **A fresh chain snapshot** the same day: `NODE_USE_ENV_PROXY=1 node e2e-gloam/mainnet-snapshot.mjs --write`.
 6. **The pause post on X** (the Poster session's draft), then the merge, then Bob's own tests, then the "we're back"
    post.
+7. **Vercel, the mainnet project (`oncloak.xyz`), Environment Variables:** add `GOVERNORS_99901` with the new
+   `CloakGovernor`'s address from step 1's record (Claude gives it to you). Without it, comments on proposals stay off.
+   Nothing else changes in Vercel: the site reads every address from the SDK.
+8. **One OK in writing (a message to Claude is enough):** batch rounds, receive addresses and the buyback were tested
+   on a copy of mainnet with real proofs, but never by hand on live testnet. The plan says each flow runs live on
+   testnet first. Either "the fork runs are enough" or "run them on testnet first" (about an hour).
+9. **OTC on mainnet: yes or not yet.** OTC is live on testnet only. The mainnet deploy doesn't make its contracts yet,
+   so after the merge the OTC page on mainnet says "isn't available on this network yet". Yes means Claude adds it to
+   the deploy and rehearses it, before the merge.
+
+## After the merge (Dec 12 plan)
+
+1. Bob's own tests on the live site pass (step 8 below needs that first).
+2. **Freeze:** no more commits on `postquantum`. Claude writes the frozen commit into `docs/AUDIT-SCOPE.md`, runs the
+   GitHub test run (CI) once on it, and puts its link there too. CI is GitHub running every test on its own machines,
+   so the auditor sees they pass on exactly that commit, not only on ours.
+3. Bob sends `docs/AUDIT-SCOPE.md` and the private bundle (`cloak-private-dec12.zip`) to the auditor, and makes the
+   announcements.
 
 ## The steps
 
