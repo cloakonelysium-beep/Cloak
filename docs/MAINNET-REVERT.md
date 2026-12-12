@@ -50,7 +50,7 @@ waits 3 days in public, so we fix forward instead. **Do step 8 only after Bob's 
    Vercel rebuilds today's site and Render resyncs `render.yaml` and redeploys today's keeper.
 3. **In Render, delete the 7 keys the switch added** (listed above). The Blueprint doesn't delete keys that left the
    file, and today's keeper would read the new `GLOAM_ROUTERS`. Check every other value against `render.yaml` at
-   `pre-pq-switch` and the private note, then redeploy. Set `GLOAM_MEMO` back as it was to switch the relay on.
+   `4d8506b` and the private note, then redeploy. Set `GLOAM_MEMO` back as it was to switch the relay on.
 4. **Check:** the keeper's `/health` shows commit `4d8506b`, the site's Portfolio, Trade and a launch page work, and
    the snapshot matches `elysium-mainnet-pre-switch.json` (`mainnet-snapshot.mjs` without `--write`).
 5. **If step 8c already ran** (CloakConfig's fee recipient queued to the buyback): cancel the queued change, or queue
