@@ -42,7 +42,10 @@ export const DEFAULT_HOOK_FEES = { baseFee: 3000, startFee: 100000, decaySecs: 3
  *   - `vaultVerifier`: CloakConfig wants a vault verifier (v1's private layer reads it); v2 has no Cloak vaults, so pass
  *     Gloam's (unused).
  */
-export async function deployV2Factory({ pub, wallet, treasury, copyFrom, rules, hookFees = DEFAULT_HOOK_FEES, owner, poolManager, vaultVerifier, premium, ramses }) {
+export async function deployV2Factory({ pub, wallet, treasury, copyFrom, rules, hookFees = DEFAULT_HOOK_FEES, owner, poolManager, vaultVerifier, premium, ramses, feeRecipientAfterHook }) {
+  // `feeRecipientAfterHook(hook)`: where fees go when that needs the hook's address first (mainnet's buyback sells
+  // through the premium hook). Called once the hook is up, then set with setFees while setup is still open: one deploy
+  // or more by the callback, and one setFees, before the factory
   // `premium`: a CloakPremiumConfig, for CloakPremiumFactory ($CLOAK holders' 15% boost) instead of CloakFactory
   const addr = wallet.account.address;
   const deploy = async (label, a, args = []) => (await sendAndLog(pub, `deploy ${label}`, wallet.deployContract({ ...a, args }))).contractAddress;
@@ -94,6 +97,10 @@ export async function deployV2Factory({ pub, wallet, treasury, copyFrom, rules, 
     if (((await pub.getCode({ address: hook })) ?? "0x") === "0x") throw new Error("hook not deployed");
   }
   const seederAbi = ramses ? seederArt.abi : cloakV4HookAbi;
+  if (feeRecipientAfterHook) {
+    treasury = await feeRecipientAfterHook(hook);
+    await write(config, cloakConfigAbi, "setFees", [0, launchFeeBps, treasury]);
+  }
 
   // 3. the factory, with its own vesting deployer and no fee locker (the hook pays creators itself)
   // its one-time door (the GLOAK experiment, docs/GLOAK-EXPERIMENT.md) belongs to the owner wallet

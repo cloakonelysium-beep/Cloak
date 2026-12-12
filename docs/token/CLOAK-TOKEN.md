@@ -63,14 +63,21 @@ buyback becomes burned $CLOAK.
 | Price check | within 1% of the 30-minute median, at most 0.5% impact |
 | When | a random hour each Saturday, by the keeper. Anyone may buy after 2 days with none |
 
-**Where it stands.**
+**Every revenue goes to the buyback** (D-06, D-27). Where each one stands:
 
-| Source | Rate | Today on mainnet | After the post-quantum switch |
+| Source | Rate | Today on mainnet | From the post-quantum switch |
 |---|---|---|---|
-| Private sales out of Cloak's vaults | 0.25% (`CloakTradeFee`), $CLOAK trades pay none | to the treasury | **to the buyback** |
-| Successful launches | 1.5% of the raise | to the treasury | to the treasury: the new launch configs copy today's fee recipient. **Open, Bob:** point them at the buyback (a 3-day public change) |
-| Launch pool trading | 20% of the pool's 0.3% fee | to the treasury | the same as launches |
-| Gloam's 0.5% on Cloak's withdrawals | half, paid monthly by Gloam | to Cloak's Gloam address | the same. Back pay to Dec 11 confirmed by Gloam (0.132 HYPE, 0.019 USDC, 0.0128 KNTQ) |
+| Private sales out of Cloak's vaults | 0.25% (`CloakTradeFee`), $CLOAK trades pay none | to the treasury | to the buyback, set at deploy |
+| Successful launches (premium and Ramses) | 1.5% of the raise | to the treasury | to the buyback, set at deploy (both new launch configs) |
+| Launch pool trading | 20% of the pool's 0.3% fee | to the treasury | to the buyback, the same configs |
+| NFT drops | their fee | to the treasury | to the buyback, the same configs |
+| A move's surplus, the vaults' fees (0% today) | what's left over | | to the buyback, set at deploy |
+| Launches still made through today's factory | 1.5% | to the treasury | to the buyback once the owner wallet's 3-day change on today's CloakConfig runs (launch step 8c) |
+| Gloam's 0.5% on Cloak's withdrawals | half, monthly | to Cloak's Gloam address, privately | the same: Gloam pays to a private Gloam address, so each month's share is cashed out to the buyback (step 8c). Back pay to Dec 11 confirmed by Gloam (0.132 HYPE, 0.019 USDC, 0.0128 KNTQ) |
+| $CLOAK's own Montra creator fees | the creator side of the pool fee | to the treasury, the token's creator | to be pointed at the buyback with Montra's `updateRecipient`, once it's confirmed on a fork that the buyback can receive them without claiming itself. Until then the treasury forwards them |
+
+HYPE reaching the buyback is split 40 / 60 by `split()`, and other tokens are swept and sold for HYPE (`BUYBACK.md`).
+$CLOAK sent to it goes to the burner.
 
 The buyback and the governor are live on testnet and deploy on mainnet with the post-quantum switch
 (`docs/MAINNET-LAUNCH.md`).

@@ -104,7 +104,8 @@ if (PLAN) {
   console.log(JSON.stringify({
     network: "Elysium mainnet (99901)", deployer: DEPLOYER, owner: OWNER, treasury: TREASURY, keeper: KEEPER, inputs,
     vaults: { withdrawFeeBps: WITHDRAW_FEE_BPS, launchVaultFactories: ["today's CloakFactory", "CloakFactory (premium)", "CloakFactory (Ramses)"], ecosystemVault: { launchVault2: "the old launch vault", ecosystemVault1: "the old ecosystem vault" } },
-    moves: { CloakVaultMove: ["old launch vault -> new", "old ecosystem vault -> new"], treasury: TREASURY },
+    moves: { CloakVaultMove: ["old launch vault -> new", "old ecosystem vault -> new"], surplusTo: "CloakBuyback" },
+    revenue: "every fee to CloakBuyback: launch, launch pool and drop fees (both new configs), the trade fee, move surplus, vault fees (0%)",
     premium: { ...PREMIUM, threshold: String(PREMIUM.threshold), token: CLOAK, rulesFrom: V2.config },
     governor: { vault: PQ.vault, ...Object.fromEntries(Object.entries(GOV).map(([k, v]) => [k, String(v)])), maxLocked: String(GOV_MAX_LOCKED), status: "confirmed (Bob, Dec 11)" },
     buyback: { pool: "Montra", ...Object.fromEntries(Object.entries(BUYBACK).map(([k, v]) => [k, String(v)])), status: "confirmed (Bob, Dec 11)" },
@@ -204,7 +205,8 @@ try {
   // seeder, the vesting deployer, the factory, setFactory, addLaunchFactory, endSetup, transferOwnership to the owner
   const capsOn = await read(V2.config, parseAbi(["function depositLimitsOn() view returns (bool)"]), "depositLimitsOn");
   const perFactory = 9 + (capsOn ? 2 : 0);
-  const between = 1 + 2 * perFactory;
+  // plus 2 inside the premium run: the buyback, then setFees pointing that config's fees at it
+  const between = 1 + 2 * perFactory + 2;
   const gateNonce = await nonceNow();
   const launchVaultAt = getContractAddress({ from: DEPLOYER, nonce: BigInt(gateNonce + 1 + between) });
   const GATE = ourArtifact("CloakFundsGate.sol", "CloakFundsGate");
@@ -213,8 +215,19 @@ try {
   // ── 4. premium launches ─────────────────────────────────────────────────────────────────────────────────
   const PC = contractsArt("CloakPremiumConfig.sol", "CloakPremiumConfig");
   const premium = await deploy("CloakPremiumConfig (15%, 1M $CLOAK)", PC, [CLOAK, fundsGate, OWNER, PREMIUM.boostBps, PREMIUM.threshold]);
-  const prem = await deployV2Factory({ pub, wallet: dep, treasury: TREASURY, copyFrom: V2.config, owner: OWNER, poolManager: V2.poolManager, vaultVerifier: pqVerifier, premium });
-  const ram = await deployV2Factory({ pub, wallet: dep, treasury: TREASURY, copyFrom: V2.config, owner: OWNER, vaultVerifier: pqVerifier, premium, ramses: RAMSES });
+  // every revenue goes to the buyback (D-06, Bob Dec 12): launch fees, launch pools' fees and drop fees all read their
+  // config's feeRecipient. The buyback sells swept tokens through the premium hook, so it's made inside the premium run,
+  // once the hook exists, and that config's fees point at it before its setup ends. The Ramses config starts with it.
+  const BB = ourArtifact("CloakBuyback.sol", "CloakBuyback");
+  let buyback;
+  const prem = await deployV2Factory({
+    pub, wallet: dep, treasury: TREASURY, copyFrom: V2.config, owner: OWNER, poolManager: V2.poolManager, vaultVerifier: pqVerifier, premium,
+    feeRecipientAfterHook: async (hook) => (buyback = await deploy("CloakBuyback ($CLOAK's Montra pool)", BB, [{
+      cloak: CLOAK, treasury: TREASURY, burner: BURNER.burner, poolManager: V2.poolManager, whype: zeroAddress, keeper: KEEPER,
+      poolFee: CLOAK_POOL.fee, poolTickSpacing: CLOAK_POOL.tickSpacing, poolHooks: MONTRA_HOOK, sellHookA: hook, sellHookB: MONTRA_HOOK, ...BUYBACK,
+    }])),
+  });
+  const ram = await deployV2Factory({ pub, wallet: dep, treasury: buyback, copyFrom: V2.config, owner: OWNER, vaultVerifier: pqVerifier, premium, ramses: RAMSES });
   pendingForOwner.push({ contract: prem.config, call: "acceptOwnership", what: "CloakConfig (premium)" }, { contract: ram.config, call: "acceptOwnership", what: "CloakConfig (Ramses)" });
 
   // ── 5. the vaults, on Gloam's post-quantum proof checks, each under its guard ───────────────────────────
@@ -228,7 +241,7 @@ try {
   if (!same(launchVault, launchVaultAt)) throw new Error(`the launch vault is at ${launchVault}, the gate was made for ${launchVaultAt}`);
   async function wireAndGuard(v, abi, label) {
     await write(dep, v, abi, "setShieldVerifier", [pqShield]);
-    await write(dep, v, abi, "setWithdrawFee", [WITHDRAW_FEE_BPS, TREASURY]);
+    await write(dep, v, abi, "setWithdrawFee", [WITHDRAW_FEE_BPS, buyback]);
     await write(dep, v, abi, "turnOnDepositLimits");
     await write(dep, v, abi, "endSetup");
     const guard = await deploy(`VaultOwnerGuard (${label})`, guardArt, [v, OWNER]);
@@ -246,8 +259,9 @@ try {
 
   // ── 6. moves out of Cloak's old vaults: Gloam's GloamVaultMigrate, unchanged ────────────────────────────
   const MV = gloamArtifact("GloamVaultMigrate.sol", "GloamVaultMigrate");
-  const moveLaunch = await deploy("CloakVaultMove (old launch vault -> new)", MV, [OLD.launchVault, launchVault, TREASURY]);
-  const moveEco = await deploy("CloakVaultMove (old ecosystem vault -> new)", MV, [OLD.ecosystemVault, ecosystemVault, TREASURY]);
+  // a move's surplus (fees changed while it waited) is Cloak's: to the buyback
+  const moveLaunch = await deploy("CloakVaultMove (old launch vault -> new)", MV, [OLD.launchVault, launchVault, buyback]);
+  const moveEco = await deploy("CloakVaultMove (old ecosystem vault -> new)", MV, [OLD.ecosystemVault, ecosystemVault, buyback]);
 
   // ── 7. premium drops ────────────────────────────────────────────────────────────────────────────────────
   const DF = contractsArt("CloakDropPremium.sol", "CloakPremiumDropFactory");
@@ -256,11 +270,7 @@ try {
   const escrowDropFactory = await deploy("CloakEscrowDropFactory (premium)", EF, [prem.config, premium]);
 
   // ── 8. $CLOAK: the buyback (Montra's pool) and the governor ─────────────────────────────────────────────
-  const BB = ourArtifact("CloakBuyback.sol", "CloakBuyback");
-  const buyback = await deploy("CloakBuyback ($CLOAK's Montra pool)", BB, [{
-    cloak: CLOAK, treasury: TREASURY, burner: BURNER.burner, poolManager: V2.poolManager, whype: zeroAddress, keeper: KEEPER,
-    poolFee: CLOAK_POOL.fee, poolTickSpacing: CLOAK_POOL.tickSpacing, poolHooks: MONTRA_HOOK, sellHookA: prem.hook, sellHookB: MONTRA_HOOK, ...BUYBACK,
-  }]);
+  // (the buyback is made with the premium launches, above)
   const GOVA = ourArtifact("CloakGovernor.sol", "CloakGovernor");
   const govR = await deployR("CloakGovernor (Gloam's post-quantum vault, lockers earn HYPE)", GOVA, [CLOAK, PQ.vault, BURNER.burner, OWNER, GOV, GOV_MAX_LOCKED]);
   const governor = govR.contractAddress;
@@ -301,6 +311,8 @@ try {
   const vaultOk = async (v, abi, guard) =>
     same(await read(v, A, "verifier"), pqVerifier) && same(await read(v, A, "shieldVerifier"), pqShield) && (await read(v, abi, "setupMode")) === false &&
     Number(await read(v, abi, "withdrawFeeBps")) === WITHDRAW_FEE_BPS && same(await read(v, abi, "owner"), guard) && (await guardOk(guard));
+  const CFG = parseAbi(["function feeRecipient() view returns (address)"]);
+  const A2 = parseAbi(["function sellHookA() view returns (address)", "function sellHookB() view returns (address)"]);
   const gp = await read(governor, GOVA.abi, "params");
   const checks = {
     "holder gate: Gloam's funds verifier, Gloam's post-quantum vault and the new launch vault": same(await read(fundsGate, A, "verifier"), fundsVerifier) && same(await read(fundsGate, A, "vaultA"), PQ.vault) && same(await read(fundsGate, A, "vaultB"), launchVault),
@@ -317,6 +329,10 @@ try {
     "buyback: $CLOAK, the burner, the treasury, the mainnet keeper": same(await read(buyback, A, "cloak"), CLOAK) && same(await read(buyback, A, "burner"), BURNER.burner) && same(await read(buyback, A, "treasury"), TREASURY) && same(await read(buyback, A, "keeper"), KEEPER),
     "governor: $CLOAK, Gloam's post-quantum vault, the burner, the owner wallet as guardian, mainnet's rules": same(await read(governor, A, "cloak"), CLOAK) && same(await read(governor, A, "vault"), PQ.vault) && same(await read(governor, A, "burner"), BURNER.burner) && same(await read(governor, A, "guardian"), OWNER) && (await read(governor, A, "maxLocked")) === GOV_MAX_LOCKED && gp[1] === GOV.decisionDeposit && Number(gp[3]) === GOV.votingPeriod && Number(gp[6]) === GOV.lockPeriod,
     "settings: premium, today's and Montra's hooks approved, the owner wallet as admin": (await read(settings, ST.abi, "hookApproved", [prem.hook])) && (await read(settings, ST.abi, "hookApproved", [V2.v4Hook])) && (await read(settings, ST.abi, "hookApproved", [MONTRA_HOOK])) && same(await read(settings, ST.abi, "admin"), OWNER),
+    "revenue: both new configs, both moves and both vaults pay the buyback": same(await read(prem.config, CFG, "feeRecipient"), buyback) && same(await read(ram.config, CFG, "feeRecipient"), buyback) &&
+      same(await read(moveLaunch, A, "treasury"), buyback) && same(await read(moveEco, A, "treasury"), buyback) &&
+      same(await read(launchVault, LV.abi, "feeRecipient"), buyback) && same(await read(ecosystemVault, EV.abi, "feeRecipient"), buyback),
+    "buyback: sells through the premium hook and Montra's": same(await read(buyback, A2, "sellHookA"), prem.hook) && same(await read(buyback, A2, "sellHookB"), MONTRA_HOOK),
     "trade fee: 0.25% to the buyback": same((await read(tradeFee, TF.abi, "current"))[1], buyback) && Number((await read(tradeFee, TF.abi, "current"))[0]) === 25,
     "router: the new vaults and Gloam's post-quantum vault, no old vaults, the PoolManager, WHYPE, the fee and settings":
       same(await read(router, RT.abi, "vault"), launchVault) && same(await read(router, RT.abi, "ecosystemVault"), ecosystemVault) && same(await read(router, RT.abi, "gloamVault"), PQ.vault) &&
