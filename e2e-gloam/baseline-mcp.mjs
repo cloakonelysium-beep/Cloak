@@ -92,7 +92,9 @@ try {
   const token = "tCLOAK"; // by symbol, as an agent would ask
   const q = await agent("private_swap", { token, side: "buy", amount: "0.5", dry_run: true });
   assert(q.dryRun === true, `a swap dry run quotes and sends nothing (${q.wouldSwap ?? JSON.stringify(q).slice(0, 80)})`);
-  const sw = await agent("private_swap", { token, side: "buy", amount: "0.5" });
+  // testnet's tCLOAK pool is thin: 0.5 HYPE moves it about 80%, which the 30% default refuses (as it should); this
+  // swap is here to test the path, so the limit is lifted for it, as an agent would after reading the dry run
+  const sw = await agent("private_swap", { token, side: "buy", amount: "0.5", max_impact_bps: 10000 });
   assert(String(sw.sentBy ?? "").startsWith("the relayer"), `bought tCLOAK privately, sent by the relay (${sw.received} at least)`);
   const afterSwap = await agent("private_balance");
   assert(Number(afterSwap.balances.HYPE) > 2.4 && Number(afterSwap.balances.HYPE) < 2.6, `HYPE left after the buy and its buffer back: ${afterSwap.balances.HYPE}`);
