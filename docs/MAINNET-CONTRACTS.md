@@ -8,35 +8,30 @@ with the deploy (`deployments/elysium-mainnet.json`, `docs/MAINNET-LAUNCH.md`).
 Three labels, mainnet only (testnet clears its old contracts instead):
 
 - **Kept:** still in use after the switch, unchanged.
-- **Legacy:** old, but still working, for one of two reasons: it holds money that moves out through the move flow, or
-  it keeps serving what was made with it (launches, drops, receive addresses). Nothing new goes through it.
+- **Legacy:** old, but still needed: it holds users' money that moves out through the move flow, or it keeps the 4
+  existing launches trading. Nothing new goes through it.
 - **Retired:** old, and nothing on Cloak uses it any more. Left on chain untouched.
 
 The same labels show on `/security` once `scripts/security-mainnet.py` runs on launch day (step 4b).
 
-On-chain use was read on Dec 12 (events since block 6,000,000, and balances), to be sure nothing retired still holds
-anything: no mainnet launch is mid-auction (4 launches, all settled), the one private bid ever placed through the old
-bids contract was claimed, the old batcher never took an order, and nothing waits at the old receive contract's 8
-addresses.
+Each label comes from what the contract holds and has done on chain (read Dec 12: events since block 6,000,000, and
+balances), not from the records alone. What's on mainnet today: 4 launches (ECASH, GLOAK, RLY and CCAT, all settled),
+10.02 ECASH in the old launch vault, and users' balances in Gloam's old vault. No drops, nothing in the old ecosystem
+vault, no vesting, nothing waiting at the old receive addresses, the one private bid through the old bids contract
+claimed, and no order ever in the old batcher. So 6 legacy, 16 retired.
 
-## Legacy
+## Legacy (6)
 
-| Contract | Address | Why it still works | Replaced by |
+| Contract | Address | Why it's still needed | Replaced by |
 |---|---|---|---|
-| Gloam's old vault | `0x89d3042390204f57b8b4F8949D3c2203E4002164` | Gloam's. Holds users' HYPE, USDC, $CLOAK and KNTQ (5.63 HYPE on Dec 12) until they move it with Gloam's move router. Gloam decides when it closes | Gloam's post-quantum vault `0x10c4…87e1` |
-| CloakLaunchVault (old) | `0x849097aa6081aa9977ceaf30b6d1cd8467b01726` | Holds users' launch tokens until they move them (CloakVaultMove). Deposit limits go to zero on launch day; withdrawals and moves never stop | the new CloakLaunchVault |
+| Gloam's old vault | `0x89d3042390204f57b8b4F8949D3c2203E4002164` | Gloam's, not Cloak's. Holds users' HYPE, USDC, $CLOAK and KNTQ (5.63 HYPE on Dec 12) until they move it with Gloam's move router. Gloam decides when it closes | Gloam's post-quantum vault `0x10c4…87e1` |
+| CloakLaunchVault (old) | `0x849097aa6081aa9977ceaf30b6d1cd8467b01726` | Holds 10.02 ECASH of users' notes until they move them (CloakVaultMove). Deposit limits go to zero on launch day; withdrawals and moves never stop | the new CloakLaunchVault |
 | its guard | `0x025b3a8e880b1413feba153800239764b3087a51` | Owns the old launch vault: lowering its deposit limits to zero goes through it | the new vault's guard |
-| CloakEcosystemVault (old) | `0x5ab0ecc7cc6654cf1bfc7247cfeee1ab2887046d` | Same as the old launch vault, for outside tokens | the new CloakEcosystemVault |
-| its guard | `0xcea11c29b77734ee712996ad6fd6481cd548fa41` | Same as above | the new vault's guard |
-| CloakGloamReceive | `0xe2a8af9c67e63b7be92c3d1cc308496ba5c8ef9e` | Receive addresses people already shared point at it. After the switch the site collects only new addresses, so a payment to an old one waits there (safe, collectable with the SDK). Used 16 times, nothing waiting on Dec 12. Users are told to share their new address (Bob, Dec 12). Retired once old addresses go quiet | CloakReceive |
-| CloakFactory (Nov 13) | `0x01BbBA502E4a9bef60F261Cf04d8D04e48F2fB12` | Its 4 launches stay listed and their tokens trade. New launches use the premium factory (Bob, Dec 12) | CloakFactory (premium launches) |
-| CloakConfig | `0xbf9d133d2be0572c9ab94adcdb2d00ac8f0e3080` | The settings of the factory above and of the first drop contracts, and where their fees go (moving to CloakBuyback after a 3-day wait, launch step 8c) | CloakConfig (premium launches) |
-| CloakV4Hook | `0x0df8E5771Cad0DEb29b7544b3bDe5A993D342a80` | Runs the Uniswap v4 pools of the 4 launches above. The new router approves it, so they keep trading | CloakV4Hook (premium launches) |
-| CloakVestingDeployer | `0x65083F6834a4B65a6B8d1451F4A0D35136BDEA69` | The vesting of creator shares made by the factory above | CloakFactory (premium launches) |
-| CloakDropFactory | `0x6b10a7c9873a99d69a68456bfc34b204b85c0ca3` | Its drops stay listed, and `/api/nft` serves their NFTs' metadata | CloakDropFactory (premium) |
-| CloakEscrowDropFactory | `0xa995207204e79459caed54f26580ed3676b0d7d9` | Its sales of existing NFTs stay listed | CloakEscrowDropFactory (premium) |
+| CloakFactory (Nov 13) | `0x01BbBA502E4a9bef60F261Cf04d8D04e48F2fB12` | Its 4 launches stay listed. New launches use the premium factory (Bob, Dec 12) | CloakFactory (premium launches) |
+| CloakConfig | `0xbf9d133d2be0572c9ab94adcdb2d00ac8f0e3080` | The 4 launches' settings and where their trading fees go (moving to CloakBuyback after a 3-day wait, launch step 8c) | CloakConfig (premium launches) |
+| CloakV4Hook | `0x0df8E5771Cad0DEb29b7544b3bDe5A993D342a80` | Runs the 4 launches' Uniswap v4 pools. The new router approves it, so they keep trading | CloakV4Hook (premium launches) |
 
-## Retired
+## Retired (16)
 
 | Contract | Address | Use on chain (Dec 12) | Replaced by |
 |---|---|---|---|
@@ -50,6 +45,12 @@ addresses.
 | CloakReceiptCheck (old) | `0x3909ec2f2e4d1625b4c4348c561eae8cf5b5efb9` | never used | CloakReceiptCheck |
 | its proof checker | `0x284d356954c27de05bf08b18a75e74db9eab3d71` | | the new one |
 | CloakSpotBook | `0x6c3e17b589c5514b8db61d6533231612f5b012d7` | never used. Spot selling left the site | nothing |
+| CloakEcosystemVault (old) | `0x5ab0ecc7cc6654cf1bfc7247cfeee1ab2887046d` | its setup only, never a deposit | the new CloakEcosystemVault |
+| its guard | `0xcea11c29b77734ee712996ad6fd6481cd548fa41` | its setup only | the new vault's guard |
+| CloakGloamReceive | `0xe2a8af9c67e63b7be92c3d1cc308496ba5c8ef9e` | used 16 times, nothing waiting. Users share their new receive address (Bob, Dec 12); a payment sent to an old one waits there safely and the SDK can collect it | CloakReceive |
+| CloakDropFactory | `0x6b10a7c9873a99d69a68456bfc34b204b85c0ca3` | no drop ever made | CloakDropFactory (premium) |
+| CloakEscrowDropFactory | `0xa995207204e79459caed54f26580ed3676b0d7d9` | no sale ever made | CloakEscrowDropFactory (premium) |
+| CloakVestingDeployer | `0x65083F6834a4B65a6B8d1451F4A0D35136BDEA69` | never used | nothing |
 
 ## Kept
 

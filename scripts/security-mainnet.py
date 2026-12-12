@@ -101,16 +101,10 @@ V2 = json.load(open(os.path.join(ROOT, "deployments/elysium-mainnet-v2-factory.j
 legacy = {
     low(PQ["oldVault"]): "Gloam's post-quantum vault (ShieldPoolPayments)",
     low(D["legacy"]["launchVault"]): "CloakLaunchVault",
-    low(D["legacy"]["ecosystemVault"]): "CloakEcosystemVault",
     low(GM["launchVaultGuard"]): "Launch vault owner (VaultOwnerGuard)",
-    low(GM["ecosystemVaultGuard"]): "Ecosystem vault owner (VaultOwnerGuard)",
-    low(GM["receive"]): "CloakReceive",
     low(V2["factory"]): "CloakFactory (premium launches)",
     low(V2["config"]): "CloakConfig (premium launches)",
     low(V2["v4Hook"]): "CloakV4Hook (premium launches)",
-    low(V2["vestingDeployer"]): "CloakFactory (premium launches)",
-    low(DR["dropFactory"]): "CloakDropFactory (premium)",
-    low(DR["escrowDropFactory"]): "CloakEscrowDropFactory (premium)",
 }
 retired = {
     low(GM["router"]): "CloakRouter",
@@ -123,6 +117,14 @@ retired = {
     low(GM["receiptVerifier"]): "Receipt proof checker (GloamReceiptVerifierFinal)",
     low(GM["tradeFee"]["address"]): "CloakTradeFee",
     low(DR["spotBook"]): None,  # spot selling left the site (Dec), nothing replaced it
+    # never used on mainnet (read on chain Dec 12): no deposit, no drop, no vesting
+    low(D["legacy"]["ecosystemVault"]): "CloakEcosystemVault",
+    low(GM["ecosystemVaultGuard"]): "Ecosystem vault owner (VaultOwnerGuard)",
+    low(DR["dropFactory"]): "CloakDropFactory (premium)",
+    low(DR["escrowDropFactory"]): "CloakEscrowDropFactory (premium)",
+    low(V2["vestingDeployer"]): None,
+    # nothing waits at its addresses, and users share their new receive address (Bob, Dec 12)
+    low(GM["receive"]): "CloakReceive",
 }
 
 s = open(DATA).read()
