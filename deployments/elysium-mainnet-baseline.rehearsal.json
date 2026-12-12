@@ -5,8 +5,8 @@
  "owner": "0x430c0A8547674ac2Fc09ad55eaF71FaAfB6bDf16",
  "treasury": "0xBB5Df281F605B886C3a4E73ECD6560847719936b",
  "keeper": "0x4039f9dd5198108e417a6e568d53b4a8fd0f5442",
- "block": 23284114,
- "endBlock": 23284172,
+ "block": 23290466,
+ "endBlock": 23290528,
  "gloamVault": "0x10c4b04c78c9d4713877f36f0ded13ac61f487e1",
  "gloamVaultBlock": 20559329,
  "moveRouter": "0xf693e718f0a5608b435a1de9f9935b728cdf7611",
@@ -15,10 +15,10 @@
  "pqVerifier": "0xe93ade32AF03Eb0E8bbCF0f90f5D7eadd7B8561e",
  "pqShieldVerifier": "0x4F122D9ea2a3D638fD9eBA4fD7dAc655E131968e",
  "CloakLaunchVault": "0xea756fb05bb259c04c9ee596285221f71ac306c2",
- "CloakLaunchVaultBlock": 23284143,
+ "CloakLaunchVaultBlock": 23290495,
  "CloakLaunchVaultGuard": "0x1f22d16d653ed8324f7c276e24fdb81cf39b06db",
  "CloakEcosystemVault": "0xab7669eced2876bbbdff906891f73643279e4ada",
- "CloakEcosystemVaultBlock": 23284151,
+ "CloakEcosystemVaultBlock": 23290503,
  "CloakEcosystemVaultGuard": "0x6cc75be38b99053aa60562fe64bfd1f8bf715b0e",
  "CloakVaultMove": {
   "launchVault": "0xb7e295d0337cd7c1c82c6ca6972f1c576d37a49d",
@@ -27,7 +27,7 @@
  "withdrawFeeBps": 0,
  "CloakFactory": "0x01BbBA502E4a9bef60F261Cf04d8D04e48F2fB12",
  "CloakFactoryPremium": "0xf2cdd24f52ec9332b2444dd88729a9514cb9c398",
- "CloakFactoryPremiumBlock": 23284127,
+ "CloakFactoryPremiumBlock": 23290479,
  "CloakConfigPremium": "0x0334c4fc6749ca90c5cdd85d2f83338d83431376",
  "CloakV4HookPremium": "0xEF1a6351886FC97635442AFa271f574c51F72a80",
  "CloakFactoryRamses": "0xe91ab0ca58a4eb88520324f36d6be61f9a9d3773",
@@ -37,20 +37,37 @@
  "CloakVestingDeployerPremium": "0xb1c6a28e3c8da11ed25c31f4401d7423ffb1650c",
  "CloakVestingDeployerRamses": "0xc72b6cf94d27e034769a9f311b0dfd117e916fc2",
  "CloakDropFactory": "0x2a8e7c5e0b7a580948c52f6418a788a8edeb6a8a",
- "CloakDropFactoryBlock": 23284162,
+ "CloakDropFactoryBlock": 23290514,
  "CloakEscrowDropFactory": "0x8babb8bafdbfa589ba419bc85d034971f5545601",
  "CloakFundsGate": "0xf4c5064805df42d2df731acd7a948a3873779e36",
  "GloamFundsVerifierFinal": "0x97702dc376c4479f98a1f48c80b9cc28f45fdce4",
  "CloakReceiptCheck": "0xeff658f86f796ed5dfad8c3ecbc8210627a80fe5",
  "GloamReceiptVerifierFinal": "0x7c9381d7472c271a8c0f5186429a41e5cac9a76a",
  "CloakRouter": "0x6d7cae8b84992ac88c60f4e4c416ffdfd4ceb7d7",
- "CloakRouterBlock": 23284168,
+ "CloakRouterBlock": 23290520,
  "CloakRoutePools": "0xcaac86c744c54ed779cfa311e4f399c6f5f8964e",
  "CloakRouterSettings": "0x6395e345ba9ee2a8eeeab3dbc0fb12ef4a8e4ec2",
  "CloakQuoter": "0x287d4b6374b6550f120843167ea7cfefe3eeeafb",
  "CloakTradeFee": "0x3e78f474124119e8963ef74bf0071d2b41667429",
+ "otc": {
+  "tokenList": "0xfc23caeb03c30ea47f655f8a678a9e5a40f82b77",
+  "saleFactory": "0x29f5298695ad46861ea0b032e8368b1440b970c9",
+  "dealLink": "0xd9c2068fd6d50b78cce938ff7ef757094fb62bbe",
+  "wantedPost": "0xff8c6ba073df924d105c54145744b2f839529ff3",
+  "block": 23290526,
+  "listed": [
+   "0x5ded55d1b995088658fd9cd7c4df7d7005a8d877",
+   "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+   "0xe45a355d9e9cAd2aD85F2d03E3eE3102A036acF0"
+  ],
+  "fees": {
+   "sale": 100,
+   "deal": 50,
+   "wanted": 50
+  }
+ },
  "CloakBatcher": "0x6f648cb063401484df2ada3025358e22a81b1afa",
- "CloakBatcherBlock": 23284170,
+ "CloakBatcherBlock": 23290522,
  "batcherRounds": {
   "roundSecs": 60,
   "maxSlippageBps": 200,
@@ -62,7 +79,7 @@
  "CloakBurner": "0x93a79e56efe7e185653c22b6e5966bd2778d48f9",
  "CloakBuyback": "0xc860facc4c66b4069d7dc899fb46afd3554f5dcb",
  "CloakGovernor": "0xe1b964433bdbee455df0edec8f129f04b9587016",
- "CloakGovernorBlock": 23284164,
+ "CloakGovernorBlock": 23290516,
  "governorRules": {
   "submissionDeposit": "10000000000000000000000",
   "decisionDeposit": "500000000000000000000000",
@@ -95,9 +112,9 @@
   "ecosystemVault": "0x5ab0ecc7cc6654cf1bfc7247cfeee1ab2887046d"
  },
  "ownerStillToAccept": [],
- "costHype": "0.004427129917751738",
- "gasUsed": 109974185,
- "scriptHash": "723991a8fcf902b9",
+ "costHype": "0.004430039630862259",
+ "gasUsed": 128078049,
+ "scriptHash": "f151b7f4a38779ca",
  "compiler": {
   "contracts-gloam": {
    "solc": "0.8.24",
@@ -132,5 +149,5 @@
   }
  },
  "gloamVaultCode": "ShieldPoolPayments, vendor/gloam 5e82e3cc19fdc4ad98e395b0b95ca94971a228c4, matches byte for byte (immutables aside)",
- "costAt05Gwei": "0.0549870925"
+ "costAt05Gwei": "0.0640390245"
 }

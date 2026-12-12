@@ -20,6 +20,7 @@ Cloak runs on Elysium (an Arbitrum Orbit chain with a single sequencer), on top 
 - **Private balances.** Notes in Gloam's post-quantum vault and in Cloak's two vaults (launch tokens, outside tokens).
   Swaps, batch rounds, bids, receive addresses and governance all spend notes with Gloam's proofs, sent by a relayer.
 - **NFT drops.** The same sealed bids, for a new collection or NFTs that already exist.
+- **OTC.** Sealed-bid sales of token blocks, private deal links and wanted posts, for listed tokens and Cloak launches.
 - **$CLOAK.** A capped buyback that burns, and a governor for private conviction voting.
 
 The full rules: [`docs/RULES.md`](RULES.md). The design: [`docs/WHITEPAPER.md`](WHITEPAPER.md). The move to
@@ -27,7 +28,7 @@ post-quantum vaults: [`docs/POSTQUANTUM-MIGRATION.md`](POSTQUANTUM-MIGRATION.md)
 
 ## In scope
 
-Counted without blank lines or comments. **41 files, about 9,074 lines.**
+Counted without blank lines or comments. **45 files, about 10,123 lines.**
 
 ### Launches
 
@@ -90,6 +91,16 @@ Counted without blank lines or comments. **41 files, about 9,074 lines.**
 | `contracts-gloam/src/GloamReceiptVerifierFinal.sol` | 118 | Groth16 verifier for the receipt proof (generated). |
 | **Vaults, trading and private proofs (on Gloam's vault)** | **2,679** | |
 
+### OTC
+
+| File | Lines | What it does |
+|---|---|---|
+| `contracts/src/CloakOtcTokenList.sol` | 102 | Which tokens OTC may sell (listed with a delay by the owner wallet), and the shared fee settings (timelocked raise, instant cut). |
+| `contracts/src/CloakOtcTokenSale.sol` | 678 | Sealed-bid sales of token blocks in lots, with premium bids, and their factory. |
+| `contracts/src/CloakDealLink.sol` | 133 | A private deal at a set price, by link, with a sealed offer the buyer opens. |
+| `contracts/src/CloakWantedPost.sol` | 136 | A buyer's public "wanted" post that sellers fill with sealed offers. |
+| **OTC** | **1,049** | |
+
 ### $CLOAK
 
 | File | Lines | What it does |
@@ -116,9 +127,10 @@ The deploy record writes these per tree, read from each `foundry.toml`.
 ## Deployment and roles, also in scope
 
 - `e2e-gloam/deploy-baseline-mainnet.mjs` and `e2e-gloam/v2factory.mjs`: what is deployed, in which order, with which
-  settings, and the 19 read-back checks at the end.
+  settings, and the 21 read-back checks at the end.
 - Who owns what after the deploy: the owner wallet takes the two new configs and both vault guards (two-step), the
-  keeper is named in the buyback, the governor's guardian is the owner wallet. Please flag anything in how roles are
+  keeper is named in the buyback, the governor's guardian is the owner wallet, the owner wallet lists OTC tokens and
+  sets OTC fees, which go to the buyback. Please flag anything in how roles are
   assigned.
 
 ## Out of scope
@@ -128,8 +140,7 @@ The deploy record writes these per tree, read from each `foundry.toml`.
   `CloakEcosystemVault` are in scope.
 - **Third-party libraries** used as they are: Uniswap v4-core and v4-periphery, forge-std.
 - **Code in the source folders that mainnet doesn't deploy:** `CloakSeeder`, `CloakFeeLocker` (no fee locker on mainnet;
-  the hook pays creators), `CloakSpotBook` (spot sales left the site), the OTC contracts (`CloakOtcTokenSale`,
-  `CloakOtcTokenList`, `CloakDealLink`, `CloakWantedPost`, testnet only), `CloakLaunchpadCheck`,
+  the hook pays creators), `CloakSpotBook` (spot sales left the site), `CloakLaunchpadCheck`,
   `contracts-v4/src/experiment`, and the test helpers `TestToken`, `TestPoolSeeder` and `TestPriceMover`.
 - The TypeScript SDK, keeper, relay and site. They are reviewed separately; their reports go to the auditor directly.
 

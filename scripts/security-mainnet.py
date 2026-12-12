@@ -84,6 +84,12 @@ new = {
     "drops": [
         row("drops", "CloakDropFactory (premium)", D["CloakDropFactory"], "Makes sealed NFT drops with premium bids.", "No owner.", ("c", "CloakDropPremium.sol", "CloakPremiumDropFactory")),
         row("drops", "CloakEscrowDropFactory (premium)", D["CloakEscrowDropFactory"], "Makes sealed auctions of NFTs that already exist, with premium bids.", "No owner.", ("c", "CloakEscrowDropPremium.sol", "CloakPremiumEscrowDropFactory")),
+        *([
+            row("drops", "CloakOtcTokenList (OTC)", D["otc"]["tokenList"], "Which tokens OTC may sell. $CLOAK, USDC and KNTQ at launch.", "The owner wallet. Adding a token waits a delay.", ("c", "CloakOtcTokenList.sol", "CloakOtcTokenList")),
+            row("drops", "CloakOtcTokenSaleFactory (OTC)", D["otc"]["saleFactory"], "Makes sealed-bid sales of token blocks, with premium bids. 1% fee to the buyback.", "The owner wallet sets the fee. Raising it waits a delay, cutting it is instant.", ("c", "CloakOtcTokenSale.sol", "CloakOtcTokenSaleFactory")),
+            row("drops", "CloakDealLink (OTC)", D["otc"]["dealLink"], "Private deals at a set price, by link. 0.5% fee to the buyback.", "The owner wallet sets the fee, as above.", ("c", "CloakDealLink.sol", "CloakDealLink")),
+            row("drops", "CloakWantedPost (OTC)", D["otc"]["wantedPost"], "Wanted posts that sellers fill with sealed offers. 0.5% fee to the buyback.", "The owner wallet sets the fee, as above.", ("c", "CloakWantedPost.sol", "CloakWantedPost")),
+        ] if D.get("otc") else []),
     ],
     "token": [
         row("token", "CloakBuyback", D["CloakBuyback"], "Takes Cloak's revenue. 40% to the treasury, 60% buys $CLOAK, 75% of which is burned. Capped at 0.1 HYPE a buy and 0.5 a day.", "No owner. The treasury names the keeper. The splits are fixed.", ("g", "CloakBuyback.sol", "CloakBuyback")),

@@ -14,7 +14,7 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
 - **Testnet runs it** (`deployments/elysium-testnet.json`, every contract source-verified). Every flow ran live through
   the live keeper: payment links, private trades, a premium launch and drop with private holder bids, the governor's
   whole cycle with HYPE rewards, the move from the old test vault, a 5-account post-quantum stress run.
-- **Mainnet is ready, not deployed.** Rehearsed on a mainnet fork against Gloam's live post-quantum vault (19 of 19 checks), and
+- **Mainnet is ready, not deployed.** Rehearsed on a mainnet fork against Gloam's live post-quantum vault (21 of 21 checks), and
   every flow on that fork with real post-quantum proofs (29 of 29). Security review done, and a final sweep before the freeze.
   Launch day, step by step: `docs/MAINNET-LAUNCH.md`. Waits on **Bob**'s go-ahead.
 - **Gloam:** their post-quantum vault and move router are live on mainnet with $CLOAK listed. Ask them to raise the

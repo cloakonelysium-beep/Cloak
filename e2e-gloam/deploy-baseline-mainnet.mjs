@@ -19,6 +19,8 @@
 //   8. $CLOAK: CloakBuyback (Montra's pool) and CloakGovernor (lockers earn HYPE) on Gloam's post-quantum vault;
 //   9. the router (premium, today's and Montra's hooks, Ramses V3), CloakTradeFee 0.25% to the buyback, CloakQuoter;
 //  10. escrows: CloakBatcher, CloakReceive, CloakBids;
+//  10b. Cloak OTC: the token list ($CLOAK, USDC, KNTQ), the token-sale factory, deal links and wanted posts (Bob, Dec 12:
+//      everything on testnet goes to mainnet), owned by the owner wallet, fees to the buyback;
 //  11. the owner wallet accepts what it's offered; the deploy wallet holds nothing.
 //
 //   node e2e-gloam/deploy-baseline-mainnet.mjs --plan       # every contract and argument, sends nothing
@@ -55,7 +57,7 @@ if (!REHEARSE && !PLAN) {
   const dirty = execFileSync("git", ["-C", REPO, "status", "--porcelain", "--", "contracts", "contracts-v4", "contracts-gloam"], { encoding: "utf8" }).trim();
   if (dirty) throw new Error(`uncommitted contract changes, deploy from a clean checkout of the frozen commit:\n${dirty}`);
 }
-for (const d of ["contracts", "contracts-v4", "contracts-gloam", "vendor/gloam/contracts"]) {
+if (!PLAN) for (const d of ["contracts", "contracts-v4", "contracts-gloam", "vendor/gloam/contracts"]) {
   try {
     execFileSync("forge", ["build", "--offline", "--root", join(REPO, d)], { stdio: "pipe", maxBuffer: 1 << 28 });
   } catch (e) {
@@ -88,6 +90,7 @@ const PREMIUM = { boostBps: 1500, threshold: 1_000_000n * ONE };
 // docs/GOVERNANCE.md's rules (Bob, Dec 11: they look right); the cap on what the governor holds: 30% of $CLOAK's 1B supply (Bob)
 const GOV = { submissionDeposit: 10_000n * ONE, decisionDeposit: 500_000n * ONE, decideTimeout: 3 * 86400, votingPeriod: 7 * 86400, confirmPeriod: 86400, enactDelay: 86400, lockPeriod: 7 * 86400, maxDeciding: 3, minApprovalBps: 5000, minSupportBps: 100 };
 const GOV_MAX_LOCKED = 300_000_000n * ONE;
+const OTC_FEES = { sale: 100, deal: 50, wanted: 50 };
 // confirmed by Bob, Dec 11 (small pieces against a shallow pool; docs/token/BUYBACK.md)
 const BUYBACK = { maxPerBuy: parseEther("0.1"), maxPerDay: parseEther("0.5"), minGap: 3600, maxImpactBps: 50, maxDeviationBps: 100, maxSlippageBps: 300, obsGap: 300, window: 1800, minObs: 4 };
 const ROUNDS = GM.batcherV4Rounds ?? { roundSecs: 60, maxSlippageBps: 200, refundAfter: 600 };
@@ -129,6 +132,7 @@ if (PLAN) {
     buyback: { pool: "Montra", ...Object.fromEntries(Object.entries(BUYBACK).map(([k, v]) => [k, String(v)])), status: "confirmed (Bob, Dec 11)" },
     router: { gloamVault: PQ.vault, hooks: ["premium", "today's v4 hook", "Montra"], ramses: RAMSES.factory, tradeFeeBps: 25, tradeFeeTo: "CloakBuyback" },
     batcher: { ...ROUNDS, launchFactory: "CloakFactory (premium)" },
+    otc: { listed: ["$CLOAK", "USDC", "KNTQ"], fees: OTC_FEES, owner: "the owner wallet", feesTo: "CloakBuyback", config: "CloakConfig (premium)" },
   }, null, 1));
   process.exit(0);
 }
@@ -317,6 +321,17 @@ try {
   const batcherR = await deployR("CloakBatcher", BT, [launchVault, PQ.vault, prem.factory, BigInt(ROUNDS.roundSecs), BigInt(ROUNDS.maxSlippageBps), BigInt(ROUNDS.refundAfter), tradeFee]);
   const receive = await deploy("CloakReceive", ourArtifact("CloakReceive.sol", "CloakReceive"), [PQ.vault, launchVault]);
   const bids = await deploy("CloakBids", ourArtifact("CloakBids.sol", "CloakBids"), [launchVault, PQ.vault]);
+
+  // ── 10b. Cloak OTC (docs/specs/OTC.md), as on testnet (e2e-gloam/deploy-otc.mjs): listed at birth $CLOAK and Gloam's
+  // USDC and KNTQ (Cloak launches and listed tokens only until the audit, Bob, Dec 9); fees 1% token sales, 0.5% deal links
+  // and wanted posts (Bob, Dec 9); the owner wallet lists tokens and sets fees, and the fees go to the buyback (D-27)
+  const OTC_LISTED = [CLOAK, ...GM.assets.filter((a) => ["USDC", "KNTQ"].includes(a.symbol)).map((a) => a.token)];
+  if (OTC_LISTED.length !== 3) throw new Error("OTC: $CLOAK, USDC and KNTQ expected in the listing");
+  const tokenList = await deploy("CloakOtcTokenList ($CLOAK, USDC, KNTQ)", contractsArt("CloakOtcTokenList.sol", "CloakOtcTokenList"), [OWNER, OTC_LISTED]);
+  const otcSaleR = await deployR("CloakOtcTokenSaleFactory (1%)", contractsArt("CloakOtcTokenSale.sol", "CloakOtcTokenSaleFactory"), [prem.config, premium, tokenList, OWNER, buyback, OTC_FEES.sale]);
+  const dealLink = await deploy("CloakDealLink (0.5%)", contractsArt("CloakDealLink.sol", "CloakDealLink"), [tokenList, OWNER, buyback, OTC_FEES.deal]);
+  const wantedPost = await deploy("CloakWantedPost (0.5%)", contractsArt("CloakWantedPost.sol", "CloakWantedPost"), [tokenList, OWNER, buyback, OTC_FEES.wanted]);
+  const otc = { tokenList, saleFactory: otcSaleR.contractAddress, dealLink, wantedPost, block: Number(otcSaleR.blockNumber), listed: OTC_LISTED, fees: OTC_FEES };
   const endBlock = await pub.getBlockNumber();
 
   // ── 11. the owner wallet accepts what it's offered ──────────────────────────────────────────────────────
@@ -336,6 +351,7 @@ try {
     same(await read(v, A, "verifier"), pqVerifier) && same(await read(v, A, "shieldVerifier"), pqShield) && (await read(v, abi, "setupMode")) === false &&
     Number(await read(v, abi, "withdrawFeeBps")) === WITHDRAW_FEE_BPS && same(await read(v, abi, "owner"), guard) && (await guardOk(guard));
   const VDA = parseAbi(["function vestingDeployer() view returns (address)"]);
+  const OTCA = parseAbi(["function allowed(address) view returns (bool)", "function owner() view returns (address)", "function config() view returns (address)", "function premium() view returns (address)", "function codeChunks() view returns (address[])", "function feeBps() view returns (uint16)", "function tokens() view returns (address)", "function feeOwner() view returns (address)", "function feeRecipient() view returns (address)"]);
   const CFG = parseAbi(["function feeRecipient() view returns (address)"]);
   const A2 = parseAbi(["function sellHookA() view returns (address)", "function sellHookB() view returns (address)"]);
   const gp = await read(governor, GOVA.abi, "params");
@@ -365,6 +381,8 @@ try {
       same(await read(router, RT.abi, "tradeFees"), tradeFee) && same(await read(router, RT.abi, "settings"), settings),
     "router: HYPE and $CLOAK live in Gloam's post-quantum vault": same(await read(router, RT.abi, "vaultFor", [zeroAddress]), PQ.vault) && same(await read(router, RT.abi, "vaultFor", [CLOAK]), PQ.vault),
     "vesting: each new factory uses its own vesting deployer": same(await read(prem.factory, VDA, "vestingDeployer"), prem.vestingDeployer) && same(await read(ram.factory, VDA, "vestingDeployer"), ram.vestingDeployer) && !same(prem.vestingDeployer, ram.vestingDeployer),
+    "otc: $CLOAK, USDC and KNTQ listed, the owner wallet owns the list, the sale factory on the premium config": (await Promise.all(otc.listed.map((t) => read(otc.tokenList, OTCA, "allowed", [t])))).every(Boolean) && same(await read(otc.tokenList, OTCA, "owner"), OWNER) && same(await read(otc.saleFactory, OTCA, "config"), prem.config) && same(await read(otc.saleFactory, OTCA, "premium"), premium) && (await read(otc.saleFactory, OTCA, "codeChunks")).length > 0,
+    "otc: fees 1%, 0.5% and 0.5%, set by the owner wallet, paid to the buyback": (await Promise.all([[otc.saleFactory, 100], [otc.dealLink, 50], [otc.wantedPost, 50]].map(async ([a, bps]) => Number(await read(a, OTCA, "feeBps")) === bps && same(await read(a, OTCA, "tokens"), otc.tokenList) && same(await read(a, OTCA, "feeOwner"), OWNER) && same(await read(a, OTCA, "feeRecipient"), buyback)))).every(Boolean),
     "batcher: the launch vault, HYPE in Gloam's vault, the premium factory, the trade fee": same(await read(batcherR.contractAddress, A, "vault"), launchVault) && same(await read(batcherR.contractAddress, A, "hypeVault"), PQ.vault) && same(await read(batcherR.contractAddress, A, "launchFactory"), prem.factory) && same(await read(batcherR.contractAddress, A, "tradeFees"), tradeFee),
     "receive and bids: Gloam's post-quantum vault and the launch vault": same(await read(receive, A, "vaultA"), PQ.vault) && same(await read(receive, A, "vaultB"), launchVault) && same(await read(bids, A, "vault"), launchVault) && same(await read(bids, A, "hypeVault"), PQ.vault),
     ...(own ? { "the owner wallet owns both new CloakConfigs": same(await read(prem.config, OWN, "owner"), OWNER) && same(await read(ram.config, OWN, "owner"), OWNER) } : {}),
@@ -387,6 +405,7 @@ try {
     CloakDropFactory: dropR.contractAddress, CloakDropFactoryBlock: Number(dropR.blockNumber), CloakEscrowDropFactory: escrowDropFactory,
     CloakFundsGate: fundsGate, GloamFundsVerifierFinal: fundsVerifier, CloakReceiptCheck: receiptCheck, GloamReceiptVerifierFinal: receiptVerifier,
     CloakRouter: router, CloakRouterBlock: Number(routerR.blockNumber), CloakRoutePools: routePools, CloakRouterSettings: settings, CloakQuoter: quoter, CloakTradeFee: tradeFee,
+    otc,
     CloakBatcher: batcherR.contractAddress, CloakBatcherBlock: Number(batcherR.blockNumber), batcherRounds: ROUNDS, CloakReceive: receive, CloakBids: bids,
     cloak: CLOAK, CloakBurner: BURNER.burner, CloakBuyback: buyback, CloakGovernor: governor, CloakGovernorBlock: Number(govR.blockNumber),
     governorRules: { ...Object.fromEntries(Object.entries(GOV).map(([k, v]) => [k, String(v)])), maxLocked: String(GOV_MAX_LOCKED), status: "confirmed (Bob, Dec 11)" },

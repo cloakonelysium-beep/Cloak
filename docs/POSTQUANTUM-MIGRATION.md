@@ -393,7 +393,7 @@ Every contract is source-verified on the Elysium explorer as part of its deploy,
       live on testnet: batch, receive addresses and the buyback (each ran on the mainnet fork with real post-quantum
       proofs, below) and OTC (not in the mainnet deploy). Going ahead on the fork runs needs Bob's written OK (final
       sweep FS-Q-9)
-- [x] `deploy-baseline.mjs --rehearse` on a mainnet fork, clean. Dec 11: `e2e-gloam/deploy-baseline-mainnet.mjs --rehearse`, against Gloam's live post-quantum vault with mainnet's roles, 16 of 16 checks; Dec 12 rerun: 19 of 19 checks (the vesting deployers added), 110M gas, 0.055 HYPE at 0.5 gwei (the 0.0046 first quoted was a fork whose base fee had drifted)
+- [x] `deploy-baseline.mjs --rehearse` on a mainnet fork, clean. Dec 11: `e2e-gloam/deploy-baseline-mainnet.mjs --rehearse`, against Gloam's live post-quantum vault with mainnet's roles, 16 of 16 checks; Dec 12 rerun: 21 of 21 checks (the vesting deployers and OTC added), 128M gas, 0.064 HYPE at 0.5 gwei; before OTC, 110M gas, 0.055 HYPE at 0.5 gwei (the 0.0046 first quoted was a fork whose base fee had drifted)
 - [x] Every flow on the fork with real post-quantum proofs: shield, send, cash out, swap, batch, bid (premium), receive,
       governance, buyback, and the move from each old vault. Dec 11 (`e2e-gloam/mainnet-baseline-flows.mjs`, 29 checks,
       507 s, on Gloam's live post-quantum vault): shield, send, cash out, a $CLOAK buy and sell on Montra's pool, a

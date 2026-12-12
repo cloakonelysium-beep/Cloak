@@ -26,6 +26,8 @@ export function buildMainnetRecord(R, M, GM = rd("deployments/elysium-mainnet-gl
     // premium drops beside the earlier drop contracts (which stay listed)
     premiumDropFactory: R.CloakDropFactory,
     premiumEscrowDropFactory: R.CloakEscrowDropFactory,
+    // Cloak OTC (made by the same deploy, Bob, Dec 12)
+    ...(R.otc ? { otc: { tokenList: R.otc.tokenList, saleFactory: R.otc.saleFactory, dealLink: R.otc.dealLink, wantedPost: R.otc.wantedPost, block: B(R.otc.block) } } : {}),
     gloam: {
       gloamVault: R.gloamVault,
       memoBoard: M.gloam.memoBoard,

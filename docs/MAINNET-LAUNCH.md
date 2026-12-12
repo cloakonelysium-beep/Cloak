@@ -1,15 +1,15 @@
 # Mainnet launch day: the post-quantum baseline
 
 The steps in order, each with who does it and how to undo it. Everything before step 1 is done and tested (Dec 11, review fixes Dec 12):
-the deploy rehearsed on a mainnet fork (19 of 19 checks), every flow on that fork with real post-quantum proofs on
+the deploy rehearsed on a mainnet fork (21 of 21 checks), every flow on that fork with real post-quantum proofs on
 Gloam's live vault (29 of 29), the security review and the final sweep before the freeze.
 
 ## Before
 
 - Bob's go-ahead.
-- The deploy wallet (`0xBCB8…259d`) holds about **0.1 HYPE**. The Dec 12 rehearsal used 110M gas, 0.055 HYPE at
-  mainnet's 0.5 gwei. The 0.0046 first quoted was a fork whose base fee had drifted far below mainnet's (review Q-4).
-  The script refuses to start under the rehearsal's gas times today's price plus half (about 0.082 at 0.5 gwei).
+- The deploy wallet (`0xBCB8…259d`) holds about **0.12 HYPE**. The Dec 12 rehearsal (OTC included) used 128M gas,
+  0.064 HYPE at mainnet's 0.5 gwei. The 0.0046 first quoted was a fork whose base fee had drifted far below mainnet's (review Q-4).
+  The script refuses to start under the rehearsal's gas times today's price plus half (about 0.096 at 0.5 gwei).
 - In Render's dashboard, on `cloak-mainnet-keeper`: the secrets `KEEPER_PK` and `RPC_BACKUP` are there, and add
   `GLOAM_API_KEY`. Secrets are "sync: false", so no merge can overwrite them, and today's keeper ignores the new one.
   Nothing else is changed in the dashboard: every other value comes with the merge (step 5).
@@ -29,8 +29,8 @@ Gloam's live vault (29 of 29), the security review and the final sweep before th
 
 ## Bob's checklist before the merge (Dec 12)
 
-1. **Deploy wallet** `0xBCB8…259d` topped up to 0.1 HYPE (it had 0.0198 on Dec 12; the script refuses under about
-   0.082).
+1. **Deploy wallet** `0xBCB8…259d` topped up to 0.12 HYPE (it had 0.0198 on Dec 12; the script refuses under about
+   0.096 since OTC joined the deploy).
 2. **Vercel takes deploys again.** It hit the free plan's 100 a day on Dec 12. Redeploy the testnet project's latest
    commit from the dashboard: if it builds, the limit has cleared. Never merge to `main` while Vercel refuses, or the
    keeper switches and the site doesn't.
@@ -46,12 +46,10 @@ Gloam's live vault (29 of 29), the security review and the final sweep before th
 7. **Vercel, the mainnet project (`oncloak.xyz`), Environment Variables:** add `GOVERNORS_99901` with the new
    `CloakGovernor`'s address from step 1's record (Claude gives it to you). Without it, comments on proposals stay off.
    Nothing else changes in Vercel: the site reads every address from the SDK.
-8. **One OK in writing (a message to Claude is enough):** batch rounds, receive addresses and the buyback were tested
-   on a copy of mainnet with real proofs, but never by hand on live testnet. The plan says each flow runs live on
-   testnet first. Either "the fork runs are enough" or "run them on testnet first" (about an hour).
-9. **OTC on mainnet: yes or not yet.** OTC is live on testnet only. The mainnet deploy doesn't make its contracts yet,
-   so after the merge the OTC page on mainnet says "isn't available on this network yet". Yes means Claude adds it to
-   the deploy and rehearses it, before the merge.
+8. **Nothing to decide on OTC or the testnet runs** (Bob, Dec 12: everything on testnet goes to mainnet, each flow
+   run live on testnet first). OTC is in the deploy (step 1): the token list with $CLOAK, USDC and KNTQ, owned by the
+   owner wallet, fees 1% and 0.5% to the buyback. Batch rounds, receive addresses, the buyback and OTC ran live on
+   testnet (`e2e-gloam/live-testnet-flows.mjs`, `e2e-gloam/otc-live.mjs`).
 
 ## After the merge (Dec 12 plan)
 
@@ -81,7 +79,7 @@ today's keeper (64 KB relay limit) against the new contracts. Merging first woul
 | 8 | **Only after Bob's own tests on the live site pass** (until then the switch can be undone, `docs/MAINNET-REVERT.md`). Old Cloak vaults: deposit limits to zero (`lowerDepositLimit` through each old guard; the old ecosystem vault's are already zero). The old escrows stay on the relay for the drain (claims, exits and refunds only) | Bob, the owner wallet | Raised again through the 3-day timelock |
 | 8b | Send Gloam the contracts to add on its relay side: `node scripts/keeper-env.mjs mainnet --gloam` (router, batcher, bids, receive, funds gate, governor). Gloam asked for them once live (Duke, Dec 11). Until Gloam adds them, Cloak's keeper sends those calls, so nothing waits | Bob, to Duke | None needed |
 | 8c | Every revenue to the buyback (D-27), what the deploy can't set: (1) the owner wallet queues `feeRecipient` → `CloakBuyback` on today's CloakConfig (`0xbf9d…`), executed after 3 days (rehearsed on a fork: `BUYBACK=<its address> node e2e-gloam/mainnet-fee-route.mjs`); (2) each month, Cloak's Gloam share is cashed out from Cloak's Gloam account to `CloakBuyback`; (3) $CLOAK's Montra creator fees: check on a fork that pointing `updateRecipient` at `CloakBuyback` still pays out without the buyback claiming, then the treasury calls it, or else keeps forwarding by hand | Bob, the owner wallet and the treasury | Queue the change back (3 days) |
-| 8d | The old ecosystem vault never held anything (read on chain Dec 12), but the deploy still wires it in, as it was rehearsed (19 of 19): the new ecosystem vault names it as a neighbour, a move contract out of it is made (about 0.0015 HYPE), and the site lists it among the old vaults to move from, finding nothing. Harmless. After launch: take it out of the site's old-vault list (`legacyVaults` in `scripts/mainnet-record.mjs`), and zero its deposit limits in step 8 like the launch vault's. `docs/MAINNET-CONTRACTS.md` | Claude, Bob for step 8 | None needed |
+| 8d | The old ecosystem vault never held anything (read on chain Dec 12), but the deploy still wires it in, as it was rehearsed (21 of 21): the new ecosystem vault names it as a neighbour, a move contract out of it is made (about 0.0015 HYPE), and the site lists it among the old vaults to move from, finding nothing. Harmless. After launch: take it out of the site's old-vault list (`legacyVaults` in `scripts/mainnet-record.mjs`), and zero its deposit limits in step 8 like the launch vault's. `docs/MAINNET-CONTRACTS.md` | Claude, Bob for step 8 | None needed |
 | 9 | npm: `@cloakely/sdk` and `@cloakely/mcp` 1.0.0, with `pnpm publish` from each package (it rewrites the `workspace:` versions; plain `npm publish` doesn't), and the release noted in `CHANGELOG.md` | Claude | A patch release |
 | 10 | Announce | Bob | |
 

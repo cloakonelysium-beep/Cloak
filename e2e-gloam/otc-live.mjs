@@ -12,7 +12,8 @@ import { CloakDrops, CloakOtc, drandRoundTime } from "../packages/sdk/dist/index
 import { ELYSIUM_TESTNET_RPC, REPO, chainFor, clients, sendAndLog } from "./lib.mjs";
 
 const RPC = ELYSIUM_TESTNET_RPC;
-const D = JSON.parse(readFileSync(join(REPO, "deployments/elysium-testnet-otc.json"), "utf8"));
+// the post-quantum baseline's OTC (deploy-otc.mjs --baseline), else the first one from Dec 9
+const D = JSON.parse(readFileSync(join(REPO, "deployments/elysium-testnet.json"), "utf8")).otc ?? JSON.parse(readFileSync(join(REPO, "deployments/elysium-testnet-otc.json"), "utf8"));
 const TCLOAK = JSON.parse(readFileSync(join(REPO, "deployments/elysium-testnet-token.json"), "utf8")).cloak;
 const raw = process.env.DEPLOYER_PK?.trim();
 if (!raw) throw new Error("set DEPLOYER_PK");
