@@ -85,3 +85,13 @@ proofs:
 The MCP run first failed on the SDK's 30% price-impact limit, refusing a swap into testnet's thin tCLOAK pool: the
 kind of wall this audit is about. Bob's call (Dec 12): price impact is shown, not enforced. The site warns above 5% and
 asks for a tick above 30%; the SDK and MCP have no limit unless a caller sets one.
+
+Live testnet, through the live keeper on Render (`cloak-testnet-keeper`, code at 5fb058f, keeper wallet
+0x04B6…B474), Dec 12:
+
+| Run | What it covers | Result |
+|---|---|---|
+| `live-drop.mjs` (live testnet) | a premium drop (0x9e37…443d), a holder's private bid relayed by the keeper (sale check and unspent-note rule), the keeper's drand reveal and settle, the winning bid finished through the relay's `ownerCall` (the NFT claim whose gas cap was removed), the refund back as a private note, the holder's tCLOAK untouched | 11 of 11, 607 s |
+
+The two earlier tries stopped in the test's own setup (Alice's notes were split too small, then her top-up was short
+of a post-quantum shield's gas), before any request reached the keeper. Neither was a relay rule.
