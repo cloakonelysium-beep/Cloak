@@ -199,6 +199,7 @@ router stays in the allowlist so swaps already started on it can finish.
 | Dec 11, 2026 | the same, phase 2: the locked votes released after their hour, every person's private tCLOAK exact to the wei | `e2e-gloam/battle-govern-b2.last.json` | 2 of 2 passed (the first try's books check hit a passing RPC error after the releases, and the rerun passed) |
 | Dec 11, 2026 | part C phase 1 on live testnet (`e2e-gloam/battle-govern-c.mjs`, 7 people): a fourth proposal queued while three decided and started when one was cancelled; Aye votes at convictions 2 to 6 counted 2x to 6x; bad signatures on removeVote, release and exit refused; a real exit in the clear; cancel (all back whole), kill and reject (counted seed parts burned by `burnForfeited`, 500,000 each); approved after its confirm period; locks of 2 to 32 periods exact, early release refused by the SDK and the governor; the cap lowered, nothing held moved, a larger action answered `OverCap`, the old cap queued back; 12 free positions released | `e2e-gloam/battle-govern-c.last.json` | 34 of 34 governor checks passed (the first run's script crashed printing an error, fixed and resumed; the relay hides custom errors, so `OverCap` was read with an eth_call) |
 | Dec 11 to 12, 2026 | part C phase 2: each locked vote released as its lock ends (2, 4, 8, 16 and 32 hours), then every person's private tCLOAK to the wei | `e2e-gloam/battle-govern-c2.last.json` | running |
+| Dec 12, 2026 | D-27 on testnet: the launch config's (`0x6cb4…8098`) fees to `CloakBuyback` queued from the main wallet (tx `0x2b95b3c3…4eea`), runs from Dec 15 04:55 UTC (`e2e-gloam/testnet-fee-route.mjs`) | queued | pending |
 
 Dec 6, stress on a fork of live testnet (`e2e-gloam/stressB-*.mjs`; deployed contracts, real proofs, the keeper's
 relay run locally, nothing sent to the live chain): payment links v2 under load 12 of 12 (10 senders, 30 shares,
@@ -207,4 +208,3 @@ claimers racing the sender, every share paid once, books exact to the wei); trad
 signatures refused, locks, releases back as notes, books exact). Two fixes came out of it: a claimer who lost a race
 for a link share was told they'd claimed it (`landedAnyway` now checks this call's own change note or recipient), and a
 trade refused for a moved price now says so instead of "Something went wrong".
-| Dec 12, 2026 | D-27 on testnet: the launch config's (`0x6cb4…8098`) fees to `CloakBuyback` queued from the main wallet (tx `0x2b95b3c3…4eea`), runs from Dec 15 04:55 UTC (`e2e-gloam/testnet-fee-route.mjs`) | queued | pending |
