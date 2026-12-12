@@ -3,7 +3,11 @@
 Releases of the SDK (`@cloakely/sdk`) and the MCP server (`@cloakely/mcp`), and the contract baselines they point at.
 Newest first. Published with `pnpm publish` from each package.
 
-## 1.0.0 (planned, with the mainnet post-quantum switch)
+## 1.0.0 (Dec 12, 2026)
+
+The post-quantum baseline on Elysium mainnet (deployed Dec 12, blocks 23,463,847 to 23,464,628,
+`deployments/elysium-mainnet.json`), with OTC on mainnet.
+
 
 - Every vault checks Gloam's post-quantum proofs. Contracts take their plain names: CloakRouter, CloakBatcher,
   CloakBids, CloakReceive, CloakLaunchVault, CloakEcosystemVault, CloakFundsGate, CloakReceiptCheck.
