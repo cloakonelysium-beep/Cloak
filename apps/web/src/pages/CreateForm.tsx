@@ -1,3 +1,4 @@
+import { PAUSED, PAUSE_LABEL, PauseNote } from "../pause";
 import { useEffect, useMemo, useState } from "react";
 import { parseEther, type Address } from "viem";
 import { Cloak, type LaunchFloors, type Wallet } from "@cloakely/sdk";
@@ -312,7 +313,8 @@ export function CreateForm({ wallet, onCreated }: { wallet: Wallet | null; onCre
             <div className="row"><span className="mute">Per bid during beta</span><span>up to 100 HYPE</span></div>
           </div>
           {plan.problem && (name || symbol) && <div className="hint">{plan.problem}</div>}
-          <button className="btn btn-primary btn-block" disabled={!FACTORY || (!!wallet && (busy || !!plan.problem))} onClick={wallet ? create : () => connect()}>
+          <PauseNote />
+          <button className="btn btn-primary btn-block" disabled={PAUSED || !FACTORY || (!!wallet && (busy || !!plan.problem))} onClick={wallet ? create : () => connect()}>
             {!FACTORY ? "Launches aren't available on this network" : !wallet ? "Connect a wallet" : busy ? "Creating the launch…" : "Create sealed-bid launch"}
           </button>
           {err && <div className="err">{err}</div>}

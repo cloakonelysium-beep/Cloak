@@ -1,3 +1,4 @@
+import { PAUSED, PAUSE_LABEL, PauseNote } from "../pause";
 import { useEffect, useRef, useState } from "react";
 import { buildClaimLink, buildRequestLink, checkPayee, LINK_SHARES_MAX, LINK_TOKENS, newLinkSecret, normalizeLinkAmount, parseClaimLink, type LinkToken } from "@cloakely/sdk";
 import { formatUnits, parseUnits, type Hex } from "viem";
@@ -249,7 +250,8 @@ export function Links() {
                   <p className="xs mute" style={{ margin: "8px 0 0" }}>A short or guessable answer can be guessed by anyone who has the link. Use a phrase for real money.</p>
                 </div>
               )}
-              <button className="btn btn-ink btn-lg btn-block" style={{ marginTop: 14 }} disabled={!!busy || unlocking} onClick={createClaim}>
+              <PauseNote />
+              <button className="btn btn-ink btn-lg btn-block" style={{ marginTop: 14 }} disabled={PAUSED || !!busy || unlocking} onClick={createClaim}>
                 {busy || (unlocking ? "Sign in your wallet…" : !wallet ? "Connect wallet" : !priv ? "Unlock private account" : "Create link")}
               </button>
               <p className="note">The link holds its own private account. Anyone who opens it can claim the money into their private balance, or straight to any wallet with no gas. Until someone does, you can take it back below. Treat it like cash.</p>

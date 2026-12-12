@@ -1,3 +1,4 @@
+import { PAUSED, PAUSE_LABEL, PauseNote } from "./pause";
 import { useEffect, useMemo, useState } from "react";
 import { formatEther, parseAbi, parseEther, type Address, type Hex } from "viem";
 import { budgetBuckets, cloakAuctionAbi, cloakPairAbi, cloakTokenAbi, type AuctionState, type Wallet, Cloak } from "@cloakely/sdk";
@@ -290,8 +291,9 @@ export function BidCard({ s, wallet, onDone }: { s: AuctionState; wallet: Wallet
         </div>
       )}
       {problem && <div className="hint">{problem}</div>}
-      <button className="btn btn-ink btn-lg btn-block" disabled={!!wallet && (!!problem || busy)} onClick={wallet ? submit : () => connect()}>
-        {!wallet ? "Connect a wallet to bid" : busy ? status || "Sealing your bid…" : from === "private" ? "Seal bid from private balance" : "Seal bid"}
+      <PauseNote />
+      <button className="btn btn-ink btn-lg btn-block" disabled={PAUSED || (!!wallet && (!!problem || busy))} onClick={wallet ? submit : () => connect()}>
+        {PAUSED ? PAUSE_LABEL : !wallet ? "Connect a wallet to bid" : busy ? status || "Sealing your bid…" : from === "private" ? "Seal bid from private balance" : "Seal bid"}
       </button>
       {err && <div className="err">{err}</div>}
       {ok && <div className="okmsg">Bid sealed. You can close this tab, it opens by itself. <Tx hash={ok} /></div>}
@@ -681,7 +683,8 @@ export function CreateLaunch({ wallet, onCreated }: { wallet: Wallet | null; onC
           <option value="180">Lock LP 180 days</option>
         </select>
       </div>
-      <button className="btn btn-primary btn-block" disabled={!FACTORY || (!!wallet && (busy || !f.name || !f.symbol))} onClick={wallet ? create : () => connect()}>
+      <PauseNote />
+      <button className="btn btn-primary btn-block" disabled={PAUSED || !FACTORY || (!!wallet && (busy || !f.name || !f.symbol))} onClick={wallet ? create : () => connect()}>
         {!FACTORY ? "Set VITE_FACTORY to enable" : !wallet ? "Connect a wallet" : busy ? "Deploying…" : "Create sealed-bid launch"}
       </button>
       {err && <div className="err">{err}</div>}

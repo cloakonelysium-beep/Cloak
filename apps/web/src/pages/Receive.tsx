@@ -1,3 +1,4 @@
+import { PAUSED, PAUSE_LABEL, PauseNote } from "../pause";
 import { useEffect, useRef, useState } from "react";
 import { formatEther, formatUnits, type Address, type Hex } from "viem";
 import type { GloamPrivate } from "@cloakely/sdk";
@@ -77,6 +78,13 @@ function DepositMenu() {
 /** The Deposit page: a menu of three ways in, and each one's page. Every way lands at one of the account's receive
  *  addresses, and what arrives moves into the private balance. */
 export function Receive({ view = "menu" }: { view?: DepositView }) {
+  if (PAUSED) return (
+    <div className="card" style={{ maxWidth: 560, margin: "0 auto" }}>
+      <h2 style={{ marginTop: 0 }}>Deposits aren't available right now</h2>
+      <PauseNote />
+      <Link to="/app/portfolio" className="btn btn-ghost">Back to portfolio</Link>
+    </div>
+  );
   if (view === "menu") return <DepositMenu />;
   return <DepositWay view={view} />;
 }

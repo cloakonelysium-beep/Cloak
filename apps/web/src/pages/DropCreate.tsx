@@ -1,3 +1,4 @@
+import { PAUSED, PAUSE_LABEL, PauseNote } from "../pause";
 import { useEffect, useMemo, useState } from "react";
 import { Info } from "../info";
 import { getAddress, isAddress, parseEther, type Address } from "viem";
@@ -390,7 +391,8 @@ export function DropCreate() {
             <div className="row"><span className="mute">Cloak fee</span><span>1.5% of sales</span></div>
           </div>
           {spots ? <p className="note">Bids are sealed to a drand round: nobody, Cloak included, can read one before bidding closes. Once the bids open, each winner's bidding wallet goes on the partner's {spotType} list (they can swap in another wallet until the deadline), and gets a receipt NFT. The sale page shows the list as it fills, with a CSV for the partner. Creating a sale takes two confirmations.</p> : <p className="note">Bids are sealed to a drand round: nobody, Cloak included, can read one before bidding closes. Cloak's keeper opens them, settles, and delivers NFTs and refunds. Unused GTD spots roll into the auction, and anything left unsold is yours to mint.</p>}
-          <button className="btn btn-ink btn-lg btn-block" style={{ marginTop: 12 }} disabled={!!busy || imgBusy} onClick={create}>{busy || (wallet ? (spots ? `Create the ${spotType} spot sale` : "Create the drop") : "Connect wallet and create")}</button>
+          <PauseNote />
+          <button className="btn btn-ink btn-lg btn-block" style={{ marginTop: 12 }} disabled={PAUSED || !!busy || imgBusy} onClick={create}>{busy || (wallet ? (spots ? `Create the ${spotType} spot sale` : "Create the drop") : "Connect wallet and create")}</button>
           {err && <div className="err">{err}</div>}
           {!err && plan.problem && <p className="xs mute" style={{ marginTop: 8 }}>{plan.problem}</p>}
         </div>

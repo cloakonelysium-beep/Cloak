@@ -1,3 +1,4 @@
+import { PAUSED, PAUSE_LABEL, PauseNote } from "../pause";
 import { useEffect, useRef, useState } from "react";
 import { every } from "../every";
 import { PageSkel } from "../skel";
@@ -412,7 +413,7 @@ export function Drop({ drop }: { drop: Address }) {
                     <>
                       <p className="small">You have <b>{gtdLeft}</b> guaranteed spot{gtdLeft > 1 ? "s" : ""} at <b>{hype(s.gtdPrice)} HYPE</b> each.</p>
                       <div className="field"><label><span>How many</span></label><select className="input" value={gtdQty} onChange={(e) => setGtdQty(Number(e.target.value))}>{Array.from({ length: gtdLeft }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select></div>
-                      <button className="btn btn-ink btn-lg btn-block" disabled={!!busy} onClick={act(`Minted ${gtdQty} GTD`, (w) => dropsClient(w).gtdMint(drop, gtdQty))}>{busy || `Mint ${gtdQty} for ${hype(s.gtdPrice * BigInt(gtdQty))} HYPE`}</button>
+                      <button className="btn btn-ink btn-lg btn-block" disabled={PAUSED || !!busy} onClick={act(`Minted ${gtdQty} GTD`, (w) => dropsClient(w).gtdMint(drop, gtdQty))}>{busy || `Mint ${gtdQty} for ${hype(s.gtdPrice * BigInt(gtdQty))} HYPE`}</button>
                     </>
                   ) : (
                     <p className="small mute">{me && me.gtdSpots ? "You've minted all your GTD spots." : "This wallet isn't on the GTD list."} The sealed auction opens when the GTD window closes{me?.wl ? ", and you're on the WL, so your bids get the boost" : ""}.</p>
@@ -448,7 +449,8 @@ export function Drop({ drop }: { drop: Address }) {
                     <div className="row"><span className="mute">Deposit (refunded above what you pay)</span><span className="mono">{hype(level * BigInt(qty))} HYPE</span></div>
                   </div>
                   <p className="note">Nobody can read your bid until bidding closes in {duration(s.commitEnd - now)}. Every winner pays one price, the lowest winning bid, so bid what it's really worth to you.{sale ? ` If you win, the wallet you bid from goes on ${sale.partner}'s ${sk} list with nothing more to do, unless you name another one above.` : ""}{wlBid ? " You're on the WL: you pay that price ÷ " + (1 + s.wlBoostBps / 10_000).toFixed(2) + ", never under the floor." : ""}</p>
-                  <button className="btn btn-ink btn-lg btn-block" disabled={!!busy} onClick={act("Sealed bid placed", async (w) => {
+                  <PauseNote />
+                  <button className="btn btn-ink btn-lg btn-block" disabled={PAUSED || !!busy} onClick={act("Sealed bid placed", async (w) => {
                     if (priceWei < s.floor) throw new Hint(`Bid at least the creator's price, ${hype(s.floor)} HYPE.`);
                     if (sale && listWallet && !isAddress(listWallet)) throw new Hint(`${listWallet.length > 20 ? `${listWallet.slice(0, 10)}…${listWallet.slice(-6)}` : listWallet} isn't a wallet address. Paste the full 0x address, or leave it empty.`);
                     const c = dropsClient(w);

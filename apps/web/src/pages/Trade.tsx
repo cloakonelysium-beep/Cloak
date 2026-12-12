@@ -1,3 +1,4 @@
+import { PAUSED, PAUSE_LABEL, PauseNote } from "../pause";
 import { markDone } from "../guide";
 import { useEffect, useMemo, useState } from "react";
 import { formatUnits, parseAbi, parseEventLogs, parseUnits, toHex, type Address, type Hex } from "viem";
@@ -353,7 +354,9 @@ export function Trade() {
                   {split.sizes.length > 1 && <div className="row"><span className="mute">Why {split.sizes.length} orders</span><span style={{ textAlign: "right" }}>Standard sizes hide your amount. Pick Instant for one trade</span></div>}
                 </div>
               )}
-              {cta.href ? (
+              {PAUSED ? (
+                <><PauseNote /><button className="btn btn-ink btn-lg btn-block" disabled>{PAUSE_LABEL}</button></>
+              ) : cta.href ? (
                 <Link to={cta.href} className="btn btn-ink btn-lg btn-block">{cta.label}</Link>
               ) : (
                 <button className="btn btn-ink btn-lg btn-block" disabled={cta.disabled} onClick={cta.act}>{cta.label}</button>

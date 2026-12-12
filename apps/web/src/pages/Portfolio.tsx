@@ -1,3 +1,4 @@
+import { PAUSED, PAUSE_LABEL, PauseNote } from "../pause";
 import { useEffect, useState } from "react";
 import { every } from "../every";
 import { erc20Abi, formatEther, formatUnits, isAddress, parseUnits, type Address, type Hex } from "viem";
@@ -457,8 +458,9 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
                 </div>
               )}
               {kind === "withdraw" && cur && gloak.is(cur.key) && <GloakWithdrawNote amount={(() => { try { return parseUnits(amt.trim() || "0", cur.decimals); } catch { return 0n; } })()} info={gloak.info} />}
-              <button className="btn btn-ink btn-lg btn-block" disabled={!!busy || !cur} onClick={act}>
-                {busy || (kind === "shield" ? `Shield ${cur?.symbol ?? ""}` : kind === "send" ? "Send privately" : "Withdraw privately")}
+              {PAUSED && kind !== "withdraw" && <PauseNote />}
+              <button className="btn btn-ink btn-lg btn-block" disabled={!!busy || !cur || (PAUSED && kind !== "withdraw")} onClick={act}>
+                {PAUSED && kind !== "withdraw" ? PAUSE_LABEL : busy || (kind === "shield" ? `Shield ${cur?.symbol ?? ""}` : kind === "send" ? "Send privately" : "Withdraw privately")}
               </button>
               {res.err && <div className="err">{res.err}</div>}
               {res.ok && <div className="okmsg">{res.ok} {res.tx && txLink(res.tx) && <a href={txLink(res.tx)} target="_blank" rel="noreferrer">View tx ↗</a>}</div>}
