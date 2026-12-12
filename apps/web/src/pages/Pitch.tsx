@@ -206,8 +206,8 @@ export function Pitch() {
           <h2 className="p-h">Hard to copy</h2>
           <div className="pk-two">
             <div className="pk-item"><Icon.users /><h3>Nobody runs it</h3><p>A public clock opens the bids and proofs are made on your device. No committee and no operator.</p></div>
-            <div className="pk-item"><Icon.layers /><h3>Built on Gloam</h3><p>Official partner of Gloam's vault, now post-quantum, with half of Gloam's fee on Cloak's flow.</p></div>
-            <div className="pk-item"><Icon.bridge /><h3>Plugs in, doesn't compete</h3><p>Works with Montra and Ramses pools. Any launchpad can add sealed launches through our SDK.</p></div>
+            <div className="pk-item"><Icon.layers /><h3>Built on Gloam</h3><p>Official partner of Gloam's post-quantum vault, with half of Gloam's fee on Cloak's flow.</p></div>
+            <div className="pk-item"><Icon.bridge /><h3>Plugs in, doesn't compete</h3><p>Trades route through Montra and Ramses pools. Any launchpad can add sealed launches through our SDK.</p></div>
             <div className="pk-item"><Icon.code /><h3>Open source</h3><p>Every contract is public and every rule change waits a public 3 day delay.</p></div>
           </div>
         </Slide>

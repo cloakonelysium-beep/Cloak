@@ -294,12 +294,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
         <ErrorBoundary at={path}><Suspense fallback={<div className="skel" style={{ height: 240 }} aria-busy="true" />}>{children}</Suspense></ErrorBoundary>
         <footer className="app-foot">
-          <span>Cloak on Elysium. Not investment advice.</span>
+          <span>Cloak on Elysium. Beta. Not investment advice. <a href="/legal#risks">Risks</a></span>
           <span className="row-flex" style={{ gap: 16 }}>
             <Link to="/docs">Docs</Link>
             <a href="/docs#walkthrough">Walkthrough</a>
             <Link to="/security">Security</Link>
             <a href="/roadmap">Roadmap</a>
+            <a href="/legal">Terms and risks</a>
+            <a href="/legal#privacy">Privacy</a>
             <Link to="/pitch">Pitch</Link>
             <a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>
             <a href={X_URL} target="_blank" rel="noreferrer">X</a>

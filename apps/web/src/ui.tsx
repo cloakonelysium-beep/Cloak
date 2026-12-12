@@ -351,6 +351,8 @@ export function Footer() {
               <li><Link to="/pitch">Pitch</Link></li>
               <li><a href="/roadmap">Roadmap</a></li>
               <li><a href="/brand">Brand kit</a></li>
+              <li><a href="/legal">Terms and risks</a></li>
+              <li><a href="/legal#privacy">Privacy</a></li>
             </ul>
           </div>
         </div>

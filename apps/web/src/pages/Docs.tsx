@@ -228,7 +228,7 @@ export function Docs() {
             <tbody>
               <tr><td>Contract</td><td><code>0x5ded55d1b995088658fd9cd7c4df7d7005a8d877</code></td></tr>
               <tr><td>Supply</td><td>1,000,001,010. The ASCII codes of the letters in cloak add up to 522, and 522 in binary is 1000001010</td></tr>
-              <tr><td>The token</td><td>18 decimals. No mint, no owner, no pause, no transfer tax, no team share and no presale. Holder rewards are paid in HYPE</td></tr>
+              <tr><td>The token</td><td>18 decimals. No mint, no owner, no pause, no transfer tax, no team share and no presale. Holder rewards are paid in HYPE from the token's own trading fees, not from Cloak's revenue</td></tr>
               <tr><td>Burner</td><td><code>0x93a79e56efe7e185653c22b6e5966bd2778d48f9</code>, live on mainnet with no owner. Anyone can send $CLOAK to it, and anyone can call <code>burn()</code> to burn everything it holds</td></tr>
               <tr><td>Buyback</td><td>On testnet. All revenue lands in it first. 40% of the HYPE goes to the treasury and 60% buys $CLOAK in its pool in small pieces, and 75% of each buy is burned</td></tr>
               <tr><td>Governance</td><td>On testnet. Private conviction voting from private balances, where proposing burns a deposit</td></tr>

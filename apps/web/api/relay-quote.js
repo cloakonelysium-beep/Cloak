@@ -13,7 +13,7 @@
 // Abuse (SECURITY-REVIEW.md S-1): with the key set, anyone calling this could use up Cloak's Relay allowance. So it
 // answers only the site itself (a browser's POST always carries Origin, and it must be this site's own host), and at
 // most RATE_MAX quotes a minute per visitor on each running instance. Scripts can fake Origin and instances are many,
-// so the firm limit is Vercel's firewall: a rate-limit rule on /api/relay-quote (docs/token/SECURITY-REVIEW.md).
+// so the firm limit is Vercel's firewall: a rate-limit rule on /api/relay-quote (the token security review, kept privately).
 import { MAINNET } from "./_net.js";
 
 export const config = { maxDuration: 15 };

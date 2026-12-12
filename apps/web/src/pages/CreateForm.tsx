@@ -33,8 +33,8 @@ interface Form {
   minRaise: string; // HYPE: under it the launch fails and every deposit comes back ("" = Cloak's floor)
 }
 
-/** Ramses' mark, once Bob sends it (public/partners/ramses.*); until then the option shows its name alone. */
-const RAMSES_LOGO: string | undefined = undefined;
+/** Ramses' mark (Bob, Dec 12), shown in the pool picker like Uniswap's. */
+const RAMSES_LOGO = "/partners/ramses.png";
 const PRESETS: { id: string; name: string; blurb: string; f: Partial<Form> }[] = [
   { id: "quick", name: "Quick", blurb: "15 minutes of bidding. Good for a first launch or a community drop.", f: { sale: "1000000", start: "0.000001", ceiling: "0.0001", levels: "100", commitMin: "15", revealMin: "5" } },
   { id: "standard", name: "Standard", blurb: "6 hours of bidding, so people in every time zone can take part.", f: { sale: "10000000", start: "0.0000001", ceiling: "0.00001", levels: "100", commitMin: "360", revealMin: "10" } },

@@ -100,7 +100,7 @@ export const ROUTER = (BASELINE?.router ?? D?.gloam?.v5?.router ?? D?.gloam?.rou
 
 /**
  * $CLOAK on this network, for the token page (/token). Mainnet: the token on Montra and CloakBurner (D-09, D-11 in
- * docs/token/DECISIONS.md). Testnet: test $CLOAK and the token stack on testnet (deployments/elysium-testnet-token.json).
+ * the decision log, kept privately). Testnet: test $CLOAK and the token stack on testnet (deployments/elysium-testnet-token.json).
  * The vault, buyback and governor come from the SDK's record for the network.
  */
 export interface CloakTokenConfig {

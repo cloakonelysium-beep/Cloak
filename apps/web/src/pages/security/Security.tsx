@@ -97,7 +97,9 @@ const REVIEWS: [string, string, string][] = [
   ["Nov 8, 2026", "Shieldify Security", "Findings on sealed bids and the batcher's price window. Both led to fixes."],
   ["Nov 9, 2026", "Stress test", "An overnight stress test of the contracts, the relay and the site on testnet. Every finding fixed or decided."],
   ["Nov 10, 2026", "Code review", "Five findings, R-01 to R-05. R-01 (Medium) and R-02 and R-03 (Low) fixed with tests, R-04 and R-05 need no change."],
-  ["Nov 14, 2026", "Elysium chain review", "Our contracts checked against how Elysium differs from Ethereum, measured on chain. Two Low findings, listed below."],
+  ["Nov 14, 2026", "Elysium chain review", "Our contracts checked against how Elysium differs from Ethereum, measured on chain. Two Low findings, both decided."],
+  ["Dec 11, 2026", "Post-quantum baseline review", "The new contracts, the relay, the SDK, the MCP server and the deploy script. Five findings, all fixed, then every flow run on a fork of mainnet with real proofs."],
+  ["Dec 12, 2026", "Final sweep", "Three reviewers new to the code checked the contracts, the off-chain code, and the builds and tests before the freeze. No Critical, High or Medium findings in the contracts. The off-chain High and Medium findings were fixed."],
 ];
 
 
