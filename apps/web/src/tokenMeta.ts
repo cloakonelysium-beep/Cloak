@@ -112,11 +112,14 @@ export function loadAllMeta(force = false): Promise<Map<string, TokenMeta>> {
 }
 
 export function useTokenMeta(addr?: string): TokenMeta | undefined {
-  const [meta, setMeta] = useState<TokenMeta | undefined>();
+  // kept with the token it belongs to: on a switch the last token's image must never show for the next one (it did
+  // in the swap's token picker until the new token's metadata loaded, and for good when the next had none)
+  const [meta, setMeta] = useState<{ addr: string; meta: TokenMeta | undefined } | undefined>();
   useEffect(() => {
     if (!addr) return;
     let alive = true;
-    const go = () => loadAllMeta().then((m) => alive && setMeta(m.get(addr.toLowerCase())));
+    const key = addr.toLowerCase();
+    const go = () => loadAllMeta().then((m) => alive && setMeta({ addr: key, meta: m.get(key) }));
     go();
     subs.add(go);
     return () => {
@@ -124,7 +127,7 @@ export function useTokenMeta(addr?: string): TokenMeta | undefined {
       subs.delete(go);
     };
   }, [addr]);
-  return meta;
+  return addr && meta?.addr === addr.toLowerCase() ? meta.meta : undefined;
 }
 
 /** Crops an uploaded image to a square and shrinks it until it fits comfortably on-chain. */

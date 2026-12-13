@@ -33,7 +33,7 @@ export function TokenIcon({ symbol, size = 28, token, chain }: { symbol: string;
     ?? (!token ? ({ ETH: "/tokens/eth.svg", USDT: "/tokens/usdt.svg", USDT0: "/tokens/usdt.svg", BNB: "/tokens/bnb.svg", TRX: "/tokens/trx.svg", SOL: "/tokens/sol.svg", BTC: "/tokens/btc.svg", MON: "/tokens/mon.png", KNTQ: "/tokens/kntq.png" } as Record<string, string>)[symbol.toUpperCase()] : undefined);
   // HYPE always uses its official mark; launch tokens use the image uploaded at launch, if any
   const src = builtin === "/tokens/hype.svg" ? builtin : meta?.image ?? builtin;
-  const icon = src ? <img className="token-icon" src={src} alt={symbol} width={size} height={size} style={{ objectFit: "cover" }} /> : <span className="token-icon token-letters" style={{ width: size, height: size, fontSize: Math.round(size * 0.36) }}>{symbol.slice(0, 2)}</span>;
+  const icon = src ? <img key={src} className="token-icon" src={src} alt={symbol} width={size} height={size} style={{ objectFit: "cover" }} /> : <span className="token-icon token-letters" style={{ width: size, height: size, fontSize: Math.round(size * 0.36) }}>{symbol.slice(0, 2)}</span>;
   if (!chain) return icon;
   const b = Math.max(12, Math.round(size * 0.46));
   return <span className="token-icon-wrap" style={{ width: size, height: size }}>{icon}<img className="chain-badge" src={chain} alt="" width={b} height={b} /></span>;

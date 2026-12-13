@@ -3,6 +3,12 @@
 Releases of the SDK (`@cloakely/sdk`) and the MCP server (`@cloakely/mcp`), and the contract baselines they point at.
 Newest first. Published with `pnpm publish` from each package.
 
+## 1.0.2 (Dec 13, 2026), SDK only
+
+- Faster unlock: a first unlock checks the four signature forms side by side (22 s to under 4 s on mainnet), and every
+  sync of several vaults runs them side by side.
+- `exportSync`, `importSync`, `seedLeaves` and `vaults()` cover the old vaults too, so their progress is kept between visits.
+
 ## 1.0.1 (Dec 13, 2026), SDK only
 
 - `walletCoreSubmitter` sends a call too large for one transaction (a post-quantum spend) in parts through Gloam's

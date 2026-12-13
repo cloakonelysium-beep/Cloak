@@ -293,8 +293,8 @@ export class GloamPrivate {
   /** What this account still holds in each old vault, per asset (synced now). */
   async legacyBalances(onStatus: Status = () => {}): Promise<{ vault: Address; asset: Address; amount: bigint; notes: number }[]> {
     const out: { vault: Address; asset: Address; amount: bigint; notes: number }[] = [];
+    await Promise.all(this.legacy.map(({ core }) => core.sync(onStatus)));
     for (const { core } of this.legacy) {
-      await core.sync(onStatus);
       const by = new Map<string, { asset: Address; amount: bigint; notes: number }>();
       for (const n of core.ownNotes()) {
         const k = n.asset.toLowerCase();
@@ -416,11 +416,14 @@ export class GloamPrivate {
     const forms = signatureForms(sig);
     const standard = canonicalSignature(sig).toLowerCase();
     let fresh: { account: GloamPrivate; form: SignatureForm } | null = null;
+    onStatus("Finding your account");
+    // every form at once (each was about 5 s of reads, one after another: 22 s on mainnet, Dec 13); the first form in
+    // order that has something wins, as before
+    const accounts = forms.map((f) => new GloamPrivate(cfg, f.sig));
+    const active = await Promise.all(accounts.map((a) => a.hasActivity().catch(() => false)));
     for (const [i, f] of forms.entries()) {
-      onStatus(forms.length > 1 ? `Finding your account (${i + 1} of ${forms.length})` : "Reading your account");
-      const account = new GloamPrivate(cfg, f.sig);
-      if (await account.hasActivity()) return { account, form: f.form };
-      if (f.sig.toLowerCase() === standard) fresh = { account, form: f.form };
+      if (active[i]) return { account: accounts[i], form: f.form };
+      if (f.sig.toLowerCase() === standard) fresh = { account: accounts[i], form: f.form };
     }
     return fresh ?? { account: new GloamPrivate(cfg, canonicalSignature(sig)), form: "low-s/27" };
   }
@@ -589,17 +592,16 @@ export class GloamPrivate {
 
   /** Reads both vaults; received payments are swept into own notes (GloamCore's autoSweep). */
   async syncAll(onStatus: Status = () => {}, opts: { sweep?: boolean } = {}): Promise<void> {
-    for (const c of this.cores) await c.sync(onStatus, opts);
+    // the vaults are independent: side by side, not one after another
+    await Promise.all(this.cores.map((c) => c.sync(onStatus, opts)));
   }
 
   async balance(pool: Address): Promise<bigint> {
     const asset = this.assetOf(pool);
     let sum = 0n;
     // one sync serves every balance asked for at once (the site asks for each asset together)
-    for (const c of this.cores) {
-      await c.syncFresh();
-      sum += c.ownNotes(asset).reduce((a, n) => a + n.amount, 0n);
-    }
+    await Promise.all(this.cores.map((c) => c.syncFresh()));
+    for (const c of this.cores) sum += c.ownNotes(asset).reduce((a, n) => a + n.amount, 0n);
     return sum;
   }
 
@@ -670,8 +672,9 @@ export class GloamPrivate {
 
   /** The vault to spend `amount` of `asset` from: Gloam's first, then the launch vault. */
   private async coreFor(asset: Address, amount: bigint): Promise<GloamCore> {
+    // every vault synced side by side, then the first in order that holds enough (as before, without the wait in turn)
+    await Promise.all(this.cores.map((c) => c.sync()));
     for (const c of this.cores) {
-      await c.sync();
       if (c.ownNotes(asset).reduce((a, n) => a + n.amount, 0n) >= amount) return c;
     }
     throw new Error("Not enough private balance in one vault for this. Move some first, or send a smaller amount.");
@@ -1685,7 +1688,8 @@ export class GloamPrivate {
 
   /** Both vaults' sync state, for `importSync` after a reload (store it encrypted: it lists notes and their secrets). */
   exportSync(): string {
-    return JSON.stringify({ v: 1, cores: this.cores.map((c) => c.exportState()) });
+    // the old vaults too: their history is the longest, so a reload that starts them from the top costs the most
+    return JSON.stringify({ v: 1, cores: [...this.cores, ...this.legacy.map((l) => l.core)].map((c) => c.exportState()) });
   }
 
   /** Loads `exportSync` output before the first sync, so only new blocks are read. */
@@ -1693,7 +1697,7 @@ export class GloamPrivate {
     try {
       const o = JSON.parse(data) as { v?: number; cores?: Record<string, unknown>[] };
       if (o.v !== 1 || !Array.isArray(o.cores)) return false;
-      const ok = await Promise.all(this.cores.map((c) => {
+      const ok = await Promise.all([...this.cores, ...this.legacy.map((l) => l.core)].map((c) => {
         const st = o.cores!.find((x) => x?.pool === c.config.pool.toLowerCase());
         return st ? c.importState(st) : Promise.resolve(false);
       }));
@@ -1705,13 +1709,13 @@ export class GloamPrivate {
 
   /** Starts a vault's tree from the keeper's public leaf list (checked against a root the vault knows). */
   async seedLeaves(pool: Address, src: { block: bigint; leaves: { index: number; commitment: bigint }[] }): Promise<boolean> {
-    const c = this.cores.find((x) => lc(x.config.pool) === lc(pool));
+    const c = [...this.cores, ...this.legacy.map((l) => l.core)].find((x) => lc(x.config.pool) === lc(pool));
     return c ? c.seedLeaves(src) : false;
   }
 
-  /** The vaults this account reads (for the keeper's leaf list). */
+  /** The vaults this account reads, the old ones included (for the keeper's leaf list). */
   vaults(): Address[] {
-    return this.cores.map((c) => c.config.pool);
+    return [...this.cores, ...this.legacy.map((l) => l.core)].map((c) => c.config.pool);
   }
 }
 

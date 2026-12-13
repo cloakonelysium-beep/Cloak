@@ -169,6 +169,38 @@ so on raw proving neither side is ahead. The difference is everything around the
 7. The keeper's `/leaves` answering from a kept copy at once and refreshing behind, kept in Upstash (point 3), if
    measurements show it slow on a cold start.
 
+## A solid RPC (Bob, Dec 13)
+
+The console fills with RPC errors because every read goes from the visitor's browser straight to Elysium's one public
+RPC (`rpc.elysium.kinetiq.xyz`), which limits how much one visitor can ask. A cold unlock was about 350 requests (the
+three old vaults alone about 230), so a busy page meets those limits.
+
+- **The big providers won't save us by themselves.** Elysium is a new chain: Alchemy, QuickNode, dRPC and the like
+  may not serve it, and a paid key can't sit in the browser (anyone could copy it and spend our quota).
+- **What works, and what Gloam does:** a read-only RPC proxy on our own server (a Vercel function at `/api/rpc`, or the
+  keeper), holding a private RPC key server-side, taking read methods only (never a send), with a small cache for
+  repeated reads (the head block, `nextIndex`, roots), and the public RPC as the first choice and the proxy as the
+  fallback. The site already reads a fallback list (`RPC_BACKUP` in Vercel, `config.ts`): the proxy's URL goes there.
+- **Fewer requests in the first place:** the Dec 13 fixes below cut a first unlock from 22 s to under 4 s, and save the
+  old vaults' progress so a return visit reads about 70 requests' worth instead of 230. viem's multicall batching is
+  already on. The keeper's public leaf lists now cover the old vaults too.
+- **Ask Kinetiq** whether a partner or private Elysium RPC is offered to apps building on it. If so, that key goes
+  behind the proxy.
+
+## Fixed on Dec 13 (unlock speed)
+
+Measured on mainnet with a fresh wallet:
+
+| Step | Before | After |
+|---|---|---|
+| First unlock on a device (finding which of 4 signature forms holds the account) | 22.4 s, 120 requests, one form after another | 3.7 s, all four at once |
+| The three old vaults, cold | about 30 s, one after another | 11 s, side by side; less once the keeper serves their lists |
+| The old vaults on a return visit | 30 s every time (their progress wasn't saved) | 3.8 s from the saved progress |
+| The new vaults on a return visit | 0.7 s | 0.7 s |
+| After signing, before the page opens | markets, then $CLOAK's listing | both at once |
+
+Also: every "sync all vaults" (balances, sends, cash outs) now syncs the vaults side by side instead of in turn.
+
 ## What to measure first
 
 Before building, time each part on mainnet with a real account of many notes, so the work goes where the seconds are:
