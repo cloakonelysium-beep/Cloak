@@ -71,6 +71,12 @@
 .sec .sec-review p { margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: var(--soft); }
 .sec h2 { margin-top: 56px; }
 @media (max-width: 640px) { .sec .sec-rows, .sec .sec-reviews { grid-template-columns: 1fr; } .sec .sec-group-head { grid-template-columns: minmax(0, 1fr); } .sec .sec-group-n, .sec .sec-group-count { display: none; } }
-.sec .sec-doc { max-width: 960px; margin: 0 auto; padding-top: 30px; }
+/* its own page now, under the site's top bar rather than the app's sidebar (Bob, Dec 13) */
+.docs.sec { grid-template-columns: 220px minmax(0, 1fr); padding-top: 30px; }
+.docs.sec .doc { max-width: 960px; }
+.docs.sec .docs-nav { top: 30px; }
+.sec .sec-back { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; font-size: 14px; color: var(--text); text-decoration: none; }
+.sec .sec-back:hover { color: var(--signal); }
+@media (max-width: 900px) { .docs.sec { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 20px; } .docs.sec .docs-nav { position: static; display: flex; flex-wrap: wrap; gap: 4px; max-height: none; margin-bottom: 8px; } .docs.sec .docs-nav .eyebrow { width: 100%; padding: 8px 12px 4px; } .docs.sec .sec-back { width: 100%; } }
 .sec .sec-by a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .sec .sec-by a:hover { color: var(--text); }

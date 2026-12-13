@@ -61,7 +61,7 @@ function Routes() {
   if (path === "/agents") return <AppShell><Agents /></AppShell>;
   if (path === "/pitch") return <Pitch />;
   if (path === "/token") return <Token />;
-  if (path === "/security") return <AppShell><Security /></AppShell>;
+  if (path === "/security") return <Security />;
   // the old demo page: the walkthrough now opens the Docs (vercel.json redirects it too)
   if (path === "/demo") {
     location.replace("/docs#walkthrough");
