@@ -210,7 +210,8 @@ git submodule update --init --recursive
 (cd contracts-gloam && forge test)
 ```
 
-`contracts-gloam` at full invariant depth takes over 40 minutes; `FOUNDRY_PROFILE=ci forge test` runs it shorter.
+Use Foundry 1.5.1 (`foundryup -i 1.5.1`), the version the deploy and CI use: newer anvil builds don't fork Elysium
+correctly. `contracts-gloam` at full invariant depth takes over 40 minutes; `FOUNDRY_PROFILE=ci forge test` runs it shorter.
 `contracts-v4`'s mainnet tests run against a fork of Elysium mainnet and need `MAINNET_RPC`. The SDK, MCP server,
 keeper and site tests: `pnpm install`, then `pnpm --filter @cloakely/sdk test`, `pnpm --filter @cloakely/mcp test`,
 `pnpm --filter @cloakely/web test` and `cd services/keeper && npm test`. The deploy itself, rehearsed on a fork of
