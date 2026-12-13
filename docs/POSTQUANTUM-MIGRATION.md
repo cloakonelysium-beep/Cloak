@@ -367,13 +367,13 @@ Every contract is source-verified on the Elysium explorer as part of its deploy,
 - [x] Gloam partner relay in the keeper, off until switched on (Dec 9)
 - [x] Gloam partner report script and back pay (the partner note, Plan 1). Dec 11: `scripts/gloam-partner-report.mjs`, fees agreed, back pay to block 22,095,174 counted (0.132 HYPE, 0.019 USDC, 0.0128 KNTQ)
 - [x] Rename to the baseline names (section 1), all tests passing. Old sources removed rather than moved to `legacy/` (readable at `0d450b0`); the last test copies of retired contracts deleted Dec 11
-- [ ] One deployment record per network, with the baseline keys. Dec 11: testnet done (`layout: "baseline"`); mainnet comes with its deploy
+- [x] One deployment record per network, with the baseline keys. Dec 11: testnet done (`layout: "baseline"`); Dec 12: mainnet (`deployments/elysium-mainnet.json`)
 - [x] `e2e-gloam/deploy-baseline.mjs` (section 9), `e2e-gloam/verify-baseline.mjs` and compiler settings in every deploy (Dec 11)
 - [ ] Move `vendor/gloam` and `@gloamtrade/sdk` to 0.15.0 or later (section 6). Dec 11: vendor/gloam at 5e82e3c (0.15.0), the npm SDK at 0.14.1 (the newest published). Measure every flow's gas on a mainnet
       fork against Gloam's new vault, staged parts included (sections 2b and 5)
 - [ ] Staged sends in the keeper relay and the SDK, through `GloamProofStage` (section 2b), tested on a fork with
       every Cloak contract as the target. Dec 11: the keeper relay and Cloak's own planner (`cloakStagePlan`) done and tested against
-      GloamProofStage's real code; the SDK's own-wallet path and the fork run with each Cloak contract still to do
+      GloamProofStage's real code; Dec 13: the SDK's own-wallet path too (`walletCoreSubmitter`, SDK 1.0.1, on a mainnet fork against GloamProofStage's code); a fork run with each Cloak contract as the target still to do
 - [x] Cloak's funds and receipt proofs: stay on Gloam's Groth16 final keys, as Gloam keeps its shareable proofs (section 4, Dec 11)
 - [ ] The move flow in the SDK and site, tested on a fork. Dec 11: in the SDK (`legacyVaults`, `legacyBalances`,
       `moveToPostQuantum`) and live on testnet from the old test vault, 7 of 7 (`e2e-gloam/live-pq-move.mjs`, about
@@ -403,14 +403,14 @@ Every contract is source-verified on the Elysium explorer as part of its deploy,
 - [x] Security review of everything changed, findings fixed (Dec 11: 5 found and fixed; Dec 12: the final sweep, its High and Medium off-chain findings fixed)
 
 **Phase 2, mainnet (Bob's sign-off)**
-- [ ] Deploy the baseline on mainnet, verified
-- [ ] Keeper on the new addresses, partner relay on
+- [x] Deploy the baseline on mainnet, verified (Dec 12, blocks 23,463,847 to 23,464,628: 35 contracts, all source-verified, owner wallet's four accepts done)
+- [x] Keeper on the new addresses, partner relay on (Dec 13: `/health` at the launch merge, partner relay serving Gloam's post-quantum vault)
 - [ ] Old Cloak vaults' deposit limits to zero
 - [ ] Site live with the move flow
 - [ ] One small cash out through Gloam's partner relay, seen on Gloam's dashboard
 - [ ] Comments switched on (section 8): store connected, `GOVERNORS_99901` set, one comment posted and read back
 - [ ] Every mainnet-only check in section 12b, in its order, with small amounts
-- [ ] Publish `@cloakely/sdk` and `@cloakely/mcp` 1.0.0
+- [x] Publish `@cloakely/sdk` and `@cloakely/mcp` 1.0.0 (Dec 13, from GitHub Actions with provenance, `.github/workflows/publish.yml`)
 - [ ] Announce
 
 **Phase 3, after**

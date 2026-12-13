@@ -3,6 +3,12 @@
 Releases of the SDK (`@cloakely/sdk`) and the MCP server (`@cloakely/mcp`), and the contract baselines they point at.
 Newest first. Published with `pnpm publish` from each package.
 
+## 1.0.1 (Dec 13, 2026), SDK only
+
+- `walletCoreSubmitter` sends a call too large for one transaction (a post-quantum spend) in parts through Gloam's
+  GloamProofStage, as the keeper's relay does: the whole call checked first, parts already on chain skipped, then
+  `forward()`. Tested on a mainnet fork against GloamProofStage's own code.
+
 ## 1.0.0 (Dec 12, 2026)
 
 The post-quantum baseline on Elysium mainnet (deployed Dec 12, blocks 23,463,847 to 23,464,628,

@@ -80,7 +80,8 @@ async function assetMarkets(): Promise<Market[]> {
   await cloakAssetReady(); // $CLOAK with a plain HYPE pool (testnet) trades like USDC once listed
   return Promise.all(
     ASSETS.filter((a) => a.hop).map(async (a): Promise<Market> => {
-      const hop = { currency0: ZERO, currency1: a.token, fee: a.hop!.fee, tickSpacing: a.hop!.tickSpacing, hooks: ZERO };
+      // the asset's own pool key: $CLOAK's mainnet pool is behind Montra's hook, and a key without the hook names an empty pool
+      const hop = { currency0: ZERO, currency1: a.token, fee: a.hop!.fee, tickSpacing: a.hop!.tickSpacing, hooks: a.hop!.hooks ?? ZERO };
       const [reserveHype, reserveToken] = await plainReserves(hop);
       return { token: a.token, pool: a.pool, pair: a.token, symbol: a.symbol, name: a.symbol === "USDC" ? "USD Coin" : a.token.toLowerCase() === DEPLOYMENT?.cloak?.token.toLowerCase() ? "Cloak" : a.symbol, price: priceOf(reserveHype, reserveToken, a.decimals), reserveHype, reserveToken, batchable: false, decimals: a.decimals, kind: "asset", hop };
     }),
@@ -213,9 +214,23 @@ export function useFeePct(vault?: Address): string {
   return bps === null ? "a" : bps === 0 ? "no" : `${bps / 100}%`;
 }
 
+/** A pool behind another launchpad's hook with a dynamic fee ($CLOAK on Montra): only running the swap tells its price. */
+const DYNAMIC_FEE_FLAG = 0x800000;
+const hookedDynamic = (m: Market | null) => !!m?.hop && m.hop.hooks.toLowerCase() !== ZERO && (m.hop.fee & DYNAMIC_FEE_FLAG) !== 0;
+
+/**
+ * The unlocked account's own quote (the SDK runs the real swap through the router's quoter), for the pools only that
+ * can tell: set by the app once the private account is open (state.tsx).
+ */
+let sdkQuote: ((tokenIn: Address, tokenOut: Address, amountIn: bigint) => Promise<bigint>) | null = null;
+export const setSdkQuote = (q: typeof sdkQuote) => {
+  sdkQuote = q;
+};
+
 /** One pool: HYPE into `m` (toToken) or `m` into HYPE, on what reaches the pool. */
 async function legQuote(m: Market, toToken: boolean, amountIn: bigint): Promise<bigint> {
   if (amountIn <= 0n) return 0n;
+  if (hookedDynamic(m)) throw new Error("This pool is quoted by running the swap: open your private account first.");
   if (m.hop) {
     // the pool's fee, then a constant-product step on its in-range reserves (the swap's slippage allowance covers more)
     const [rH, rT] = await plainReserves(m.hop);
@@ -257,6 +272,8 @@ export function useTradeFeePct(from: Market | null, to: Market | null): string {
 export async function quoteRoute(from: Market | null, to: Market | null, amountIn: bigint): Promise<bigint> {
   if (amountIn <= 0n) return 0n;
   amountIn -= (amountIn * BigInt(await withdrawFeeBps(vaultOf(from)))) / 10_000n; // what the router actually trades
+  // a hooked pool with a dynamic fee: the SDK's quote runs the real swap, and it includes Cloak's trade fee
+  if ((hookedDynamic(from) || hookedDynamic(to)) && sdkQuote) return sdkQuote(from ? from.token : ZERO, to ? to.token : ZERO, amountIn);
   const hype = from ? await legQuote(from, false, amountIn) : amountIn;
   const gross = to ? await legQuote(to, true, hype) : hype;
   return gross - (await cloakFeeOn(from, to, gross));

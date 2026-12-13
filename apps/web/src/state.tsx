@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { GloamPrivate, warmPrivateCode, gloamRelaySubmitter, privateConfigFor, walletCoreSubmitter, type SignatureForm, type SignatureFormStore, type Wallet } from "@cloakely/sdk";
 import { ASSETS, BASELINE, DEPLOYMENT, RELAYER_URL, chain, GLOAM } from "./config";
 import { cloakAssetReady } from "./cloakAsset";
+import { setSdkQuote } from "./pages/markets";
 import { collectOnUnlock, gloamProvers, gloamPqProvers, govRecords, launchRecords, gloamPending } from "./gloam";
 import { friendly, Hint } from "./errors";
 import { WalletModal } from "./walletModal";
@@ -118,6 +119,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (addr !== account.current) {
       walletGen.current++;
       setPriv(null);
+      setSdkQuote(null);
       setPrivAddress("");
     }
     account.current = addr;
@@ -139,6 +141,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setWallet(null);
     setWalletInfo(null);
     setPriv(null);
+    setSdkQuote(null);
     setPrivAddress("");
     setWrongChain(false);
     try {
@@ -156,6 +159,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       account.current = accs[0].toLowerCase();
       setWallet(walletFor(provider, accs[0] as `0x${string}`));
       setPriv(null); // private keys come from the wallet, so a new account means a new private account
+      setSdkQuote(null);
       setPrivAddress("");
     };
     const onChain = (id: string) => setWrongChain(Number(id) !== chain.id);
@@ -259,6 +263,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (gen !== walletGen.current) return null;
       setPrivAddress(addr);
       setPriv(g);
+      setSdkQuote((a, b, x) => g.quoteTrade(a, b, x)); // $CLOAK's Montra pool is quoted by running the swap
       warmPrivateCode().catch(() => {}); // so a deploy can't pull the prover out from under the first private action
       g.finishPending().catch(() => {}); // a swap's buffer, a bid, a batch payout: whatever can finish now
       collectOnUnlock(g).catch(() => {}); // payments waiting at this account's receive addresses
