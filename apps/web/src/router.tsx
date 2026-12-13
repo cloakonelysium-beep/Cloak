@@ -4,7 +4,7 @@ const listeners = new Set<() => void>();
 
 export function navigate(to: string) {
   if (to === location.pathname + location.search) return;
-  history.pushState(null, "", to);
+  history.pushState({ inApp: true }, "", to); // marks a page reached from inside the site (a Back button can go back to it)
   listeners.forEach((l) => l());
   window.scrollTo({ top: 0 });
 }

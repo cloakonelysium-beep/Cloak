@@ -1,6 +1,6 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "../../router";
-import { GITHUB, X_URL } from "../../ui";
+import { Footer, GITHUB, X_URL } from "../../ui";
 import { IS_MAINNET } from "../../config";
 import { CONTRACTS, type Contract, type Status } from "./data";
 import "./security.css";
@@ -28,6 +28,15 @@ const GROUPS: [Contract["group"], string, string][] = [
   ["token", "$CLOAK", "The token and its burner."],
   ["outside", "Outside contracts we use", "Code Cloak relies on but didn't write."],
   ["testnet", "On testnet, in testing", "Not on mainnet. Each one goes to mainnet only after its testnet checks pass."],
+];
+
+const NAV: [string, string][] = [
+  ["overview", "Overview"],
+  ["contracts", "Contracts"],
+  ["roles", "Who controls what"],
+  ["reviews", "Reviews"],
+  ["thanks", "Thanks"],
+  ["report", "Report a bug"],
 ];
 
 const LABEL: Record<Status, string> = { audited: "Audited", pending: "Pending audit", outside: "Third party", testing: "Testnet only", legacy: "Legacy", retired: "Retired" };
@@ -104,21 +113,38 @@ const REVIEWS: [string, string, string][] = [
 
 
 export function Security() {
+  const [on, setOn] = useState("overview");
   useEffect(() => {
+    const obs = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && setOn(e.target.id)), { rootMargin: "-80px 0px -70% 0px" });
+    NAV.forEach(([id]) => { const el = document.getElementById(id); if (el) obs.observe(el); });
     if (location.hash) setTimeout(() => document.getElementById(location.hash.slice(1))?.scrollIntoView(), 50);
+    return () => obs.disconnect();
   }, []);
+  // back to the page the visitor came from (usually the footer link), else home
+  const back = (e: React.MouseEvent) => {
+    const fromSite = (history.state as { inApp?: boolean } | null)?.inApp || document.referrer.startsWith(location.origin);
+    if (fromSite && history.length > 1) { e.preventDefault(); history.back(); }
+  };
   const go = (id: string) => (e: React.MouseEvent) => {
     e.preventDefault();
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
-    history.replaceState(null, "", `#${id}`);
+    history.replaceState(history.state, "", `#${id}`);
   };
   // retired contracts stay listed, but aren't counted as in use
   const live = CONTRACTS.filter((c) => c.group !== "testnet" && c.status !== "retired");
   const count = (s: Status) => live.filter((c) => c.status === s).length;
 
   return (
-    <div className="wrap sec">
-      <article className="doc sec-doc">
+    <>
+    <div className="wrap docs sec">
+      <nav className="docs-nav">
+        <a className="sec-back" href="/" onClick={back}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 18l-6-6 6-6" /></svg>Back
+        </a>
+        <div className="eyebrow">Security</div>
+        {NAV.map(([id, label]) => <a key={id} href={`#${id}`} className={on === id ? "on" : ""} onClick={go(id)}>{label}</a>)}
+      </nav>
+      <article className="doc">
         <h1 id="overview">Security</h1>
         <p className="sec-lede">
           Cloak runs on Gloam's shielded vault. Kann Audits reviewed Gloam's vault contracts and found no Critical, High or
@@ -226,5 +252,7 @@ export function Security() {
         <p className="mute">See also the <Link to="/docs#limits">limits and threat model</Link>.</p>
       </article>
     </div>
+    <Footer />
+    </>
   );
 }
