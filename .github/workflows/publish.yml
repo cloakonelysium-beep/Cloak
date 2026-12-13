@@ -1,0 +1,34 @@
+name: Publish to npm
+# Publishes @cloakely/sdk, then @cloakely/mcp, through npm's trusted publishing: npm trusts this workflow file in this
+# repository (set on each package's npm page), so no npm token is stored anywhere. By hand only (Actions > Publish to
+# npm > Run workflow), from the branch the release is on. A version already on npm is skipped, so re-running is safe.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write # npm's trusted publishing and provenance
+concurrency:
+  group: publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, registry-url: "https://registry.npmjs.org" }
+      - run: npm install -g npm@11 # trusted publishing needs npm 11.5.1 or later
+      - run: pnpm install --frozen-lockfile --filter "@cloakely/mcp..."
+      - run: pnpm --filter @cloakely/sdk build && pnpm --filter @cloakely/sdk test
+      - run: pnpm --filter @cloakely/mcp build && pnpm --filter @cloakely/mcp test
+      - name: publish (SDK first, the MCP server depends on it)
+        run: |
+          for p in sdk mcp; do
+            name=$(node -p "require('./packages/$p/package.json').name")
+            version=$(node -p "require('./packages/$p/package.json').version")
+            if npm view "$name@$version" version >/dev/null 2>&1; then echo "$name@$version is already on npm"; continue; fi
+            # pnpm pack turns the workspace: versions into real ones; npm publish does the trusted publishing
+            (cd packages/$p && rm -f *.tgz && pnpm pack && npm publish ./*.tgz --access public --provenance)
+          done
