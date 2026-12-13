@@ -1,8 +1,8 @@
 # Cloak: audit scope for the post-quantum baseline
 
-**Repository:** https://github.com/cloakonelysium-beep/Cloak, branch `postquantum`
+**Repository:** https://github.com/cloakonelysium-beep/Cloak, branch `main`
 **Commit:** `d429222038f0877ce35d5e641175359e3903d69e`, the commit Elysium mainnet was deployed from on Dec 12, 2026
-(blocks 23,463,847 to 23,464,628). Every file in scope is byte for byte the same at the tip of `postquantum` (the
+(blocks 23,463,847 to 23,464,628). Every file in scope is byte for byte the same at the tip of `main` (the
 contract folders and `vendor/gloam` have no change since): later commits touch only the site, the keeper, the SDK and
 the docs, which are out of scope.
 
