@@ -405,10 +405,10 @@ Every contract is source-verified on the Elysium explorer as part of its deploy,
 **Phase 2, mainnet (Bob's sign-off)**
 - [x] Deploy the baseline on mainnet, verified (Dec 12, blocks 23,463,847 to 23,464,628: 35 contracts, all source-verified, owner wallet's four accepts done)
 - [x] Keeper on the new addresses, partner relay on (Dec 13: `/health` at the launch merge, partner relay serving Gloam's post-quantum vault)
-- [ ] Old Cloak vaults' deposit limits to zero
-- [ ] Site live with the move flow
-- [ ] One small cash out through Gloam's partner relay, seen on Gloam's dashboard
-- [ ] Comments switched on (section 8): store connected, `GOVERNORS_99901` set, one comment posted and read back
+- [x] Old Cloak vaults' deposit limits to zero (Dec 13: the old launch vault's four launch tokens, ECASH, GLOAK, RLY and CCAT, through its guard; HYPE, USDC, KNTQ and $CLOAK and the old ecosystem vault were already 0. Reopening goes through the guard's 3-day timelock; the old values were 1e27 per deposit and 1e29 in total)
+- [x] Site live with the move flow (Dec 13: Bob's balances moved out of the old vaults)
+- [ ] One small cash out through Gloam's partner relay, seen on Gloam's dashboard. Dec 13: the key reaches Gloam (the address fix), but Gloam's relay answers 502 rpc on Elysium post-quantum cash outs: its stage plan uses 95,000-byte transactions where Elysium's nodes take about 85,000. Sent to Duke; the keeper sends each refused cash out itself meanwhile
+- [ ] Comments switched on (section 8): store connected and `GOVERNORS_99901` set (Dec 13, the API answers on: true); one comment posted and read back once a proposal exists
 - [ ] Every mainnet-only check in section 12b, in its order, with small amounts
 - [x] Publish `@cloakely/sdk` and `@cloakely/mcp` 1.0.0 (Dec 13, from GitHub Actions with provenance, `.github/workflows/publish.yml`)
 - [ ] Announce
