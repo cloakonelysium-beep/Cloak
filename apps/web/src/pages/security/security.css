@@ -71,3 +71,6 @@
 .sec .sec-review p { margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: var(--soft); }
 .sec h2 { margin-top: 56px; }
 @media (max-width: 640px) { .sec .sec-rows, .sec .sec-reviews { grid-template-columns: 1fr; } .sec .sec-group-head { grid-template-columns: minmax(0, 1fr); } .sec .sec-group-n, .sec .sec-group-count { display: none; } }
+.sec .sec-doc { max-width: 960px; margin: 0 auto; padding-top: 30px; }
+.sec .sec-by a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.sec .sec-by a:hover { color: var(--text); }
