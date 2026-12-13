@@ -183,8 +183,8 @@ export function Pitch() {
             <figure><img src="/pitch/create.webp" alt="Create a token launch" loading="lazy" /><figcaption>Token launches</figcaption></figure>
             <figure><img src="/pitch/dropcreate.webp" alt="Create an NFT drop" loading="lazy" /><figcaption>NFT drops</figcaption></figure>
             <figure><img src="/pitch/trade.webp" alt="Private swap" loading="lazy" /><figcaption>Private trading</figcaption></figure>
-            <figure><img src="/pitch/otc.webp" alt="OTC block sales" loading="lazy" /><figcaption>OTC <span className="pk-chip">Testnet</span></figcaption></figure>
-            <figure><img src="/pitch/govern.webp" alt="Governance proposals" loading="lazy" /><figcaption>Governance <span className="pk-chip">Testnet</span></figcaption></figure>
+            <figure><img src="/pitch/otc.webp" alt="OTC block sales" loading="lazy" /><figcaption>OTC <span className="pk-chip">Live</span></figcaption></figure>
+            <figure><img src="/pitch/govern.webp" alt="Governance proposals" loading="lazy" /><figcaption>Governance <span className="pk-chip">Live</span></figcaption></figure>
             <figure><img src="/pitch/token.webp" alt="The $CLOAK token page" loading="lazy" /><figcaption>$CLOAK</figcaption></figure>
           </div>
           <p className="pk-more">Also live · payment links · batch trading · bridging in from other chains · an SDK and an MCP server for AI agents</p>

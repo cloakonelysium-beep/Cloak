@@ -69,7 +69,7 @@ const RULES: [RegExp, string][] = [
   // funds and gas
   [/insufficient funds|exceeds (the )?balance|not enough balance|gas required exceeds allowance/, IS_MAINNET ? "Not enough HYPE in your wallet to cover this and the gas." : `Not enough testnet HYPE in your wallet to cover this and the gas. Get some from ${FAUCET}.`],
   [/insufficient token balance in wallet/, "Your wallet doesn't hold that much USDC. Shield a smaller amount, or bridge more USDC to Elysium first."],
-  [/a hidden send pays its relayer from your private hype/, "A private send of this token pays its relayer from your private HYPE, so nobody can tell which token moved. Shield a little HYPE first (a few thousandths is enough on testnet), then send again."],
+  [/a hidden send pays its relayer from your private hype/, "A private send of this token pays its relayer from your private HYPE, so nobody can tell which token moved. Shield a little HYPE first (a few thousandths is enough), then send again."],
   [/insufficient private balance/, "Not enough private balance for this, counting the small relayer fee. Try a slightly smaller amount, or shield more HYPE on the Portfolio page."],
   [/network didn't answer\. nothing was sent/, "The network didn't answer. Nothing was sent, so try again in a moment."],
   [/network didn't answer while sending/, "The network didn't answer while sending. Check your balance in a minute before trying again."],
