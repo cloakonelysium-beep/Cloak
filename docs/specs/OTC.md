@@ -2,12 +2,12 @@
 
 > **Names (Dec 11).** Written before the post-quantum baseline, under the names of its day. The baseline renames them: `CloakRouterV4`/`CloakRouterV5` → `CloakRouter`, `CloakLaunchVault2` → `CloakLaunchVault`, `CloakEcosystemVault2` → `CloakEcosystemVault`, `CloakGloamBatcherV4` → `CloakBatcher`, `CloakGloamBids` → `CloakBids`, `CloakGloamReceive` → `CloakReceive` (`docs/POSTQUANTUM-MIGRATION.md`, section 1).
 
-Status: draft for the team. Nothing here is built yet. It describes a new **OTC** page where anyone can sell a block of tokens, WL or GTD spots and (later) pre-market allocations in a sealed auction or a private deal, paid from a public wallet or a private balance. NFTs keep their own page (decision 2 below, Bob, Dec 4).
+Status (Dec 13): **built and live on mainnet** since the post-quantum switch (Dec 12): the token list, sale factory, deal links and wanted posts, addresses in `deployments/elysium-mainnet.json`. The text below is the original draft, kept for the reasoning. It describes a new **OTC** page where anyone can sell a block of tokens, WL or GTD spots and (later) pre-market allocations in a sealed auction or a private deal, paid from a public wallet or a private balance. NFTs keep their own page (decision 2 below, Bob, Dec 4).
 
 > **Bob's decisions, Dec 4:**
 > 1. **Every auction on Cloak gives $CLOAK holders the premium boost** (D-18): token launches, new NFT drops,
 >    auctions of existing NFTs, WL/GTD spot sales and every OTC sale. Holders of at least the threshold (1M $CLOAK,
->    a timelocked setting) bid 15% higher in the ranking and pay 15% less if they win, proven privately. Section 3.1.
+>    a timelocked setting) bid 15% higher in the ranking and pay the clearing price ÷ 1.15 if they win, proven privately. Section 3.1.
 > 2. **Two pages, not one.** **NFTs** stays its own page: create a new collection, or auction NFTs you already own.
 >    **OTC** is a new page: blocks of tokens, WL and GTD spots (moved from the NFT page), deal links and wanted posts.
 >    Section 8.

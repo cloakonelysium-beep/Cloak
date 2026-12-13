@@ -5,11 +5,12 @@ TypeScript SDK for [Cloak](https://oncloak.xyz): fair launches and private tradi
 **Launches**
 - Sealed-bid token launches that bots can't front-run.
 - Everyone pays one clearing price.
-- Each launch opens a Uniswap v4 pool at that price, with liquidity locked forever.
+- Each launch opens a Uniswap v4 pool at that price (or a Ramses pool the creator picks), with liquidity locked forever.
+- $CLOAK holders' bids rank 15% higher in premium launches, proven privately.
 
 **Private trading**
 - Shielded balances: buy, sell, send and batch-trade without your wallet appearing.
-- Zero-knowledge proofs are made on the user's device, on Gloam's final ceremony keys.
+- Zero-knowledge proofs are made on the user's device: post-quantum proofs for Gloam's post-quantum vaults, and Gloam's final ceremony keys for holder proofs.
 - A relayer sends the transaction and pays its gas, but it can't change anything.
 
 Live on Elysium mainnet (chain `99901`), with a testnet copy on chain `99801`. Built on [viem](https://viem.sh).

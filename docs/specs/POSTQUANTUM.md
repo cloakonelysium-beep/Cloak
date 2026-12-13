@@ -1,6 +1,6 @@
 # Post-quantum addresses: Gloam SDK 0.12 on today's login
 
-Status: **built and tested on branch `postquantum`** (Dec 7, 2026), from the brief `docs/research/16-BUILD-BRIEF-SDK-0.12.md`
+Status (Dec 13): **live on mainnet** since the post-quantum switch (Dec 12), and on testnet since Dec 11. The original status: **built and tested on branch `postquantum`** (Dec 7, 2026), from the brief `docs/research/16-BUILD-BRIEF-SDK-0.12.md`
 (branch `claude/adoring-archimedes-nbnic0`). Next: `continuous-innovation` (testnet), then `main` with Bob's approval
 (`docs/PIPELINE.md`).
 

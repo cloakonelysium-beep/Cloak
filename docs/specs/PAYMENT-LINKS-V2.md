@@ -1,6 +1,6 @@
 # Payment links v2: claimed or not, in a second
 
-Status: **built and tested on branch `payment-links`, security pass done (section 7)** (Bob, Dec 6, 2026). This follows D-21: build on the branch, test
+Status (Dec 13): **live on mainnet and testnet**. The original status: **built and tested on branch `payment-links`, security pass done (section 7)** (Bob, Dec 6, 2026). This follows D-21: build on the branch, test
 on the branch, security-test on the branch, then testnet, then mainnet only with Bob's approval.
 
 ## 1. The problem

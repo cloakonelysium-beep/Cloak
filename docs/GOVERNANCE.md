@@ -1,8 +1,8 @@
 # $CLOAK governance: private conviction voting (spec, v1)
 
-Status (Dec 12): **live on testnet** (`CloakGovernor` `0x5043…41a8`, the post-quantum baseline, with lockers earning
-their HYPE, D-17). **Mainnet with the post-quantum switch** (D-26), on Gloam's post-quantum vault, where $CLOAK is
-listed, with at most 300,000,000 $CLOAK locked in all.
+Status (Dec 13): **live on mainnet** since the post-quantum switch (`CloakGovernor` `0xe1b9…7016`, Dec 12), on
+Gloam's post-quantum vault, where $CLOAK is listed, with at most 300,000,000 $CLOAK locked in all. Also on testnet
+(`0x5043…41a8`), with lockers earning their HYPE (D-17).
 
 ## In one paragraph
 

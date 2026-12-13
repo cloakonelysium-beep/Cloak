@@ -2,7 +2,7 @@
 
 > **Names (Dec 11).** Written before the post-quantum baseline, under the names of its day. The baseline renames them: `CloakRouterV4`/`CloakRouterV5` → `CloakRouter`, `CloakLaunchVault2` → `CloakLaunchVault`, `CloakEcosystemVault2` → `CloakEcosystemVault`, `CloakGloamBatcherV4` → `CloakBatcher`, `CloakGloamBids` → `CloakBids`, `CloakGloamReceive` → `CloakReceive` (`docs/POSTQUANTUM-MIGRATION.md`, section 1).
 
-Status: **deployed on testnet** (Dec 4, 2026, block 33869474; `deployments/elysium-testnet-router-v5.json`, router
+Status (Dec 13): **superseded** by the post-quantum baseline, live on mainnet since Dec 12 under plain names (`CloakRouter`, `CloakLaunchVault`, `CloakEcosystemVault`). The original status: **deployed on testnet** (Dec 4, 2026, block 33869474; `deployments/elysium-testnet-router-v5.json`, router
 `0xfd04912b8f244ff6b87fa98adab56e979e76c254`). Not on mainnet. Section 7 lists what was built and where it
 differs from this design. Written Dec 3, 2026; decisions below. Builds on `CloakEcosystemVault`, `CloakRouterV4` and the
 one-off `CloakRouterV4Montra` (on `cloak-token`).

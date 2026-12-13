@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "../../router";
-import { Footer, GITHUB, X_URL } from "../../ui";
+import { EMAIL, Footer, GITHUB, X_URL } from "../../ui";
 import { IS_MAINNET } from "../../config";
 import { CONTRACTS, type Contract, type Status } from "./data";
 import "./security.css";
@@ -238,6 +238,7 @@ export function Security() {
         <p>Tell us privately, and please don't post details until a fix ships.</p>
         <table>
           <tbody>
+            <tr><td>Email</td><td><a href={`mailto:${EMAIL}`}>{EMAIL}</a></td></tr>
             <tr><td>Direct message</td><td><a href={X_URL} target="_blank" rel="noreferrer">@cloakonelysium on X</a></td></tr>
             <tr><td>Private advisory</td><td><a href={ADVISORY} target="_blank" rel="noreferrer">On GitHub</a></td></tr>
             <tr><td>Policy</td><td><a href={`${SECURITY_MD}#reporting-a-vulnerability`} target="_blank" rel="noreferrer">SECURITY.md</a></td></tr>

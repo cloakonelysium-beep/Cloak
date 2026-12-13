@@ -2,7 +2,7 @@ import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useRoute } from "../router";
 import { every } from "../every";
 import { useApp } from "../state";
-import { FOMO, GITHUB, Icon, LINKEDIN, Logo, MenuButton, Sheet, SocialIcon, TELEGRAM, ThemeSeg, ThemeToggle, WalletButton, X_URL, useSheet } from "../ui";
+import { FOMO, GITHUB, Icon, LINKEDIN, Logo, MenuButton, Sheet, SocialIcon, TELEGRAM, ThemeSeg, ThemeToggle, WalletButton, X_URL, useSheet, EMAIL } from "../ui";
 import { STEPS, guideShown, hideGuide, markDone, useGuide, type Step } from "../guide";
 import { navigate } from "../router";
 import { CHAIN_ID, IS_MAINNET, KEEPER_URL, SITE, chain } from "../config";
@@ -308,6 +308,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <a href={TELEGRAM} target="_blank" rel="noreferrer" aria-label="Cloak's Telegram channel" className="row-flex" style={{ gap: 6 }}><SocialIcon.telegram size={14} />Telegram</a>
             <a href={LINKEDIN} target="_blank" rel="noreferrer" aria-label="Cloak on LinkedIn" className="row-flex" style={{ gap: 6 }}><SocialIcon.linkedin size={13} />LinkedIn</a>
             <a href={FOMO} target="_blank" rel="noreferrer" aria-label="Cloak on FOMO" className="row-flex" style={{ gap: 6 }}><SocialIcon.fomo size={16} />FOMO</a>
+            <a href={`mailto:${EMAIL}`}>{EMAIL}</a>
           </span>
         </footer>
       </main>

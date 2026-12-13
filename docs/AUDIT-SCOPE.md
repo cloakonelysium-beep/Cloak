@@ -216,7 +216,7 @@ keeper and site tests: `pnpm install`, then `pnpm --filter @cloakely/sdk test`, 
 `pnpm --filter @cloakely/web test` and `cd services/keeper && npm test`. The deploy itself, rehearsed on a fork of
 mainnet: `node e2e-gloam/deploy-baseline-mainnet.mjs --rehearse`.
 
-**CI:** `.github/workflows/ci.yml`, by hand (Actions, CI, Run workflow). The run for the freeze: CI_LINK
+**CI:** `.github/workflows/ci.yml`, by hand (Actions, CI, Run workflow). The run for the freeze: [run 49086177041](https://github.com/cloakonelysium-beep/Cloak/actions/runs/49086177041), passed (Dec 13, main at `7c2b480`, Foundry 1.5.1)
 
 ## Earlier reviews
 
@@ -224,4 +224,4 @@ The public review log is in [`SECURITY.md`](../SECURITY.md).
 
 ## Contact
 
-Bob, on the Telegram thread or by DM to [@cloakonelysium](https://x.com/cloakonelysium) on X.
+Bob, at [team@oncloak.xyz](mailto:team@oncloak.xyz), on the Telegram thread, or by DM to [@cloakonelysium](https://x.com/cloakonelysium) on X.

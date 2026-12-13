@@ -1,3 +1,4 @@
+import { RAMSES_LAUNCH_FACTORY } from "../config";
 import { navigate } from "../router";
 import { useApp } from "../state";
 import { CreateForm } from "./CreateForm";
@@ -9,7 +10,7 @@ export function Create() {
       <div className="page-head">
         <div>
           <h1>Create a launch</h1>
-          <p>Sealed bids, one price for every winner, then a Uniswap pool with locked liquidity. One transaction.</p>
+          <p>Sealed bids, one price for every winner, then a {RAMSES_LAUNCH_FACTORY ? "Uniswap or Ramses" : "Uniswap"} pool with locked liquidity. One transaction.</p>
         </div>
       </div>
       <CreateForm wallet={wallet} onCreated={(a) => navigate(`/app/launch/${a}?new=1`)} />

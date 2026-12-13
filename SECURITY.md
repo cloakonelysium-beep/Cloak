@@ -17,7 +17,7 @@ Cloak v1 (its own vaults and circuits) lives in its own repository with its own 
 
 Please report it privately. Don't open a public issue until a fix ships.
 
-- **Where:** DM [@cloakonelysium](https://x.com/cloakonelysium) on X, or a private security advisory on this repository.
+- **Where:** email [team@oncloak.xyz](mailto:team@oncloak.xyz), DM [@cloakonelysium](https://x.com/cloakonelysium) on X, or a private security advisory on this repository.
 - **What helps:** the affected contract, page or endpoint, exact steps or a proof of concept (a forge test or a local
   anvil run is ideal), and the impact you saw.
 - **In scope:** `contracts/src` (launches), `contracts-gloam/src` (the launch vault and escrows), `contracts-v4/src`

@@ -108,8 +108,8 @@ sale you won: one Elysium wallet per spot, changeable until the deadline).
 Good to know:
 
 - Amounts are whole units (`"0.1"` HYPE). Send, sell and withdraw accept `"max"`.
-- Every private action pays the relayer a small fee in the asset being spent (about 0.0003 HYPE on testnet), so very
-  small trades lose a big share to it. Suggest at least 0.01 HYPE per trade.
+- The relayer is free: Cloak pays the gas for every private action. Withdrawals and private buys from Gloam's vault
+  pay the vault's 0.5% fee, and trades pay their pool's fee, so very small trades still lose some to fees.
 - Spending limits by default: 1 HYPE per transaction, 10 HYPE per day, 100 USDC per transaction, 1,000 USDC per day,
   3 launches per day. Over a limit, the tool refuses and says which setting raises it. Only raise one if the person
   asks.
