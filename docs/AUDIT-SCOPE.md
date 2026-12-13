@@ -1,9 +1,10 @@
 # Cloak: audit scope for the post-quantum baseline
 
 **Repository:** https://github.com/cloakonelysium-beep/Cloak, branch `postquantum`
-**Commit:** `<filled at freeze>`. The audit freezes one commit; this file is updated in the same commit with its hash,
-and the mainnet deploy runs from a clean checkout of it (the deploy script refuses uncommitted contract changes and
-builds every tree itself).
+**Commit:** `d429222038f0877ce35d5e641175359e3903d69e`, the commit Elysium mainnet was deployed from on Dec 12, 2026
+(blocks 23,463,847 to 23,464,628). Every file in scope is byte for byte the same at the tip of `postquantum` (the
+contract folders and `vendor/gloam` have no change since): later commits touch only the site, the keeper, the SDK and
+the docs, which are out of scope.
 
 Written Dec 12, 2026 from what `e2e-gloam/deploy-baseline-mainnet.mjs` deploys (with `e2e-gloam/v2factory.mjs`), plus
 every file those contracts import and the contracts their factories create. It replaces the Nov 13 scope, which covered
@@ -114,6 +115,56 @@ Counted without blank lines or comments. **45 files, about 10,123 lines.**
 The generated verifiers (about 240 lines) are standard snarkjs output; the auditor may treat them as a check that the
 right keys are embedded rather than line by line.
 
+## Deployed on Elysium mainnet (chain 99901)
+
+Deployed Dec 12, 2026 from the commit above, by `0xBCB87773362387812532a1403d8F75D4E13F259d`. Every contract is
+source-verified on the Elysium explorer. The full record, with blocks and settings: `deployments/elysium-mainnet.json`.
+
+| Contract | Address |
+|---|---|
+| CloakLaunchVault | `0xea756fb05bb259c04c9ee596285221f71ac306c2` |
+| CloakLaunchVault guard (VaultOwnerGuard) | `0x1f22d16d653ed8324f7c276e24fdb81cf39b06db` |
+| CloakEcosystemVault | `0xab7669eced2876bbbdff906891f73643279e4ada` |
+| CloakEcosystemVault guard (VaultOwnerGuard) | `0x6cc75be38b99053aa60562fe64bfd1f8bf715b0e` |
+| CloakVaultMove (old launch vault) | `0xb7e295d0337cd7c1c82c6ca6972f1c576d37a49d` |
+| CloakVaultMove (old ecosystem vault) | `0x3052c60b298bbe12bccd3814747f6a0b0a4d50c6` |
+| CloakFactory (premium) | `0xf2cdd24f52ec9332b2444dd88729a9514cb9c398` |
+| CloakConfig (premium) | `0x0334c4fc6749ca90c5cdd85d2f83338d83431376` |
+| CloakV4Hook (premium) | `0xEF1a6351886FC97635442AFa271f574c51F72a80` |
+| CloakFactory (Ramses) | `0xe91ab0ca58a4eb88520324f36d6be61f9a9d3773` |
+| CloakConfig (Ramses) | `0x5bd7f0e30bb8a57533a38533bd362d8c74465453` |
+| CloakRamsesSeeder | `0xbe1d846afc3302fb19eff7445ff8bb45b4260690` |
+| CloakVestingDeployer (premium) | `0xb1c6a28e3c8da11ed25c31f4401d7423ffb1650c` |
+| CloakVestingDeployer (Ramses) | `0xc72b6cf94d27e034769a9f311b0dfd117e916fc2` |
+| CloakPremiumConfig | `0x2d125ee28fff53ceed96c8ed3a3d6dd876aad69b` |
+| CloakFundsGate | `0xf4c5064805df42d2df731acd7a948a3873779e36` |
+| CloakReceiptCheck | `0xeff658f86f796ed5dfad8c3ecbc8210627a80fe5` |
+| CloakDropFactory (premium) | `0x2a8e7c5e0b7a580948c52f6418a788a8edeb6a8a` |
+| CloakEscrowDropFactory (premium) | `0x8babb8bafdbfa589ba419bc85d034971f5545601` |
+| CloakRouter | `0x6d7cae8b84992ac88c60f4e4c416ffdfd4ceb7d7` |
+| CloakRoutePools (library) | `0xcaac86c744c54ed779cfa311e4f399c6f5f8964e` |
+| CloakRouterSettings | `0x6395e345ba9ee2a8eeeab3dbc0fb12ef4a8e4ec2` |
+| CloakQuoter | `0x287d4b6374b6550f120843167ea7cfefe3eeeafb` |
+| CloakTradeFee | `0x3e78f474124119e8963ef74bf0071d2b41667429` |
+| CloakBatcher | `0x6f648cb063401484df2ada3025358e22a81b1afa` |
+| CloakReceive | `0xeba22344f608c6b645517ef867922d09dd25f0e2` |
+| CloakBids | `0x9c72868153a1c1eac8c88f042887cf06325a8596` |
+| CloakBuyback | `0xc860facc4c66b4069d7dc899fb46afd3554f5dcb` |
+| CloakGovernor | `0xe1b964433bdbee455df0edec8f129f04b9587016` |
+| CloakOtcTokenList | `0xfc23caeb03c30ea47f655f8a678a9e5a40f82b77` |
+| CloakOtcTokenSaleFactory | `0x29f5298695ad46861ea0b032e8368b1440b970c9` |
+| CloakDealLink | `0xd9c2068fd6d50b78cce938ff7ef757094fb62bbe` |
+| CloakWantedPost | `0xff8c6ba073df924d105c54145744b2f839529ff3` |
+| CloakFactory (today, kept) | `0x01BbBA502E4a9bef60F261Cf04d8D04e48F2fB12` |
+
+Gloam's own code deployed by Cloak with it (out of scope, Gloam's): `GloamFundsVerifierFinal`
+`0x97702dc376c4479f98a1f48c80b9cc28f45fdce4` and `GloamReceiptVerifierFinal` `0x7c9381d7472c271a8c0f5186429a41e5cac9a76a`.
+
+**After the deploy (Dec 12 and 13):** the owner wallet (`0x430c0A8547674ac2Fc09ad55eaF71FaAfB6bDf16`) accepted both new
+CloakConfigs and both vault guards, so each vault is owned by its guard and each guard by the owner wallet. The old
+launch vault's deposit limits are 0 for every asset (withdrawals and moves out stay open), and the old ecosystem
+vault's were already 0.
+
 ## Compiler settings
 
 | Tree | solc | EVM | Optimizer | via-IR |
@@ -127,7 +178,10 @@ The deploy record writes these per tree, read from each `foundry.toml`.
 ## Deployment and roles, also in scope
 
 - `e2e-gloam/deploy-baseline-mainnet.mjs` and `e2e-gloam/v2factory.mjs`: what is deployed, in which order, with which
-  settings, and the 21 read-back checks at the end.
+  settings, and the 21 read-back checks at the end. On the real run two of them stopped it: they expected the vaults
+  already handed to their guards, which only happens once the owner wallet accepts. That check was corrected after the
+  deploy (commit `6e3274f`); the deployed contracts are unaffected, and the record was rebuilt and checked against the
+  chain.
 - Who owns what after the deploy: the owner wallet takes the two new configs and both vault guards (two-step), the
   keeper is named in the buyback, the governor's guardian is the owner wallet, the owner wallet lists OTC tokens and
   sets OTC fees, which go to the buyback. Please flag anything in how roles are
@@ -148,7 +202,7 @@ The deploy record writes these per tree, read from each `foundry.toml`.
 
 ```bash
 git clone https://github.com/cloakonelysium-beep/Cloak && cd Cloak
-git checkout <the frozen commit>
+git checkout d429222038f0877ce35d5e641175359e3903d69e
 git submodule update --init --recursive
 (cd vendor/gloam/contracts && forge build)
 (cd contracts && forge test)
@@ -162,7 +216,7 @@ keeper and site tests: `pnpm install`, then `pnpm --filter @cloakely/sdk test`, 
 `pnpm --filter @cloakely/web test` and `cd services/keeper && npm test`. The deploy itself, rehearsed on a fork of
 mainnet: `node e2e-gloam/deploy-baseline-mainnet.mjs --rehearse`.
 
-**CI:** `.github/workflows/ci.yml`, by hand (Actions, CI, Run workflow). The run link for the frozen commit goes here.
+**CI:** `.github/workflows/ci.yml`, by hand (Actions, CI, Run workflow). The run for the freeze: CI_LINK
 
 ## Earlier reviews
 
