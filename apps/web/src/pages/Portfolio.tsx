@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { every } from "../every";
 import { erc20Abi, formatEther, formatUnits, isAddress, type Address, type Hex } from "viem";
 import { checkPayee } from "@cloakely/sdk";
-import { ASSETS, BASELINE, CHAIN_ID, GLOAM, txLink } from "../config";
+import { ASSETS, BASELINE, CHAIN_ID, DEPLOYMENT, GLOAM, txLink } from "../config";
 import { publicClient } from "../wallet";
 import { toUnits, hype, tokens, usd } from "../format";
 import { useApp } from "../state";
@@ -80,8 +80,8 @@ function useAssets(): Asset[] {
   return [
     { key: "HYPE", symbol: "HYPE", name: "Hyperliquid", decimals: 18, kind: "hype" },
     // outside tokens (KNTQ) carry their plain HYPE pool's market, so they get a price like launch tokens
-    ...ASSETS.map((x): Asset => ({ key: x.token, symbol: x.symbol, name: x.symbol === "USDC" ? "USD Coin" : x.symbol, decimals: x.decimals, kind: x.symbol === "USDC" ? "stable" : "token", market: x.symbol === "USDC" ? undefined : markets?.find((m) => m.kind === "asset" && m.token.toLowerCase() === x.token.toLowerCase()) })),
-    // USDC is listed above; its market is only for trading
+    // USDC's market is for its Swap button only: its value is its face value ($CLOAK's comes from its Montra pool)
+    ...ASSETS.map((x): Asset => ({ key: x.token, symbol: x.symbol, name: x.symbol === "USDC" ? "USD Coin" : x.token.toLowerCase() === DEPLOYMENT?.cloak?.token.toLowerCase() ? "Cloak" : x.symbol, decimals: x.decimals, kind: x.symbol === "USDC" ? "stable" : "token", market: markets?.find((m) => m.kind === "asset" && m.token.toLowerCase() === x.token.toLowerCase()) })),
     ...(markets ?? []).filter((m) => m.kind !== "asset").map((m): Asset => ({ key: m.token, symbol: m.symbol, name: m.name, iconToken: m.token, decimals: m.decimals, kind: "launch", market: m })),
   ];
 }
@@ -254,7 +254,7 @@ export function Portfolio() {
                   <div className="nm"><b>{a.symbol}{gloak.is(a.key) && <span className="pill ok" style={{ marginLeft: 6 }} title="Free to trade privately; 10% burned when it leaves for a wallet">private-only</span>}</b><span className="xs mute">{a.name}</span></div>
                   <div className="amt"><b className="mono">{amountOf(a, bal)}</b><span className="xs mute">{v === null ? a.symbol : dollars(v)}</span></div>
                   <div className="asset-acts">
-                    {a.market && <Link to={`/app/trade?token=${a.key}&side=sell`} className="btn btn-ghost btn-xs" title={`Swap ${a.symbol} for HYPE privately`}>Swap</Link>}
+                    {a.kind === "hype" ? <Link to="/app/trade" className="btn btn-ghost btn-xs" title="Swap HYPE for another token privately">Swap</Link> : a.market && <Link to={`/app/trade?token=${a.key}&side=sell`} className="btn btn-ghost btn-xs" title={`Swap ${a.symbol} for HYPE privately`}>Swap</Link>}
                     <Link to={`/app/portfolio/withdraw?token=${a.key}`} className="btn btn-ghost btn-xs" title={`Withdraw ${a.symbol} to a wallet`}>Withdraw</Link>
                   </div>
                 </div>

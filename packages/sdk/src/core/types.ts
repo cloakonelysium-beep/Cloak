@@ -1,5 +1,6 @@
 import type { Address, Hex, PublicClient, WalletClient } from "viem";
 import type { Status } from "../private/common.js";
+import { PROOF_STAGE_NOT_READY_MESSAGE, cloakStagePlan, proofStageReady, remainingWrites, writtenParts } from "./proofStage.js";
 
 /**
  * The one seam between Cloak's features and the private layer underneath.
@@ -51,14 +52,43 @@ export interface CoreCall {
 
 export type CoreSubmitter = (call: CoreCall) => Promise<Hex>;
 
-/** Submits from a wallet (tests, or a user who accepts that their address is linked to the call). */
-export function walletCoreSubmitter(publicClient: PublicClient, wallet: WalletClient): CoreSubmitter {
-  return async (call) => {
+/**
+ * Submits from a wallet (tests, or a user who accepts that their address is linked to the call).
+ *
+ * A call too large for one transaction (a post-quantum spend carries a proof of about 150 KB; Elysium takes 85,000
+ * bytes) goes in parts through Gloam's GloamProofStage, as the keeper's relay sends it (docs/POSTQUANTUM-MIGRATION.md
+ * section 2b): the whole call is checked first, then the parts not yet on chain are written, each waited for, then
+ * `forward()` makes the call. Parts already written (a send stopped part way) are kept and skipped. The hash returned is
+ * the forward's, whose receipt carries the target's events.
+ */
+export function walletCoreSubmitter(publicClient: PublicClient, wallet: WalletClient, opts: { chainId?: number; onStatus?: Status } = {}): CoreSubmitter {
+  const send = async (to: Address, data: Hex, value: bigint, what: string): Promise<Hex> => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const hash = await wallet.sendTransaction({ account: wallet.account!, chain: wallet.chain, to: call.to, data: call.data, value: call.value ?? 0n } as any);
+    const hash = await wallet.sendTransaction({ account: wallet.account!, chain: wallet.chain, to, data, value } as any);
     const r = await publicClient.waitForTransactionReceipt({ hash });
-    if (r.status !== "success") throw new Error(`${call.kind} reverted (${hash})`);
+    if (r.status !== "success") throw new Error(`${what} reverted (${hash})`);
     return hash;
+  };
+  return async (call) => {
+    const chainId = opts.chainId ?? wallet.chain?.id ?? (await publicClient.getChainId());
+    const plan = cloakStagePlan(chainId, call.to, call.data);
+    if (!plan) return send(call.to, call.data, call.value ?? 0n, call.kind);
+    if (call.value) throw new Error("This call is too large for one transaction and carries a value, so it can't be sent in parts.");
+    if (!(await proofStageReady(publicClient, plan.stage))) throw new Error(PROOF_STAGE_NOT_READY_MESSAGE);
+    // the whole call, as the target will see it: nothing is written for a call that would fail
+    const from = wallet.account!.address;
+    try {
+      await publicClient.call({ account: from, to: call.to, data: call.data });
+    } catch (e) {
+      throw new Error(`This ${call.kind} would fail: ${(e as { shortMessage?: string }).shortMessage ?? (e as Error).message}`);
+    }
+    const left = remainingWrites(plan, await writtenParts(publicClient, plan));
+    for (let i = 0; i < left.length; i++) {
+      opts.onStatus?.(`Sending part ${i + 1} of ${left.length + 1}`);
+      await send(plan.stage, left[i].data, 0n, `${call.kind} part`);
+    }
+    opts.onStatus?.(`Sending part ${left.length + 1} of ${left.length + 1}`);
+    return send(plan.stage, plan.forward, 0n, call.kind);
   };
 }
 
