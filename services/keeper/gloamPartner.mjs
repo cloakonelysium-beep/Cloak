@@ -19,7 +19,9 @@
 // The key: GLOAM_API_KEY, from Render's secrets only. It is never logged, never in the repository, never in a reply.
 // No partner fee is ever sent (Bob, Dec 9): Cloak charges its users nothing on top.
 
-const DEFAULT_URL = "https://gloam.trade/api/v1/relay";
+// www.: gloam.trade answers with a redirect to www.gloam.trade, and a redirect to another host drops the Authorization
+// header (fetch's rule), so every cash out reached Gloam without the key and came back 401 missing_key (Dec 13)
+const DEFAULT_URL = "https://www.gloam.trade/api/v1/relay";
 const TIMEOUT_MS = 20_000;
 
 export class GloamNoAnswer extends Error {}
@@ -54,6 +56,8 @@ export function createGloamPartner({ apiKey, vault, chainId, url = DEFAULT_URL, 
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
         body: JSON.stringify(body),
+        // never follow one: it would arrive without the key. A redirect is a refusal, and the keeper sends it itself
+        redirect: "manual",
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (e) {

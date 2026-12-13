@@ -37,7 +37,7 @@ test("sends the key and the unshield, returns Gloam's hash", async () => {
   };
   const p = createGloamPartner({ apiKey: KEY, vault: PQ_VAULT, chainId: 99901, fetchImpl });
   assert.equal(await p.unshield(args), HASH);
-  assert.equal(seen.url, "https://gloam.trade/api/v1/relay");
+  assert.equal(seen.url, "https://www.gloam.trade/api/v1/relay");
   assert.equal(seen.init.headers.authorization, `Bearer ${KEY}`);
   const body = JSON.parse(seen.init.body);
   assert.deepEqual(body, { chainId: 99901, action: "unshield", proof: args[0], root: args[1], nullifier: args[2], asset: ASSET, to: TO, amount: "500000000000000000" });
