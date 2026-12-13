@@ -62,7 +62,7 @@ one switch: `PAUSED` in `apps/web/src/pause.tsx`. The launch merge (step 6) will
 2. **Freeze:** no more commits on `postquantum`. Claude writes the frozen commit into `docs/AUDIT-SCOPE.md`, runs the
    GitHub test run (CI) once on it, and puts its link there too. CI is GitHub running every test on its own machines,
    so the auditor sees they pass on exactly that commit, not only on ours.
-3. Bob sends `docs/AUDIT-SCOPE.md` and the private bundle (`cloak-private-dec12.zip`) to the auditor, and makes the
+3. Bob sends `docs/AUDIT-SCOPE.md` to the auditor (the scope only: no review reports or known issues), and makes the
    announcements.
 
 ## The steps

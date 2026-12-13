@@ -196,7 +196,7 @@ The deploy record writes these per tree, read from each `foundry.toml`.
 - **Code in the source folders that mainnet doesn't deploy:** `CloakSeeder`, `CloakFeeLocker` (no fee locker on mainnet;
   the hook pays creators), `CloakSpotBook` (spot sales left the site), `CloakLaunchpadCheck`,
   `contracts-v4/src/experiment`, and the test helpers `TestToken`, `TestPoolSeeder` and `TestPriceMover`.
-- The TypeScript SDK, keeper, relay and site. They are reviewed separately; their reports go to the auditor directly.
+- The TypeScript SDK, keeper, relay and site.
 
 ## Running the tests
 
@@ -220,8 +220,7 @@ mainnet: `node e2e-gloam/deploy-baseline-mainnet.mjs --rehearse`.
 
 ## Earlier reviews
 
-The review log is in [`SECURITY.md`](../SECURITY.md). The detailed reports, including the findings we accepted for the
-beta, go to the auditor directly rather than living in this public repository.
+The public review log is in [`SECURITY.md`](../SECURITY.md).
 
 ## Contact
 

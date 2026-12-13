@@ -46,7 +46,7 @@ endpoint, the SDK's move and link paths, the MCP server and the mainnet deploy s
 destination vault; split pieces could come out equal. Checked live on testnet through the live keeper, and every flow on a
 mainnet fork with real post-quantum proofs, 29 of 29. A final sweep before the code freeze by three reviewers new to
 the code (contracts, off-chain code, and builds and tests) found no Critical, High or Medium issue in the contracts. The
-off-chain findings it rated High or Medium were fixed before the freeze. Full reports go to the auditors.
+off-chain findings it rated High or Medium were fixed before the freeze. Full reports are kept privately.
 
 **Nov 6, 2026, KupiaSec (external report, on v1's batcher).** In a quiet round the average price could cover only a
 few seconds, so a price held that long could set the crossing price. v2's batchers (`CloakGloamBatcher`,
@@ -63,7 +63,7 @@ Tests in `contracts-gloam/test/CloakBatcherRounds.t.sol` (on CloakBatcher): `tes
 `test_a_big_move_held_through_the_round_is_refunded` and `test_a_small_move_held_through_the_round_sets_the_price`.
 v1's batchers got the matching fix in v1's repository.
 
-**Nov 7 and 8, 2026, two outside reviews.** Every finding fixed or decided. The detailed write-ups go to the auditors.
+**Nov 7 and 8, 2026, two outside reviews.** Every finding fixed or decided. The detailed write-ups are kept privately.
 
 **Nov 9, 2026, stress test.** An overnight stress test of the contracts, the relay and the site, on testnet. Every finding was fixed or decided.
 
@@ -88,6 +88,6 @@ Thank you to the people who reviewed Cloak's code on their own time and reported
 
 ## Known issues and audit scope
 
-Findings we have accepted for now are tracked privately and shared with auditors, so this page doesn't hand anyone a
+Findings we have accepted for now are tracked privately, so this page doesn't hand anyone a
 list to work from. None of them can take anyone's funds. Mainnet runs with deposit caps until an external audit of
 Cloak's contracts is done. What that audit covers, file by file: [`docs/AUDIT-SCOPE.md`](docs/AUDIT-SCOPE.md).
