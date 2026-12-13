@@ -21,7 +21,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { submodules: recursive }
+      # pinned: anvil 1.10.1 forks Elysium wrongly (vault deposit reads fail on a fork); 1.5.1 is what mainnet was deployed with
       - uses: foundry-rs/foundry-toolchain@v1
+        with: { version: v1.5.1 }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
