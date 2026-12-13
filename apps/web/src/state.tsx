@@ -255,8 +255,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         logChunk: 1_000_000n, // the public RPCs cap logs per call, not ranges: 1M blocks answer in under a second
       }, { forms: signatureFormStore(chain.id, w.account.address), onStatus: (m: string) => setUnlockStep(m) });
       setUnlockStep("Reading your private balance");
-      await g.loadMarkets();
-      await cloakAssetReady(); // $CLOAK joins the assets once a vault lists it
+      // side by side: neither needs the other ($CLOAK joins the assets once a vault lists it)
+      await Promise.all([g.loadMarkets(), cloakAssetReady()]);
       ASSETS.forEach((a) => g.addAsset({ ...a, pool: a.hop }));
       const addr = await g.address();
       // the wallet changed while this unlock ran: its private account belongs to the old wallet, so drop it

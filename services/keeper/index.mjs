@@ -87,7 +87,12 @@ const leafVaults = [
   // router V5's two vaults, from the SDK's record unless set (GLOAM_LAUNCH_VAULT2 / GLOAM_ECOSYSTEM_VAULT2 and _BLOCK)
   [process.env.GLOAM_LAUNCH_VAULT2 || KNOWN?.gloam?.v5?.launchVault2, process.env.GLOAM_LAUNCH_VAULT2_BLOCK ?? KNOWN?.gloam?.v5?.launchVault2Block],
   [process.env.GLOAM_ECOSYSTEM_VAULT2 || KNOWN?.gloam?.v5?.ecosystemVault2, process.env.GLOAM_ECOSYSTEM_VAULT2_BLOCK ?? KNOWN?.gloam?.v5?.ecosystemVault2Block],
-].filter(([a, b]) => a && b !== undefined && b !== null).map(([address, block]) => ({ address, block: BigInt(block) }));
+  // the old vaults people move out of (the SDK's legacyVaults): their history is the longest to read, so a device's
+  // first visit takes their list from here too
+  ...(KNOWN?.gloam?.baseline?.legacyVaults ?? []).map((v) => [v.pool, v.poolBlock]),
+].filter(([a, b]) => a && b !== undefined && b !== null)
+  .filter(([a], i, all) => all.findIndex(([x]) => x.toLowerCase() === a.toLowerCase()) === i)
+  .map(([address, block]) => ({ address, block: BigInt(block) }));
 const leaves = leafVaults.length ? startLeaves(publicClient, { vaults: leafVaults }) : null;
 
 const account = privateKeyToAccount(PK);

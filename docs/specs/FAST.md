@@ -30,12 +30,9 @@ Four things add up. The first is the one Bob saw.
 
 ## How Gloam compares
 
-Gloam's app has the same limits from points 1 and 2: one note per proof, the same post-quantum proof size and the
-same two-step sends. For the tree it does what we do: a public leaf list for cold starts
-(`gloam.trade/api/vault-leaves`), checked against the vault's own root. Gloam 0.15.0 adds **wallet notes** (a private
-balance rebuilt from a wallet signature or a passkey) and a wallet scan built for them, which is the base for most of
-the fast balance work below. So Gloam isn't faster at the core. The gains are in how the app around it works, and
-that's ours to build.
+On the core, the same limits: one note per proof, the same post-quantum proof size, the same two-step sends, and
+their moves are one note per transaction too. The difference is in how the app works around that: see "How Gloam's
+app makes it feel fast" below, read from their code on Dec 13.
 
 ## The plan, in order of payoff
 
@@ -102,6 +99,108 @@ that's ours to build.
   chain data, the same for everyone: the request names no user and no note, and every item is checked against the
   chain before it's used.
 
+## How Gloam's app makes it feel fast (read Dec 13, `vendor/gloam/app`)
+
+A read of Gloam's own app (about 54,000 lines in its `src/lib` alone): what it does to feel fast, what Cloak already
+does the same way, and what Cloak doesn't do yet. Their moves are one note per transaction too (`lib/vaultMove.ts`),
+so on raw proving neither side is ahead. The difference is everything around the proving.
+
+### What Gloam does
+
+1. **The notes live in the browser, and the balance is read from them during render.** `lib/noteVault.ts` keeps every
+   note in an encrypted store (AES-GCM, the key in IndexedDB or behind a passkey), shared between tabs with a lock.
+   The balance on screen comes straight from it, with no wait. The chain is then asked only "which of these are
+   spent?" in **one multicall for all notes at once** (`lib/spentCheck.ts`: "with 20 notes, that was 20 reads back to
+   back before").
+2. **A spend doesn't wait for a fresh sync.** The vault keeps every root it has had, so a proof against the tree this
+   browser already holds is valid as long as the note is in it. The tree is synced in the background with retries
+   (`hooks/useShieldTree.ts`), not before each payment.
+3. **Three places for the tree, fastest first** (`lib/treeSync.ts`): the browser's own copy, then the server's public
+   leaf list in one request (`/api/vault-leaves`), then walking the chain. The server answers from a kept copy at once
+   and refreshes it behind (stale-while-revalidate), kept in Upstash Redis so a cold server starts warm
+   (`lib/leafIndexServer.ts`). Every copy is checked against the vault's root before use.
+4. **Only new blocks are read.** A cursor per account and vault for the memo board (`lib/receiveCursor.ts`), a saved
+   scan of the wallet's own deposits (`lib/depositScan.ts`: 9 to 11 s on every load before, one read after).
+5. **Post-quantum proving runs in a Web Worker** (`lib/pq/client.ts`), so the page never freezes while a proof is
+   made. The last proof time per circuit is recorded (`lastPqProveMs`), and other background proving waits its turn
+   (`provingPqNow`).
+6. **New notes are saved before anything is sent, and shown as on their way** (`sweepPending`, `lib/cashOutSplit.ts`,
+   `lib/vaultMove.ts`): a closed tab never loses them, the balance never counts them twice, and the person sees the
+   result straight away.
+7. **The balance being spent stays on screen during a flow** (`lib/heldBalance.ts`), so a payment never flashes
+   "Nothing in your private balance" between the spend and the change landing.
+8. **Numbers that don't jump** (`lib/portfolioValue.ts`): a placeholder while a price it needs is loading, never a
+   silent $0 for an unpriced asset, never a total that appears and then changes. Prices are kept 15 minutes, so one
+   empty read doesn't flip a figure back to "no price" (`hooks/useLiveMarkets.ts`), and the server caches them 20 s.
+9. **Reads never just fail:** a list of public RPCs with failover, and gloam.trade's own RPC proxy as the last resort
+   (`lib/readTransport.ts`, `lib/rpcProxy.ts`).
+10. **Honest waiting text:** "Proving privately, this takes 10 to 30 seconds".
+11. **Balance follows the person:** auto-restore on a new device (`lib/autoRestore.ts`), and wallet notes in SDK 0.15.0.
+
+### Cloak today, side by side
+
+| | Gloam | Cloak |
+|---|---|---|
+| Balance on opening | From local notes, instant | Last saved balance, instant (`balances.ts`), then a full sync of every vault behind it |
+| Before a payment | Local notes, one spent multicall | **A full sync of each vault, one after another, before even checking the amount** (`GloamPrivate.coreFor`). This is the 20 to 30 seconds before "not enough balance" |
+| Spent check | One multicall for all notes | Part of each vault's full sync |
+| Tree | Own copy, then server list, then chain | Own copy (exported state), then the keeper's `/leaves`, then chain: the same |
+| Memo board | Cursor per account | `memoFrom` in the saved state: the same |
+| Post-quantum proving | Web Worker | **Main thread** (`gloamPqProvers` runs the wasm backend in the page): the page can freeze while proving |
+| Proof timing | Recorded per circuit | Not recorded, no estimate shown |
+| Notes in flight | Saved first, shown as on their way | Saved first (`remember`), but not shown as pending on screen |
+| Balance during a flow | Held on screen | Can drop while the change lands |
+| RPC | List with failover, own proxy | One public RPC |
+| Moves | One note per transaction | One note per transaction, with syncs before each vault |
+
+### What to take from it, in order (cheapest first)
+
+1. **No sync before a payment** (point 2). In `coreFor`: check the amount from the notes already held at once, refuse
+   at once if short; spend from the tree held when the note is in it and its root is one the vault knows (one
+   `isKnownRoot` read); sync only when the note isn't in it yet. Where a sync is needed, sync the vaults side by side
+   (`Promise.all`), not one after another. Small SDK change, biggest felt gain.
+2. **One spent multicall for every held note,** on opening and before a payment (point 1).
+3. **Post-quantum proving in a Web Worker** (point 5), with the proof time recorded and an estimate shown ("about 20
+   seconds, from your last proof").
+4. **Show what's in flight** (points 6 and 7): the change note as "arriving", the spent balance held on screen until
+   the result closes.
+5. **Steady numbers** (point 8): keep the last prices 15 minutes, a placeholder instead of a jumping total.
+6. **A second RPC and a proxy through the keeper** (point 9), reads only.
+7. The keeper's `/leaves` answering from a kept copy at once and refreshing behind, kept in Upstash (point 3), if
+   measurements show it slow on a cold start.
+
+## A solid RPC (Bob, Dec 13)
+
+The console fills with RPC errors because every read goes from the visitor's browser straight to Elysium's one public
+RPC (`rpc.elysium.kinetiq.xyz`), which limits how much one visitor can ask. A cold unlock was about 350 requests (the
+three old vaults alone about 230), so a busy page meets those limits.
+
+- **The big providers won't save us by themselves.** Elysium is a new chain: Alchemy, QuickNode, dRPC and the like
+  may not serve it, and a paid key can't sit in the browser (anyone could copy it and spend our quota).
+- **What works, and what Gloam does:** a read-only RPC proxy on our own server (a Vercel function at `/api/rpc`, or the
+  keeper), holding a private RPC key server-side, taking read methods only (never a send), with a small cache for
+  repeated reads (the head block, `nextIndex`, roots), and the public RPC as the first choice and the proxy as the
+  fallback. The site already reads a fallback list (`RPC_BACKUP` in Vercel, `config.ts`): the proxy's URL goes there.
+- **Fewer requests in the first place:** the Dec 13 fixes below cut a first unlock from 22 s to under 4 s, and save the
+  old vaults' progress so a return visit reads about 70 requests' worth instead of 230. viem's multicall batching is
+  already on. The keeper's public leaf lists now cover the old vaults too.
+- **Ask Kinetiq** whether a partner or private Elysium RPC is offered to apps building on it. If so, that key goes
+  behind the proxy.
+
+## Fixed on Dec 13 (unlock speed)
+
+Measured on mainnet with a fresh wallet:
+
+| Step | Before | After |
+|---|---|---|
+| First unlock on a device (finding which of 4 signature forms holds the account) | 22.4 s, 120 requests, one form after another | 3.7 s, all four at once |
+| The three old vaults, cold | about 30 s, one after another | 11 s, side by side; less once the keeper serves their lists |
+| The old vaults on a return visit | 30 s every time (their progress wasn't saved) | 3.8 s from the saved progress |
+| The new vaults on a return visit | 0.7 s | 0.7 s |
+| After signing, before the page opens | markets, then $CLOAK's listing | both at once |
+
+Also: every "sync all vaults" (balances, sends, cash outs) now syncs the vaults side by side instead of in turn.
+
 ## What to measure first
 
 Before building, time each part on mainnet with a real account of many notes, so the work goes where the seconds are:
@@ -119,8 +218,11 @@ Desktop and phone both. Then build in the order above, measuring again after eac
 ## Order of work
 
 1. Measure (above).
-2. Instant balance from kept notes, and the "enough or not" check before every payment (point 1).
-3. Overlapped and parallel proving, early prover load, progress and resume (point 3).
+2. No sync before a payment, and side-by-side syncs where one is needed (Gloam section, item 1). Then the one spent
+   multicall and the "enough or not" answer from the notes held (point 1).
+3. Post-quantum proving in a Web Worker with a measured estimate, overlapped and parallel proving, early prover load,
+   progress and resume (point 3 and the Gloam section, item 3).
+3b. What's in flight on screen, the balance held during a flow, steady prices (Gloam section, items 4 and 5).
 4. Smarter note picking (point 4).
 5. Gloam 0.15.0 and wallet notes (point 5).
 6. The "move many" contract, reviewed and audited before mainnet (point 2), then "tidy up".
