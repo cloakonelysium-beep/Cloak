@@ -270,7 +270,7 @@ export function Landing() {
             <div className="step"><span className="n">01</span><h3>Seal</h3><p>Your price and size are hashed and timelock-encrypted. The chain only stores the fingerprint.</p></div>
             <div className="step"><span className="n">02</span><h3>Auto-reveal</h3><p>When bidding closes, the drand beacon releases the key. Anyone can open every bid, but nobody can change one.</p></div>
             <div className="step"><span className="n">03</span><h3>One price</h3><p>Demand is walked from the top until supply runs out. That price is what every winner pays.</p></div>
-            <div className="step"><span className="n">04</span><h3>Locked liquidity</h3><p>Part of the raise opens a Uniswap pool at exactly that price. That liquidity can never be withdrawn, so there's no rug, and its trading fees go to the creator.</p></div>
+            <div className="step"><span className="n">04</span><h3>Locked liquidity</h3><p>Part of the raise opens a pool at exactly that price, on Uniswap or Ramses. That liquidity can never be withdrawn, so there's no rug, and 80% of its trading fees go to the creator.</p></div>
           </div>
         </Section>
 

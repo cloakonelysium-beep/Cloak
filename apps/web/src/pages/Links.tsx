@@ -252,7 +252,8 @@ export function Links() {
                   <input className="input" value={sf.shares} onChange={(e) => setS("shares", e.target.value.replace(/\D/g, "").slice(0, 2))} inputMode="numeric" placeholder="1" />
                 </div>
               </div>
-              <label className="check"><input type="checkbox" checked={sf.cover} onChange={(e) => setS("cover", e.target.checked)} /> Cover the claim fee{fee !== null ? ` (${formatUnits(fee, dec)} ${sf.token})` : ""}, so they get the full amount</label>
+              {/* the relay is free today (fee 0), so there's nothing to cover: shown only if a relay ever charges */}
+              {fee !== null && fee > 0n && <label className="check"><input type="checkbox" checked={sf.cover} onChange={(e) => setS("cover", e.target.checked)} /> Cover the claim fee ({formatUnits(fee, dec)} {sf.token}), so they get the full amount</label>}
               <label className="check"><input type="checkbox" checked={sf.lock} onChange={(e) => setS("lock", e.target.checked)} /> Lock it with a passcode</label>
               {sf.lock && (
                 <div className="lockbox">

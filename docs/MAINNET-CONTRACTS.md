@@ -1,9 +1,9 @@
 # Mainnet contracts: what stays, what's legacy, what's retired
 
-Every Cloak contract on Elysium mainnet (chain 99901) before the post-quantum switch, and what each becomes after it.
+Every Cloak contract on Elysium mainnet (chain 99901) from before the post-quantum switch (Dec 12), and what each became.
 **Nothing is deleted**: not from the chain (contracts can't be), and not from this repo's records
-(`deployments/elysium-mainnet-*.json`), so the switch can be undone (Bob, Dec 12). The new contracts' addresses come
-with the deploy (`deployments/elysium-mainnet.json`, `docs/MAINNET-LAUNCH.md`).
+(`deployments/elysium-mainnet-*.json`), so the switch can be undone (Bob, Dec 12). The new contracts' addresses are in
+`deployments/elysium-mainnet.json`.
 
 Three labels, mainnet only (testnet clears its old contracts instead):
 
@@ -12,7 +12,7 @@ Three labels, mainnet only (testnet clears its old contracts instead):
   existing launches listed and the 2 with pools (ECASH, RLY) trading. Nothing new goes through it.
 - **Retired:** old, and nothing on Cloak uses it any more. Left on chain untouched.
 
-The same labels show on `/security` once `scripts/security-mainnet.py` runs on launch day (step 4b).
+The same labels show on `/security`.
 
 Each label comes from what the contract holds and has done on chain (read Dec 12: events since block 6,000,000, and
 balances), not from the records alone. What's on mainnet today: 4 launches (ECASH, GLOAK, RLY and CCAT, all settled; ECASH and RLY have pools, GLOAK and CCAT don't),

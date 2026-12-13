@@ -48,7 +48,7 @@ function RevenueFlow() {
     ["NFT drops", "1.5% of every sale", 120],
     ["Private trading", "0.25% on sales out of Cloak's vaults", 200],
     ["Gloam partnership", "Half of Gloam's 0.5% exit fee", 280],
-    ["OTC", "1% block sales · 0.5% deal links", 360, true],
+    ["OTC", "1% block sales · 0.5% deal links", 360],
   ];
   return (
     <div className="pk-flow2">
@@ -59,7 +59,7 @@ function RevenueFlow() {
           <linearGradient id="pkfe" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#6cb6cb" stopOpacity=".3" /><stop offset="1" stopColor="#ff7a2f" /></linearGradient>
           <linearGradient id="pkfc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#f3f4f1" stopOpacity=".06" /><stop offset="1" stopColor="#f3f4f1" stopOpacity=".4" /></linearGradient>
         </defs>
-        {src.map(([, , y], i) => <path key={i} className="p" pathLength={1} d={`M300 ${y + 14} C 390 ${y + 14}, 390 214, 470 214`} fill="none" stroke="url(#pkfs)" strokeWidth={i === 4 ? 5 : 9} strokeDasharray={i === 4 ? "0.02 0.015" : undefined} />)}
+        {src.map(([, , y], i) => <path key={i} className="p" pathLength={1} d={`M300 ${y + 14} C 390 ${y + 14}, 390 214, 470 214`} fill="none" stroke="url(#pkfs)" strokeWidth={9} />)}
         {src.map(([name, fee, y, soon]) => (
           <g key={name} className="n">
             <line x1="0" y1={y - 16} x2="290" y2={y - 16} stroke="rgba(243,244,241,.16)" />
@@ -93,7 +93,8 @@ export function Pitch() {
     loadStats().then(setStats).catch(() => {});
     const cfg = CLOAK_TOKEN;
     if (cfg) readToken(cfg, [cfg.treasury, cfg.burner, ...(cfg.buyback ? [cfg.buyback] : []), ...(cfg.governor ? [cfg.governor] : [])]).then(setToken).catch(() => {});
-    if (GLOAM) publicClient.getBlock({ blockNumber: GLOAM.block }).then((b) => setDays(Math.max(1, Math.floor((Date.now() / 1000 - Number(b.timestamp)) / 86_400)))).catch(() => {});
+    // live on mainnet since Nov 16, 2026 (public launch); the vault's own block moved with the Dec 12 post-quantum switch
+    if (GLOAM) setDays(Math.max(1, Math.floor((Date.now() - Date.UTC(2026, 10, 16)) / 86_400_000)));
   }, []);
 
   useEffect(() => {
@@ -240,10 +241,10 @@ export function Pitch() {
         <Slide i={8}>
           <h2 className="p-h">What comes next</h2>
           <ol className="pk-road">
-            <li className="on"><span>01 · Now</span><h3>Post-quantum</h3><p>Every vault and proof moves to Gloam's post-quantum vaults</p></li>
-            <li><span>02</span><h3>OTC and governance on mainnet</h3><p>Block sales, deal links, proposals and votes, all from private balances</p></li>
-            <li><span>03</span><h3>Audit, higher caps</h3><p>An outside audit of Cloak's contracts, then bigger launches and deposits</p></li>
-            <li><span>04</span><h3>Grow</h3><p>Names, more pools and more chains on one site</p></li>
+            <li><span>Done</span><h3>Post-quantum, OTC, governance</h3><p>Every vault on Gloam's post-quantum vaults, with OTC and private votes live on mainnet</p></li>
+            <li className="on"><span>01 · Now</span><h3>Audit, higher caps</h3><p>An outside audit of Cloak's contracts, then bigger launches and deposits</p></li>
+            <li><span>02</span><h3>Holder perks</h3><p>Drop lists for $CLOAK holders, and launch fees paid in $CLOAK</p></li>
+            <li><span>03</span><h3>Grow</h3><p>Names, more pools and more chains on one site</p></li>
           </ol>
         </Slide>
 

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "../router";
 import { EXPLORER, GITHUB, Icon } from "../ui";
 import { WALKTHROUGH_URL, Walkthrough } from "../walkthrough";
-import { BASELINE, CHAIN_ID, DEPLOYMENT, ROUTER, GLOAM, IS_MAINNET, MAIN_VAULT, MAIN_VAULT_RUN_BY, MAIN_VAULT_SHORT, MEMO_BOARD, chain } from "../config";
+import { BASELINE, CHAIN_ID, DEPLOYMENT, PREMIUM_LAUNCH_FACTORY, RAMSES_LAUNCH_FACTORY, ROUTER, GLOAM, IS_MAINNET, MAIN_VAULT, MAIN_VAULT_RUN_BY, MAIN_VAULT_SHORT, MEMO_BOARD, chain } from "../config";
 
 /** Cloak v2 on Gloam: the contracts and rules this build runs on. */
 const G = GLOAM;
@@ -10,12 +10,25 @@ const G = GLOAM;
 
 const NAV: [string, [string, string][]][] = [
   ["Start here", [["overview", "Overview"], ["walkthrough", "Walkthrough"], ["quickstart", "Quickstart"], ["what-works", "What works today"]]],
-  ["Launches", [["sealed-launches", "Sealed launches"], ["clearing-price", "The clearing price"], ["liquidity", "Locked liquidity"], ["uniswap", "Trading on Uniswap"], ["nft-drops", "NFT drops"], ["existing-nfts", "Auctions of existing NFTs"], ["wl-spots", "WL spot sales"]]],
+  ["Launches", [["sealed-launches", "Sealed launches"], ["clearing-price", "The clearing price"], ["liquidity", "Locked liquidity"], ["uniswap", "Trading on Uniswap"], ["nft-drops", "NFT drops"], ["existing-nfts", "Auctions of existing NFTs"]]],
   ["Privacy", [["private-trading", "Private trading"], ["batch-auctions", "Batch auctions"], ["private-send", "Private send"], ["payment-links", "Payment links"], ["private-usdc", "Private USDC"], ["what-stays-private", "What stays private"], ["cloak-token", "$CLOAK"]]],
   ["Build", [["sdk", "SDK"], ["agents", "AI agents (MCP)"], ["contracts", "Contracts"], ["fees", "Fees & caps"], ["rules", "All the rules"], ["governance", "Who can change what"], ["keeper", "Keeper & relayer"], ["limits", "Limits & threat model"]]],
 ];
 
 const A = (a: string) => `${EXPLORER}/address/${a}`;
+
+/** One address row: the contract and its address in the explorer. */
+function R({ n, a }: { n: string; a: string }) {
+  return <tr><td>{n}</td><td><a href={A(a)} target="_blank" rel="noreferrer"><code>{a}</code></a></td></tr>;
+}
+
+/**
+ * The record's current launch, drop, OTC and token contracts, when it has the premium generation. The older factories
+ * (legacy or retired) are then left off, the security page lists every one with its status (Bob, Dec 13).
+ */
+const CURRENT = (DEPLOYMENT as unknown as { premiumDropFactory?: string } | undefined)?.premiumDropFactory
+  ? (DEPLOYMENT as unknown as { premiumDropFactory?: string; premiumEscrowDropFactory?: string; otc?: { saleFactory?: string; dealLink?: string; wantedPost?: string; tokenList?: string }; token?: { governor?: string; buyback?: string } })
+  : undefined;
 
 export function Docs() {
   const [on, setOn] = useState("overview");
@@ -70,7 +83,7 @@ export function Docs() {
           <h2>What is Cloak?</h2>
           <p>On Elysium, one sequencer orders transactions first come, first served, several blocks a second. A normal token launch becomes a race that the fastest bots win in the first block. After that, every buy, sell and balance is public forever and tied to your wallet.</p>
           <p>Cloak fixes both. <b>Launches</b> are sealed-bid auctions: nobody sees a bid until bidding closes, and every winner pays one clearing price. <b>After launch</b>, you can hold, trade and send the token from a private balance. Proofs are made on your device and a relayer submits for you, so your wallet never appears.</p>
-          <p><b>In partnership with <a href="https://gloam.trade" target="_blank" rel="noreferrer">Gloam</a>.</b> Private balances, payments and their proofs run on Gloam's privacy layer: Gloam's vault, its memo board and its final ceremony keys. Cloak's launches, its launch vault, its ecosystem vault and its escrows are Cloak's own, run by Cloak.</p>
+          <p><b>In partnership with <a href="https://gloam.trade" target="_blank" rel="noreferrer">Gloam</a>.</b> Private balances, payments and their proofs run on Gloam's privacy layer: Gloam's post-quantum vault, its memo board and its proof systems. Cloak's launches, its launch vault, its ecosystem vault and its escrows are Cloak's own, run by Cloak.</p>
           <div className="picture">
             <div><div className="xs mute">Your wallet</div><div className="big">Public</div><div className="exp"><div className="xs mute">Explorer shows</div>1 HYPE</div><p className="xs mute" style={{ marginTop: 10 }}>Anyone can see the balance if they know the address.</p></div>
             <div><div className="xs mute">Cloak vault <span className="signal">● only you</span></div><div className="big">Private</div><div className="exp"><div className="xs mute">Explorer shows</div><span className="dots">●●●●●●</span></div><p className="xs mute" style={{ marginTop: 10 }}>You hold encrypted notes. Trades go through a relayer.</p></div>
@@ -88,18 +101,20 @@ export function Docs() {
             <li><b>Bid</b> in a launch: pick a max price and quantity, then click <i>Seal bid</i>. You can close the tab, because the bid reveals itself.</li>
             <li><b>Trade privately</b>: go to <Link to="/app/portfolio">Portfolio</Link>, unlock your private account (one free signature) and shield some HYPE. Then use <Link to="/app/trade">Trade</Link>.</li>
           </ol>
-          <div className="callout">The vaults cap deposits for now, so start small. Proofs use Gloam's final ceremony keys.</div>
+          <div className="callout">The vaults cap deposits for now, so start small. Every spend is a post-quantum proof made on your device.</div>
 
           <h2 id="what-works">What works today</h2>
           <ul>
             <li>Sealed-bid launches with auto-reveal, a uniform clearing price, and liquidity locked at that price.</li>
-            <li>Every launch opens a <b>Uniswap v4 pool</b>, so the token trades on Uniswap and anywhere else, while private trades use the same pool.</li>
+            <li>Every launch opens a <b>Uniswap v4 pool</b>{RAMSES_LAUNCH_FACTORY ? <>, or a <b>Ramses</b> pool if the creator picks it</> : null}, so the token trades anywhere, while private trades use the same pool.</li>
+            {PREMIUM_LAUNCH_FACTORY && <li>Premium bids: $CLOAK holders rank higher in sealed launches and NFT drops, proven privately.</li>}
             <li>Private balances for HYPE, USDC and every settled launch token.</li>
             <li>Private instant swaps (between any two markets, through HYPE), private batch swaps (hidden size), private sends, sealed bids from a private balance, and withdrawals.</li>
             <li>Receive addresses anyone can pay, and bridging in from 20 chains or an exchange (Bridge, on mainnet).</li>
             <li>A hosted keeper that reveals bids, settles launches and batch rounds, and relays private transactions.</li>
             <li>Payment links: send money to anyone with a link, or ask for a payment, privately.</li>
-            <li><a href="/token">$CLOAK</a>, Cloak's token, with live numbers and a burn anyone can trigger on its page.</li>
+            <li><a href="/token">$CLOAK</a>, Cloak's token, with live numbers and a burn anyone can trigger on its page{CURRENT?.token?.buyback ? ", a weekly buyback and burn, and private governance" : ""}.</li>
+            {CURRENT?.otc?.saleFactory && <li><Link to="/app/otc">OTC</Link>: private sales, one to one deals and buy requests for listed tokens.</li>}
             <li>The <Link to="/sdk">SDK</Link> for launchpads, with all of the above.</li>
           </ul>
 
@@ -137,6 +152,7 @@ export function Docs() {
             <li><b>Keeps a time-weighted price</b> for batch rounds, updated before every swap.</li>
           </ul>
           <p>The pool lives in Uniswap's own PoolManager, so the token trades on the Universal Router, aggregators and wallets like any v4 token, and private trades use the same pool through <code>CloakV4Market</code>. On testnet Cloak deploys Uniswap's PoolManager itself, built from Uniswap's source byte for byte like the one on Elysium mainnet; on mainnet it uses Uniswap's own. v4 liquidity is a position, not a token, so a v4 launch's LP is either locked forever (fees to the creator) or burned, never locked until a date.</p>
+          {RAMSES_LAUNCH_FACTORY && <p><b>Or a Ramses pool.</b> A creator can pick Ramses instead when making a launch. The sale works the same way, and at settlement Cloak's seeder opens a Ramses pool at the clearing price (the 2% tier, or 1%, 3% or 5% if that one is taken) and keeps its liquidity for good. Trading fees split the same way, 80% to the creator and 20% to Cloak, and private trades go through that pool.</p>}
           <h2 id="nft-drops">NFT drops</h2>
           <p>A drop sells an NFT collection the same way a launch sells a token: sealed, with one price for every winner. There is no race, so bots and gas wars gain nothing. <Link to="/app/drops" className="link">See the drops</Link> or <Link to="/app/drops/create" className="link">create one</Link>.</p>
           <ol>
@@ -160,24 +176,17 @@ export function Docs() {
           </ul>
           <p>A Cloak auction can only vouch for what it holds, not for the collection itself: check the collection's address on the drop page before you bid.</p>
 
-          <h2 id="wl-spots">WL spot sales</h2>
-          <p>When a partner collection gives out whitelist spots, they can be sold the same way: a drop whose supply is the number of spots, marked as a spot sale in <b>CloakSpotBook</b>. One book serves every sale. <Link to="/app/drops/create?spots" className="link">Sell WL spots</Link>.</p>
-          <ol>
-            <li><b>Bid</b>: the sealed auction, floor, WL boost, ties and refunds work exactly as in any drop.</li>
-            <li><b>Name wallets</b>: once the bids open and settle, each winning bid names the Elysium wallet to whitelist, one per spot it won. It can be a different wallet from the one that bid, and it can be changed until the deadline the seller set (1 to 90 days after the bids open).</li>
-            <li><b>Hand over the list</b>: the sale page shows the whitelist as it fills, with a CSV download, and anyone can read it from the book on chain. Winners also get a receipt NFT.</li>
-          </ol>
-          <p>The book only takes wallets from the wallet that placed a winning bid, one wallet per spot, and a wallet can hold only one spot per sale, so the list can't be padded or faked. Only drops made by Cloak's drop factory can be sales. Naming a wallet is a public transaction from the bidding wallet, so the link between the two is visible on chain to anyone who looks; the partner's list itself shows only the whitelisted wallets.</p>
+          <p>Selling a partner collection's whitelist spots now goes through <Link to="/app/otc">OTC</Link>. Spot sales made before that still run on their drop pages.</p>
 
           <div className="crumb" style={{ marginTop: 60 }}>Privacy</div>
           <h2 id="private-trading">Private trading</h2>
           <><>
-              <p>Private balances live in shielded vaults that all run Gloam's vault code, circuits and final ceremony keys. Kann audited Gloam's vault. Its post-quantum proof checks haven't had an outside review yet. {G?.router ? <>HYPE, USDC and the tokens {MAIN_VAULT_RUN_BY} lists sit in <b>{MAIN_VAULT}</b>, which {MAIN_VAULT_RUN_BY} runs. Cloak launch tokens sit in <b>Cloak's launch vault</b>, and other projects' tokens Cloak lists sit in <b>Cloak's ecosystem vault</b>.</> : <>USDC sits in <b>{MAIN_VAULT}</b>, which {MAIN_VAULT_RUN_BY} runs. HYPE and launch tokens sit in <b>Cloak's launch vault</b>.</>} A balance is a set of private notes, and your browser proves each spend without saying which notes are yours.</p>
+              <p>Private balances live in shielded vaults that all run Gloam's vault code, and every spend is checked with Gloam's post-quantum proofs. Holder and receipt proofs use Gloam's circuits on their final ceremony keys. Kann audited Gloam's vault. Its post-quantum proof checks haven't had an outside review yet. {ROUTER ? <>HYPE, USDC and the tokens {MAIN_VAULT_RUN_BY} lists sit in <b>{MAIN_VAULT}</b>, which {MAIN_VAULT_RUN_BY} runs. Cloak launch tokens sit in <b>Cloak's launch vault</b>, and other projects' tokens Cloak lists sit in <b>Cloak's ecosystem vault</b>.</> : <>USDC sits in <b>{MAIN_VAULT}</b>, which {MAIN_VAULT_RUN_BY} runs. HYPE and launch tokens sit in <b>Cloak's launch vault</b>.</>} A balance is a set of private notes, and your browser proves each spend without saying which notes are yours.</p>
               <p><b>Which vaults are whose.</b> Cloak's launch vault{G?.ecosystemVault ? " and ecosystem vault are" : " is"} Cloak's own. Cloak deployed {G?.ecosystemVault ? "them" : "it"}, Cloak's wallet controls {G?.ecosystemVault ? "them" : "it"}, and Cloak decides what goes in. Gloam doesn't run {G?.ecosystemVault ? "them" : "it"} and isn't responsible for {G?.ecosystemVault ? "them" : "it"}. {G?.ecosystemVault ? "They use" : "It uses"} Gloam's vault code unchanged, plus one addition that lets in a settled Cloak launch{G?.ecosystemVault ? " or a token Cloak lists" : ""}.{IS_MAINNET ? " Gloam's main vault is Gloam's." : " Cloak's test vault is Cloak's own copy of Gloam's open-source vault, run by Cloak on testnet only. It isn't Gloam's, and Gloam doesn't run it."}</p>
               <ol>
                 <li><b>Unlock</b>. You sign one message and your keys are made from it on this device.</li>
                 <li><b>Shield</b>. You deposit HYPE, USDC or a launch token. It's the only public step.</li>
-                <li><b>Swap</b>. One note leaves the vault into a one-time escrow that trades through the launch's own Uniswap v4 pool and puts the output back as a new note for you. Whatever the swap didn't need comes back as a note too. The proof fixes every detail, so the relayer can't change them.</li>
+                <li><b>Swap</b>. One note leaves the vault into a one-time escrow that trades through the token's own pool and puts the output back as a new note for you. Whatever the swap didn't need comes back as a note too. The proof fixes every detail, so the relayer can't change them.</li>
               </ol>
             </></>
 
@@ -223,17 +232,17 @@ export function Docs() {
           <div className="callout"><b>Tip:</b> don't shield 1 HYPE and immediately buy with exactly 1 HYPE. Wait, vary amounts, and use batch mode. Privacy grows with the number of people using the vault.</div>
 
           <h2 id="cloak-token">$CLOAK</h2>
-          <p>$CLOAK is Cloak's token on Elysium. It launched on Montra and trades against native HYPE in a Uniswap v4 pool. It is built for private governance of Cloak and for higher ranked bids in sealed launches, and Cloak's revenue is set to buy it back and burn most of what it buys. Live numbers, holders and every burn are on the <a href="/token">token page</a>.</p>
+          <p>$CLOAK is Cloak's token on Elysium. It launched on Montra and trades against native HYPE in a Uniswap v4 pool. It is built for private governance of Cloak and for higher ranked bids in sealed launches, and Cloak's revenue buys it back and burns most of what it buys. Live numbers, holders and every burn are on the <a href="/token">token page</a>.</p>
           <table>
             <tbody>
               <tr><td>Contract</td><td><code>0x5ded55d1b995088658fd9cd7c4df7d7005a8d877</code></td></tr>
               <tr><td>Supply</td><td>1,000,001,010. The ASCII codes of the letters in cloak add up to 522, and 522 in binary is 1000001010</td></tr>
               <tr><td>The token</td><td>18 decimals. No mint, no owner, no pause, no transfer tax, no team share and no presale. Holder rewards are paid in HYPE from the token's own trading fees, not from Cloak's revenue</td></tr>
               <tr><td>Burner</td><td><code>0x93a79e56efe7e185653c22b6e5966bd2778d48f9</code>, live on mainnet with no owner. Anyone can send $CLOAK to it, and anyone can call <code>burn()</code> to burn everything it holds</td></tr>
-              <tr><td>Buyback</td><td>On testnet. All revenue lands in it first. 40% of the HYPE goes to the treasury and 60% buys $CLOAK in its pool in small pieces, and 75% of each buy is burned</td></tr>
-              <tr><td>Governance</td><td>On testnet. Private conviction voting from private balances, where proposing burns a deposit</td></tr>
-              <tr><td>Premium bids</td><td>On testnet. Holders of 1,000,000 $CLOAK or more rank 15% higher in sealed launches and NFT drops, proven privately</td></tr>
-              <tr><td>Private trading</td><td>Opens once $CLOAK is listed in Gloam's vault</td></tr>
+              <tr><td>Buyback</td><td>{CURRENT?.token?.buyback ? <>Live, <code>{CURRENT.token.buyback}</code>. </> : "On testnet. "}All revenue lands in it first. 40% of the HYPE goes to the treasury and 60% buys $CLOAK in its pool in small pieces, and 75% of each buy is burned</td></tr>
+              <tr><td>Governance</td><td>{CURRENT?.token?.governor ? <>Live, <Link to="/app/govern">on Governance</Link>. </> : "On testnet. "}Private conviction voting from private balances, where proposing burns a deposit</td></tr>
+              <tr><td>Premium bids</td><td>{PREMIUM_LAUNCH_FACTORY ? "Live. " : "On testnet. "}Holders of 1,000,000 $CLOAK or more rank 15% higher in sealed launches and NFT drops and pay the clearing price ÷ 1.15 if they win, proven privately</td></tr>
+              <tr><td>Private trading</td><td>Live. $CLOAK sits in {MAIN_VAULT}, so it's held, traded and sent privately like HYPE</td></tr>
             </tbody>
           </table>
 
@@ -290,13 +299,33 @@ await priv.batch(token, "buy", parseEther("0.37"));`}</pre>
                   {G.receive && <tr><td>{BASELINE ? "CloakReceive" : "CloakGloamReceive"} (receive addresses)</td><td><a href={A(G.receive)} target="_blank" rel="noreferrer"><code>{G.receive}</code></a></td></tr>}
                   {G.fundsGate && <tr><td>CloakFundsGate (allocation gates by proof of funds)</td><td><a href={A(G.fundsGate)} target="_blank" rel="noreferrer"><code>{G.fundsGate}</code></a></td></tr>}
                   {G.receiptCheck && <tr><td>CloakReceiptCheck (private payment receipts)</td><td><a href={A(G.receiptCheck)} target="_blank" rel="noreferrer"><code>{G.receiptCheck}</code></a></td></tr>}
-                  {DEPLOYMENT?.factory && <tr><td>CloakFactory (sealed launches into Uniswap v4 pools{BASELINE ? ", with premium bids" : ""})</td><td><a href={A(DEPLOYMENT.factory)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.factory}</code></a></td></tr>}
-                  {DEPLOYMENT?.v4Hook && <tr><td>CloakV4Hook (seeds each pool, keeps the liquidity, creator fees)</td><td><a href={A(DEPLOYMENT.v4Hook)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.v4Hook}</code></a></td></tr>}
-                  {DEPLOYMENT?.config && <tr><td>CloakConfig (launch fee, treasury and bid caps for v2's launches)</td><td><a href={A(DEPLOYMENT.config)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.config}</code></a></td></tr>}
-                  {DEPLOYMENT?.poolManager && <tr><td>Uniswap v4 PoolManager</td><td><a href={A(DEPLOYMENT.poolManager)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.poolManager}</code></a></td></tr>}
-                  {DEPLOYMENT?.dropFactory && <tr><td>CloakDropFactory (sealed NFT drops{BASELINE ? ", with premium bids" : ""})</td><td><a href={A(DEPLOYMENT.dropFactory)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.dropFactory}</code></a></td></tr>}
-                  {DEPLOYMENT?.escrowDropFactory && <tr><td>CloakEscrowDropFactory (auctions of existing NFTs{BASELINE ? ", with premium bids" : ""})</td><td><a href={A(DEPLOYMENT.escrowDropFactory)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.escrowDropFactory}</code></a></td></tr>}
-                  {DEPLOYMENT?.spotBook && <tr><td>CloakSpotBook (WL spot sales)</td><td><a href={A(DEPLOYMENT.spotBook)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.spotBook}</code></a></td></tr>}
+                  {CURRENT ? (
+                    <>
+                      {PREMIUM_LAUNCH_FACTORY && <R n="CloakFactory, premium (sealed launches into Uniswap v4 pools, with premium bids)" a={PREMIUM_LAUNCH_FACTORY} />}
+                      {BASELINE?.launchHook && <R n="CloakV4Hook, premium (seeds each launch pool, keeps the liquidity, creator fees)" a={BASELINE.launchHook} />}
+                      {RAMSES_LAUNCH_FACTORY && <R n="CloakFactory, Ramses (sealed launches into Ramses pools)" a={RAMSES_LAUNCH_FACTORY} />}
+                      {BASELINE?.ramsesSeeder && <R n="CloakRamsesSeeder (seeds each Ramses launch pool)" a={BASELINE.ramsesSeeder} />}
+                      {DEPLOYMENT?.poolManager && <R n="Uniswap v4 PoolManager" a={DEPLOYMENT.poolManager} />}
+                      {CURRENT.premiumDropFactory && <R n="CloakDropFactory, premium (sealed NFT drops, with premium bids)" a={CURRENT.premiumDropFactory} />}
+                      {CURRENT.premiumEscrowDropFactory && <R n="CloakEscrowDropFactory, premium (auctions of existing NFTs, with premium bids)" a={CURRENT.premiumEscrowDropFactory} />}
+                      {CURRENT.otc?.saleFactory && <R n="OTC sale factory (private OTC sales)" a={CURRENT.otc.saleFactory} />}
+                      {CURRENT.otc?.dealLink && <R n="OTC deal links (private one to one deals)" a={CURRENT.otc.dealLink} />}
+                      {CURRENT.otc?.wantedPost && <R n="OTC wanted posts (buy requests)" a={CURRENT.otc.wantedPost} />}
+                      {CURRENT.otc?.tokenList && <R n="OTC token list (tokens the OTC desk takes)" a={CURRENT.otc.tokenList} />}
+                      {CURRENT.token?.governor && <R n="CloakGovernor (private governance)" a={CURRENT.token.governor} />}
+                      {CURRENT.token?.buyback && <R n="CloakBuyback (weekly buyback and burn)" a={CURRENT.token.buyback} />}
+                    </>
+                  ) : (
+                    <>
+                      {DEPLOYMENT?.factory && <tr><td>CloakFactory (sealed launches into Uniswap v4 pools{BASELINE ? ", with premium bids" : ""})</td><td><a href={A(DEPLOYMENT.factory)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.factory}</code></a></td></tr>}
+                      {DEPLOYMENT?.v4Hook && <tr><td>CloakV4Hook (seeds each pool, keeps the liquidity, creator fees)</td><td><a href={A(DEPLOYMENT.v4Hook)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.v4Hook}</code></a></td></tr>}
+                      {DEPLOYMENT?.config && <tr><td>CloakConfig (launch fee, treasury and bid caps for v2's launches)</td><td><a href={A(DEPLOYMENT.config)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.config}</code></a></td></tr>}
+                      {DEPLOYMENT?.poolManager && <tr><td>Uniswap v4 PoolManager</td><td><a href={A(DEPLOYMENT.poolManager)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.poolManager}</code></a></td></tr>}
+                      {DEPLOYMENT?.dropFactory && <tr><td>CloakDropFactory (sealed NFT drops{BASELINE ? ", with premium bids" : ""})</td><td><a href={A(DEPLOYMENT.dropFactory)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.dropFactory}</code></a></td></tr>}
+                      {DEPLOYMENT?.escrowDropFactory && <tr><td>CloakEscrowDropFactory (auctions of existing NFTs{BASELINE ? ", with premium bids" : ""})</td><td><a href={A(DEPLOYMENT.escrowDropFactory)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.escrowDropFactory}</code></a></td></tr>}
+                      {DEPLOYMENT?.spotBook && <tr><td>CloakSpotBook (WL spot sales)</td><td><a href={A(DEPLOYMENT.spotBook)} target="_blank" rel="noreferrer"><code>{DEPLOYMENT.spotBook}</code></a></td></tr>}
+                    </>
+                  )}
                 </tbody>
               </table>
               <p>No function in any of these lets anyone, including us, move your money. A note leaves a vault only with its owner's proof, and every escrow has a way out after a timeout. Cloak's vaults sit under a copy of Gloam's owner guard, controlled by Cloak, so their proof checkers can never be swapped and any new asset or higher cap waits a public 3 days (a Cloak launch, or a token Cloak lists through the ecosystem vault's fixed rules, goes in at once). Source and tests are on <a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>.</p>
@@ -310,8 +339,9 @@ await priv.batch(token, "buy", parseEther("0.37"));`}</pre>
                 <tbody>
                   <tr><td>Deposits and private sends</td><td>Free</td></tr>
                   <tr><td>Withdrawals, private buys, batch orders and bids from {MAIN_VAULT_SHORT}</td><td>{IS_MAINNET ? "0.5% of what leaves the vault (Gloam's vault fee, half of which Gloam shares with Cloak every month)" : "0.5% of what leaves the vault (the test vault's fee, the same as Gloam's on mainnet)"}</td></tr>
-                  {G?.router && <tr><td>Private sales out of Cloak's vaults</td><td>0.25% of what the sale brings, in HYPE or USDC, to Cloak (Cloak's own vaults charge nothing on the way out)</td></tr>}
+                  {ROUTER && <tr><td>Private sales out of Cloak's vaults</td><td>0.25% of what the sale brings, in HYPE or USDC, to Cloak (Cloak's own vaults charge nothing on the way out)</td></tr>}
                   <tr><td>Launch fee</td><td>1.5% of a successful raise, taken at settlement. Nothing if the launch doesn't fill (hard cap 3%)</td></tr>
+                  {CURRENT?.otc?.saleFactory && <tr><td>OTC</td><td>1% of what a seller receives in an OTC sale, 0.5% of the price on a deal or a filled buy request</td></tr>}
                   <tr><td>Relayer</td><td>Free for you. Cloak pays the gas</td></tr>
                 </tbody>
               </table>
@@ -329,7 +359,7 @@ await priv.batch(token, "buy", parseEther("0.37"));`}</pre>
               <tr><td>When a launch fails</td><td>Only if no bid was revealed: full refunds, tokens back to the creator</td><td>Contract</td></tr>
               <tr><td>Creator's own share</td><td>At most 20% of supply, vesting over at least 30 days</td><td>Contract</td></tr>
               <tr><td>Launch token</td><td>Fixed supply, no owner, no mint, no tax, no blacklist</td><td>Contract</td></tr>
-              <tr><td>Pool opening price</td><td>Exactly the clearing price, in a Uniswap v4 pool behind Cloak's hook</td><td>Contract</td></tr>
+              <tr><td>Pool opening price</td><td>Exactly the clearing price, in a Uniswap v4 pool behind Cloak's hook{RAMSES_LAUNCH_FACTORY ? ", or a Ramses pool if the creator picks it" : ""}</td><td>Contract</td></tr>
               <tr><td>LP</td><td>Locked forever with trading fees to the creator, or burned</td><td>Contract</td></tr>
               <tr><td>Creator fees</td><td>80% of the pool's 0.3% on every trade (20% to Cloak); the locked liquidity can never be taken</td><td>Contract</td></tr>
               <tr><td>Claiming</td><td>Bidders claim tokens and refunds, and creators withdraw their raise, whenever they like. Nothing expires, and the bell in the app shows what's waiting</td><td>App</td></tr>
@@ -358,7 +388,7 @@ await priv.batch(token, "buy", parseEther("0.37"));`}</pre>
             <li>drand is a threshold network. A threshold collusion could decrypt bids early.</li>
             <li>The relayer sees your IP and can delay you. Anyone can run their own.</li>
             <><>
-                <li>Proofs use Gloam's final ceremony keys, and Kann audited Gloam's vault. Gloam's post-quantum proof checks haven't had an outside review yet. Cloak's own escrows and launch vault are reviewed internally, and an outside review comes next, with deposit caps until it's done.</li>
+                <li>Spends use Gloam's post-quantum proofs, holder proofs use Gloam's final ceremony keys, and Kann audited Gloam's vault. Gloam's post-quantum proof checks haven't had an outside review yet. Cloak's own escrows and launch vault are reviewed internally, and an outside review comes next, with deposit caps until it's done.</li>
                 <li>A private payment is spendable by its sender until the recipient's app sweeps it, which happens every time Cloak is open. The pending balance shows it.</li>
                 <li>While the beta caps are on, one well-funded bidder (about 10,000 HYPE across 100 wallets) can fill a launch's deposit cap at the creator's minimum price and lock others out. They pay at least that minimum for every token. It goes away when the caps lift after the audit.</li>
                 <li>Beta software, live on Elysium mainnet with caps until Cloak's own contracts are audited.</li>

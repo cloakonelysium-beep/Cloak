@@ -8,8 +8,8 @@ were read from Elysium mainnet at block 22,939,489. Re-read before quoting them.
 
 $CLOAK is Cloak's token on Elysium. It launched on Montra on Dec 2, 2026 with 1,000,001,010 tokens and no team share,
 presale or mint. 10,000,100 have been burned so far. Like every Montra token it pays its holders HYPE from its own
-trading fees. Cloak's revenue is meant to buy $CLOAK and burn most of it through `CloakBuyback`, which goes live on
-mainnet with the post-quantum switch. Holders bid 15% higher in Cloak's premium launches and drops, proven privately,
+trading fees. Cloak's revenue is meant to buy $CLOAK and burn most of it through `CloakBuyback`, live on
+mainnet since the post-quantum switch (Dec 12). Holders bid 15% higher in Cloak's premium launches and drops, proven privately,
 and lock $CLOAK to vote in Cloak's private governor. Locked $CLOAK keeps its holder rewards: it's staking for
 governance.
 
@@ -65,7 +65,7 @@ buyback becomes burned $CLOAK.
 
 **Every revenue goes to the buyback** (D-06, D-27). Where each one stands:
 
-| Source | Rate | Today on mainnet | From the post-quantum switch |
+| Source | Rate | Today on mainnet | Live since the post-quantum switch (Dec 12) |
 |---|---|---|---|
 | Private sales out of Cloak's vaults | 0.25% (`CloakTradeFee`), $CLOAK trades pay none | to the treasury | to the buyback, set at deploy |
 | Successful launches (premium and Ramses) | 1.5% of the raise | to the treasury | to the buyback, set at deploy (both new launch configs) |
@@ -79,15 +79,15 @@ buyback becomes burned $CLOAK.
 HYPE reaching the buyback is split 40 / 60 by `split()`, and other tokens are swept and sold for HYPE (`BUYBACK.md`).
 $CLOAK sent to it goes to the burner.
 
-The buyback and the governor are live on testnet and deploy on mainnet with the post-quantum switch
-(`docs/MAINNET-LAUNCH.md`).
+The buyback (`0xc860…5dcb`) and the governor (`0xe1b9…7016`) are live on mainnet since the post-quantum switch
+(Dec 12), and on testnet.
 
 ## 6. What holding $CLOAK gives
 
 | | What it does | Status |
 |---|---|---|
-| **Premium bids** | A bid account holding 1,000,000 $CLOAK ranks 15% higher and pays 15% less, in premium launches and NFT drops. Proven with a zero-knowledge proof, so the holding isn't shown (`PREMIUM-BIDS.md`) | Testnet. Mainnet with the switch |
-| **Governance** | Lock $CLOAK privately to propose and vote. Conviction 0.1x unlocked, up to 6x for 32 weeks. A proposal passes with more than 50% Yes (conviction-weighted) and at least 1% of circulating $CLOAK voting, held for 24 hours. 10,000 $CLOAK to propose (burned), a 500,000 decision deposit, at most 300M locked in all. The owner wallet carries results out (`../GOVERNANCE.md`) | Testnet. Mainnet with the switch |
+| **Premium bids** | A bid account holding 1,000,000 $CLOAK ranks 15% higher and pays the clearing price ÷ 1.15, in premium launches and NFT drops. Proven with a zero-knowledge proof, so the holding isn't shown (`PREMIUM-BIDS.md`) | Live on mainnet (Dec 12) |
+| **Governance** | Lock $CLOAK privately to propose and vote. Conviction 0.1x unlocked, up to 6x for 32 weeks. A proposal passes with more than 50% Yes (conviction-weighted) and at least 1% of circulating $CLOAK voting, held for 24 hours. 10,000 $CLOAK to propose (burned), a 500,000 decision deposit, at most 300M locked in all. The owner wallet carries results out (`../GOVERNANCE.md`) | Live on mainnet (Dec 12) |
 | **Private holding and trading** | $CLOAK is listed in Gloam's post-quantum vault (10M per deposit, 100M in all) and was in its old vault. It trades privately through Cloak's router | Mainnet |
 | **Holder rewards** | Section 4 | Mainnet, from launch |
 

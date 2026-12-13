@@ -17,7 +17,7 @@ mainnet with beta caps, and Cloak's own contracts aren't externally audited yet.
 | `docs/POSTQUANTUM-MIGRATION.md` | The move to Gloam's post-quantum vaults: baseline names, what redeploys, the order of work |
 | `docs/MAINNET-LAUNCH.md` | Launch day for the post-quantum baseline on mainnet, step by step |
 | `docs/MAINNET-REVERT.md` | The state before the mainnet switch (main at `4d8506b`, a chain snapshot) and how to undo it |
-| `docs/MAINNET-CONTRACTS.md` | Every mainnet contract before the switch: kept, legacy (and why) or retired. Nothing deleted |
+| `docs/MAINNET-CONTRACTS.md` | Every mainnet contract from before the Dec 12 switch: kept, legacy (and why) or retired. Nothing deleted |
 
 Specs for work not built yet are in `docs/specs/`. `docs/token/README.md` indexes $CLOAK, Cloak's token (live on mainnet,
 page at `/token`): specs, decisions, deployments and the testnet runbook. GLOAK never launched and is hidden from the site. `docs/GLOAK-EXPERIMENT.md` is kept as history.
@@ -48,12 +48,12 @@ Setup: Node 22, pnpm, Foundry. `pnpm install`, then `pnpm build` and `pnpm test`
   (`git config user.name` / `user.email` before the first commit), and add no `Co-Authored-By` or session lines.
 - **Never commit or paste a private key, seed phrase or `.env`.** Use testnet (chain `99801`) and a fresh key for
   anything you run; never real funds unless the owner asks.
-- **No code is frozen right now** (Bob, Dec 9). There's no auditor yet, so `contracts/src` and `contracts-v4/src` can
-  change. Testnet runs the post-quantum baseline (Dec 11); mainnet stays as it is until Bob's go-ahead for the switch
-  (`docs/MAINNET-LAUNCH.md`). Nothing goes to `main` before that. The audit will freeze the baseline's commit once an
-  auditor is chosen.
+- **The contracts in the audit's scope are frozen** at the deployed commit named in `docs/AUDIT-SCOPE.md` (Dec 13).
+  Both networks run the post-quantum baseline: testnet since Dec 11, mainnet since Dec 12. A contract change after the
+  freeze is a new deploy next to the old one, never an edit of what's deployed.
 - **Names.** The baseline's contracts have plain names (`CloakRouter`, `CloakBatcher`, `CloakBids`, `CloakReceive`).
-  Mainnet's live contracts keep their earlier names until the switch. Retired e2e scripts: `e2e-gloam/RETIRED.md`.
+  The earlier mainnet contracts (`CloakRouterV4`, `CloakGloamBids` and the rest) are legacy or retired. Retired e2e
+  scripts: `e2e-gloam/RETIRED.md`.
 - **On-screen copy** (the site, posts): no em dashes, no colons, no semicolons. Plain words, facts only, never "audited"
   for Cloak's own contracts until the audit is done.
 - **State the risk before you enforce against it** (Bob, Dec 12). When a user's own choice carries a risk (a thin pool,

@@ -1,6 +1,6 @@
 # CloakBuyback: specification
 
-Status: **live on testnet** (`0x6c5d…4b57`, the post-quantum baseline). **Mainnet with the post-quantum switch** (D-26), at most 0.1 HYPE a buy and 0.5 a day.
+Status: **live on mainnet** since the post-quantum switch (`0xc860…5dcb`, Dec 12), at most 0.1 HYPE a buy and 0.5 a day. Also on testnet (`0x6c5d…4b57`).
 Code: `contracts-gloam/src/CloakBuyback.sol`. Tests: `contracts-v4/test/CloakBuyback.t.sol` (real Uniswap v4
 PoolManager). Decisions: D-06 and D-07 in the decision log (kept privately, with Bob).
 
@@ -80,7 +80,7 @@ Changing anything else means deploying a new `CloakBuyback` and pointing the fee
 
 Fixed at deploy. The testnet values are for the test pool; mainnet's are proposed and confirmed on its deploy.
 
-| Setting | Testnet | Mainnet (proposed) | Why |
+| Setting | Testnet | Mainnet | Why |
 |---|---|---|---|
 | Pool | native HYPE / test $CLOAK, 0.3%, tick spacing 60, no hook | $CLOAK's Montra pool (Montra's hook) | one pool, where the liquidity is |
 | `maxPerBuy` | 0.1 HYPE | set from the pool's depth at launch | small pieces |

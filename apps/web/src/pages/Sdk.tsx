@@ -70,7 +70,7 @@ CloakAuction.Params memory p = CloakAuction.Params({
 
 const API: [string, [string, string][]][] = [
   ["Cloak · launches", [
-    ["createLaunch(params)", "Deploy a token and its sealed-bid auction. Returns { auction, token }."],
+    ["createLaunch(params)", "Deploy a token and its sealed-bid auction, premium where the network has it, into a Uniswap v4 pool or, with { ramses: true }, a Ramses pool. Returns { auction, token }."],
     ["bid(auction, { maxPrice, quantity, deposit? })", "Seal and commit a bid (tlock-encrypted, bucketed deposit). Returns the bid secret."],
     ["revealAll(auction)", "Decrypt every sealed bid whose drand round has passed and reveal them in batches."],
     ["settle(auction) · claimAll(auction)", "Compute the clearing price and seed the pool, then push tokens and refunds to bidders."],
@@ -82,7 +82,7 @@ const API: [string, [string, string][]][] = [
     ["claimPrivately(wallet, auction, bidId)", "Claim a won sealed bid to the wallet and shield it, so what you do with the tokens next can't be linked to the bid."],
     ["bidPrivately(auction, …) · finishPrivateBids(auction)", "A sealed bid paid from the private balance, and its tokens and refund back into it once the launch settles."],
     ["shieldHype · shieldToken(wallet, …, amount)", "Public HYPE or a token → a private note."],
-    ["buy · sell(token, amount)", "Instant private swap through the launch's Uniswap v4 pool, submitted by the relayer."],
+    ["buy · sell(token, amount)", "Instant private swap through the token's own pool (Uniswap v4 or Ramses), submitted by the relayer."],
     ["trade(tokenIn, tokenOut, amount) · tradePlan(…)", "Any two markets in one private swap, through HYPE (USDC to a launch token, say). It goes in parts when no single note holds the amount (Gloam spends one note per trade and never merges notes) or the output is over a vault's per-deposit cap. tradePlan shows how many first, tradePlanWhy says why."],
     ["depositCaps(token)", "A vault's caps right now: the most one deposit can be, and the room left. Shields, trades and bids split to fit them automatically."],
     ["receiveAddress(n) · collectReceived()", "A normal address anyone can pay (a wallet, an exchange, a bridge), and moving what arrived into the private balance."],
@@ -98,8 +98,8 @@ const API: [string, [string, string][]][] = [
     ["buildRequestLink({ to, token, amount?, note?, name? }) · parseRequestLink(url)", "A link that asks to be paid HYPE, USDC, $CLOAK or KNTQ, to a cloak: or 0x address."],
   ]],
   ["Helpers", [
-    ["gloamProvers() · gloamHolderProver(\"funds\")", "Provers for Gloam's circuits (final keys, from jsDelivr at Gloam's pinned commit, hash-checked), running on the user's device."],
-    ["gloamRelaySubmitter(url) · walletCoreSubmitter(…)", "How private calls are submitted: via Cloak's relay (private) or a wallet (for tests)."],
+    ["provingFor(deployment) · gloamHolderProver(\"funds\")", "Provers for the network's vaults (post-quantum where they are) and Gloam's holder circuits (final keys, from jsDelivr at Gloam's pinned commit, hash-checked), running on the user's device."],
+    ["gloamRelaySubmitter(url) · walletCoreSubmitter(…)", "How private calls are submitted: via Cloak's relay (private), or from the user's own wallet, which writes a proof too big for one transaction in parts first."],
     ["sealBid · unsealBid · drandRoundAt", "drand timelock primitives used by sealed bids."],
     ["relayQuote · relayStatus", "Bridge into Elysium through Relay, from 20 chains or an exchange, to a receive address."],
     ["standardSizesFor(amount, notes, max) · budgetBuckets(cost)", "Standard sizes for batches, and deposit buckets for bids."],

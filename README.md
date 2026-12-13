@@ -23,11 +23,11 @@ Cloak v1 had its own vaults, circuits and verifiers. **v2 keeps none of them.** 
 - **`CloakEcosystemVault`** (Cloak's own): other projects' tokens Cloak lists, either from a launchpad whose code Cloak vetted or vetted on their own. The listing rules are fixed: a real pool, minimum liquidity and market cap, and caps relative to supply.
 
 Around the vaults sit small escrows that turn a Gloam proof into an action. These are the **post-quantum baseline**'s
-names (live on testnet since Dec 11; on mainnet at the post-quantum switch, [`docs/MAINNET-LAUNCH.md`](docs/MAINNET-LAUNCH.md)):
+names, live on mainnet since Dec 12 and on testnet since Dec 11:
 
 | Contract | What it does |
 |---|---|
-| **CloakFactory** + **CloakV4Hook** | Sealed-bid launches. Each settled launch opens a Uniswap v4 pool at its clearing price. The hook keeps the liquidity forever, and splits trading fees 80% to the creator, 20% to Cloak. Every new launch is premium: $CLOAK holders' bids rank 15% higher and pay 15% less (**CloakPremiumConfig**, D-18) |
+| **CloakFactory** + **CloakV4Hook** | Sealed-bid launches. Each settled launch opens a Uniswap v4 pool at its clearing price (or, with **CloakRamsesSeeder**, a Ramses pool the creator picks). The liquidity stays forever, and trading fees split 80% to the creator, 20% to Cloak. Every new launch is premium: $CLOAK holders' bids rank 15% higher and pay the clearing price ÷ 1.15 (**CloakPremiumConfig**, D-18) |
 | **CloakRouter** (+ **CloakRoutePools**, **CloakRouterSettings**, **CloakQuoter**) | Private swaps between the vaults, up to three pools. It takes Cloak's 0.25% trade fee on sales out of Cloak's vaults (**CloakTradeFee**, to CloakBuyback) |
 | **CloakBatcher** | Batch rounds in standard sizes, so a trade's size is hidden too |
 | **CloakBids** | Sealed bids paid from a private balance |
@@ -36,43 +36,52 @@ names (live on testnet since Dec 11; on mainnet at the post-quantum switch, [`do
 | **CloakBuyback**, **CloakGovernor** | $CLOAK: fees buy and burn $CLOAK; private conviction voting, where locked $CLOAK earns its HYPE (D-17) |
 | **CloakVaultMove** | Moves a note from an old Cloak vault into its new one (Gloam's `GloamVaultMigrate`, unchanged) |
 | **CloakWHYPE** | The routers' own fixed WHYPE (Elysium's is upgradeable) |
+| **Cloak OTC** | Private OTC sales, one to one deal links and buy requests for listed tokens |
 
 Every vault checks Gloam's **post-quantum proofs**, and a spend too large for one transaction is written in parts
-through Gloam's `GloamProofStage` first. Mainnet runs the earlier names until the switch (CloakRouterV4,
-CloakGloamBatcherV4, CloakGloamBids, CloakGloamReceive); the switch replaces them and they become legacy.
+through Gloam's `GloamProofStage` first. The earlier mainnet contracts (CloakRouterV4, CloakGloamBatcherV4,
+CloakGloamBids, CloakGloamReceive and the old vaults) are legacy or retired since the switch; nothing was deleted.
 
-**Community:** [t.me/cloakdesk](https://t.me/cloakdesk) on Telegram, [@cloakonelysium](https://x.com/cloakonelysium) on X, [Cloak](https://www.linkedin.com/company/oncloak) on LinkedIn.
+**Community:** [team@oncloak.xyz](mailto:team@oncloak.xyz) by email, [t.me/cloakdesk](https://t.me/cloakdesk) on Telegram, [@cloakonelysium](https://x.com/cloakonelysium) on X, [Cloak](https://www.linkedin.com/company/oncloak) on LinkedIn.
 
 ## Live on Elysium mainnet (chain `99901`)
 
-Cloak v2 runs on Elysium mainnet: privately from Nov 13, and public from Nov 16. It sits next to Gloam's own vault (`0x89d3…2164`), on the memo board shared with Gloam, and every new feature goes to mainnet first. Before going live, the whole deploy was rehearsed against Gloam's real vault on a fork of mainnet, with real proofs and real pools (`e2e-gloam/part22-mainnet-fork.mjs`).
-
-**These are mainnet's contracts until the post-quantum switch.** The switch deploys the baseline on Gloam's post-quantum vault (`0x10c4…87e1`), already rehearsed on a mainnet fork (`e2e-gloam/deploy-baseline-mainnet.mjs`, 21 of 21 checks, OTC included; every flow, 29 of 29, in `e2e-gloam/mainnet-baseline-flows.mjs`). The vaults below then become legacy, open only for moving out and withdrawing, and the old escrows retired; nothing is deleted. Which is which, and why: [`docs/MAINNET-CONTRACTS.md`](docs/MAINNET-CONTRACTS.md). The steps: [`docs/MAINNET-LAUNCH.md`](docs/MAINNET-LAUNCH.md).
+Cloak v2 has run on Elysium mainnet since Nov 16. **Since Dec 12 it runs the post-quantum baseline** on Gloam's
+post-quantum vault: 35 contracts, all source-verified, deployed in blocks 23,463,847 to 23,464,628 after the same deploy
+was rehearsed on a mainnet fork with every flow and real proofs. Anything still in the earlier vaults moves over with
+the app's one-tap move. Which old contract is legacy or retired, and why: [`docs/MAINNET-CONTRACTS.md`](docs/MAINNET-CONTRACTS.md).
+Every address with its status and controls: [oncloak.xyz/security](https://oncloak.xyz/security).
 
 | Contract | Address |
 |---|---|
-| CloakConfig | `0xbf9d133d2be0572c9ab94adcdb2d00ac8f0e3080` |
-| CloakFactory, from block 6033579 | `0x01BbBA502E4a9bef60F261Cf04d8D04e48F2fB12` |
-| CloakV4Hook | `0x0df8E5771Cad0DEb29b7544b3bDe5A993D342a80` |
-| Gloam's vault (run by Gloam) / its memo board | `0x89d3042390204f57b8b4F8949D3c2203E4002164` / `0xb99db19cdeaf3779013a75f2cb7a13d0eecd075a` |
-| CloakLaunchVault | `0x849097aa6081aa9977ceaf30b6d1cd8467b01726` |
-| CloakEcosystemVault | `0x5ab0ecc7cc6654cf1bfc7247cfeee1ab2887046d` |
-| CloakLaunchSwapV4 / CloakRouterV4 | `0xa0aed21d694809ade5b001d413c826ca63247818` / `0x13de29b8801fcaba9d476c68869a4286cf3203b3` |
-| CloakGloamBatcherV4 | `0xabc13cb154e5c708600d54622bc37fb4ec14b16a` |
-| CloakGloamBids | `0x03344099637832bb26922dca9178675244271758` |
-| CloakGloamReceive | `0xe2a8af9c67e63b7be92c3d1cc308496ba5c8ef9e` |
-| CloakFundsGate / CloakReceiptCheck | `0xdcd44b68626d5b9c6cff317e2f41992481997d91` / `0x3909ec2f2e4d1625b4c4348c561eae8cf5b5efb9` |
-| CloakDropFactory / CloakEscrowDropFactory / CloakSpotBook | `0x6b10a7c9873a99d69a68456bfc34b204b85c0ca3` / `0xa995207204e79459caed54f26580ed3676b0d7d9` / `0x6c3e17b589c5514b8db61d6533231612f5b012d7` |
+| Gloam's post-quantum vault (run by Gloam) / its memo board / GloamProofStage | `0x10c4b04c78c9d4713877f36f0ded13ac61f487e1` / `0xb99db19cdeaf3779013a75f2cb7a13d0eecd075a` / `0x2c00706190Ea23f8c56Fe6f8706e83b5F9D177d2` |
+| CloakLaunchVault / its guard | `0xea756fb05bb259c04c9ee596285221f71ac306c2` / `0x1f22d16d653ed8324f7c276e24fdb81cf39b06db` |
+| CloakEcosystemVault / its guard | `0xab7669eced2876bbbdff906891f73643279e4ada` / `0x6cc75be38b99053aa60562fe64bfd1f8bf715b0e` |
+| CloakRouter / CloakRoutePools / CloakRouterSettings / CloakQuoter / CloakTradeFee | `0x6d7cae8b84992ac88c60f4e4c416ffdfd4ceb7d7` / `0xcaac86c744c54ed779cfa311e4f399c6f5f8964e` / `0x6395e345ba9ee2a8eeeab3dbc0fb12ef4a8e4ec2` / `0x287d4b6374b6550f120843167ea7cfefe3eeeafb` / `0x3e78f474124119e8963ef74bf0071d2b41667429` |
+| CloakBatcher / CloakBids / CloakReceive | `0x6f648cb063401484df2ada3025358e22a81b1afa` / `0x9c72868153a1c1eac8c88f042887cf06325a8596` / `0xeba22344f608c6b645517ef867922d09dd25f0e2` |
+| CloakFundsGate / CloakReceiptCheck | `0xf4c5064805df42d2df731acd7a948a3873779e36` / `0xeff658f86f796ed5dfad8c3ecbc8210627a80fe5` |
+| CloakFactory (premium) / CloakConfig / CloakV4Hook, from block 23464078 | `0xf2cdd24f52ec9332b2444dd88729a9514cb9c398` / `0x0334c4fc6749ca90c5cdd85d2f83338d83431376` / `0xEF1a6351886FC97635442AFa271f574c51F72a80` |
+| CloakFactory (Ramses) / CloakConfig / CloakRamsesSeeder | `0xe91ab0ca58a4eb88520324f36d6be61f9a9d3773` / `0x5bd7f0e30bb8a57533a38533bd362d8c74465453` / `0xbe1d846afc3302fb19eff7445ff8bb45b4260690` |
+| CloakPremiumConfig (15% for 1M $CLOAK) | `0x2d125ee28fff53ceed96c8ed3a3d6dd876aad69b` |
+| CloakDropFactory / CloakEscrowDropFactory (premium) | `0x2a8e7c5e0b7a580948c52f6418a788a8edeb6a8a` / `0x8babb8bafdbfa589ba419bc85d034971f5545601` |
+| $CLOAK / CloakBurner / CloakBuyback / CloakGovernor | `0x5ded55d1b995088658fd9cd7c4df7d7005a8d877` / `0x93a79e56efe7e185653c22b6e5966bd2778d48f9` / `0xc860facc4c66b4069d7dc899fb46afd3554f5dcb` / `0xe1b964433bdbee455df0edec8f129f04b9587016` |
+| Cloak OTC: token list / sale factory / deal links / wanted posts | `0xfc23caeb03c30ea47f655f8a678a9e5a40f82b77` / `0x29f5298695ad46861ea0b032e8368b1440b970c9` / `0xd9c2068fd6d50b78cce938ff7ef757094fb62bbe` / `0xff8c6ba073df924d105c54145744b2f839529ff3` |
+| Move routers (old vaults into the new ones): Gloam's / Cloak's launch vault / Cloak's ecosystem vault | `0xf693e718f0a5608b435a1de9f9935b728cdf7611` / `0xb7e295d0337cd7c1c82c6ca6972f1c576d37a49d` / `0x3052c60b298bbe12bccd3814747f6a0b0a4d50c6` |
 | PoolManager (Uniswap v4) | `0xe2e105d3f7209a9da11f83ccf3e7398a753823f1` |
 
-The full record is in `deployments/elysium-mainnet-*.json`, and the SDK carries the same addresses (`deploymentFor(99901)`). Here's what's settled:
+**Legacy** (kept for moving out and withdrawing; Cloak's two take no new deposits): Gloam's earlier vault
+`0x89d3042390204f57b8b4F8949D3c2203E4002164`, Cloak's earlier launch vault `0x849097aa6081aa9977ceaf30b6d1cd8467b01726`
+and ecosystem vault `0x5ab0ecc7cc6654cf1bfc7247cfeee1ab2887046d`.
+
+The full record is in [`deployments/elysium-mainnet.json`](deployments/elysium-mainnet.json), and the SDK carries the same addresses (`deploymentFor(99901)`). Here's what's settled:
 - **Fees:**
   - 1.5% of a successful raise;
   - 20% of launch pools' trading fees;
   - 0.25% on private sales out of Cloak's vaults;
+  - on OTC, 1% of what a seller receives and 0.5% of a deal's or a filled request's price;
   - Gloam's own 0.5% when value leaves their vault, half of it shared with Cloak.
   - The relay is free for users.
-- **Caps:** Gloam's vault starts small (12 HYPE and 500 USDC per deposit), and the caps rise with Gloam. The app splits bigger deposits, trades and bids to fit.
+- **Caps:** Gloam's vault starts small (12 HYPE and 500 USDC per deposit), and the caps rise with Gloam. Cloak's own vaults have their own caps. The app splits bigger deposits, trades and bids to fit.
 - **Keys:** one owner wallet and a separate treasury, with a multisig later.
 
 The rest:

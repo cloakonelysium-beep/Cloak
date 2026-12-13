@@ -2,12 +2,12 @@
 
 > **Names (Dec 11).** Written before the post-quantum baseline, under the names of its day. The baseline renames them: `CloakRouterV4`/`CloakRouterV5` → `CloakRouter`, `CloakLaunchVault2` → `CloakLaunchVault`, `CloakEcosystemVault2` → `CloakEcosystemVault`, `CloakGloamBatcherV4` → `CloakBatcher`, `CloakGloamBids` → `CloakBids`, `CloakGloamReceive` → `CloakReceive` (`docs/POSTQUANTUM-MIGRATION.md`, section 1).
 
-Status: **live on testnet** (launches and drops, the post-quantum baseline). **Mainnet with the post-quantum switch.** Decision: D-02 (15% boost for holders of at least 1,000,000 $CLOAK, proven privately, on token launches and NFT
+Status: **live on mainnet** since the post-quantum switch (Dec 12, `CloakPremiumConfig` `0x2d12…d69b`), and on testnet. Decision: D-02 (15% boost for holders of at least 1,000,000 $CLOAK, proven privately, on token launches and NFT
 drops; contracts cap the boost at 30%; every delicate number behind a 3-day public timelock).
 
 ## 1. What a holder gets
 
-A holder's bid **ranks as if it were 15% higher, and pays 15% less**:
+A holder's bid **ranks as if it were 15% higher, and pays the clearing price ÷ 1.15** (about 13% less):
 
 - it ranks as `price × 1.15`;
 - if it wins, it pays `clearing price ÷ 1.15`, never less than the creator's floor.

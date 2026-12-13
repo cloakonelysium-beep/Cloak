@@ -88,6 +88,8 @@ export const TELEGRAM = "https://t.me/cloakdesk";
 export const X_URL = "https://x.com/cloakonelysium";
 export const LINKEDIN = "https://www.linkedin.com/company/oncloak";
 export const FOMO = "https://fomo.family/profile/cloakonelysium";
+/** The team's inbox: questions, partnerships and private security reports (Bob, Dec 13). */
+export const EMAIL = "team@oncloak.xyz";
 
 /** Brand marks for the social links: Telegram's paper plane in its circle, X's logo, and LinkedIn's "in". */
 export const SocialIcon = {
@@ -310,6 +312,7 @@ export function Footer() {
               <a className="icon-btn" href={TELEGRAM} target="_blank" rel="noreferrer" aria-label="Cloak's Telegram channel"><SocialIcon.telegram /></a>
               <a className="icon-btn" href={LINKEDIN} target="_blank" rel="noreferrer" aria-label="Cloak on LinkedIn"><SocialIcon.linkedin /></a>
               <a className="icon-btn" href={FOMO} target="_blank" rel="noreferrer" aria-label="Cloak on FOMO"><SocialIcon.fomo size={20} /></a>
+              <a className="icon-btn" href={`mailto:${EMAIL}`} aria-label={`Email ${EMAIL}`}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg></a>
               <Link to="/app" className="btn btn-primary btn-sm">Open app</Link>
             </div>
           </div>
@@ -339,6 +342,7 @@ export function Footer() {
               <li><a href={TELEGRAM} target="_blank" rel="noreferrer">Telegram</a></li>
               <li><a href={LINKEDIN} target="_blank" rel="noreferrer">LinkedIn</a></li>
               <li><a href={FOMO} target="_blank" rel="noreferrer">FOMO</a></li>
+              <li><a href={`mailto:${EMAIL}`}>{EMAIL}</a></li>
             </ul>
           </div>
           <div>

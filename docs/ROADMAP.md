@@ -1,6 +1,6 @@
 # Cloak: the live roadmap and to-do list
 
-**This is the one list to keep up to date.** Last reviewed Dec 11, 2026 (the post-quantum section), on `postquantum`. It replaces the
+**This is the one list to keep up to date.** Last reviewed Dec 13, 2026 (the post-quantum section). It replaces the
 pre-mainnet to-do lists (Nov 8 to 13), which were taken out of the repository on Nov 29 and kept in a private archive
 (`cloak-private-docs.zip`, with Bob). "The archive" below means that zip.
 
@@ -9,18 +9,18 @@ done but nothing in the repository says so.
 
 The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap slide). Keep them in step with this file.
 
-## The post-quantum baseline (Dec 11)
+## The post-quantum baseline (live on mainnet Dec 12)
 
-- **Testnet runs it** (`deployments/elysium-testnet.json`, every contract source-verified). Every flow ran live through
-  the live keeper: payment links, private trades, a premium launch and drop with private holder bids, the governor's
-  whole cycle with HYPE rewards, the move from the old test vault, a 5-account post-quantum stress run.
-- **Mainnet is ready, not deployed.** Rehearsed on a mainnet fork against Gloam's live post-quantum vault (21 of 21 checks), and
-  every flow on that fork with real post-quantum proofs (29 of 29). Security review done, and a final sweep before the freeze.
-  Launch day, step by step: `docs/MAINNET-LAUNCH.md`. Waits on **Bob**'s go-ahead.
-- **Gloam:** their post-quantum vault and move router are live on mainnet with $CLOAK listed. Ask them to raise the
-  vault's caps if users will pass them (600 HYPE in total, 12 per deposit).
-- Still open: Cloak v1's HYPE pool move on the site, staged sends from a user's own wallet in the SDK, the pitch page
-  rework (the last task), the audit on the baseline's commit.
+- **Mainnet runs it** (Dec 12, blocks 23,463,847 to 23,464,628, 35 contracts, all source-verified;
+  `deployments/elysium-mainnet.json`). The keeper, the site, the SDK and the MCP server (1.0.x on npm) point at it, the
+  old Cloak vaults take no new deposits, and their balances move over with the app's one-tap move. Live checks by Bob
+  on Dec 13: shield, cash out, moves, $CLOAK buys and sells, private sends.
+- **Testnet runs it** too (Dec 11, `deployments/elysium-testnet.json`).
+- **The audit** covers the deployed commit (`docs/AUDIT-SCOPE.md`).
+- **Gloam:** their post-quantum vault and move router are live with $CLOAK listed. Ask them to raise the vault's caps
+  if users will pass them (600 HYPE in total, 12 per deposit).
+- Still open: Cloak v1's HYPE pool move on the site, the pitch page rework, the first Ramses launch, the owner wallet's
+  move to a 2-of-3 Safe.
 
 ## Done since the old lists were written
 
