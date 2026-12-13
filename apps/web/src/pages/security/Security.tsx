@@ -1,13 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Link } from "../../router";
 import { GITHUB, X_URL } from "../../ui";
+import { IS_MAINNET } from "../../config";
 import { CONTRACTS, type Contract, type Status } from "./data";
 import "./security.css";
 
 /**
  * /security: every contract Cloak uses on mainnet (Cloak's and Gloam's, circuits too), what each does, who controls it
  * and whether it's audited, then the review log and how to report a bug. Modelled on gloam.trade/security.
- * Addresses always point at mainnet (this page is about what holds real money); testnet contracts are listed apart.
+ * Addresses always point at mainnet (this page is about what holds real money). Testnet contracts are listed only on
+ * the testnet site, so the mainnet page shows only what mainnet uses (Bob, Dec 13).
  */
 
 const MAINNET_EXPLORER = "https://elysium.kinetiq.xyz/explorer";
@@ -30,15 +32,6 @@ const GROUPS: [Contract["group"], string, string][] = [
 
 const LABEL: Record<Status, string> = { audited: "Audited", pending: "Pending audit", outside: "Third party", testing: "Testnet only", legacy: "Legacy", retired: "Retired" };
 
-const NAV: [string, string][] = [
-  ["overview", "Overview"],
-  ["contracts", "Contracts"],
-  ["roles", "Who controls what"],
-  ["reviews", "Reviews"],
-  ["thanks", "Thanks"],
-  ["report", "Report a bug"],
-];
-
 function Badge({ s }: { s: Status }) {
   return <span className={`sec-badge sec-${s}`}>{LABEL[s]}</span>;
 }
@@ -50,6 +43,13 @@ function Ext() {
       <path d="M9 2.5h4.5V7M13.2 2.8 7.5 8.5M12 9.5V13a.5.5 0 0 1-.5.5h-8A.5.5 0 0 1 3 13V5a.5.5 0 0 1 .5-.5H7" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
+}
+
+/** Who wrote it, with Gloam's name opening Gloam's own security and contracts page. */
+function By({ by }: { by: string }) {
+  if (!by.startsWith("Gloam")) return <>{by}</>;
+  const gloam = <a href={GLOAM_SECURITY} target="_blank" rel="noreferrer">Gloam</a>;
+  return by === "Gloam" ? <>Powered by {gloam}</> : <>{gloam}{by.slice(5)}</>;
 }
 
 function Addr({ a, testnet }: { a: string; testnet?: boolean }) {
@@ -67,7 +67,7 @@ function Row({ c }: { c: Contract }) {
       <div className="sec-row-head">
         <div className="sec-name">
           <b>{c.name}</b>
-          {c.by && <span className="sec-by">{c.by === "Gloam" ? "Powered by Gloam" : c.by}</span>}
+          {c.by && <span className="sec-by"><By by={c.by} /></span>}
         </div>
         <div className="sec-row-meta">
           {c.address ? <Addr a={c.address} testnet={c.group === "testnet"} /> : c.per ? <span className="sec-per">{c.per}</span> : null}
@@ -104,12 +104,8 @@ const REVIEWS: [string, string, string][] = [
 
 
 export function Security() {
-  const [on, setOn] = useState("overview");
   useEffect(() => {
-    const obs = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && setOn(e.target.id)), { rootMargin: "-80px 0px -70% 0px" });
-    NAV.forEach(([id]) => { const el = document.getElementById(id); if (el) obs.observe(el); });
     if (location.hash) setTimeout(() => document.getElementById(location.hash.slice(1))?.scrollIntoView(), 50);
-    return () => obs.disconnect();
   }, []);
   const go = (id: string) => (e: React.MouseEvent) => {
     e.preventDefault();
@@ -121,12 +117,8 @@ export function Security() {
   const count = (s: Status) => live.filter((c) => c.status === s).length;
 
   return (
-    <div className="wrap docs sec">
-      <nav className="docs-nav">
-        <div className="eyebrow">Security</div>
-        {NAV.map(([id, label]) => <a key={id} href={`#${id}`} className={on === id ? "on" : ""} onClick={go(id)}>{label}</a>)}
-      </nav>
-      <article className="doc">
+    <div className="wrap sec">
+      <article className="doc sec-doc">
         <h1 id="overview">Security</h1>
         <p className="sec-lede">
           Cloak runs on Gloam's shielded vault. Kann Audits reviewed Gloam's vault contracts and found no Critical, High or
@@ -159,7 +151,7 @@ export function Security() {
           Everything Cloak uses on Elysium mainnet, whoever wrote it. Addresses open in Elysium's explorer. "Pending audit"
           means no outside firm has audited it yet. Source and tests are on <a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>.
         </p>
-        {GROUPS.map(([g, title, blurb], gi) => {
+        {GROUPS.filter(([g]) => !(IS_MAINNET && g === "testnet")).map(([g, title, blurb], gi) => {
           const rows = CONTRACTS.filter((c) => c.group === g);
           if (!rows.length) return null;
           return (
