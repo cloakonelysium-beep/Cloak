@@ -36,14 +36,28 @@ const EXT = parseAbi(["function extsload(bytes32) view returns (bytes32)"]);
 const TRANSFER = parseAbiItem("event Transfer(address indexed from, address indexed to, uint256 value)");
 const MODIFY = parseAbiItem("event ModifyLiquidity(bytes32 indexed id, address indexed sender, int24 tickLower, int24 tickUpper, int256 liquidityDelta, bytes32 salt)");
 const BURNED = parseAbiItem("event Burned(address indexed caller, uint256 fromSupply, uint256 toDead)");
-const STEP = 50_000n;
+// Elysium's public RPC answers a 5M-block log read in about a second (Dec 13): steps of 50,000 blocks, one after another,
+// meant about 150 reads per list once the snapshot was a week old, and the page sat on dots
+const STEP = 2_000_000n;
 
 interface Snapshot { block: number; holders: Record<string, string>; positions: { owner: string; tickLower: number; tickUpper: number; salt: string; liquidity: string }[] }
 
+/** One range, split in half (and again) if the RPC refuses it as too wide. */
+async function range<T>(a: bigint, b: bigint, f: (a: bigint, b: bigint) => Promise<T[]>): Promise<T[]> {
+  try {
+    return await f(a, b);
+  } catch (e) {
+    if (b - a < 100_000n) throw e; // a fallback RPC with a narrow log window (Alchemy answers 400) still gets a bounded number of reads
+    const mid = a + (b - a) / 2n;
+    return [...(await range(a, mid, f)), ...(await range(mid + 1n, b, f))];
+  }
+}
+
+/** Every range side by side, in order. */
 async function chunks<T>(from: bigint, to: bigint, f: (a: bigint, b: bigint) => Promise<T[]>): Promise<T[]> {
-  const out: T[] = [];
-  for (let a = from; a <= to; a += STEP) out.push(...(await f(a, a + STEP - 1n > to ? to : a + STEP - 1n)));
-  return out;
+  const spans: [bigint, bigint][] = [];
+  for (let a = from; a <= to; a += STEP) spans.push([a, a + STEP - 1n > to ? to : a + STEP - 1n]);
+  return (await Promise.all(spans.map(([a, b]) => range(a, b, f)))).flat();
 }
 
 /** Uniswap v4's Pool.State slot 0 for a pool id (pools mapping at slot 6): sqrtPriceX96 and tick. */
@@ -64,19 +78,27 @@ function amounts(L: number, lo: number, hi: number, sp: number, tick: number): [
   return [L * (1 / sp - 1 / sb), L * (sp - sa)];
 }
 
-export async function readToken(cfg: CloakTokenConfig, own: Address[]): Promise<TokenData> {
-  const snap: Snapshot | null = await fetch(`/cloak-snapshot-${CHAIN_ID}.json`, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  const head = await publicClient.getBlockNumber();
-  const from = snap ? BigInt(snap.block) + 1n : cfg.from;
+/**
+ * What the last read left: the holders, positions and burns up to its block. The page refreshes every minute, and a
+ * refresh reads only the blocks since (it read everything since the snapshot each time, and met the RPC's rate limit).
+ */
+let kept: { token: string; block: bigint; bal: Map<string, bigint>; pos: Map<string, { lo: number; hi: number; l: bigint }>; burnLogs: unknown[] } | null = null;
 
-  const bal = new Map<string, bigint>(Object.entries(snap?.holders ?? {}).map(([a, v]) => [a, BigInt(v)]));
+export async function readToken(cfg: CloakTokenConfig, own: Address[]): Promise<TokenData> {
+  const warm = kept && kept.token === cfg.token.toLowerCase() ? kept : null;
+  const snap: Snapshot | null = warm ? null : await fetch(`/cloak-snapshot-${CHAIN_ID}.json`, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const head = await publicClient.getBlockNumber();
+  const from = warm ? warm.block + 1n : snap ? BigInt(snap.block) + 1n : cfg.from;
+
+  const bal = new Map<string, bigint>(warm ? warm.bal : Object.entries(snap?.holders ?? {}).map(([a, v]) => [a, BigInt(v)]));
   const pos = new Map<string, { lo: number; hi: number; l: bigint }>();
-  for (const p of snap?.positions ?? []) pos.set(`${p.owner}:${p.tickLower}:${p.tickUpper}:${p.salt}`, { lo: p.tickLower, hi: p.tickUpper, l: BigInt(p.liquidity) });
+  if (warm) for (const [k, p] of warm.pos) pos.set(k, { ...p });
+  else for (const p of snap?.positions ?? []) pos.set(`${p.owner}:${p.tickLower}:${p.tickUpper}:${p.salt}`, { lo: p.tickLower, hi: p.tickUpper, l: BigInt(p.liquidity) });
 
   const [transfers, modifies, burnLogs, supply, s0, totalBurned, rounds, pending, inVault, atDead, inPool, ...mine] = await Promise.all([
     chunks(from, head, (a, b) => publicClient.getLogs({ address: cfg.token, event: TRANSFER, fromBlock: a, toBlock: b })),
     chunks(from, head, (a, b) => publicClient.getLogs({ address: cfg.poolManager, event: MODIFY, args: { id: cfg.poolId }, fromBlock: a, toBlock: b })),
-    chunks(cfg.burnerBlock, head, (a, b) => publicClient.getLogs({ address: cfg.burner, event: BURNED, fromBlock: a, toBlock: b })),
+    chunks(warm ? from : cfg.burnerBlock, head, (a, b) => publicClient.getLogs({ address: cfg.burner, event: BURNED, fromBlock: a, toBlock: b })).then((l) => [...((warm?.burnLogs ?? []) as typeof l), ...l]),
     publicClient.readContract({ address: cfg.token, abi: ERC20, functionName: "totalSupply" }),
     slot0(cfg),
     publicClient.readContract({ address: cfg.burner, abi: BURNER_ABI, functionName: "totalBurned" }),
@@ -100,6 +122,8 @@ export async function readToken(cfg: CloakTokenConfig, own: Address[]): Promise<
     p.l += liquidityDelta;
     pos.set(k, p);
   }
+
+  if (from <= head) kept = { token: cfg.token.toLowerCase(), block: head, bal: new Map(bal), pos: new Map([...pos].map(([k, p]) => [k, { ...p }])), burnLogs };
 
   let poolHype = 0, poolCloak = 0;
   for (const p of pos.values()) {

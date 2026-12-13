@@ -303,9 +303,9 @@ export function Token() {
           <div className="tk-head"><div><span className="tk-label">Utility</span><Words as="h2" text="What it powers" /></div></div>
           <div className="tk-list tk-fade">
             {([
-              ["Private governance", "Vote on Cloak's rules without showing who you are.", "Testnet", ""],
-              ["Buyback and burn", "Cloak's revenue will buy it and burn it. The burner is live now.", "Burner live", "#burn"],
-              ["Premium sealed bids", "Holders of 1M or more rank 15% higher in launches, proven privately.", "Testnet", "/app/launches"],
+              ["Private governance", "Vote on Cloak's rules without showing who you are.", "Live", "/app/govern"],
+              ["Buyback and burn", "Cloak's revenue buys it every week and burns 75% of what it buys.", "Live", "#burn"],
+              ["Premium sealed bids", "Holders of 1M or more rank 15% higher in launches, proven privately.", "Live", "/app/launches"],
               ["Drop lists", "Guaranteed and whitelist spots in NFT drops.", "Next", "/app/drops"],
               ["Private trading", "Buy, hold and sell it without showing your wallet.", "Live", `/app/trade?token=${cfg.token}`],
             ] as const).map(([h, p, s, to]) => (
