@@ -65,21 +65,28 @@ contract AuditFixAuctionTest is Test {
         vd.setFactory(address(factory));
         vm.deal(alice, 10_000 ether);
         vm.deal(bob, 10_000 ether);
-        CloakAuction.Params memory p = CloakAuction.Params({
+        _launchWith(_params(1_000_000e18, 1_000_000e18, 5_000, 0));
+    }
+
+    function _params(uint256 sale, uint256 reserve, uint16 lpBps, uint256 minRaise) internal view returns (CloakAuction.Params memory) {
+        return CloakAuction.Params({
             creator: creator,
-            saleSupply: 1_000_000e18,
-            lpReserve: 1_000_000e18,
+            saleSupply: sale,
+            lpReserve: reserve,
             minPrice: 0.0001 ether,
             tickSize: 0.0001 ether,
             numTicks: 100,
             commitEnd: uint64(block.timestamp + 1 hours),
             revealEnd: uint64(block.timestamp + 2 hours),
-            lpBps: 5_000,
+            lpBps: lpBps,
             noRevealPenaltyBps: 2_000,
             lpLockUntil: 0,
             tlockRound: 0,
-            minRaise: 0
+            minRaise: uint128(minRaise)
         });
+    }
+
+    function _launchWith(CloakAuction.Params memory p) internal {
         (address a, address t) = factory.createLaunch("Cloak Test", "CLK", 100_000e18, 30 days, p, "ipfs://meta");
         auction = CloakAuction(payable(a));
         token = CloakToken(t);
@@ -172,5 +179,37 @@ contract AuditFixAuctionTest is Test {
         vm.stopPrank();
         vm.expectRevert(bytes("factory set"));
         vd.setFactory(mallory);
+    }
+
+    /// L-04: a launch that promises a pool must keep a real token reserve for it.
+    function test_L04_dustPoolReserveRefused() public {
+        vm.expectRevert(bytes("pool reserve"));
+        factory.createLaunch("Cloak Test", "CLK", 0, 30 days, _params(1e6, 1e6, 5_000, 0), "ipfs://meta");
+    }
+
+    /// L-02: before, every revealed bid added to the rounding buffer, so dust bids below the clearing price pushed a
+    /// launch that exactly met its minimum raise under it and failed it. Now only pro-rata bids at the clearing price
+    /// count, and the minimum is checked against what bidders actually pay.
+    function test_L02_dustBidsCantFailALaunchAtItsMinimum() public {
+        // clearing at tick 9 (0.001 HYPE) for the whole 1M supply is exactly 1,000 HYPE
+        _launchWith(_params(1_000_000e18, 1_000_000e18, 5_000, 1_000 ether));
+        bytes32 sa = keccak256("a");
+        bytes32 ha = auction.commitmentOf(alice, 9, 1_000_000e18, sa);
+        vm.prank(alice);
+        uint256 a = auction.commit{value: 1_000 ether}(ha, hex"");
+        uint256[] memory dust = new uint256[](20);
+        for (uint256 i; i < 20; ++i) {
+            bytes32 hd = auction.commitmentOf(mallory, 0, 1e18, bytes32(i));
+            vm.deal(mallory, 1 ether);
+            vm.prank(mallory);
+            dust[i] = auction.commit{value: 0.001 ether}(hd, hex"");
+        }
+        vm.warp(block.timestamp + 1 hours);
+        auction.reveal(a, 9, 1_000_000e18, sa);
+        for (uint256 i; i < 20; ++i) auction.reveal(dust[i], 0, 1e18, bytes32(i));
+        vm.warp(block.timestamp + 1 hours);
+        auction.settle();
+        assertFalse(auction.failed());
+        assertEq(auction.raised(), 1_000 ether);
     }
 }
