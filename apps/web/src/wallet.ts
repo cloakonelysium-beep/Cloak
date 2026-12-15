@@ -1,11 +1,24 @@
-import { createPublicClient, createWalletClient, custom, fallback, http, numberToHex, type Address } from "viem";
+import { createPublicClient, createWalletClient, custom, fallback, http, numberToHex, type Address, type Transport } from "viem";
 import { Cloak, type BidSecret, type Wallet } from "@cloakely/sdk";
 import { chain, FACTORY, PREMIUM_LAUNCH_FACTORY, RAMSES_LAUNCH_FACTORY, RPC_URL, RPC_URLS } from "./config";
 import { Hint } from "./errors";
 
 // the main RPC, then any backups (VITE_RPC_BACKUP): a failing or silent RPC hands over to the next
 const rpc = (u: string) => http(u, { retryCount: RPC_URLS.length > 1 ? 1 : 4, retryDelay: 400, timeout: 15_000 });
-export const publicClient = createPublicClient({ chain, transport: RPC_URLS.length > 1 ? fallback(RPC_URLS.map(rpc), { rank: false, retryCount: 2 }) : rpc(RPC_URL), batch: { multicall: { wait: 16 } }, pollingInterval: 1000 });
+const anyRpc = RPC_URLS.length > 1 ? fallback(RPC_URLS.map(rpc), { rank: false, retryCount: 2 }) : rpc(RPC_URL);
+/**
+ * Log searches (eth_getLogs) skip RPCs that can't search a long range: Alchemy's free tier answers 10 blocks at most,
+ * so a busy main RPC handing a log search to it failed the Volume page (Dec 15). They wait out a busy RPC instead,
+ * backing off 0.8 s, 1.6 s, 3.2 s and so on.
+ */
+const LOG_RPCS = RPC_URLS.filter((u) => !/alchemy\.com/i.test(u));
+const logsRpc = (u: string) => http(u, { retryCount: 6, retryDelay: 800, timeout: 25_000 });
+const logs = LOG_RPCS.length > 1 ? fallback(LOG_RPCS.map(logsRpc), { rank: false, retryCount: 1 }) : logsRpc(LOG_RPCS[0] ?? RPC_URL);
+const transport: Transport = (opts) => {
+  const a = anyRpc(opts), l = logs(opts);
+  return { ...a, request: (args: { method: string; params?: unknown }) => (args.method === "eth_getLogs" ? l.request(args as never) : a.request(args as never)) } as ReturnType<Transport>;
+};
+export const publicClient = createPublicClient({ chain, transport, batch: { multicall: { wait: 16 } }, pollingInterval: 1000 });
 export const readCloak = new Cloak(publicClient, undefined, FACTORY, undefined, PREMIUM_LAUNCH_FACTORY, RAMSES_LAUNCH_FACTORY);
 
 export type Eip1193 = {

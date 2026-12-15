@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { parseAbi, zeroAddress, type Address, type Hex } from "viem";
-import { BASELINE, GLOAM, IS_MAINNET, txLink } from "../config";
+import { BASELINE, CHAIN_ID, GLOAM, IS_MAINNET, txLink } from "../config";
 import { friendly } from "../errors";
 import { hype, usd } from "../format";
 import { readCloak, publicClient } from "../wallet";
@@ -68,14 +68,17 @@ function loadParties(): Record<string, string> {
     return {};
   }
 }
+/** The senders already known when the site was built (scripts/volume-parties.mjs), so a first visit reads only newer ones. */
+let shipped: Promise<Record<string, string>> | null = null;
+const shippedParties = () => (shipped ??= fetch(`/volume-parties-${CHAIN_ID}.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({})));
+
 async function txParties(hashes: Hex[]): Promise<Map<Hex, { from: string; to: string }>> {
-  const known = loadParties();
+  const known: Record<string, string> = { ...(await shippedParties()), ...loadParties() };
   const todo = hashes.filter((h) => !known[h]);
   for (let i = 0; i < todo.length; i += 20) {
     await Promise.all(
       todo.slice(i, i + 20).map((h) =>
-        publicClient
-          .getTransaction({ hash: h })
+        slot(() => publicClient.getTransaction({ hash: h }))
           .then((t) => (known[h] = `${t.from.toLowerCase()}|${(t.to ?? "").toLowerCase()}`))
           .catch(() => {}),
       ),
@@ -108,13 +111,28 @@ const DROP_READ = parseAbi(["function totalDeposits() view returns (uint256)", "
  * the test vault, the launch vaults and the ecosystem vaults), private swaps through every router, sealed-bid launches
  * and NFT drops. HYPE amounts only (address 0); other assets count as transactions.
  */
+/**
+ * At most a few reads at a time. A first visit reads dozens of logs and transactions, and firing them all at once got
+ * the page refused by Elysium's public RPC (429, Dec 15).
+ */
+function limiter(max: number) {
+  let busy = 0;
+  const wait: (() => void)[] = [];
+  return async <T,>(f: () => Promise<T>): Promise<T> => {
+    if (busy >= max) await new Promise<void>((r) => wait.push(r));
+    busy++;
+    try { return await f(); } finally { busy--; wait.shift()?.(); }
+  };
+}
+const slot = limiter(4);
+
 export async function loadStats(): Promise<Stats> {
   if (cache && Date.now() - cache.at < 20_000) return cache.data;
   const g = GLOAM;
   if (!g) throw new Error("Cloak v2 isn't deployed on this network.");
   const v5 = g.v5;
   const ev = (address: Address | undefined, from: bigint, abi: readonly unknown[], eventName: string): Promise<Ev[]> =>
-    address ? (publicClient.getContractEvents({ address, abi: abi as never, eventName: eventName as never, fromBlock: from, toBlock: "latest", strict: true }) as Promise<Ev[]>) : Promise.resolve([]);
+    address ? slot(() => publicClient.getContractEvents({ address, abi: abi as never, eventName: eventName as never, fromBlock: from, toBlock: "latest", strict: true }) as Promise<Ev[]>) : Promise.resolve([]);
   // each contract from its own deploy block
   const lvFrom = g.launchVaultBlock ?? g.block;
   const vaults: [Address, bigint][] = [
@@ -139,7 +157,7 @@ export async function loadStats(): Promise<Stats> {
     dropTotals().catch(() => undefined),
     legacy.length ? Promise.all(legacy.map(([v]) => publicClient.getBalance({ address: v }))).then((x) => x.reduce((a, b) => a + b, 0n)) : Promise.resolve(undefined),
   ]);
-  const auctions = await Promise.all(launches.map((l) => readCloak.getAuction(l.auction)));
+  const auctions = await Promise.all(launches.map((l) => slot(() => readCloak.getAuction(l.auction))));
   const isHype = (a: unknown) => String(a).toLowerCase() === zeroAddress;
   const sum = (xs: bigint[]) => xs.reduce((a, b) => a + b, 0n);
   const hypeShields = shields.filter((e) => isHype(e.args.asset));
@@ -150,13 +168,14 @@ export async function loadStats(): Promise<Stats> {
   // or made by Cloak's contracts. The same rule as the Gloam partner report. Withdrawals, not deposits: a deposit made
   // from a person's own wallet in Cloak's app looks like anyone's on chain, a withdrawal through Cloak never does.
   const lower = (xs: (string | undefined)[]) => new Set(xs.filter(Boolean).map((x) => String(x).toLowerCase()));
-  const gloamVault = String(g.gloamVault).toLowerCase();
+  // Gloam's vaults: the post-quantum one and Gloam's old one (a legacy vault since the switch). Cloak's own old vaults stay Cloak's.
+  const gloamVaults = lower([g.gloamVault, ...(BASELINE?.legacyVaults ?? []).filter((v) => /^gloam/i.test(v.label)).map((v) => v.pool)]);
   const cloakTo = lower([g.router, g.launchSwap, g.launchSwapV4, g.batcher, g.batcherV4, g.receive, g.bids, v5?.router, BASELINE?.router]);
   const keepers = lower(KEEPER_WALLETS);
-  const inGloam = hypeUnshields.filter((e) => String(e.address).toLowerCase() === gloamVault);
+  const inGloam = hypeUnshields.filter((e) => gloamVaults.has(String(e.address).toLowerCase()));
   const parties = await txParties([...new Set(inGloam.map((e) => e.transactionHash))]).catch(() => new Map());
   const viaCloak = (e: Ev) => {
-    if (String(e.address).toLowerCase() !== gloamVault) return true;
+    if (!gloamVaults.has(String(e.address).toLowerCase())) return true;
     const p = parties.get(e.transactionHash);
     return !!p && (keepers.has(p.from) || cloakTo.has(p.to));
   };
@@ -237,12 +256,20 @@ export function Volume() {
   useEffect(() => void loadBridges().then(setBridges).catch(() => setBridges({ available: false })), []);
   useEffect(() => {
     let alive = true;
-    const go = () => loadStats().then((d) => alive && (setS(d), setErr(""))).catch((e) => alive && setErr(friendly(e)));
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    // a busy RPC is retried soon, quietly; the last counted numbers stay on screen meanwhile
+    const go = () => loadStats().then((d) => alive && (setS(d), setErr(""))).catch((e) => {
+      if (!alive) return;
+      setErr(friendly(e));
+      clearTimeout(retry);
+      retry = setTimeout(go, 15_000);
+    });
     go();
     const stop = every(go, 60_000);
     return () => {
       alive = false;
       stop();
+      clearTimeout(retry);
     };
   }, []);
 
@@ -255,7 +282,7 @@ export function Volume() {
         </div>
         <span className="pill"><span className="dot live" />Live · refreshes every minute</span>
       </div>
-      {err && <div className="err" style={{ marginBottom: 16 }}>{err}</div>}
+      {err && (s ? <p className="xs mute" style={{ margin: "0 0 16px" }}>Elysium's RPC is busy, so these are the last counted figures. Trying again shortly.</p> : <div className="err" style={{ marginBottom: 16 }}>Elysium's RPC is busy right now. Trying again in a few seconds.</div>)}
       {!s ? (
         <div className="empty">Counting events on Elysium…</div>
       ) : (
