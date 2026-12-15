@@ -31,17 +31,6 @@ interface IFeeLocker {
     function lockFor(address pair, uint256 shares, address beneficiary) external returns (uint256 id);
 }
 
-/// The permanent private vault of one asset (ShieldedPool) and the list of them (CloakVaults), as far as a claim needs.
-interface IPrivateVault {
-    function depositTo(uint256 pubKey, uint256 amount, uint256 blinding, bytes calldata encryptedOutput)
-        external
-        returns (uint256 commitment, uint256 index);
-}
-
-interface IVaultList {
-    function poolOf(address token) external view returns (IPrivateVault);
-}
-
 interface IERC20Approve is IERC20Min {
     function approve(address spender, uint256 value) external returns (bool);
     function balanceOf(address account) external view returns (uint256);
@@ -126,6 +115,8 @@ contract CloakAuction {
     uint256[MAX_TICKS] public demand;
     uint256 public totalDemand;
     uint256 public revealCount;
+    /// @notice Revealed bids at each tick (audit L-02: the rounding buffer counts only the clearing tick's bids)
+    uint256[MAX_TICKS] public tickReveals;
     uint256 public totalDeposits;
 
     bool public settled;
@@ -146,6 +137,8 @@ contract CloakAuction {
     uint256 public feePosition;
     bool public lpReleased;
     uint256 public creatorOwed; // proceeds waiting for withdrawProceeds()
+    /// @notice The pool's HYPE budget it didn't use, shared back to winning bids by tokens (audit H-05).
+    uint256 public lpLeftover;
     uint256 public feesOwed; // launch fee waiting for collectFees()
     uint256 public claimedCount;
     /// @notice Refunds a bidder's address couldn't take when claimed, waiting for withdrawRefund().
@@ -174,7 +167,6 @@ contract CloakAuction {
     event FeesCollected(address to, uint256 amount);
     event DustSwept(uint256 hype, uint256 tokens);
     event RefundHeld(address indexed bidder, uint256 amount);
-    event ClaimedPrivately(uint256 indexed id);
     event RefundWithdrawn(address indexed bidder, address to, uint256 amount);
     event UniswapMarket(address indexed uniPair, address market, uint256 lpShares);
     event CreatorFeesOn(address locker, uint256 position);
@@ -200,6 +192,7 @@ contract CloakAuction {
         require(p.lpBps >= floorLpBps, "pool share");
         // the reserve covers the pool's share of a sold-out sale at any price, so the pool always gets its full share
         require(p.lpReserve * 10_000 >= p.saleSupply * p.lpBps, "pool reserve");
+        require(p.lpBps == 0 || p.lpReserve > 1e6, "pool reserve"); // audit L-04
         // a minimum the sale can actually reach (all of it sold at the top price)
         require(uint256(p.minRaise) <= ((p.minPrice + uint256(p.numTicks - 1) * p.tickSize) * p.saleSupply) / 1e18, "min raise unreachable");
         if (p.tlockRound != 0) {
@@ -279,6 +272,7 @@ contract CloakAuction {
         if (failed || b.tick < clearingTick) return (0, b.deposit, 0);
         tokens = b.tick > clearingTick ? b.quantity : (uint256(b.quantity) * marginalRemaining) / marginalDemand;
         refund = b.deposit - _mulDivUp(clearingPrice, tokens, 1e18);
+        if (lpLeftover != 0) refund += (lpLeftover * tokens) / sold;
     }
 
     // ───────────────────────────── commit ─────────────────────────────
@@ -337,6 +331,7 @@ contract CloakAuction {
         b.tick = tick;
         b.quantity = quantity;
         demand[tick] += quantity;
+        ++tickReveals[tick];
         totalDemand += quantity;
         ++revealCount;
         emit Revealed(id, b.bidder, tick, quantity);
@@ -403,12 +398,15 @@ contract CloakAuction {
         // Pro-rata fills round down and payments round up, so bidders always pay at least price × filled. The buffer
         // keeps the contract solvent against the gap between `sold` and the sum of rounded-down fills.
         uint256 gross = (price * sold) / 1e18;
-        uint256 buffer = revealCount * (price / 1e18 + 1);
+        // only pro-rata fills at the clearing tick round down (audit L-02: counting every reveal let dust bids push
+        // raised to 0 and fail a good launch)
+        uint256 buffer = marginalRemaining < marginalDemand ? tickReveals[clearingTick] * (price / 1e18 + 1) : 0;
         raised = gross > buffer ? gross - buffer : 0;
 
         // under the launch's minimum raise: no pool and no fee. It fails like a launch with no bids, so every deposit
         // comes back in full (no penalty) and the tokens go back to the creator.
-        if (raised < p.minRaise) {
+        // audit L-02: the minimum is checked against what bidders actually pay (gross); the buffer only covers rounding
+        if (gross < p.minRaise || (p.minRaise > 0 && raised == 0)) {
             failed = true;
             require(token.transfer(_unsoldTo(p.creator), p.saleSupply + p.lpReserve), "t");
             emit Failed();
@@ -416,7 +414,6 @@ contract CloakAuction {
         }
 
         uint256 fee = (raised * launchFeeBps) / 10_000;
-        feesOwed = fee;
         uint256 net = raised - fee;
         uint256 lpHype = (net * p.lpBps) / 10_000;
         uint256 lpTokens = lpHype == 0 ? 0 : (lpHype * 1e18) / price;
@@ -424,14 +421,37 @@ contract CloakAuction {
             lpTokens = p.lpReserve;
             lpHype = (lpTokens * price) / 1e18;
         }
+        // audit L-04: a launch that promised a pool and can't fund one fails, rather than sending the pool's HYPE
+        // to the creator
+        if (p.lpBps > 0 && (lpHype <= 1e6 || lpTokens <= 1e6)) {
+            failed = true;
+            require(token.transfer(_unsoldTo(p.creator), p.saleSupply + p.lpReserve), "t");
+            emit Failed();
+            return;
+        }
+        // the fee is owed only once the launch is sure to settle (audit H-04)
+        feesOwed = fee;
         if (lpHype > 1e6 && lpTokens > 1e6) {
             // what the market doesn't use comes back: HYPE to the creator's proceeds, tokens to the burn below
             require(token.approve(address(seeder), lpTokens), "approve");
             (address m, address u, uint256 sh, uint256 hUsed, uint256 tUsed) =
                 seeder.seed{value: lpHype}(address(token), lpTokens, price, p.lpLockUntil == 0 ? DEAD : address(this));
+            require(token.approve(address(seeder), 0), "approve");
+            // audit H-04/H-05: no market, or a market with no liquidity, means the launch failed. Bidders paid for
+            // tokens with a pool behind them, so they get every deposit back instead of the pool's HYPE going to the
+            // creator (the seeder has sent back what it didn't use). No fee is taken.
+            if (m == address(0) || sh == 0) {
+                failed = true;
+                feesOwed = 0;
+                require(token.transfer(_unsoldTo(p.creator), p.saleSupply + p.lpReserve), "t");
+                emit Failed();
+                return;
+            }
             pair = CloakPair(payable(m));
             uniPair = u;
             lpShares = sh;
+            // audit H-05: HYPE the pool didn't use goes back to the winning bidders (allocationOf), not to the creator
+            lpLeftover = lpHype - hUsed;
             (lpHype, lpTokens) = (hUsed, tUsed);
             if (u != address(0)) emit UniswapMarket(u, m, sh);
             // forever with fees: the Uniswap LP goes to the locker for the creator (a CloakPair's shares stay here forever)
@@ -448,7 +468,7 @@ contract CloakAuction {
 
         uint256 unused = (p.saleSupply - sold) + (p.lpReserve - lpTokens);
         if (unused > 0) require(token.transfer(DEAD, unused), "burn");
-        creatorOwed = net - lpHype;
+        creatorOwed = net - lpHype - lpLeftover;
 
         emit Settled(clearingTick, price, sold, raised);
         emit FairLaunch(
@@ -479,25 +499,6 @@ contract CloakAuction {
         _settleRest(id, b.bidder, tokens, refund, penalty);
     }
 
-    /// @notice The bidder claims its tokens straight into the private vault, as a note for `pubKey` (a one-time key),
-    ///         so its later trades can't be linked to this bid. The refund (if any) still goes to the bidder.
-    ///         The token's vault must exist (CloakVaults.createPool, which the keeper calls at settlement).
-    function claimPrivate(uint256 id, uint256 pubKey, uint256 blinding, bytes calldata memo) external {
-        require(settled, "not settled");
-        Bid storage b = _bids[id];
-        require(msg.sender == b.bidder, "bidder");
-        require(!b.claimed, "claimed");
-        (uint256 tokens, uint256 refund, uint256 penalty) = allocationOf(id);
-        require(tokens > 0, "no tokens");
-        b.claimed = true;
-        ++claimedCount;
-        IPrivateVault vault = IVaultList(config.current("vaults")).poolOf(address(token));
-        require(address(vault) != address(0), "no vault");
-        require(token.approve(address(vault), tokens), "approve");
-        vault.depositTo(pubKey, tokens, blinding, memo);
-        emit ClaimedPrivately(id);
-        _settleRest(id, b.bidder, tokens, refund, penalty);
-    }
 
     function _settleRest(uint256 id, address bidder, uint256 tokens, uint256 refund, uint256 penalty) internal {
         if (penalty > 0) _sendHype(DEAD, penalty);
@@ -529,11 +530,22 @@ contract CloakAuction {
 
     /// @notice Pay the creator's proceeds (anyone can call; the destination is fixed).
     function withdrawProceeds() external {
+        _withdrawProceeds(params.creator);
+    }
+
+    /// @notice The creator's proceeds to another address, for a creator contract that can't take HYPE (audit L-03).
+    function withdrawProceedsTo(address to) external {
+        require(msg.sender == params.creator, "creator");
+        require(to != address(0), "to");
+        _withdrawProceeds(to);
+    }
+
+    function _withdrawProceeds(address to) internal {
         uint256 amount = creatorOwed;
         require(amount > 0, "nothing");
         creatorOwed = 0;
-        _sendHype(params.creator, amount);
-        emit ProceedsWithdrawn(params.creator, amount);
+        _sendHype(to, amount);
+        emit ProceedsWithdrawn(to, amount);
     }
 
     /// @notice Send the launch fee to the treasury set in CloakConfig (anyone can call).

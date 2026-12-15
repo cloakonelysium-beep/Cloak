@@ -68,6 +68,9 @@ contract CloakFactory {
             timed = t;
         } catch {}
         timedLocks = timed;
+        // Final sweep FS-C-1: a seeder that refuses timed locks (the v4 hook, Ramses) has no LP token, so locking its
+        // "LP" with the fee locker would revert in settle, for good, freezing every deposit. No locker with those.
+        require(timed || address(feeLocker_) == address(0), "fee locker");
     }
 
     function createLaunch(

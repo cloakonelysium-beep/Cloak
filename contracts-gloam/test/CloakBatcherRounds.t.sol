@@ -54,6 +54,8 @@ contract CloakBatcherRoundsTest is Test {
         TestToken(token).mint(address(m), t);
         m.sync();
         batcher.register(factory.add(address(new MarketAuction(address(m))), token));
+        // Orders open once the price history is a round old (audit fix M-08: no reference, no orders).
+        vm.warp(block.timestamp + ROUND);
     }
 
     function _poseidon() internal returns (address addr) {

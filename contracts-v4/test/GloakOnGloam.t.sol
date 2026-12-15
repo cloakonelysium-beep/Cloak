@@ -99,6 +99,7 @@ contract GloakOnGloam is Test {
         hook = _deployHook();
         deployer = new CloakVestingDeployer(admin);
         factory = new CloakFactory(config, deployer, IMarketSeeder(address(hook)), IFeeLocker(address(0)));
+        deployer.setFactory(address(factory));
         hook.setFactory(ICloakLaunchFactory(address(factory)));
         GloakMaker maker = new GloakMaker(address(deployer), admin, address(PM), address(hook), new address[](0), new uint8[](0));
         vm.prank(admin);

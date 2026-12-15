@@ -1924,34 +1924,6 @@ export const cloakAuctionAbi = [
   },
   {
     "type": "function",
-    "name": "claimPrivate",
-    "inputs": [
-      {
-        "name": "id",
-        "type": "uint256",
-        "internalType": "uint256"
-      },
-      {
-        "name": "pubKey",
-        "type": "uint256",
-        "internalType": "uint256"
-      },
-      {
-        "name": "blinding",
-        "type": "uint256",
-        "internalType": "uint256"
-      },
-      {
-        "name": "memo",
-        "type": "bytes",
-        "internalType": "bytes"
-      }
-    ],
-    "outputs": [],
-    "stateMutability": "nonpayable"
-  },
-  {
-    "type": "function",
     "name": "claimedCount",
     "inputs": [],
     "outputs": [
@@ -2757,19 +2729,6 @@ export const cloakAuctionAbi = [
         "name": "penalty",
         "type": "uint256",
         "indexed": false,
-        "internalType": "uint256"
-      }
-    ],
-    "anonymous": false
-  },
-  {
-    "type": "event",
-    "name": "ClaimedPrivately",
-    "inputs": [
-      {
-        "name": "id",
-        "type": "uint256",
-        "indexed": true,
         "internalType": "uint256"
       }
     ],

@@ -57,10 +57,10 @@ try {
   const closes = (await pub.getBlock()).timestamp + 3600n;
   await sendAndLog(pub, "createGate 0.4", bob.wallet.writeContract({ address: c.fundsGate, abi: CLOAK_FUNDS_GATE_ABI, functionName: "createGate", args: ["0x0000000000000000000000000000000000000000", parseEther("0.4"), closes] }));
   await sendAndLog(pub, "createGate 0.6", bob.wallet.writeContract({ address: c.fundsGate, abi: CLOAK_FUNDS_GATE_ABI, functionName: "createGate", args: ["0x0000000000000000000000000000000000000000", parseEther("0.6"), closes] }));
-  await joinFundsGate(lv, { gate: c.fundsGate, gateId: 0n, wallet: who(4).account.address, prover });
+  await joinFundsGate(lv, { gate: c.fundsGate, gateId: 0n, wallet: who(4).account.address, signer: who(4).account, prover });
   assert(await pub.readContract({ address: c.fundsGate, abi: CLOAK_FUNDS_GATE_ABI, functionName: "isEligible", args: [0n, who(4).account.address] }), `with ${formatEther(await A.balance(H))} HYPE in ${out.notesForGate} notes, a 0.4 HYPE gate passes on the 4 largest`);
   let e = null;
-  await joinFundsGate(lv, { gate: c.fundsGate, gateId: 1n, wallet: who(5).account.address, prover }).catch((x) => (e = x));
+  await joinFundsGate(lv, { gate: c.fundsGate, gateId: 1n, wallet: who(5).account.address, signer: who(5).account, prover }).catch((x) => (e = x));
   out.gateMessage = e?.message;
   assert(/four largest private balances/.test(String(e?.message)) && /public/.test(String(e?.message)), "a 0.6 HYPE gate can't be met by any 4 of them, though the balance is 0.85: the app says to cash out and redeposit, and that it's public");
 

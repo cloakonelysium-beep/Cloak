@@ -18,6 +18,7 @@ interface IEcosystemTokens2 {
 
 interface IDepositLimits2 {
     function depositLimit(address asset) external view returns (uint128 perDeposit, uint128 total);
+    function deposited(address asset) external view returns (uint256);
 }
 
 /**
@@ -100,8 +101,10 @@ contract CloakEcosystemVault is ShieldPoolCore {
         if (launchVault2 != address(0) && ILaunchTokens2(launchVault2).isLaunchToken(token)) revert HomeElsewhere();
         if (ecosystemVault1 != address(0) && IEcosystemTokens2(ecosystemVault1).isEcosystemToken(token)) revert HomeElsewhere();
         if (gloamVault != address(0)) {
+            // Gloam may lower a limit to zero while notes of the token are still in its vault (audit M-07): the token
+            // still lives there, so a live balance counts as a listing too.
             (, uint128 total) = IDepositLimits2(gloamVault).depositLimit(token);
-            if (total != 0) revert HomeElsewhere();
+            if (total != 0 || IDepositLimits2(gloamVault).deposited(token) != 0) revert HomeElsewhere();
         }
     }
 

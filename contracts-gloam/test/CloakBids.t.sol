@@ -105,7 +105,7 @@ contract CloakGloamBidsTest is Test {
     }
 
     function _placeSig(CloakBids.BidKey memory k, bytes memory sealedBid) internal view returns (bytes memory) {
-        return _sign(bids.placeDigest(bids.accountFor(k), _bidCall(COMMITMENT, sealedBid)));
+        return _sign(bids.placeDigest(bids.accountFor(k), ARRIVES, _bidCall(COMMITMENT, sealedBid)));
     }
 
     function _spend(CloakBids.BidKey memory k) internal view returns (CloakBids.Spend memory) {
@@ -119,7 +119,7 @@ contract CloakGloamBidsTest is Test {
         CloakBids.Spend memory s = _spend(k);
         bytes memory sig = _placeSig(k, sealedBid);
         vm.prank(relayer);
-        bids.place(s, k, _bidCall(COMMITMENT, sealedBid), sig);
+        bids.place(s, k, ARRIVES, _bidCall(COMMITMENT, sealedBid), sig);
     }
 
     function _deps(uint256 tokens, uint256 hype, uint256 c) internal view returns (CloakBids.Deposit[] memory ds) {
@@ -155,7 +155,7 @@ contract CloakGloamBidsTest is Test {
         assertEq(pool.deposited(address(launch)), 500e18, "tokens back as a note");
         assertEq(pool.deposited(address(0)) - hypeBefore, 0.3e18, "refund back as a note");
         assertEq(account.balance + launch.balanceOf(account), 0, "nothing left in the account");
-        assertTrue(bids.closed(account));
+        assertEq(bids.finishNonce(account), 1);
     }
 
     function test_lose_then_finish_returns_the_whole_deposit() public {
@@ -175,7 +175,7 @@ contract CloakGloamBidsTest is Test {
         bytes memory sig = _placeSig(k, sealedBid);
         vm.warp(block.timestamp + 2 hours);
         vm.expectRevert(bytes("commit closed"));
-        bids.place(s, k, _bidCall(COMMITMENT, sealedBid), sig);
+        bids.place(s, k, ARRIVES, _bidCall(COMMITMENT, sealedBid), sig);
         assertFalse(pool.isSpent(k.nullifier), "note unspent");
     }
 
@@ -185,7 +185,7 @@ contract CloakGloamBidsTest is Test {
         CloakBids.Spend memory s = _spend(k);
         vm.prank(mallory);
         pool.unshield(s.proof, s.root, s.nullifier, address(0), bids.accountFor(k), NOTE);
-        bids.place(s, k, _bidCall(COMMITMENT, sealedBid), _placeSig(k, sealedBid));
+        bids.place(s, k, ARRIVES, _bidCall(COMMITMENT, sealedBid), _placeSig(k, sealedBid));
         (, uint256 deposit, , ) = auction.bids(0);
         assertEq(deposit, ARRIVES);
     }
@@ -247,7 +247,7 @@ contract CloakGloamBidsTest is Test {
         CloakBids.Spend memory s = _spend(k);
         bytes memory sig = _placeSig(k, "sealed");
         vm.expectRevert(CloakBids.Closed.selector);
-        bids.place(s, k, _bidCall(COMMITMENT, "sealed"), sig);
+        bids.place(s, k, ARRIVES, _bidCall(COMMITMENT, "sealed"), sig);
     }
 
     function test_finish_replay_is_refused() public {
@@ -256,7 +256,7 @@ contract CloakGloamBidsTest is Test {
         CloakBids.Deposit[] memory ds = _deps(500e18, 0, 0x800);
         bytes memory sig = _sign(bids.finishDigest(account, ds));
         bids.finish(k, ds, sig);
-        vm.expectRevert(CloakBids.Closed.selector);
+        vm.expectRevert(CloakBids.BadSignature.selector); // the finish nonce moved on (audit M-10)
         bids.finish(k, ds, sig);
     }
 
@@ -277,14 +277,14 @@ contract CloakGloamBidsTest is Test {
         bytes memory sig = _placeSig(k, sealedBid);
         // a copier swaps in its own bid (one it would never reveal, to get the bidder fined): the signature fails
         vm.expectRevert(CloakBids.BadSignature.selector);
-        bids.place(s, k, _bidCall(COMMITMENT, "other"), sig);
+        bids.place(s, k, ARRIVES, _bidCall(COMMITMENT, "other"), sig);
         vm.expectRevert(CloakBids.BadSignature.selector);
-        bids.place(s, k, _bidCall(keccak256("other"), sealedBid), sig);
+        bids.place(s, k, ARRIVES, _bidCall(keccak256("other"), sealedBid), sig);
         // or changes the key (a fallback of its own): another account, and the proof names the old one
         k.fallbackTo = mallory;
         bytes memory sig2 = _placeSig(k, sealedBid);
         vm.expectRevert();
-        bids.place(s, k, _bidCall(COMMITMENT, sealedBid), sig2);
+        bids.place(s, k, ARRIVES, _bidCall(COMMITMENT, sealedBid), sig2);
     }
 
     function test_only_the_factory_moves_an_account() public {
@@ -305,8 +305,8 @@ contract CloakGloamBidsTest is Test {
         bytes memory sealedBid = "sealed";
         CloakBids.BidKey memory k = CloakBids.BidKey(bytes32(uint256(0xAB)), NOTE, address(za), vm.addr(ownerPk), fallbackTo, block.timestamp + 30 days);
         address account = bids.accountFor(k);
-        bytes memory psig = _sign(bids.placeDigest(account, _bidCall(COMMITMENT, sealedBid)));
-        bids.place(CloakBids.Spend(abi.encode(account), pool.currentRoot(), k.nullifier, address(0), NOTE), k, _bidCall(COMMITMENT, sealedBid), psig);
+        bytes memory psig = _sign(bids.placeDigest(account, ARRIVES, _bidCall(COMMITMENT, sealedBid)));
+        bids.place(CloakBids.Spend(abi.encode(account), pool.currentRoot(), k.nullifier, address(0), NOTE), k, ARRIVES, _bidCall(COMMITMENT, sealedBid), psig);
         z.freeze(account, true); // the token blocks the account: its claim can't pay tokens
         za.settle(0, 100e18, 0.5e18);
         CloakBids.Deposit[] memory ds = new CloakBids.Deposit[](1);
@@ -396,7 +396,7 @@ contract CloakGloamBidsTwoVaultsTest is Test {
         account = bids.accountFor(k);
         bytes memory call = abi.encodeCall(MockAuction.commit, (COMMITMENT, bytes("sealed")));
         CloakBids.Spend memory s = CloakBids.Spend(abi.encode(account), gv.currentRoot(), k.nullifier, address(0), NOTE);
-        bids.place(s, k, call, _sign(bids.placeDigest(account, call)));
+        bids.place(s, k, ARRIVES, call, _sign(bids.placeDigest(account, ARRIVES, call)));
     }
 
     function test_twoVaults_theBidSpendsHypeFromGloamsVault() public {

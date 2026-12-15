@@ -78,10 +78,26 @@ contract CloakVestingDeployer {
     address private _armedMaker;
     address private _armedFactory;
 
+    /// @notice Who deployed this, and may bind it to its factory once.
+    address public immutable binder;
+    /// @notice The one launch factory that may deploy tokens and vesting here (audit H-04: anyone could make
+    ///         tokens from Cloak's own deployer before).
+    address public factory;
+
     event DoorUsed(address indexed factory, address indexed maker, address indexed token);
+    event FactorySet(address indexed factory);
 
     constructor(address doorAdmin_) {
         doorAdmin = doorAdmin_;
+        binder = msg.sender;
+    }
+
+    /// @notice Bind this deployer to its launch factory, once (the deploy script does it right after the factory).
+    function setFactory(address factory_) external {
+        require(msg.sender == binder, "binder");
+        require(factory == address(0) && factory_ != address(0), "factory set");
+        factory = factory_;
+        emit FactorySet(factory_);
     }
 
     function deployToken(
@@ -90,6 +106,7 @@ contract CloakVestingDeployer {
         address[] calldata to,
         uint256[] calldata amounts
     ) external returns (CloakToken) {
+        require(msg.sender == factory, "factory");
         address maker = _armedMaker;
         if (maker != address(0)) {
             require(msg.sender == _armedFactory, "door");
@@ -104,23 +121,24 @@ contract CloakVestingDeployer {
     }
 
     /**
-     * @notice The one-time door: create one launch on `factory` (whose deployer must be this contract) with
+     * @notice The one-time door: create one launch on `onFactory` (this deployer's bound factory, whose deployer must be this contract) with
      *         `createLaunchCall` (abi-encoded CloakFactory.createLaunch), its token made by `maker`. Only the door
      *         admin, only once ever. Reverts whole unless that launch took the door's token.
      */
-    function useDoor(address maker, address factory, bytes calldata createLaunchCall) external returns (bytes memory ret) {
+    function useDoor(address maker, address onFactory, bytes calldata createLaunchCall) external returns (bytes memory ret) {
         require(doorAdmin != address(0) && msg.sender == doorAdmin, "door admin");
         require(!doorUsed, "door used");
-        require(maker != address(0) && factory != address(0), "zero");
+        require(maker != address(0) && onFactory != address(0), "zero");
         // a factory and a maker built for this deployer: a wrong address (a typo, an old deploy, a fake factory that
         // doesn't use this deployer) fails here instead of spending the one-time door on it
-        require(factory.code.length != 0 && IDoorFactory(factory).vestingDeployer() == address(this), "door factory");
+        require(onFactory.code.length != 0 && IDoorFactory(onFactory).vestingDeployer() == address(this), "door factory");
+        require(onFactory == factory, "door factory");
         require(maker.code.length != 0 && IDoorMaker(maker).door() == address(this), "door maker");
         doorUsed = true;
         _armedMaker = maker;
-        _armedFactory = factory;
+        _armedFactory = onFactory;
         bool ok;
-        (ok, ret) = factory.call(createLaunchCall);
+        (ok, ret) = onFactory.call(createLaunchCall);
         if (!ok) {
             assembly {
                 revert(add(ret, 0x20), mload(ret))
@@ -134,6 +152,7 @@ contract CloakVestingDeployer {
         external
         returns (CloakVesting)
     {
+        require(msg.sender == factory, "factory");
         return new CloakVesting(token, beneficiary, start, end, total);
     }
 }

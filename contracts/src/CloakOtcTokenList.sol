@@ -95,6 +95,7 @@ abstract contract CloakOtcFees {
 
     event FeeQueued(uint16 bps, uint256 at);
     event FeeSet(uint16 bps);
+    event FeeCancelled();
     event FeeRecipientSet(address to);
 
     constructor(address owner_, address recipient_, uint16 bps_) {
@@ -115,6 +116,7 @@ abstract contract CloakOtcFees {
     function applyFee() external {
         require(feeAt != 0 && block.timestamp >= feeAt, "too early");
         feeBps = queuedFeeBps;
+        queuedFeeBps = 0;
         feeAt = 0;
         emit FeeSet(feeBps);
     }
@@ -123,7 +125,23 @@ abstract contract CloakOtcFees {
         require(msg.sender == feeOwner, "owner");
         require(bps < feeBps, "not lower");
         feeBps = bps;
+        // a queued change was announced against the old fee: lowering cancels it, or anyone could still apply the
+        // raise after the owner lowered (audit M-06). Queue it again if it is still wanted.
+        if (feeAt != 0) {
+            queuedFeeBps = 0;
+            feeAt = 0;
+            emit FeeCancelled();
+        }
         emit FeeSet(bps);
+    }
+
+    /// @notice Drop a queued fee change without lowering the current fee (audit M-06).
+    function cancelFee() external {
+        require(msg.sender == feeOwner, "owner");
+        require(feeAt != 0, "nothing");
+        queuedFeeBps = 0;
+        feeAt = 0;
+        emit FeeCancelled();
     }
 
     /// @notice Where fees go. The recipient is Cloak's treasury; moving it is the owner's call (it never touches a sale's

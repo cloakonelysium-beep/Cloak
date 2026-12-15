@@ -819,11 +819,14 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
         if (priv8) {
           const p = await priv();
           for (const b of open.filter((x) => x.tokens > 0n)) {
-            // a deposit limit can refuse a large claim; that bid is then claimed to the wallet instead
-            const ok = await pub
-              .simulateContract({ address: s.address, abi: cloakAuctionAbi, functionName: "claimPrivate", args: [b.id, 1n, 1n, "0x"], account: account.address })
-              .then(() => true, (e) => ((publicWhy = explain(e)), false));
-            if (!ok) continue;
+            // a deposit limit can refuse a large claim; that bid is then claimed to the wallet instead. (This used to
+            // simulate the auction's claimPrivate, which always reverted on the live vaults, so every claim went public;
+            // audit L-05 removed that function.)
+            const caps = await p.depositCaps(s.token).catch(() => ({ perDeposit: 0n, left: 0n }));
+            if (caps.perDeposit === 0n || caps.left < b.tokens) {
+              publicWhy = "the private vault has no room for this amount right now";
+              continue;
+            }
             txs.push(link((await p.claimPrivately(wallet!, s.address, b.id)).txHash));
             won.push(b);
           }
@@ -1589,7 +1592,7 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
       const p = await o.getPost(BigInt(a.post));
       const plan = { post: a.post, deliver: formatUnits(p.amount, await decimalsOf(p.token)), get: `${hype(p.price)} less 0.5%` };
       if (isDry(a.dry_run)) return { dryRun: true, wouldFill: plan };
-      return exclusive(async () => ({ filled: true, ...plan, tx: link(await o.fill(BigInt(a.post))) }));
+      return exclusive(async () => ({ filled: true, ...plan, tx: link(await o.fill(BigInt(a.post), { amount: p.amount, price: p.price })) }));
     }),
   );
 

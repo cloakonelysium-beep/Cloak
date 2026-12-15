@@ -113,10 +113,7 @@ try {
   const o = await raw(9, A, "claim", [h2.id]);
   const [t9a, t2a] = [await tb(9), await tb(2)];
   R.check(`a stranger claims someone else's bid: ${say(o)}; stranger got ${formatEther(t9a - t9)} tokens (paid gas ${formatEther(h9 - (await hb(9)))}), bidder got ${formatEther(t2a - t2)}`, t9a === t9);
-  const p = await raw(9, A, "claimPrivate", [gId, 1n, 1n, "0x"]);
-  R.check(`claimPrivate of someone else's bid: ${say(p)}`, !p.ok);
-  const p2 = await raw(7, A, "claimPrivate", [gId, 1n, 1n, "0x"]);
-  R.check(`claimPrivate by the bidder with a junk note key (pubKey 1): ${say(p2)} (the launch vault decides)`, true);
+  // claimPrivate was removed (audit L-05): it always reverted, so a private claim is claim + shield
   R.save();
 } finally {
   R.save();

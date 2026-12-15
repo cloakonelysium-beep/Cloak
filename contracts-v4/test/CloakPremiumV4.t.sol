@@ -71,7 +71,9 @@ contract CloakPremiumV4Test is Test {
         gate = new CloakFundsGate(address(new YesFunds()), address(vault), address(new NoteVault()));
         premium = new CloakPremiumConfig(cloak, address(gate), address(this), 1_500, 1_000_000e18);
         CloakConfig config = new CloakConfig(address(1), address(0));
-        factory = new CloakPremiumFactory(config, new CloakVestingDeployer(address(0)), IMarketSeeder(address(hook)), IFeeLocker(address(0)), premium);
+        CloakVestingDeployer vd_factory = new CloakVestingDeployer(address(0));
+        factory = new CloakPremiumFactory(config, vd_factory, IMarketSeeder(address(hook)), IFeeLocker(address(0)), premium);
+        vd_factory.setFactory(address(factory));
         hook.setFactory(ICloakLaunchFactory(address(factory)));
         vm.deal(holder, 10_000 ether);
         vm.deal(pub, 10_000 ether);

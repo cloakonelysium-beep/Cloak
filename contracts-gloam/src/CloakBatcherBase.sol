@@ -251,6 +251,8 @@ abstract contract CloakBatcherBase is IEscrowPayee {
         if (s.nullifier != k.nullifier || s.asset != asset || s.amount != k.size || k.ownerKey == address(0) || k.fallbackTo == address(0)) revert BadKey();
         if (!isStandard(k.size) || k.size < MIN_SIZE) revert NotStandard();
         if (!_hasMarket(k.token)) revert NoPair();
+        // no time-weighted history yet means no reference to check a round against: wait for one (audit M-08)
+        if (referencePrice(k.token) == 0) revert NotYet();
         id = idOf(k);
         if (orders[id].net != 0) revert Used();
         address escrow = escrowFor(k);
@@ -320,11 +322,11 @@ abstract contract CloakBatcherBase is IEscrowPayee {
         // the pool must sit close to that average as the net trades: a push in the settling transaction can't move what
         // the net gets by more than SETTLE_BAND_BPS (review C-02)
         if (_off(_spot(token), spot) > SETTLE_BAND_BPS) revert Slipped();
-        // and the average must be within maxSlippageBps of where the round opened: the spot when its first order landed,
-        // or a time-weighted price from before it (KupiaSec, Nov 6). One transaction can pin the spot but not the
-        // time-weighted price (review C-01), and a move held through the round is away from both: then the round is
-        // refunded, never crossed at a band's edge.
-        if (_off(spot, b.spotStart) > maxSlippageBps && _off(spot, b.refStart) > maxSlippageBps) revert Slipped();
+        // and the average must be within maxSlippageBps of the time-weighted price from before the round's first order.
+        // Only that reference counts: the spot when the first order landed can be set by whoever places that order
+        // (push the pool, place, hold for the round), so accepting a match against EITHER let a pushed spotStart
+        // excuse a crossing far from the reference (audit M-08). spotStart is kept for display.
+        if (_off(spot, b.refStart) > maxSlippageBps) revert Slipped();
         uint256 sellsInHype = (uint256(b.sellTokens) * 1e18) / spot;
         int256 netHype;
         if (b.buyHype >= sellsInHype) {
@@ -528,18 +530,19 @@ abstract contract CloakBatcherBase is IEscrowPayee {
 
     /**
      * @notice A time-weighted price for `token` (tokens per HYPE, 1e18 fixed point) from its newest checkpoint that is at
-     *         least a round old (or the one before it), so no single transaction can set it. Before the token has any
-     *         history it is the spot.
+     *         least a round old (or the one before it), so no single transaction can set it. 0 until the token has a
+     *         checkpoint a round old: no orders before then (audit M-08: it used to fall back to the spot, which the
+     *         first order's sender could push).
      */
     function referencePrice(address token) public view returns (uint256) {
         Checkpoint memory n = cpNew[token];
         Checkpoint memory base = (n.t != 0 && block.timestamp >= uint256(n.t) + roundSecs) ? n : cpOld[token];
-        if (base.t == 0 || block.timestamp <= base.t) return _spot(token);
+        if (base.t == 0 || block.timestamp <= base.t) return 0;
         uint256 avg;
         unchecked {
             avg = _averagePrice(_cumulative(token) - base.cum, block.timestamp - base.t);
         }
-        return avg == 0 ? _spot(token) : 1e36 / avg;
+        return avg == 0 ? 0 : 1e36 / avg;
     }
 
     /// @notice Record a price checkpoint for `token` (anyone; the keeper does it for quiet tokens). At most one a round.

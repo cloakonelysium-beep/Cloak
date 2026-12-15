@@ -9,13 +9,14 @@ import { commitmentOf } from "../cloak.js";
 import { sealBid } from "../seal.js";
 import type { Status } from "../private/common.js";
 import type { GloamCore } from "./gloam.js";
-import { joinFundsGate, type HolderProver } from "./gloamProofs.js";
+import { fundsGateProof, fundsGateEnterCall, type HolderProver } from "./gloamProofs.js";
 
 const SPEND = "(bytes proof, bytes32 root, bytes32 nullifier, address asset, uint256 amount)";
 const DEPOSIT = "(bytes proof, bytes32 commitment, address asset, uint256 amount)";
 const KEY = "(bytes32 nullifier, uint256 amount, address auction, address ownerKey, address fallbackTo, uint256 exitAfter)";
 export const CLOAK_GLOAM_BIDS_ABI = parseAbi([
-  `function place(${SPEND} s, ${KEY} k, bytes bidCall, bytes signature) returns (uint256)`,
+  `function place(${SPEND} s, ${KEY} k, uint256 deposit, bytes bidCall, bytes signature) returns (uint256)`,
+  `function placeHolder(${SPEND} s, ${KEY} k, uint256 deposit, address gate, bytes gateCall, bytes bidCall, bytes signature) returns (uint256)`,
   `function ownerCall(${KEY} k, address target, uint256 value, bytes data, bytes signature) returns (bytes)`,
   "function callDigest(address account, address target, uint256 value, bytes data, uint256 nonce) view returns (bytes32)",
   "function callNonce(address) view returns (uint256)",
@@ -23,7 +24,10 @@ export const CLOAK_GLOAM_BIDS_ABI = parseAbi([
   `function exit(${KEY} k, address to, address[] tokens, bytes signature)`,
   `function exitAfterTimeout(${KEY} k, address[] tokens)`,
   `function accountFor(${KEY} k) view returns (address)`,
-  "function placeDigest(address account, bytes bidCall) view returns (bytes32)",
+  "function placeDigest(address account, uint256 deposit, bytes bidCall) view returns (bytes32)",
+  "function holderDigest(address account, uint256 deposit, address gate, bytes gateCall, bytes bidCall) view returns (bytes32)",
+  "function finishNonce(address) view returns (uint256)",
+  "function hypeVault() view returns (address)",
   `function finishDigest(address account, ${DEPOSIT}[] ds) view returns (bytes32)`,
   "function exitDigest(address account, address to) view returns (bytes32)",
   "function bidIdPlus1(address) view returns (uint256)",
@@ -85,8 +89,11 @@ export async function gloamBid(
     exitAfter: bigint;
     /** Builds the auction call from the commitment and sealed bid. Default: CloakAuction.commit. Drops: dropBidCall. */
     bidCall?: (commitment: Hex, sealedBid: Hex) => Hex;
-    /** Runs once the bid account is known, before the note is spent: a holder bid enters the account in a gate here. */
-    beforePlace?: (account: Address) => Promise<void>;
+    /**
+     * Runs once the bid account is known, before the note is spent. A holder bid returns the gate and the gate's enter
+     * call here, which the account itself runs inside placeHolder (audit H-07: only a wallet may enter itself).
+     */
+    beforePlace?: (account: Address) => Promise<{ gate: Address; gateCall: Hex } | void>;
   },
   onStatus: Status = () => {},
 ): Promise<GloamBidRecord> {
@@ -96,18 +103,37 @@ export async function gloamBid(
   const ownerPk = core.exitKeyFor(nullifier);
   const key: GloamBidKey = { nullifier, amount: p.amount, auction: p.auction, ownerKey: privateKeyToAccount(ownerPk).address, fallbackTo: p.fallbackTo, exitAfter: p.exitAfter };
   const account: Address = (await pub.readContract({ address: p.bids, abi: BIDS, functionName: "accountFor", args: [key] })) as Address;
-  if (p.beforePlace) await p.beforePlace(account);
+  const holder = p.beforePlace ? await p.beforePlace(account) : undefined;
   const salt = toHex(randomBytes(32));
   const commitment = commitmentOf(p.auction, account, p.tick, p.quantity, salt);
   onStatus("Sealing the bid");
   const sealed = await sealBid({ auction: p.auction, bidder: account, tick: p.tick, quantity: p.quantity, salt }, p.tlockRound);
   const s = await core.spendProof(note, account, onStatus);
   const bidCall = (p.bidCall ?? launchBidCall)(commitment, sealed);
-  const digest: Hex = (await pub.readContract({ address: p.bids, abi: BIDS, functionName: "placeDigest", args: [account, bidCall] })) as Hex;
-  const signature = await privateKeyToAccount(ownerPk).sign({ hash: digest });
+  // the exact deposit the bid takes (audit M-05): what arrives once the HYPE vault's cash-out fee is off the note, signed,
+  // so a fee change between proving and placing refuses the bid instead of bidding a different amount
+  const deposit = await arrivingDeposit(core, p.bids, p.amount);
+  const signer = privateKeyToAccount(ownerPk);
+  let data: Hex;
+  if (holder) {
+    const digest = (await pub.readContract({ address: p.bids, abi: BIDS, functionName: "holderDigest", args: [account, deposit, holder.gate, holder.gateCall, bidCall] })) as Hex;
+    data = encodeFunctionData({ abi: BIDS, functionName: "placeHolder", args: [s, key, deposit, holder.gate, holder.gateCall, bidCall, await signer.sign({ hash: digest })] });
+  } else {
+    const digest = (await pub.readContract({ address: p.bids, abi: BIDS, functionName: "placeDigest", args: [account, deposit, bidCall] })) as Hex;
+    data = encodeFunctionData({ abi: BIDS, functionName: "place", args: [s, key, deposit, bidCall, await signer.sign({ hash: digest })] });
+  }
   onStatus("Placing the bid");
-  const txHash = await core.config.submit({ kind: "escrow", to: p.bids, data: encodeFunctionData({ abi: BIDS, functionName: "place", args: [s, key, bidCall, signature] }) });
+  const txHash = await core.config.submit({ kind: "escrow", to: p.bids, data });
   return { bids: p.bids, key, account, tick: p.tick, quantity: p.quantity, salt, txHash };
+}
+
+/** What a `amount` HYPE note leaves in the bid account after the HYPE vault's cash-out fee (the vault's own rounding). */
+async function arrivingDeposit(core: GloamCore, bids: Address, amount: bigint): Promise<bigint> {
+  const pub = core.config.publicClient;
+  const vault = (await pub.readContract({ address: bids, abi: BIDS, functionName: "hypeVault", args: [] })) as Address;
+  const FEE = parseAbi(["function withdrawFeeBps() view returns (uint16)"]);
+  const bps = BigInt(await pub.readContract({ address: vault, abi: FEE, functionName: "withdrawFeeBps" }));
+  return amount - ((amount / 10_000n) * bps + ((amount % 10_000n) * bps) / 10_000n);
 }
 
 export const PREMIUM_DROP_ABI = parseAbi([
@@ -139,7 +165,6 @@ export async function gloamHolderDropBid(
     pub.readContract({ address: p.auction, abi: PREMIUM_DROP_ABI, functionName: "holderGate" }),
     pub.readContract({ address: p.auction, abi: PREMIUM_DROP_ABI, functionName: "holderGateId" }),
   ])) as [Address, bigint];
-  let gateTx: Hex = "0x";
   const rec = await gloamBid(
     core,
     {
@@ -147,13 +172,14 @@ export async function gloamHolderDropBid(
       bidCall: dropHolderBidCall,
       beforePlace: async (account) => {
         onStatus("Proving you hold enough $CLOAK, for this bid only");
-        gateTx = (await joinFundsGate(p.holderCore ?? core, { gate, gateId, wallet: account, prover: p.prover }, onStatus)).txHash;
-        await pub.waitForTransactionReceipt({ hash: gateTx });
+        const { args } = await fundsGateProof(p.holderCore ?? core, { gate, gateId, wallet: account, prover: p.prover }, onStatus);
+        return { gate, gateCall: fundsGateEnterCall(args) };
       },
     },
     onStatus,
   );
-  return { ...rec, gateTx };
+  // the account enters the gate and bids in one transaction now (placeHolder), so the gate entry is the bid's own
+  return { ...rec, gateTx: rec.txHash };
 }
 
 /**

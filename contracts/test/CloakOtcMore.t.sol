@@ -140,7 +140,7 @@ contract CloakOtcMoreTest is Test {
         wanted.accept(id, seller, 480_000e18, 9 ether, uint64(block.timestamp + 1 hours));
         vm.startPrank(seller);
         tok.approve(address(wanted), type(uint256).max);
-        wanted.fill(id);
+        wanted.fill(id, 480_000e18, 9 ether);
         vm.stopPrank();
         assertEq(tok.balanceOf(buyer), 480_000e18);
         assertEq(seller.balance, 9 ether - 0.045 ether);
@@ -153,16 +153,16 @@ contract CloakOtcMoreTest is Test {
         uint256 id = _post(buyer);
         vm.prank(seller);
         vm.expectRevert(bytes("not accepted"));
-        wanted.fill(id);
+        wanted.fill(id, 1e18, 1 ether);
         vm.prank(buyer);
         wanted.accept(id, seller, 1e18, 1 ether, uint64(block.timestamp + 1 hours));
         vm.prank(makeAddr("intruder"));
         vm.expectRevert(bytes("seller"));
-        wanted.fill(id);
+        wanted.fill(id, 1e18, 1 ether);
         vm.warp(block.timestamp + 1 hours);
         vm.prank(seller);
         vm.expectRevert(bytes("not accepted"));
-        wanted.fill(id);
+        wanted.fill(id, 1e18, 1 ether);
         // the window passed: the buyer can accept someone else
         vm.prank(buyer);
         wanted.accept(id, makeAddr("other seller"), 1e18, 1 ether, uint64(block.timestamp + 1 hours));

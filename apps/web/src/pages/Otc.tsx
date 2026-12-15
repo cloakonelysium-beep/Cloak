@@ -399,7 +399,7 @@ function Wanted() {
                 </div>
                 {p.state === "open" && <button className="btn btn-ghost btn-sm" onClick={() => setOfferFor(p.id)}>Make an offer</button>}
                 {p.state === "accepted" && wallet && p.seller.toLowerCase() === wallet.account.address.toLowerCase() && (
-                  <button className="btn btn-ink btn-sm" disabled={!!busy} onClick={run("Filling", () => otcClient(wallet).fill(p.id))}>Fill it, get {hype(p.price)} HYPE</button>
+                  <button className="btn btn-ink btn-sm" disabled={!!busy} onClick={run("Filling", () => otcClient(wallet).fill(p.id, { amount: p.amount, price: p.price }))}>Fill it, get {hype(p.price)} HYPE</button>
                 )}
               </div>
             ))}

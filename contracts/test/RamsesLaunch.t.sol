@@ -47,7 +47,9 @@ contract RamsesLaunchTest is Test {
         config = new CloakConfig(address(1), treasury);
         seeder = new CloakRamsesSeeder(RF, NPM, WHYPE, address(this));
         CloakPremiumConfig premium = new CloakPremiumConfig(makeAddr("cloak"), address(new MockGate()), owner, 1_500, 1_000_000e18);
-        factory = new CloakPremiumFactory(config, new CloakVestingDeployer(address(0)), seeder, IFeeLocker(address(0)), premium);
+        CloakVestingDeployer vd_factory = new CloakVestingDeployer(address(0));
+        factory = new CloakPremiumFactory(config, vd_factory, seeder, IFeeLocker(address(0)), premium);
+        vd_factory.setFactory(address(factory));
         seeder.setFactory(ICloakLaunchFactoryR(address(factory)));
     }
 

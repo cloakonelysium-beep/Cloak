@@ -393,7 +393,8 @@ contract CloakGovernor {
         nonces[account]++;
         Proposal storage pr = _proposals[pos.proposalId];
         if (!_open(pr)) revert BadState();
-        _tally(pr, pos.choice, pos.conviction, pos.votedAmount, false);
+        // audit M-03: take the old vote out without judging the half-way tally, so a revote can't reset the clock
+        _applyTally(pr, pos.choice, pos.conviction, pos.votedAmount, false);
         pos.choice = choice;
         pos.conviction = conviction;
         _tally(pr, choice, conviction, pos.votedAmount, true);
@@ -507,6 +508,8 @@ contract CloakGovernor {
     function lowerMaxLocked(uint256 to) external onlyGuardian {
         if (to >= maxLocked) revert BadParams();
         maxLocked = to;
+        // The brake must hold: rules queued before it (with a higher cap) can't be applied by anyone afterwards.
+        queuedParamsAt = 0;
         emit MaxLockedLowered(to);
     }
 
@@ -538,16 +541,20 @@ contract CloakGovernor {
         _checkSigned(finishDigest(account, ds, hype), sig, k.ownerKey);
         nonces[account]++;
         _collect();
-        _gather(k, account);
         _forfeit(account);
         Position storage pos = positions[account];
         _checkFree(pos);
         _settle(account);
         uint256 total;
         for (uint256 i = 0; i < ds.length; i++) total += ds[i].amount;
-        if (total > pos.amount) revert Short(pos.amount, total);
-        pos.amount -= total;
-        totalLocked -= total;
+        // audit H-01: the position pays first; anything else at the account (a note spent alone and never acted on, or
+        // a stranger's top-up) is pulled only for the part the position doesn't cover, and is never counted as locked
+        uint256 extra = cloak.balanceOf(account);
+        if (total > pos.amount + extra) revert Short(pos.amount + extra, total);
+        uint256 fromPos = total < pos.amount ? total : pos.amount;
+        pos.amount -= fromPos;
+        totalLocked -= fromPos;
+        if (total > fromPos) _pullExtra(k, account, total - fromPos);
         cloak.approve(address(vault), total);
         for (uint256 i = 0; i < ds.length; i++) vault.shieldBound(address(cloak), ds[i].amount, ds[i].commitment, ds[i].proof);
         cloak.approve(address(vault), 0);
@@ -702,21 +709,18 @@ contract CloakGovernor {
         if (cloak.balanceOf(address(this)) - before != amount) revert Short(cloak.balanceOf(address(this)) - before, amount);
     }
 
-    /// @dev Moves anything left at the account (a note spent alone and never acted on, or a stranger's top-up) into
-    ///      the action's position, so release or exit returns it to the owner. Never counted in any tally.
-    function _gather(Key calldata k, address account) private {
-        uint256 bal = cloak.balanceOf(account);
-        if (bal == 0) return;
+    /// @dev Pulls `amount` of what else sits at the account (a note spent alone and never acted on, or a stranger's
+    ///      top-up) so release or exit can hand it on. Audit H-01: this used to add the balance to the position and
+    ///      totalLocked, trusting that whatever sits at the address was locked through an action. A balance proves
+    ///      nothing about who sent it (any spent nullifier passes the check below), so it is never locked, never
+    ///      counted toward maxLocked or a tally, and earns no HYPE.
+    function _pullExtra(Key calldata k, address account, uint256 amount) private {
         if (!vault.isSpent(k.nullifier) && account.code.length == 0) revert NotSpent();
-        _settle(account);
-        _pull(k, account, bal);
-        positions[account].amount += bal;
-        totalLocked += bal;
+        _pull(k, account, amount);
     }
 
     function _exit(Key calldata k, address account, address to) private {
         if (to == address(0) || to == account || to == address(this) || to == address(vault)) revert BadKey();
-        _gather(k, account);
         _forfeit(account);
         Position storage pos = positions[account];
         _checkFree(pos);
@@ -724,6 +728,10 @@ contract CloakGovernor {
         uint256 amt = pos.amount;
         pos.amount = 0;
         totalLocked -= amt;
+        // audit H-01: what else sits at the account leaves with it, but was never locked and earns nothing
+        uint256 extra = cloak.balanceOf(account);
+        if (extra > 0) _pullExtra(k, account, extra);
+        amt += extra;
         if (amt > 0 && !cloak.transfer(to, amt)) revert Short(0, amt);
         emit Exited(account, to, amt);
         uint256 owed = rewardsOwed[account];
@@ -766,6 +774,13 @@ contract CloakGovernor {
     }
 
     function _tally(Proposal storage pr, Choice choice, uint8 conviction, uint256 amount, bool add) private {
+        _applyTally(pr, choice, conviction, amount, add);
+        bool pass = _passing(pr);
+        if (pass && pr.confirmingSince == 0) pr.confirmingSince = uint64(block.timestamp);
+        else if (!pass) pr.confirmingSince = 0;
+    }
+
+    function _applyTally(Proposal storage pr, Choice choice, uint8 conviction, uint256 amount, bool add) private {
         uint256 w = weight(amount, conviction);
         if (choice == Choice.Aye) {
             pr.ayes = add ? pr.ayes + w : pr.ayes - w;
@@ -775,9 +790,6 @@ contract CloakGovernor {
         } else {
             pr.support = add ? pr.support + amount : pr.support - amount;
         }
-        bool pass = _passing(pr);
-        if (pass && pr.confirmingSince == 0) pr.confirmingSince = uint64(block.timestamp);
-        else if (!pass) pr.confirmingSince = 0;
     }
 
     function _passing(Proposal storage pr) private view returns (bool) {

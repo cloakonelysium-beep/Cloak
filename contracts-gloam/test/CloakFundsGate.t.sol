@@ -90,7 +90,9 @@ contract CloakFundsGateTest is Test {
     }
 
     function test_enterAndConfirm() public {
+        vm.startPrank(w1);
         gate.enter(id, address(gv), w1, a, b, c, _pub(address(gv), w1, 11, 12));
+        vm.stopPrank();
         assertTrue(gate.isEligible(id, w1));
         assertFalse(gate.isEligible(id, w2));
         vm.expectRevert(CloakFundsGate.NotClosed.selector);
@@ -110,19 +112,27 @@ contract CloakFundsGateTest is Test {
     }
 
     function test_launchVaultProofsCount() public {
+        vm.startPrank(w1);
         gate.enter(id, address(lv), w1, a, b, c, _pub(address(lv), w1, 11, 0));
+        vm.stopPrank();
         assertTrue(gate.isEligible(id, w1));
     }
 
     function test_sameNotesCantQualifyTwoWallets() public {
+        vm.startPrank(w1);
         gate.enter(id, address(gv), w1, a, b, c, _pub(address(gv), w1, 11, 12));
+        vm.stopPrank();
         uint256[8] memory q1 = _pub(address(gv), w2, 12, 0);
         vm.expectRevert(CloakFundsGate.NotesUsed.selector);
+        vm.startPrank(w2);
         gate.enter(id, address(gv), w2, a, b, c, q1);
+        vm.stopPrank();
     }
 
     function test_movingTheNotesDropsTheWallet() public {
+        vm.startPrank(w1);
         gate.enter(id, address(gv), w1, a, b, c, _pub(address(gv), w1, 11, 12));
+        vm.stopPrank();
         gv.spend(bytes32(uint256(12)));
         assertFalse(gate.isEligible(id, w1));
         vm.warp(closes + 1);
@@ -133,59 +143,83 @@ contract CloakFundsGateTest is Test {
     function test_proofForAnotherWalletFails() public {
         uint256[8] memory q2 = _pub(address(gv), w1, 11, 0);
         vm.expectRevert(CloakFundsGate.BadProof.selector);
+        vm.startPrank(w2);
         gate.enter(id, address(gv), w2, a, b, c, q2);
+        vm.stopPrank();
     }
 
     function test_proofForAnotherVaultFails() public {
         uint256[8] memory q3 = _pub(address(gv), w1, 11, 0);
         vm.expectRevert(CloakFundsGate.BadProof.selector);
+        vm.startPrank(w1);
         gate.enter(id, address(lv), w1, a, b, c, q3);
+        vm.stopPrank();
         uint256[8] memory q4 = _pub(address(0xBAD), w1, 11, 0);
         vm.expectRevert(CloakFundsGate.BadVault.selector);
+        vm.startPrank(w1);
         gate.enter(id, address(0xBAD), w1, a, b, c, q4);
+        vm.stopPrank();
     }
 
     function test_proofForAnotherGateFails() public {
         uint256 id2 = gate.createGate(HYPE, 10e18, closes);
         uint256[8] memory p = _pub(address(gv), w1, 11, 0);
         vm.expectRevert(CloakFundsGate.BadProof.selector);
+        vm.startPrank(w1);
         gate.enter(id2, address(gv), w1, a, b, c, p);
+        vm.stopPrank();
     }
 
     function test_checks() public {
         uint256[8] memory p = _pub(address(gv), w1, 11, 0);
         p[2] = 9e18;
         vm.expectRevert(CloakFundsGate.BadProof.selector);
+        vm.startPrank(w1);
         gate.enter(id, address(gv), w1, a, b, c, p);
+        vm.stopPrank();
         p = _pub(address(gv), w1, 11, 0);
         p[1] = 1;
         vm.expectRevert(CloakFundsGate.BadProof.selector);
+        vm.startPrank(w1);
         gate.enter(id, address(gv), w1, a, b, c, p);
+        vm.stopPrank();
         p = _pub(address(gv), w1, 11, 0);
         p[0] = 0xdead;
         vm.expectRevert(CloakFundsGate.BadProof.selector);
+        vm.startPrank(w1);
         gate.enter(id, address(gv), w1, a, b, c, p);
+        vm.stopPrank();
         gv.spend(bytes32(uint256(11)));
         uint256[8] memory q5 = _pub(address(gv), w1, 11, 0);
         vm.expectRevert(CloakFundsGate.NotesSpent.selector);
+        vm.startPrank(w1);
         gate.enter(id, address(gv), w1, a, b, c, q5);
+        vm.stopPrank();
         fv.set(false);
         uint256[8] memory q6 = _pub(address(gv), w1, 13, 0);
         vm.expectRevert(CloakFundsGate.BadProof.selector);
+        vm.startPrank(w1);
         gate.enter(id, address(gv), w1, a, b, c, q6);
+        vm.stopPrank();
         // a failed proof leaves its notes unused
         fv.set(true);
+        vm.startPrank(w1);
         gate.enter(id, address(gv), w1, a, b, c, _pub(address(gv), w1, 13, 0));
+        vm.stopPrank();
         uint256[8] memory q7 = _pub(address(gv), w1, 14, 0);
         vm.expectRevert(CloakFundsGate.AlreadyIn.selector);
+        vm.startPrank(w1);
         gate.enter(id, address(gv), w1, a, b, c, q7);
+        vm.stopPrank();
     }
 
     function test_closedGate() public {
         vm.warp(closes + 1);
         uint256[8] memory p = _pub(address(gv), w1, 11, 0);
         vm.expectRevert(CloakFundsGate.Closed.selector);
+        vm.startPrank(w1);
         gate.enter(id, address(gv), w1, a, b, c, p);
+        vm.stopPrank();
         vm.expectRevert(CloakFundsGate.NotIn.selector);
         gate.confirm(id, w1);
     }
@@ -197,7 +231,9 @@ contract CloakFundsGateTest is Test {
         gate.createGate(HYPE, 1, uint64(block.timestamp));
         uint256[8] memory p;
         vm.expectRevert(CloakFundsGate.BadGate.selector);
+        vm.startPrank(w1);
         gate.enter(9, address(gv), w1, a, b, c, p);
+        vm.stopPrank();
     }
 }
 

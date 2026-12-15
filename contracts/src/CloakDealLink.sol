@@ -101,7 +101,7 @@ contract CloakDealLink is CloakOtcFees {
         if (d.buyer != address(0)) require(msg.sender == d.buyer, "not the buyer");
         else require(_recover(takeDigest(id, msg.sender), sig) == d.codeSigner, "code");
         d.state = State.Taken;
-        require(_sendTokens(d.token, msg.sender, d.amount), "token refused");
+        require(_sendTokens(d.token, msg.sender, d.amount, true), "token refused");
         uint256 fee = (uint256(d.price) * d.feeBps) / BPS;
         feesOwed += fee;
         _pay(d.seller, d.price - fee);
@@ -114,7 +114,7 @@ contract CloakDealLink is CloakOtcFees {
         require(d.state == State.Open, "not open");
         require(msg.sender == d.seller || block.timestamp >= d.expiry, "not yet");
         d.state = State.Returned;
-        require(_sendTokens(d.token, d.seller, d.amount), "token refused");
+        require(_sendTokens(d.token, d.seller, d.amount, false), "token refused");
         emit DealReturned(id, msg.sender);
     }
 
@@ -156,11 +156,16 @@ contract CloakDealLink is CloakOtcFees {
         if (!ok) owed[to] += amount;
     }
 
-    function _sendTokens(address token, address to, uint256 amount) internal returns (bool) {
+    /// With `exactAtRecipient`, also check that `to` received the whole amount, so a buyer never pays full price for
+    /// fewer tokens from a token that takes a cut on transfer (team review FS-C-4). The seller taking their own tokens
+    /// back takes whatever their token gives.
+    function _sendTokens(address token, address to, uint256 amount, bool exactAtRecipient) internal returns (bool) {
         uint256 before = IERC20Deal(token).balanceOf(address(this));
+        uint256 toBefore = exactAtRecipient ? IERC20Deal(token).balanceOf(to) : 0;
         (bool ok, bytes memory r) = token.call{gas: TRANSFER_GAS}(abi.encodeCall(IERC20Deal.transfer, (to, amount)));
         if (!ok || (r.length > 0 && (r.length < 32 || abi.decode(r, (uint256)) != 1))) return false;
-        return IERC20Deal(token).balanceOf(address(this)) == before - amount;
+        if (IERC20Deal(token).balanceOf(address(this)) != before - amount) return false;
+        return !exactAtRecipient || IERC20Deal(token).balanceOf(to) == toBefore + amount;
     }
 
     /// Plain ecrecover, refusing high-s and malformed signatures (one signature, one form).

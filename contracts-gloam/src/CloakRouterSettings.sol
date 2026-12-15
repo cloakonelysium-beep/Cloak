@@ -114,12 +114,14 @@ contract CloakRouterSettings is CloakDelayed {
     function removeHook(address hook) external onlyAdmin {
         if (!hookApproved[hook]) revert BadSetting();
         hookApproved[hook] = false;
+        _clearQueuedSettings();
         emit HookRemoved(hook);
     }
 
     function removeV2Factory(address factory) external onlyAdmin {
         if (v2FeeBps[factory] == 0) revert BadSetting();
         v2FeeBps[factory] = 0;
+        _clearQueuedSettings();
         emit V2FactoryRemoved(factory);
     }
 
@@ -127,6 +129,7 @@ contract CloakRouterSettings is CloakDelayed {
         if (clLookup[factory] == 0) revert BadSetting();
         clLookup[factory] = 0;
         clWrappedNative[factory] = address(0);
+        _clearQueuedSettings();
         emit CLFactoryRemoved(factory);
     }
 
@@ -137,6 +140,7 @@ contract CloakRouterSettings is CloakDelayed {
     function lowerMaxHops(uint8 hops) external onlyAdmin {
         if (hops == 0 || hops >= maxHops) revert BadSetting();
         maxHops = hops;
+        _clearQueuedSettings();
         emit MaxHopsSet(hops);
     }
 

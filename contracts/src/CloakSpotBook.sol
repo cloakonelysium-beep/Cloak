@@ -36,6 +36,7 @@ contract CloakSpotBook {
 
     event SaleOpened(address indexed drop, address indexed creator, string partner, uint64 deadline);
     event WalletsSet(address indexed drop, uint256 indexed bidId, address indexed bidder, address[] wallets);
+    event WalletLeft(address indexed drop, uint256 indexed bidId, address indexed wallet);
 
     constructor(CloakDropFactory factory_) {
         factory = factory_;
@@ -84,6 +85,26 @@ contract CloakSpotBook {
             _entries[drop].push(bidId);
         }
         emit WalletsSet(drop, bidId, msg.sender, wallets);
+    }
+
+    /// @notice A wallet named without its consent takes itself off (audit H-07 class: one winner naming another
+    ///         winner's wallet first would otherwise lock that wallet out of its own spot). The naming bid keeps its
+    ///         other wallets and can name a replacement before the deadline.
+    function leave(address drop) external {
+        uint256 v = spotOf[drop][msg.sender];
+        require(v != 0, "no spot");
+        require(block.timestamp < _sales[drop].deadline, "deadline passed");
+        uint256 bidId = v - 1;
+        delete spotOf[drop][msg.sender];
+        address[] storage ws = _wallets[drop][bidId];
+        for (uint256 i; i < ws.length; ++i) {
+            if (ws[i] == msg.sender) {
+                ws[i] = ws[ws.length - 1];
+                ws.pop();
+                break;
+            }
+        }
+        emit WalletLeft(drop, bidId, msg.sender);
     }
 
     function sale(address drop) external view returns (Sale memory) {

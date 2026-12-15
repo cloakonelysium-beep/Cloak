@@ -80,6 +80,7 @@ contract BatcherStressTest is Test {
         pair = new V4MarketMock(address(launch));
         _seedPool(100e18, 100_000e18); // 1 HYPE = 1000 LNCH
         batcher.register(factory.add(address(new MarketAuction(address(pair))), address(launch)));
+        vm.warp(block.timestamp + ROUND); // orders open once the price history is a round old (audit M-08)
         launch.mint(address(this), 1e30);
         launch.approve(address(pool), type(uint256).max);
         // one public withdrawal, so SPENT is a spent nullifier

@@ -21,8 +21,10 @@ interface IVaultG {
  *
  * Entering. A proof that up to four unspent notes hold at least the threshold, bound by its context to this gate, this
  * vault and one wallet (Gloam's proofContext, kind "funds", expiring at the gate's close, computed here on chain, so a
- * proof made for one wallet or gate can't be used for another). Anyone may send it (a relayer), since it names the
- * wallet. The proof's note nullifiers are recorded: the same notes can't qualify a second wallet in this gate.
+ * proof made for one wallet or gate can't be used for another). Only the wallet itself may enter: it sends enter, or
+ * signs for a relayer (enterFor). A proof naming the wallet isn't enough on its own (audit H-07): anyone could enter a
+ * victim with notes of their own and then spend them, leaving the victim "already in" and dropped. The proof's note
+ * nullifiers are recorded: the same notes can't qualify a second wallet in this gate.
  *
  * Staying in. Moving the notes (to prove again for another wallet) spends them, and a wallet whose notes are spent
  * before the gate closes drops out. After the close, anyone (the keeper) confirms each wallet whose notes are still
@@ -73,6 +75,7 @@ contract CloakFundsGate {
     error NotIn();
     error NotesUsed();
     error NotesSpent();
+    error NotWallet();
 
     constructor(address verifier_, address vaultA_, address vaultB_) {
         require(verifier_ != address(0) && vaultA_ != address(0) && vaultB_ != address(0) && vaultA_ != vaultB_, "params");
@@ -104,7 +107,19 @@ contract CloakFundsGate {
         return uint256(keccak256(enc)) % FIELD;
     }
 
-    /// @notice Enter `wallet` with a funds proof. Public signals: [root, asset, threshold, context, nullifier0..3].
+    /// @notice What `wallet` signs to let someone else (a relayer) enter it with these notes (enterFor).
+    function enterDigest(uint256 gateId, address vault, address wallet, uint256[8] calldata pub) public view returns (bytes32) {
+        return keccak256(
+            abi.encode(keccak256("cloak.gate.enter.v1"), block.chainid, address(this), gateId, vault, wallet, pub[4], pub[5], pub[6], pub[7])
+        );
+    }
+
+    /**
+     * @notice Enter `wallet` with a funds proof. Public signals: [root, asset, threshold, context, nullifier0..3].
+     * @dev Only the wallet itself may send it (audit H-07: anyone could enter any wallet with their own notes, then
+     *      spend them, leaving the wallet stuck "already in" and ineligible). A relayer uses enterFor with the wallet's
+     *      signature; a private bid account enters from inside CloakBids.placeHolder.
+     */
     function enter(
         uint256 gateId,
         address vault,
@@ -114,6 +129,48 @@ contract CloakFundsGate {
         uint256[2] calldata c,
         uint256[8] calldata pub
     ) external {
+        if (msg.sender != wallet) revert NotWallet();
+        _enter(gateId, vault, wallet, a, b, c, pub);
+    }
+
+    /// @notice Enter `wallet` through a relayer, with the wallet's signature over enterDigest: ECDSA for a plain
+    ///         wallet, EIP-1271 for a contract wallet.
+    function enterFor(
+        uint256 gateId,
+        address vault,
+        address wallet,
+        uint256[2] calldata a,
+        uint256[2][2] calldata b,
+        uint256[2] calldata c,
+        uint256[8] calldata pub,
+        bytes calldata walletSig
+    ) external {
+        if (!_signedBy(wallet, enterDigest(gateId, vault, wallet, pub), walletSig)) revert NotWallet();
+        _enter(gateId, vault, wallet, a, b, c, pub);
+    }
+
+    function _signedBy(address wallet, bytes32 digest, bytes calldata sig) private view returns (bool) {
+        if (wallet.code.length > 0) {
+            (bool ok, bytes memory r) = wallet.staticcall(abi.encodeWithSelector(0x1626ba7e, digest, sig));
+            return ok && r.length >= 32 && bytes4(r) == bytes4(0x1626ba7e);
+        }
+        if (sig.length != 65) return false;
+        bytes32 sv = bytes32(sig[32:64]);
+        // low-s only, so a signature can't be reshaped
+        if (uint256(sv) > 0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF5D576E7357A4501DDFE92F46681B20A0) return false;
+        address got = ecrecover(digest, uint8(sig[64]), bytes32(sig[0:32]), sv);
+        return got != address(0) && got == wallet;
+    }
+
+    function _enter(
+        uint256 gateId,
+        address vault,
+        address wallet,
+        uint256[2] calldata a,
+        uint256[2][2] calldata b,
+        uint256[2] calldata c,
+        uint256[8] calldata pub
+    ) private {
         if (gateId >= gates.length) revert BadGate();
         Gate storage g = gates[gateId];
         if (block.timestamp > g.closesAt) revert Closed();

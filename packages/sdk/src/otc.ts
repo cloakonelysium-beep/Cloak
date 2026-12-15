@@ -65,7 +65,7 @@ export const wantedPostAbi = parseAbi([
   "function post(address token, uint256 wantAmount, uint64 expiry, bytes32 offerKey) payable returns (uint256)",
   "function offer(uint256 id, bytes sealedOffer)",
   "function accept(uint256 id, address seller, uint256 amount, uint128 price, uint64 fillBy)",
-  "function fill(uint256 id)",
+  "function fill(uint256 id, uint256 amount, uint128 price)",
   "function close(uint256 id)",
   "function getPost(uint256 id) view returns ((address buyer,address token,uint256 wantAmount,uint128 locked,uint16 feeBps,uint64 expiry,bytes32 offerKey,uint8 state,address seller,uint256 amount,uint128 price,uint64 fillBy))",
   "function postsCount() view returns (uint256)",
@@ -429,15 +429,24 @@ export class CloakOtc {
     return h;
   }
 
-  /** The accepted seller fills: approves if needed, then tokens in and HYPE out in one transaction. */
-  async fill(id: bigint, w?: Wallet): Promise<Hex> {
+  /**
+   * The accepted seller fills: approves if needed, then tokens in and HYPE out in one transaction. The fill carries the
+   * terms the seller agreed to (`expected`, or the terms read here and shown to the seller): if the buyer accepts again
+   * with other terms in between, the contract refuses the fill (audit H-03) instead of selling at the new price.
+   */
+  async fill(id: bigint, expected?: { amount: bigint; price: bigint }, w?: Wallet): Promise<Hex> {
     const wallet = this.wallet(w);
     const wanted = this.need(this.addresses.wantedPost, "Wanted posts");
     const p = await this.getPost(id);
     if (p.state !== "accepted" || p.seller.toLowerCase() !== wallet.account.address.toLowerCase()) throw new Error("This post isn't waiting for you to fill it.");
+    const terms = expected ?? { amount: p.amount, price: p.price };
+    if (terms.amount !== p.amount || terms.price !== p.price) throw new Error("The buyer changed the terms of this post. Check the new amount and price before filling.");
+    // approve only with time left to fill: an approval left hanging past fillBy is what a re-accept used to exploit
+    const now = (await this.publicClient.getBlock()).timestamp;
+    if (now + 60n > p.fillBy) throw new Error("Too little time is left to fill this post safely. Ask the buyer to accept again.");
     const allowance = await this.publicClient.readContract({ address: p.token, abi: erc20Abi, functionName: "allowance", args: [wallet.account.address, wanted] });
-    if (allowance < p.amount) await this.send(await wallet.writeContract({ address: p.token, abi: erc20Abi, functionName: "approve", args: [wanted, p.amount], account: wallet.account, chain: wallet.chain }));
-    const h = await wallet.writeContract({ address: wanted, abi: wantedPostAbi, functionName: "fill", args: [id], account: wallet.account, chain: wallet.chain });
+    if (allowance < terms.amount) await this.send(await wallet.writeContract({ address: p.token, abi: erc20Abi, functionName: "approve", args: [wanted, terms.amount], account: wallet.account, chain: wallet.chain }));
+    const h = await wallet.writeContract({ address: wanted, abi: wantedPostAbi, functionName: "fill", args: [id, terms.amount, terms.price], account: wallet.account, chain: wallet.chain });
     await this.send(h);
     return h;
   }

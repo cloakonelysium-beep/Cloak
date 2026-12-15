@@ -93,7 +93,9 @@ interface ICloakAuctionParamsR {
 ///         2. finds the token's WHYPE pool at `TICK_SPACING` (2%), or creates it at the clearing price;
 ///         3. moves a pool someone made first to the clearing price, by swapping into it. Every trade on the way happens
 ///            at a price better than the clearing price for the launch (it buys tokens below it, or sells them above
-///            it), so a pool made early at a bad price costs its maker, never the launch;
+///            it), so a pool made early at a bad price costs its maker, never the launch. The move must reach the clearing
+///            price, and every trade in it must be at least as good as the clearing price after the swap fee; otherwise
+///            that tier's attempt fails and the next tier is tried (audit H-05, H-06);
 ///         4. adds what it holds as one full-range position, which it keeps for good (the position NFT never leaves);
 ///         5. records the launch (`Listed`).
 ///
@@ -105,8 +107,8 @@ interface ICloakAuctionParamsR {
 ///         attempt with `ATTEMPT_GAS`. Pools are open to anyone, so someone could make the 2% pool first and fill it
 ///         with so many tiny positions that moving it to the clearing price runs out of gas; the launch then opens in
 ///         the next tier instead. Only if every tier fails does the seeder hand everything back to the auction, which
-///         settles without a market (`SeedFailed` for each tier). Nothing is lost, and bidders get their tokens either
-///         way.
+///         reports no market (`SeedFailed` for each tier), and the auction fails the launch and refunds every bid (audit
+///         H-04: this comment used to say "nothing is lost" while the auction handed the pool's HYPE to the creator).
 ///
 ///         **Fees.** Anyone can call `collectFees(token)`: the position's swap fees go 20% (`PROTOCOL_SHARE_BPS`) to
 ///         Cloak's treasury and 80% to the launch's creator (0x…dEaD for a launch that burned its LP), as with Cloak's
@@ -250,7 +252,7 @@ contract CloakRamsesSeeder is IMarketSeeder {
             }
         }
 
-        // this launch's leftovers go back: tokens to the auction (it burns them), HYPE to its proceeds. Each is what's
+        // this launch's leftovers go back: tokens to the auction (it burns them), HYPE to its winning bidders (audit H-05). Each is what's
         // here now beyond what was here before, and never more than came in
         uint256 tLeft = _over(IERC20R(token).balanceOf(address(this)), tPre, tokenAmount);
         if (tLeft > 0) require(IERC20R(token).transfer(msg.sender, tLeft), "t");
@@ -286,7 +288,7 @@ contract CloakRamsesSeeder is IMarketSeeder {
         if (pool == address(0)) {
             pool = ramsesFactory.createPool(token, address(whype), spacing, sqrtP);
         } else {
-            _moveTo(token, pool, sqrtP, tokenIs0, msg.value, tokenAmount);
+            _moveTo(token, pool, sqrtP, price, tokenIs0, msg.value, tokenAmount);
         }
 
         (address t0, address t1) = tokenIs0 ? (token, address(whype)) : (address(whype), token);
@@ -305,9 +307,10 @@ contract CloakRamsesSeeder is IMarketSeeder {
 
     /// @dev Swap a pool made before settlement to the clearing price. Moving the token's price up buys tokens below
     ///      the clearing price (at most half the HYPE); moving it down sells tokens above it (at most half the tokens).
-    ///      If that budget runs out first, the position opens where the price stopped, and whoever made the pool paid
-    ///      for every step.
-    function _moveTo(address token, address pool, uint160 target, bool tokenIs0, uint256 hype, uint256 tokens) private {
+    ///      If that budget runs out before the price gets there, the attempt reverts (audit H-05: it used to open the
+    ///      position where the price stopped, at a price nobody bid). The swap's own deltas must also show the trade was
+    ///      no worse than the clearing price once the pool's fee is paid (audit H-06).
+    function _moveTo(address token, address pool, uint160 target, uint256 price, bool tokenIs0, uint256 hype, uint256 tokens) private {
         uint160 now_ = _sqrtPriceOf(pool);
         if (now_ == target) return;
         // zeroForOne lowers the pool price (token1 per token0)
@@ -317,9 +320,18 @@ contract CloakRamsesSeeder is IMarketSeeder {
         uint256 budget = payToken ? tokens / 2 : hype / 2;
         if (budget == 0 || budget > uint256(type(int256).max)) return;
         _swapPool = pool;
-        IRamsesV3Pool(pool).swap(address(this), zeroForOne, int256(budget), target, abi.encode(token));
+        (int256 d0, int256 d1) = IRamsesV3Pool(pool).swap(address(this), zeroForOne, int256(budget), target, abi.encode(token));
         _swapPool = address(0);
+        (int256 dt, int256 dw) = tokenIs0 ? (d0, d1) : (d1, d0);
+        if (payToken) {
+            // sold tokens: the WHYPE received must be at least their value at the clearing price
+            if (dt > 0) require(dw < 0 && uint256(-dw) >= mulDiv(uint256(dt), price, 1e18), "below clearing");
+        } else {
+            // bought tokens: their value at the clearing price must be at least the WHYPE paid
+            if (dw > 0) require(dt < 0 && mulDiv(uint256(-dt), price, 1e18) >= uint256(dw), "above clearing");
+        }
         uint160 after_ = _sqrtPriceOf(pool);
+        require(after_ == target, "price");
         emit Moved(token, pool, now_, after_);
     }
 
@@ -387,7 +399,6 @@ contract CloakRamsesSeeder is IMarketSeeder {
         uint256 n = rewardTokens.length;
         uint256[] memory before = new uint256[](n);
         for (uint256 i; i < n; i++) {
-            require(rewardTokens[i] != token && rewardTokens[i] != address(whype), "fees, not rewards");
             before[i] = IERC20R(rewardTokens[i]).balanceOf(address(this));
         }
         positions.getReward(l.tokenId, rewardTokens);
@@ -396,8 +407,17 @@ contract CloakRamsesSeeder is IMarketSeeder {
             uint256 got = IERC20R(rewardTokens[i]).balanceOf(address(this)) - before[i];
             if (got == 0) continue;
             uint256 p = treasury == address(0) ? 0 : (got * PROTOCOL_SHARE_BPS) / 10_000;
-            if (p > 0) require(IERC20R(rewardTokens[i]).transfer(treasury, p), "t");
-            require(IERC20R(rewardTokens[i]).transfer(l.feeTo, got - p), "t");
+            // audit M-02: a gauge paying in WHYPE or the launch token used to be refused, leaving those rewards stuck.
+            // The balance change around getReward is only what the gauge paid, so they're split like any other; WHYPE
+            // is paid as native HYPE, as fees are, so a creator that refuses HYPE has it held.
+            if (rewardTokens[i] == address(whype)) {
+                whype.withdraw(got);
+                if (p > 0) _payHype(treasury, p);
+                _payHype(l.feeTo, got - p);
+            } else {
+                if (p > 0) require(IERC20R(rewardTokens[i]).transfer(treasury, p), "t");
+                require(IERC20R(rewardTokens[i]).transfer(l.feeTo, got - p), "t");
+            }
             emit RewardsCollected(token, rewardTokens[i], l.feeTo, got - p, treasury, p);
         }
     }

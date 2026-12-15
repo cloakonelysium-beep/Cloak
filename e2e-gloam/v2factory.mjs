@@ -109,6 +109,8 @@ export async function deployV2Factory({ pub, wallet, treasury, copyFrom, rules, 
     ? await deploy("CloakPremiumFactory", art("contracts", "CloakPremiumFactory.sol", "CloakPremiumFactory"), [config, vd, hook, zeroAddress, premium])
     : await deploy("CloakFactory (v2)", art("contracts", "CloakFactory.sol", "CloakFactory"), [config, vd, hook, zeroAddress]);
   const factoryBlock = await pub.getBlockNumber();
+  // the deployer makes tokens and vesting for this factory only (audit H-04)
+  await write(vd, art("contracts", "CloakVesting.sol", "CloakVestingDeployer").abi, "setFactory", [factory]);
   await write(hook, seederAbi, "setFactory", [factory]);
   await write(config, cloakConfigAbi, "addLaunchFactory", [factory]);
   await write(config, cloakConfigAbi, "endSetup");

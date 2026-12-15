@@ -20,7 +20,9 @@ contract CreatorFeesTest is UniswapLaunchTest {
     function setUp() public override {
         super.setUp();
         locker = new CloakFeeLocker();
-        factory = new CloakFactory(config, new CloakVestingDeployer(address(0)), seeder, IFeeLocker(address(locker)));
+        CloakVestingDeployer vd_factory = new CloakVestingDeployer(address(0));
+        factory = new CloakFactory(config, vd_factory, seeder, IFeeLocker(address(locker)));
+        vd_factory.setFactory(address(factory));
         vm.deal(attacker, 10_000 ether);
     }
 

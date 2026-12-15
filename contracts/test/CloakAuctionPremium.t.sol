@@ -44,8 +44,12 @@ contract CloakAuctionPremiumTest is Test {
         config = new CloakConfig(address(1), address(0));
         gate = new MockGate();
         premium = new CloakPremiumConfig(makeAddr("cloak"), address(gate), owner, 1_500, 1_000_000e18);
-        factory = new CloakPremiumFactory(config, new CloakVestingDeployer(address(0)), _seeder(), IFeeLocker(address(0)), premium);
-        plainFactory = new CloakFactory(config, new CloakVestingDeployer(address(0)), _seeder(), IFeeLocker(address(0)));
+        CloakVestingDeployer vd_factory = new CloakVestingDeployer(address(0));
+        factory = new CloakPremiumFactory(config, vd_factory, _seeder(), IFeeLocker(address(0)), premium);
+        vd_factory.setFactory(address(factory));
+        CloakVestingDeployer vd_plainFactory = new CloakVestingDeployer(address(0));
+        plainFactory = new CloakFactory(config, vd_plainFactory, _seeder(), IFeeLocker(address(0)));
+        vd_plainFactory.setFactory(address(plainFactory));
     }
 
     function _params() internal view returns (CloakAuction.Params memory p) {
