@@ -58,6 +58,8 @@ if (baseline) {
     // before the switch still claim, exit and refund through the relay. Only exits and signed calls are relayed (S-1)
     GLOAM_ESCROWS: [
       B.CloakRouter, B.CloakBatcher, B.CloakBids, B.CloakReceive, B.CloakFundsGate, B.CloakGovernor,
+      // a replaced governor stays for exits: its lockers leave through the relay as their locks end (Dec 16)
+      ...(B.previousGovernors ?? []).map((g) => g.address),
       ...(mainnet ? [GM.launchSwapV4, GM.router, GM.batcherV4, GM.bids, GM.receive, GM.fundsGate] : []),
     ].join(","),
     // the move routers (each old vault to its post-quantum one). GloamProofStage isn't relayed: the relay writes a
