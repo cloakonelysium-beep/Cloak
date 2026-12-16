@@ -2,7 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
-import {IFeeLocker, CloakAuction} from "../src/CloakAuction.sol";
+import {IFeeLocker, CloakAuction, IMarketSeeder} from "../src/CloakAuction.sol";
 import {CloakPremiumFactory} from "../src/CloakPremiumFactory.sol";
 import {CloakAuctionPremium} from "../src/CloakAuctionPremium.sol";
 import {CloakConfig} from "../src/CloakConfig.sol";
@@ -48,7 +48,7 @@ contract RamsesLaunchTest is Test {
         seeder = new CloakRamsesSeeder(RF, NPM, WHYPE, address(this));
         CloakPremiumConfig premium = new CloakPremiumConfig(makeAddr("cloak"), address(new MockGate()), owner, 1_500, 1_000_000e18);
         CloakVestingDeployer vd_factory = new CloakVestingDeployer(address(0));
-        factory = new CloakPremiumFactory(config, vd_factory, seeder, IFeeLocker(address(0)), premium);
+        factory = new CloakPremiumFactory(config, vd_factory, seeder, IFeeLocker(address(0)), premium, IMarketSeeder(address(0)));
         vd_factory.setFactory(address(factory));
         seeder.setFactory(ICloakLaunchFactoryR(address(factory)));
     }

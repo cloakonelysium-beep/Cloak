@@ -9,6 +9,7 @@ import {CloakPremiumConfig, IHolderGate} from "./CloakPremiumConfig.sol";
 import {
     IMarketSeeder,
     IAuctionFactoryDoor,
+    IAuctionBackup,
     IAuctionDoor,
     ILPToken,
     IFeeLocker,
@@ -235,9 +236,13 @@ contract CloakAuctionPremium {
         holderGateId = hb == 0 ? type(uint256).max : premium_.gate().createGate(premium_.token(), ht, p.commitEnd - 1);
     }
 
-    /// @notice Only the seeder sends HYPE back (the part of the LP budget the market didn't need).
+    /// @dev The backup seeder while it runs (audit H-04), so it can send back what its pool didn't use.
+    address private seedingBackup;
+
+    /// @notice Only the seeder (or the backup, while it seeds) sends HYPE back: the part of the LP budget the market
+    ///         didn't need.
     receive() external payable {
-        require(msg.sender == address(seeder), "direct HYPE");
+        require(msg.sender == address(seeder) || (msg.sender == seedingBackup && msg.sender != address(0)), "direct HYPE");
     }
 
     function init(address token_) external onlyFactory {
@@ -415,6 +420,44 @@ contract CloakAuctionPremium {
         return creator;
     }
 
+    /// @dev Gas the backup seeder always gets, so whoever settles can't starve it to fail the launch (audit H-04).
+    uint256 internal constant BACKUP_GAS = 5_000_000;
+
+    /// @dev Hand the pool budget (`hype`, `tokens`) to seeder `s`; it sends back what it didn't use.
+    function _seedWith(address s, uint256 hype, uint256 tokens, uint256 price, address lpTo)
+        internal
+        returns (address m, address u, uint256 sh, uint256 h, uint256 t)
+    {
+        require(token.approve(s, tokens), "approve");
+        (m, u, sh, h, t) = IMarketSeeder(s).seed{value: hype}(address(token), tokens, price, lpTo);
+        require(token.approve(s, 0), "approve");
+    }
+
+    /// @dev Audit H-04: when the main seeder (Ramses) couldn't open the market, because someone set up its pool in
+    ///      advance, try the factory's backup: a Uniswap v4 pool behind Cloak's hook, which only the hook can create,
+    ///      so nobody can set it up in advance. Runs only when the main seeder sent everything back. It gets a fixed gas
+    ///      budget, so the caller can't starve it; if it still fails, it changes nothing and the launch fails.
+    function _seedBackup(uint256 hype, uint256 tokens, uint256 price, address lpTo)
+        internal
+        returns (address m, address u, uint256 sh, uint256 h, uint256 t)
+    {
+        address b;
+        try IAuctionBackup(factory).backupSeeder() returns (address x) {
+            b = x;
+        } catch {}
+        if (b == address(0) || b == address(seeder) || b.code.length == 0) return (m, u, sh, h, t);
+        require(gasleft() > (BACKUP_GAS * 64) / 63 + 200_000, "gas");
+        require(token.approve(b, tokens), "approve");
+        seedingBackup = b;
+        try IMarketSeeder(b).seed{value: hype, gas: BACKUP_GAS}(address(token), tokens, price, lpTo) returns (
+            address m_, address u_, uint256 sh_, uint256 h_, uint256 t_
+        ) {
+            (m, u, sh, h, t) = (m_, u_, sh_, h_, t_);
+        } catch {}
+        delete seedingBackup;
+        require(token.approve(b, 0), "approve");
+    }
+
     function settle() external {
         require(block.timestamp >= params.revealEnd, "reveal open");
         require(!settled, "settled");
@@ -475,11 +518,11 @@ contract CloakAuctionPremium {
         // the fee is owed only once the launch is sure to settle (audit H-04)
         feesOwed = fee;
         if (lpHype > 1e6 && lpTokens > 1e6) {
-            // what the market doesn't use comes back: HYPE to the creator's proceeds, tokens to the burn below
-            require(token.approve(address(seeder), lpTokens), "approve");
-            (address m, address u, uint256 sh, uint256 hUsed, uint256 tUsed) =
-                seeder.seed{value: lpHype}(address(token), lpTokens, price, p.lpLockUntil == 0 ? DEAD : address(this));
-            require(token.approve(address(seeder), 0), "approve");
+            // what the market doesn't use comes back: HYPE to the winning bidders (audit H-05), tokens to the burn below
+            address lpTo = p.lpLockUntil == 0 ? DEAD : address(this);
+            (address m, address u, uint256 sh, uint256 hUsed, uint256 tUsed) = _seedWith(address(seeder), lpHype, lpTokens, price, lpTo);
+            // audit H-04: no market and nothing used, so the backup (a Cloak v4 pool) gets the same budget
+            if ((m == address(0) || sh == 0) && hUsed == 0 && tUsed == 0) (m, u, sh, hUsed, tUsed) = _seedBackup(lpHype, lpTokens, price, lpTo);
             // audit H-04/H-05: no market, or a market with no liquidity, means the launch failed. Bidders paid for
             // tokens with a pool behind them, so they get every deposit back instead of the pool's HYPE going to the
             // creator (the seeder has sent back what it didn't use). No fee is taken.

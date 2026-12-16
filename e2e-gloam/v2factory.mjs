@@ -54,6 +54,9 @@ export async function deployV2Factory({ pub, wallet, treasury, copyFrom, rules, 
   const POOL_MANAGER = poolManager;
   if (ramses) {
     for (const k of ["factory", "positions", "whype"]) if (((await pub.getCode({ address: ramses[k] })) ?? "0x") === "0x") throw new Error(`no Ramses ${k} at ${ramses[k]}`);
+    // audit H-04: a Ramses factory gets a Cloak v4 hook as its backup, so it needs the PoolManager too
+    if (!POOL_MANAGER || ((await pub.getCode({ address: POOL_MANAGER })) ?? "0x") === "0x") throw new Error(`no PoolManager at ${POOL_MANAGER} (a Ramses factory's v4 backup needs it)`);
+    if (((await pub.getCode({ address: CREATE2_DEPLOYER })) ?? "0x") === "0x") throw new Error("no CREATE2 deployer on this chain");
   } else {
     if (((await pub.getCode({ address: POOL_MANAGER })) ?? "0x") === "0x") throw new Error(`no PoolManager at ${POOL_MANAGER}`);
     if (((await pub.getCode({ address: CREATE2_DEPLOYER })) ?? "0x") === "0x") throw new Error("no CREATE2 deployer on this chain");
@@ -86,15 +89,21 @@ export async function deployV2Factory({ pub, wallet, treasury, copyFrom, rules, 
   // Ramses launches, CloakRamsesSeeder on Ramses' factory and position manager
   const seederArt = ramses ? art("contracts", "CloakRamsesSeeder.sol", "CloakRamsesSeeder") : null;
   let hook;
-  if (ramses) {
-    hook = await deploy("CloakRamsesSeeder", seederArt, [ramses.factory, ramses.positions, ramses.whype, addr]);
-  } else {
+  let backup = zeroAddress;
+  const deployHook = async (label) => {
     const hookArt = art("contracts-v4", "CloakV4Hook.sol", "CloakV4Hook");
     const initCode = concat([hookArt.bytecode, encodeAbiParameters([{ type: "address" }, { type: "address" }, { type: "uint24" }, { type: "uint24" }, { type: "uint32" }], [POOL_MANAGER, addr, baseFee, startFee, decaySecs])]);
     const mined = await mineHookSalt(pub, initCode);
-    hook = mined.address;
-    await sendAndLog(pub, "deploy CloakV4Hook (CREATE2)", wallet.sendTransaction({ to: CREATE2_DEPLOYER, data: concat([mined.salt, initCode]) }));
-    if (((await pub.getCode({ address: hook })) ?? "0x") === "0x") throw new Error("hook not deployed");
+    await sendAndLog(pub, `deploy ${label} (CREATE2)`, wallet.sendTransaction({ to: CREATE2_DEPLOYER, data: concat([mined.salt, initCode]) }));
+    if (((await pub.getCode({ address: mined.address })) ?? "0x") === "0x") throw new Error(`${label} not deployed`);
+    return mined.address;
+  };
+  if (ramses) {
+    hook = await deploy("CloakRamsesSeeder", seederArt, [ramses.factory, ramses.positions, ramses.whype, addr]);
+    // audit H-04: when someone has set up a launch's Ramses pool in advance, the launch opens on a Cloak v4 pool instead
+    backup = await deployHook("CloakV4Hook (Ramses backup)");
+  } else {
+    hook = await deployHook("CloakV4Hook");
   }
   const seederAbi = ramses ? seederArt.abi : cloakV4HookAbi;
   if (feeRecipientAfterHook) {
@@ -106,12 +115,13 @@ export async function deployV2Factory({ pub, wallet, treasury, copyFrom, rules, 
   // its one-time door (the GLOAK experiment, docs/GLOAK-EXPERIMENT.md) belongs to the owner wallet
   const vd = await deploy("CloakVestingDeployer", art("contracts", "CloakVesting.sol", "CloakVestingDeployer"), [owner ?? addr]);
   const factory = premium
-    ? await deploy("CloakPremiumFactory", art("contracts", "CloakPremiumFactory.sol", "CloakPremiumFactory"), [config, vd, hook, zeroAddress, premium])
-    : await deploy("CloakFactory (v2)", art("contracts", "CloakFactory.sol", "CloakFactory"), [config, vd, hook, zeroAddress]);
+    ? await deploy("CloakPremiumFactory", art("contracts", "CloakPremiumFactory.sol", "CloakPremiumFactory"), [config, vd, hook, zeroAddress, premium, backup])
+    : await deploy("CloakFactory (v2)", art("contracts", "CloakFactory.sol", "CloakFactory"), [config, vd, hook, zeroAddress, backup]);
   const factoryBlock = await pub.getBlockNumber();
   // the deployer makes tokens and vesting for this factory only (audit H-04)
   await write(vd, art("contracts", "CloakVesting.sol", "CloakVestingDeployer").abi, "setFactory", [factory]);
   await write(hook, seederAbi, "setFactory", [factory]);
+  if (backup !== zeroAddress) await write(backup, cloakV4HookAbi, "setFactory", [factory]);
   await write(config, cloakConfigAbi, "addLaunchFactory", [factory]);
   await write(config, cloakConfigAbi, "endSetup");
   // the rules' owner: tightening is instant and loosening waits 3 days in public, so it goes to the owner wallet
@@ -128,8 +138,12 @@ export async function deployV2Factory({ pub, wallet, treasury, copyFrom, rules, 
     if ((BigInt(hook) & 0x3fffn) !== HOOK_FLAGS) throw new Error("hook address has the wrong permission bits");
   }
   const f = { address: factory, abi: cloakFactoryAbi };
-  const [fConfig, fSeeder, fTimed] = await Promise.all(["config", "seeder", "timedLocks"].map((functionName) => pub.readContract({ ...f, functionName })));
-  if (!same(fConfig, config) || !same(fSeeder, hook) || fTimed !== false) throw new Error("factory misconfigured");
+  const [fConfig, fSeeder, fTimed, fBackup] = await Promise.all(["config", "seeder", "timedLocks", "backupSeeder"].map((functionName) => pub.readContract({ ...f, functionName })));
+  if (!same(fConfig, config) || !same(fSeeder, hook) || fTimed !== false || !same(fBackup, backup)) throw new Error("factory misconfigured");
+  if (backup !== zeroAddress) {
+    const [bpm, bfac] = await Promise.all(["poolManager", "factory"].map((functionName) => pub.readContract({ address: backup, abi: cloakV4HookAbi, functionName })));
+    if (!same(bpm, POOL_MANAGER) || !same(bfac, factory) || (BigInt(backup) & 0x3fffn) !== HOOK_FLAGS) throw new Error("backup hook misconfigured");
+  }
   const c = { address: config, abi: cloakConfigAbi };
   const [fee, rec, setup, lim] = await Promise.all(["launchFeeBps", "feeRecipient", "setupMode", "auctionLimit"].map((functionName) => pub.readContract({ ...c, functionName })));
   if (Number(fee) !== Number(launchFeeBps) || !same(rec, treasury) || setup !== false || lim[0] !== perBid || lim[1] !== total) throw new Error("config misconfigured");
@@ -147,5 +161,5 @@ export async function deployV2Factory({ pub, wallet, treasury, copyFrom, rules, 
   }
   console.log((ramses ? "  read back: Ramses seeder (Ramses' factory, position manager, WHYPE, 2%), seeder → factory," : "  read back: hook flags and fees, hook → factory,") + " factory → config and seeder, config fees, caps, setup ended" + (owner && !same(owner, addr) ? ", ownership offered to the owner wallet" : ""));
 
-  return { config, factory, factoryBlock, hook, seeder: hook, ramses: ramses ?? null, vestingDeployer: vd, launchFeeBps, perBid, total, capsOn, hookFees: ramses ? null : hookFees, owner: owner ?? addr, launchFloors: floors ? { minRaise: String(floors.minRaise), minLpBps: floors.minLpBps } : null };
+  return { config, factory, factoryBlock, hook, seeder: hook, backupHook: backup === zeroAddress ? null : backup, ramses: ramses ?? null, vestingDeployer: vd, launchFeeBps, perBid, total, capsOn, hookFees: ramses ? null : hookFees, owner: owner ?? addr, launchFloors: floors ? { minRaise: String(floors.minRaise), minLpBps: floors.minLpBps } : null };
 }

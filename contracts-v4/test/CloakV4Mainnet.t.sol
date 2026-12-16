@@ -101,7 +101,7 @@ contract CloakV4MainnetTest is Test {
             }
         }
         CloakVestingDeployer vd_factory = new CloakVestingDeployer(address(0));
-        factory = new CloakFactory(config, vd_factory, IMarketSeeder(address(hook)), IFeeLocker(address(0)));
+        factory = new CloakFactory(config, vd_factory, IMarketSeeder(address(hook)), IFeeLocker(address(0)), IMarketSeeder(address(0)));
         vd_factory.setFactory(address(factory));
         hook.setFactory(ICloakLaunchFactory(address(factory)));
         vm.deal(alice, 10_000 ether);

@@ -26,6 +26,9 @@ contract CloakFactory {
     IMarketSeeder public immutable seeder;
     /// @notice Holds "locked forever" LP and pays its trading fees to the creator (CloakFeeLocker; 0 = none).
     IFeeLocker public immutable feeLocker;
+    /// @notice Opens a launch's market when the main seeder can't (audit H-04): a Uniswap v4 pool behind Cloak's hook,
+    ///         which nobody can set up in advance. 0 = none.
+    IMarketSeeder public immutable backupSeeder;
 
     struct Launch {
         address auction;
@@ -57,7 +60,7 @@ contract CloakFactory {
         uint64 vestEnd
     );
 
-    constructor(CloakConfig config_, CloakVestingDeployer vestingDeployer_, IMarketSeeder seeder_, IFeeLocker feeLocker_) {
+    constructor(CloakConfig config_, CloakVestingDeployer vestingDeployer_, IMarketSeeder seeder_, IFeeLocker feeLocker_, IMarketSeeder backupSeeder_) {
         require(address(seeder_) != address(0), "seeder");
         config = config_;
         vestingDeployer = vestingDeployer_;
@@ -71,6 +74,16 @@ contract CloakFactory {
         // Final sweep FS-C-1: a seeder that refuses timed locks (the v4 hook, Ramses) has no LP token, so locking its
         // "LP" with the fee locker would revert in settle, for good, freezing every deposit. No locker with those.
         require(timed || address(feeLocker_) == address(0), "fee locker");
+        // audit H-04: a backup seeder (a Uniswap v4 pool behind Cloak's hook) for when the main one can't open a launch's
+        // market. It must be another seeder that, like a Ramses or v4 main seeder, keeps no LP token.
+        if (address(backupSeeder_) != address(0)) {
+            bool backupTimed = true;
+            try ISeederLocks(address(backupSeeder_)).timedLocks() returns (bool t) {
+                backupTimed = t;
+            } catch {}
+            require(address(backupSeeder_) != address(seeder_) && !timed && !backupTimed, "backup");
+        }
+        backupSeeder = backupSeeder_;
     }
 
     function createLaunch(

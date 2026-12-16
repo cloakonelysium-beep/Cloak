@@ -1264,6 +1264,11 @@ export const cloakFactoryAbi = [
         "name": "feeLocker_",
         "type": "address",
         "internalType": "contract IFeeLocker"
+      },
+      {
+        "name": "backupSeeder_",
+        "type": "address",
+        "internalType": "contract IMarketSeeder"
       }
     ],
     "stateMutability": "nonpayable"
@@ -1290,6 +1295,19 @@ export const cloakFactoryAbi = [
         "name": "",
         "type": "uint64",
         "internalType": "uint64"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "backupSeeder",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "contract IMarketSeeder"
       }
     ],
     "stateMutability": "view"
@@ -2283,6 +2301,19 @@ export const cloakAuctionAbi = [
   },
   {
     "type": "function",
+    "name": "lpLeftover",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "lpReleased",
     "inputs": [],
     "outputs": [
@@ -2627,6 +2658,25 @@ export const cloakAuctionAbi = [
   },
   {
     "type": "function",
+    "name": "tickReveals",
+    "inputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "token",
     "inputs": [],
     "outputs": [
@@ -2681,6 +2731,19 @@ export const cloakAuctionAbi = [
     "type": "function",
     "name": "withdrawProceeds",
     "inputs": [],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "withdrawProceedsTo",
+    "inputs": [
+      {
+        "name": "to",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
     "outputs": [],
     "stateMutability": "nonpayable"
   },
@@ -3957,6 +4020,19 @@ export const cloakVestingDeployerAbi = [
   },
   {
     "type": "function",
+    "name": "binder",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "deploy",
     "inputs": [
       {
@@ -4069,6 +4145,32 @@ export const cloakVestingDeployerAbi = [
   },
   {
     "type": "function",
+    "name": "factory",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "setFactory",
+    "inputs": [
+      {
+        "name": "factory_",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "useDoor",
     "inputs": [
       {
@@ -4077,7 +4179,7 @@ export const cloakVestingDeployerAbi = [
         "internalType": "address"
       },
       {
-        "name": "factory",
+        "name": "onFactory",
         "type": "address",
         "internalType": "address"
       },
@@ -4114,6 +4216,19 @@ export const cloakVestingDeployerAbi = [
       },
       {
         "name": "token",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "FactorySet",
+    "inputs": [
+      {
+        "name": "factory",
         "type": "address",
         "indexed": true,
         "internalType": "address"
@@ -5133,6 +5248,19 @@ export const cloakDropAbi = [
   },
   {
     "type": "function",
+    "name": "MAX_COMMIT_WINDOW",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "MAX_PER_BID",
     "inputs": [],
     "outputs": [
@@ -5140,6 +5268,19 @@ export const cloakDropAbi = [
         "name": "",
         "type": "uint32",
         "internalType": "uint32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "MAX_REVEAL_WINDOW",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "stateMutability": "view"
@@ -6493,6 +6634,19 @@ export const cloakDropAbi = [
   },
   {
     "type": "function",
+    "name": "withdrawProceedsTo",
+    "inputs": [
+      {
+        "name": "to",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "withdrawRefund",
     "inputs": [
       {
@@ -7208,6 +7362,19 @@ export const cloakSpotBookAbi = [
   },
   {
     "type": "function",
+    "name": "leave",
+    "inputs": [
+      {
+        "name": "drop",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "list",
     "inputs": [
       {
@@ -7431,6 +7598,31 @@ export const cloakSpotBookAbi = [
   },
   {
     "type": "event",
+    "name": "WalletLeft",
+    "inputs": [
+      {
+        "name": "drop",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "bidId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "wallet",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "WalletsSet",
     "inputs": [
       {
@@ -7630,6 +7822,19 @@ export const cloakEscrowDropAbi = [
   },
   {
     "type": "function",
+    "name": "MAX_COMMIT_WINDOW",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "MAX_PER_BID",
     "inputs": [],
     "outputs": [
@@ -7637,6 +7842,19 @@ export const cloakEscrowDropAbi = [
         "name": "",
         "type": "uint32",
         "internalType": "uint32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "MAX_REVEAL_WINDOW",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "stateMutability": "view"
@@ -8909,6 +9127,19 @@ export const cloakEscrowDropAbi = [
     "type": "function",
     "name": "withdrawProceeds",
     "inputs": [],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "withdrawProceedsTo",
+    "inputs": [
+      {
+        "name": "to",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
     "outputs": [],
     "stateMutability": "nonpayable"
   },

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import {IFeeLocker} from "../src/CloakAuction.sol";
+import {IFeeLocker, IMarketSeeder} from "../src/CloakAuction.sol";
 import {Test} from "forge-std/Test.sol";
 import {CloakFactory} from "../src/CloakFactory.sol";
 import {CloakAuction} from "../src/CloakAuction.sol";
@@ -41,7 +41,7 @@ contract UniswapLaunchTest is Test {
         config = new CloakConfig(address(1), address(0));
         seeder = new CloakSeeder(UNI, WHYPE, 997);
         CloakVestingDeployer vd_factory = new CloakVestingDeployer(address(0));
-        factory = new CloakFactory(config, vd_factory, seeder, IFeeLocker(address(0)));
+        factory = new CloakFactory(config, vd_factory, seeder, IFeeLocker(address(0)), IMarketSeeder(address(0)));
         vd_factory.setFactory(address(factory));
         vm.deal(alice, 10_000 ether);
         vm.deal(bob, 10_000 ether);

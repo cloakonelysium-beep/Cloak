@@ -258,7 +258,7 @@ try {
       poolFee: CLOAK_POOL.fee, poolTickSpacing: CLOAK_POOL.tickSpacing, poolHooks: MONTRA_HOOK, sellHookA: hook, sellHookB: MONTRA_HOOK, ...BUYBACK,
     }])),
   });
-  const ram = await deployV2Factory({ pub, wallet: dep, treasury: buyback, copyFrom: V2.config, owner: OWNER, vaultVerifier: pqVerifier, premium, ramses: RAMSES });
+  const ram = await deployV2Factory({ pub, wallet: dep, treasury: buyback, copyFrom: V2.config, owner: OWNER, vaultVerifier: pqVerifier, premium, ramses: RAMSES, poolManager: V2.poolManager });
   pendingForOwner.push({ contract: prem.config, call: "acceptOwnership", what: "CloakConfig (premium)" }, { contract: ram.config, call: "acceptOwnership", what: "CloakConfig (Ramses)" });
 
   // ── 5. the vaults, on Gloam's post-quantum proof checks, each under its guard ───────────────────────────
@@ -308,7 +308,7 @@ try {
 
   // ── 9. the router ───────────────────────────────────────────────────────────────────────────────────────
   const ST = ourArtifact("CloakRouterSettings.sol", "CloakRouterSettings");
-  const settings = await deploy("CloakRouterSettings (premium, today's and Montra's hooks, Ramses V3)", ST, [OWNER, [prem.hook, V2.v4Hook, MONTRA_HOOK], [], [], [RAMSES.factory], [1], [RAMSES.whype]]);
+  const settings = await deploy("CloakRouterSettings (premium, today's and Montra's hooks, the Ramses backup hook, Ramses V3)", ST, [OWNER, [prem.hook, V2.v4Hook, MONTRA_HOOK, ram.backupHook], [], [], [RAMSES.factory], [1], [RAMSES.whype]]);
   const TF = ourArtifact("CloakTradeFee.sol", "CloakTradeFee");
   const tradeFee = await deploy("CloakTradeFee (0.25% to the buyback)", TF, [OWNER, buyback, 25]);
   const routePools = await deploy("CloakRoutePools (library)", ourArtifact("CloakRoutePools.sol", "CloakRoutePools"));
@@ -406,7 +406,7 @@ try {
     CloakEcosystemVault: ecosystemVault, CloakEcosystemVaultBlock: Number(ecoR.blockNumber), CloakEcosystemVaultGuard: ecosystemVaultGuard,
     CloakVaultMove: { launchVault: moveLaunch, ecosystemVault: moveEco }, withdrawFeeBps: WITHDRAW_FEE_BPS,
     CloakFactory: V2.factory, CloakFactoryPremium: prem.factory, CloakFactoryPremiumBlock: Number(prem.factoryBlock), CloakConfigPremium: prem.config, CloakV4HookPremium: prem.hook,
-    CloakFactoryRamses: ram.factory, CloakRamsesSeeder: ram.hook, CloakConfigRamses: ram.config, CloakPremiumConfig: premium,
+    CloakFactoryRamses: ram.factory, CloakRamsesSeeder: ram.hook, CloakV4HookRamsesBackup: ram.backupHook, CloakConfigRamses: ram.config, CloakPremiumConfig: premium,
     // each new factory's own vesting deployer (final sweep FS-Q-4: made, but missing from the record and the checks)
     CloakVestingDeployerPremium: prem.vestingDeployer, CloakVestingDeployerRamses: ram.vestingDeployer,
     CloakDropFactory: dropR.contractAddress, CloakDropFactoryBlock: Number(dropR.blockNumber), CloakEscrowDropFactory: escrowDropFactory,

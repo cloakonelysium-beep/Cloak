@@ -8,6 +8,7 @@ import {CloakToken} from "../src/CloakToken.sol";
 import {CloakConfig} from "../src/CloakConfig.sol";
 import {CloakVestingDeployer} from "../src/CloakVesting.sol";
 import {CloakSeeder} from "../src/CloakSeeder.sol";
+import {IUniswapV2Factory, IWETH} from "../src/uniswap/IUniswapV2.sol";
 
 interface IERC20T {
     function transferFrom(address, address, uint256) external returns (bool);
@@ -18,6 +19,13 @@ interface IERC20T {
 contract PartialSeeder is IMarketSeeder {
     uint256 public usedBps = 10_000;
     bool public noMarket;
+    bool public reverts;
+    /// like Ramses and the v4 hook: no LP token to lock
+    bool public constant timedLocks = false;
+
+    function setReverts(bool r) external {
+        reverts = r;
+    }
 
     function set(uint256 bps, bool none) external {
         usedBps = bps;
@@ -29,6 +37,7 @@ contract PartialSeeder is IMarketSeeder {
         payable
         returns (address market, address uniPair, uint256 shares, uint256 hypeUsed, uint256 tokensUsed)
     {
+        require(!reverts, "broken");
         require(IERC20T(token).transferFrom(msg.sender, address(this), tokenAmount), "tf");
         hypeUsed = noMarket ? 0 : (msg.value * usedBps) / 10_000;
         if (msg.value > hypeUsed) {
@@ -61,7 +70,7 @@ contract AuditFixAuctionTest is Test {
         config = new CloakConfig(address(1), address(0));
         vd = new CloakVestingDeployer(address(0));
         seeder = new PartialSeeder();
-        factory = new CloakFactory(config, vd, IMarketSeeder(address(seeder)), IFeeLocker(address(0)));
+        factory = new CloakFactory(config, vd, IMarketSeeder(address(seeder)), IFeeLocker(address(0)), IMarketSeeder(address(0)));
         vd.setFactory(address(factory));
         vm.deal(alice, 10_000 ether);
         vm.deal(bob, 10_000 ether);
@@ -211,5 +220,75 @@ contract AuditFixAuctionTest is Test {
         auction.settle();
         assertFalse(auction.failed());
         assertEq(auction.raised(), 1_000 ether);
+    }
+
+    // ── audit H-04: the Uniswap v4 backup ─────────────────────────────
+
+    PartialSeeder backup;
+
+    /// A factory whose main seeder (standing in for Ramses) can't open the market, with `backup` behind it.
+    function _withBackup() internal {
+        backup = new PartialSeeder();
+        CloakVestingDeployer vd2 = new CloakVestingDeployer(address(0));
+        factory = new CloakFactory(config, vd2, IMarketSeeder(address(seeder)), IFeeLocker(address(0)), IMarketSeeder(address(backup)));
+        vd2.setFactory(address(factory));
+        seeder.set(10_000, true); // someone set up the main seeder's pool in advance: it opens nothing
+        _launchWith(_params(1_000_000e18, 1_000_000e18, 5_000, 0));
+    }
+
+    /// H-04: before, a pool set up in advance made the launch fail. Now the backup opens the market and the launch goes on.
+    function test_H04_backupOpensTheMarket() public {
+        _withBackup();
+        backup.set(6_000, false); // its pool uses 60% of the budget and sends the rest back
+        (uint256 a,) = _bidAndSettle();
+        assertFalse(auction.failed(), "the launch goes on");
+        assertEq(address(auction.pair()), address(backup), "on the backup's market");
+        assertGt(address(backup).balance, 0, "the pool got its HYPE");
+        assertEq(address(seeder).balance, 0, "the main seeder kept nothing");
+        assertGt(auction.lpLeftover(), 0, "what the backup sent back goes to the winners");
+        (uint256 tokens,,) = auction.allocationOf(a);
+        assertEq(tokens, 600_000e18);
+    }
+
+    /// H-04: a backup that fails changes nothing: the launch fails and every bidder gets their deposit back.
+    function test_H04_brokenBackupStillRefundsEveryone() public {
+        _withBackup();
+        backup.setReverts(true);
+        (uint256 a, uint256 b) = _bidAndSettle();
+        assertTrue(auction.failed());
+        (, uint256 ra,) = auction.allocationOf(a);
+        (, uint256 rb,) = auction.allocationOf(b);
+        assertEq(ra, 1_000 ether);
+        assertEq(rb, 1_000 ether);
+    }
+
+    /// H-04: whoever settles can't starve the backup of gas to make the launch fail on purpose.
+    function test_H04_settlerCantStarveTheBackup() public {
+        uint256 t0 = block.timestamp;
+        _withBackup();
+        bytes32 sa = keccak256("a");
+        bytes32 ha = auction.commitmentOf(alice, 9, 1_000_000e18, sa);
+        vm.prank(alice);
+        uint256 a = auction.commit{value: 1_000 ether}(ha, hex"");
+        vm.warp(t0 + 1 hours);
+        auction.reveal(a, 9, 1_000_000e18, sa);
+        vm.warp(t0 + 2 hours);
+        vm.prank(mallory);
+        (bool ok,) = address(auction).call{gas: 2_000_000}(abi.encodeCall(CloakAuction.settle, ()));
+        assertFalse(ok, "too little gas reverts the settle instead of failing the launch");
+        assertFalse(auction.settled());
+        auction.settle();
+        assertFalse(auction.failed());
+        assertEq(address(auction.pair()), address(backup));
+    }
+
+    /// H-04: the backup must be another seeder that keeps no LP token, behind a main seeder that keeps none either.
+    function test_H04_factoryChecksTheBackup() public {
+        backup = new PartialSeeder();
+        vm.expectRevert(bytes("backup"));
+        new CloakFactory(config, vd, IMarketSeeder(address(seeder)), IFeeLocker(address(0)), IMarketSeeder(address(seeder)));
+        CloakSeeder v2 = new CloakSeeder(IUniswapV2Factory(address(0)), IWETH(address(0)), 997);
+        vm.expectRevert(bytes("backup"));
+        new CloakFactory(config, vd, IMarketSeeder(address(v2)), IFeeLocker(address(0)), IMarketSeeder(address(backup)));
     }
 }
