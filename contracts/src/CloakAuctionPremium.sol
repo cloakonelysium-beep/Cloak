@@ -13,7 +13,8 @@ import {
     IAuctionDoor,
     ILPToken,
     IFeeLocker,
-    IERC20Approve
+    IERC20Approve,
+    ILaunchVaultShield
 } from "./CloakAuction.sol";
 
 /// @title CloakAuctionPremium
@@ -93,6 +94,8 @@ contract CloakAuctionPremium {
 
     address public immutable factory;
     CloakConfig public immutable config;
+    /// @notice The config entry naming Cloak's launch vault, where claimPrivate shields a winner's tokens.
+    bytes32 public constant LAUNCH_VAULT = "launchVault";
     uint256 internal constant BPS = 10_000;
     /// @notice Holders' premium: the boost (0: off), the $CLOAK threshold, and the gate this auction opened for it.
     uint16 public immutable holderBoostBps;
@@ -172,6 +175,7 @@ contract CloakAuctionPremium {
     );
     event Failed();
     event Claimed(uint256 indexed id, address indexed bidder, uint256 tokens, uint256 refund, uint256 penalty);
+    event ClaimedPrivately(uint256 indexed id, address indexed vault, bytes32 commitment);
     event LPReleased(address to, uint256 shares);
     event ProceedsWithdrawn(address to, uint256 amount);
     event FeesCollected(address to, uint256 amount);
@@ -656,6 +660,32 @@ contract CloakAuctionPremium {
         b.claimed = true;
         ++claimedCount;
         if (tokens > 0) require(token.transfer(b.bidder, tokens), "t");
+        _settleRest(id, b.bidder, tokens, refund, penalty);
+    }
+
+    /// @notice The bidder claims its tokens straight into Cloak's launch vault, as a private note, in one transaction
+    ///         (audit L-05, the report's second option). `commitment` and `proof` are the vault's value-bound shield for
+    ///         exactly `tokens` of this launch's token (allocationOf(id)), so the note can't be worth more than what
+    ///         arrives. The vault is the one this launch's config registers as "launchVault". The refund, if any, still
+    ///         goes to the bidder.
+    function claimPrivate(uint256 id, bytes32 commitment, bytes calldata proof) external {
+        require(settled, "not settled");
+        Bid storage b = _bids[id];
+        require(msg.sender == b.bidder, "bidder");
+        require(!b.claimed, "claimed");
+        (uint256 tokens, uint256 refund, uint256 penalty) = allocationOf(id);
+        require(tokens > 0, "no tokens");
+        b.claimed = true;
+        ++claimedCount;
+        address vault = config.current(LAUNCH_VAULT);
+        require(vault != address(0), "no vault");
+        uint256 before = token.balanceOf(address(this));
+        require(token.approve(vault, tokens), "approve");
+        ILaunchVaultShield(vault).shieldBound(address(token), tokens, commitment, proof);
+        require(token.approve(vault, 0), "approve");
+        // exactly the bid's tokens left this contract, so no other bidder's tokens are touched
+        require(before - token.balanceOf(address(this)) == tokens, "shield");
+        emit ClaimedPrivately(id, vault, commitment);
         _settleRest(id, b.bidder, tokens, refund, penalty);
     }
 

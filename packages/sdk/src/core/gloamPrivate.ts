@@ -1576,13 +1576,43 @@ export class GloamPrivate {
     return { claimed: res.done.length, movedHype: 0n, movedTokens: 0n };
   }
 
-  /** A bid placed from a wallet, its tokens claimed and moved into the private balance (the deposit is public). */
+  /**
+   * A bid placed from a wallet, its tokens moved into the private balance (the deposit is public). An auction that has
+   * claimPrivate (audit L-05) claims straight into the launch vault in one transaction, so the tokens never sit in the
+   * wallet; an older auction claims to the wallet and the tokens are then deposited.
+   */
   async claimPrivately(wallet: WalletClient, auction: Address, bidId: bigint): Promise<{ txHash: Hex; tokens: bigint }> {
-    const A = parseAbi(["function claim(uint256 bidId)", "function allocationOf(uint256) view returns (uint256 tokens, uint256 refund)", "function token() view returns (address)"]);
+    const A = parseAbi([
+      "function claim(uint256 bidId)",
+      "function claimPrivate(uint256 id, bytes32 commitment, bytes proof)",
+      "function allocationOf(uint256) view returns (uint256 tokens, uint256 refund)",
+      "function token() view returns (address)",
+      "function config() view returns (address)",
+      "function LAUNCH_VAULT() view returns (bytes32)",
+      "function current(bytes32 kind) view returns (address)",
+    ]);
     const pub = this.cfg.publicClient;
     const [tokens] = await pub.readContract({ address: auction, abi: A, functionName: "allocationOf", args: [bidId] });
     if (tokens === 0n) throw new Error("this bid won no tokens");
     const token = await pub.readContract({ address: auction, abi: A, functionName: "token" });
+    // the vault the auction shields into: only an auction with claimPrivate answers LAUNCH_VAULT
+    const vault = await (async () => {
+      try {
+        const kind = await pub.readContract({ address: auction, abi: A, functionName: "LAUNCH_VAULT" });
+        const cfg = await pub.readContract({ address: auction, abi: A, functionName: "config" });
+        return await pub.readContract({ address: cfg, abi: A, functionName: "current", args: [kind] });
+      } catch {
+        return zeroAddress;
+      }
+    })();
+    const core = vault === zeroAddress ? undefined : this.cores.find((c) => lc(c.config.pool) === lc(vault));
+    if (core) {
+      const hs = await core.shield(wallet, token, tokens, () => {}, (commitment, proof) =>
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        wallet.writeContract({ account: wallet.account!, chain: wallet.chain, address: auction, abi: A, functionName: "claimPrivate", args: [bidId, commitment, proof] } as any),
+      );
+      return { txHash: hs[0], tokens };
+    }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const h = await wallet.writeContract({ account: wallet.account!, chain: wallet.chain, address: auction, abi: A, functionName: "claim", args: [bidId] } as any);
     await pub.waitForTransactionReceipt({ hash: h });

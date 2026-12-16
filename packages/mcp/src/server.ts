@@ -819,9 +819,9 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
         if (priv8) {
           const p = await priv();
           for (const b of open.filter((x) => x.tokens > 0n)) {
-            // a deposit limit can refuse a large claim; that bid is then claimed to the wallet instead. (This used to
-            // simulate the auction's claimPrivate, which always reverted on the live vaults, so every claim went public;
-            // audit L-05 removed that function.)
+            // a deposit limit can refuse a large claim; that bid is then claimed to the wallet instead. claimPrivately
+            // uses the auction's claimPrivate where the auction has it (one transaction, the tokens never reach the
+            // wallet; audit L-05), and on older auctions claims to the wallet and deposits right after.
             const caps = await p.depositCaps(s.token).catch(() => ({ perDeposit: 0n, left: 0n }));
             if (caps.perDeposit === 0n || caps.left < b.tokens) {
               publicWhy = "the private vault has no room for this amount right now";

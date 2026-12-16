@@ -1,7 +1,7 @@
 // Deploys Cloak v2's own launch factory (see deploy-v2-factory.mjs). Shared by the deploy script and part 19.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { concat, encodeAbiParameters, getContractAddress, keccak256, pad, toHex, zeroAddress } from "viem";
+import { concat, encodeAbiParameters, getContractAddress, keccak256, pad, stringToHex, toHex, zeroAddress } from "viem";
 import { cloakConfigAbi, cloakFactoryAbi, cloakV4HookAbi } from "@cloakely/sdk";
 import { REPO, sendAndLog } from "./lib.mjs";
 
@@ -42,7 +42,12 @@ export const DEFAULT_HOOK_FEES = { baseFee: 3000, startFee: 100000, decaySecs: 3
  *   - `vaultVerifier`: CloakConfig wants a vault verifier (v1's private layer reads it); v2 has no Cloak vaults, so pass
  *     Gloam's (unused).
  */
-export async function deployV2Factory({ pub, wallet, treasury, copyFrom, rules, hookFees = DEFAULT_HOOK_FEES, owner, poolManager, vaultVerifier, premium, ramses, feeRecipientAfterHook }) {
+/** The config entry claimPrivate reads for the launch vault (CloakAuction.LAUNCH_VAULT). */
+export const LAUNCH_VAULT_KIND = stringToHex("launchVault", { size: 32 });
+
+export async function deployV2Factory({ pub, wallet, treasury, copyFrom, rules, hookFees = DEFAULT_HOOK_FEES, owner, poolManager, vaultVerifier, premium, ramses, feeRecipientAfterHook, launchVault }) {
+  // `launchVault`: Cloak's launch vault (or the address it will land at), registered in the config before setup ends so
+  // winners can claim straight into it with claimPrivate (audit L-05). One more send when given.
   // `feeRecipientAfterHook(hook)`: where fees go when that needs the hook's address first (mainnet's buyback sells
   // through the premium hook). Called once the hook is up, then set with setFees while setup is still open: one deploy
   // or more by the callback, and one setFees, before the factory
@@ -123,6 +128,7 @@ export async function deployV2Factory({ pub, wallet, treasury, copyFrom, rules, 
   await write(hook, seederAbi, "setFactory", [factory]);
   if (backup !== zeroAddress) await write(backup, cloakV4HookAbi, "setFactory", [factory]);
   await write(config, cloakConfigAbi, "addLaunchFactory", [factory]);
+  if (launchVault) await write(config, cloakConfigAbi, "register", [LAUNCH_VAULT_KIND, launchVault, 2, await pub.getBlockNumber()]);
   await write(config, cloakConfigAbi, "endSetup");
   // the rules' owner: tightening is instant and loosening waits 3 days in public, so it goes to the owner wallet
   if (owner && !same(owner, addr)) await write(config, cloakConfigAbi, "transferOwnership", [owner]);
@@ -140,6 +146,7 @@ export async function deployV2Factory({ pub, wallet, treasury, copyFrom, rules, 
   const f = { address: factory, abi: cloakFactoryAbi };
   const [fConfig, fSeeder, fTimed, fBackup] = await Promise.all(["config", "seeder", "timedLocks", "backupSeeder"].map((functionName) => pub.readContract({ ...f, functionName })));
   if (!same(fConfig, config) || !same(fSeeder, hook) || fTimed !== false || !same(fBackup, backup)) throw new Error("factory misconfigured");
+  if (launchVault && !same(await pub.readContract({ address: config, abi: cloakConfigAbi, functionName: "current", args: [LAUNCH_VAULT_KIND] }), launchVault)) throw new Error("the config doesn't name the launch vault");
   if (backup !== zeroAddress) {
     const [bpm, bfac] = await Promise.all(["poolManager", "factory"].map((functionName) => pub.readContract({ address: backup, abi: cloakV4HookAbi, functionName })));
     if (!same(bpm, POOL_MANAGER) || !same(bfac, factory) || (BigInt(backup) & 0x3fffn) !== HOOK_FLAGS) throw new Error("backup hook misconfigured");

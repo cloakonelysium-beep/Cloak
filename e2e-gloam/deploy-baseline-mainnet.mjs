@@ -233,11 +233,13 @@ try {
   // ── 3. the funds gate, for the launch vault's address-to-be ─────────────────────────────────────────────
   // between the gate and the launch vault: the premium settings (1), then two deployV2Factory runs (the premium and the
   // Ramses factory), each: CloakConfig, setFees, (turnOnDepositLimits, setAuctionLimit if caps are on), the hook or
-  // seeder, the vesting deployer, the factory, setFactory, addLaunchFactory, endSetup, transferOwnership to the owner
+  // seeder, the vesting deployer, the factory, the vesting deployer's setFactory (audit H-04), the seeder's setFactory,
+  // addLaunchFactory, register the launch vault (audit L-05), endSetup, transferOwnership to the owner
   const capsOn = await read(V2.config, parseAbi(["function depositLimitsOn() view returns (bool)"]), "depositLimitsOn");
-  const perFactory = 9 + (capsOn ? 2 : 0);
-  // plus 2 inside the premium run: the buyback, then setFees pointing that config's fees at it
-  const between = 1 + 2 * perFactory + 2;
+  const perFactory = 11 + (capsOn ? 2 : 0);
+  // plus 2 inside the premium run: the buyback, then setFees pointing that config's fees at it; plus 2 inside the
+  // Ramses run: its v4 backup hook and the backup's setFactory (audit H-04)
+  const between = 1 + 2 * perFactory + 2 + 2;
   const gateNonce = await nonceNow();
   const launchVaultAt = getContractAddress({ from: DEPLOYER, nonce: BigInt(gateNonce + 1 + between) });
   const GATE = ourArtifact("CloakFundsGate.sol", "CloakFundsGate");
@@ -252,13 +254,13 @@ try {
   const BB = ourArtifact("CloakBuyback.sol", "CloakBuyback");
   let buyback;
   const prem = await deployV2Factory({
-    pub, wallet: dep, treasury: TREASURY, copyFrom: V2.config, owner: OWNER, poolManager: V2.poolManager, vaultVerifier: pqVerifier, premium,
+    pub, wallet: dep, treasury: TREASURY, copyFrom: V2.config, owner: OWNER, poolManager: V2.poolManager, vaultVerifier: pqVerifier, premium, launchVault: launchVaultAt,
     feeRecipientAfterHook: async (hook) => (buyback = await deploy("CloakBuyback ($CLOAK's Montra pool)", BB, [{
       cloak: CLOAK, treasury: TREASURY, burner: BURNER.burner, poolManager: V2.poolManager, whype: zeroAddress, keeper: KEEPER,
       poolFee: CLOAK_POOL.fee, poolTickSpacing: CLOAK_POOL.tickSpacing, poolHooks: MONTRA_HOOK, sellHookA: hook, sellHookB: MONTRA_HOOK, ...BUYBACK,
     }])),
   });
-  const ram = await deployV2Factory({ pub, wallet: dep, treasury: buyback, copyFrom: V2.config, owner: OWNER, vaultVerifier: pqVerifier, premium, ramses: RAMSES, poolManager: V2.poolManager });
+  const ram = await deployV2Factory({ pub, wallet: dep, treasury: buyback, copyFrom: V2.config, owner: OWNER, vaultVerifier: pqVerifier, premium, ramses: RAMSES, poolManager: V2.poolManager, launchVault: launchVaultAt });
   pendingForOwner.push({ contract: prem.config, call: "acceptOwnership", what: "CloakConfig (premium)" }, { contract: ram.config, call: "acceptOwnership", what: "CloakConfig (Ramses)" });
 
   // ── 5. the vaults, on Gloam's post-quantum proof checks, each under its guard ───────────────────────────

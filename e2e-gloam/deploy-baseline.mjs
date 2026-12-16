@@ -151,7 +151,8 @@ try {
   const CFG = parseAbi(["function depositLimitsOn() view returns (bool)"]);
   const capsOn = await read(V2.config, CFG, "depositLimitsOn");
   const gateNonce = await nonceNow();
-  const between = 1 + 8 + (capsOn ? 2 : 0);
+  // + the vesting deployer's setFactory (audit H-04) and registering the launch vault in the config (audit L-05)
+  const between = 1 + 8 + 2 + (capsOn ? 2 : 0);
   const launchVaultAt = getContractAddress({ from: me.address, nonce: BigInt(gateNonce + 1 + between) });
   const GATE = ourArtifact("CloakFundsGate.sol", "CloakFundsGate");
   const fundsGate = await deploy("CloakFundsGate (post-quantum vault, launch vault to be)", GATE, [fundsVerifier, PQ.pqVault, launchVaultAt]);
@@ -159,7 +160,7 @@ try {
   // ── 4. premium launches ─────────────────────────────────────────────────────────────────────────────────
   const PC = contractsArt("CloakPremiumConfig.sol", "CloakPremiumConfig");
   const premium = await deploy("CloakPremiumConfig (15%, 1M tCLOAK)", PC, [T.cloak, fundsGate, OWNER, PREMIUM.boostBps, PREMIUM.threshold]);
-  const prem = await deployV2Factory({ pub, wallet, treasury: OWNER, copyFrom: V2.config, owner: OWNER, poolManager: G.poolManager, vaultVerifier: PQ.dualProofVerifier, premium });
+  const prem = await deployV2Factory({ pub, wallet, treasury: OWNER, copyFrom: V2.config, owner: OWNER, poolManager: G.poolManager, vaultVerifier: PQ.dualProofVerifier, premium, launchVault: launchVaultAt });
 
   // ── 5. the vaults, on the post-quantum vault's proof checks, each under its guard ───────────────────────
   const LV = ourArtifact("CloakLaunchVault.sol", "CloakLaunchVault");
