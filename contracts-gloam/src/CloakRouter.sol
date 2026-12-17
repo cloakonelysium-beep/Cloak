@@ -108,6 +108,19 @@ contract CloakRouter is CloakSwapV4 {
         revert NotListed(asset);
     }
 
+    /// @dev Audit fix review M-07: someone who has a pending swap's proof can send its spend to the escrow first. If that
+    ///      note was Gloam's last of a token whose limit Gloam has zeroed, the asset lookup no longer finds Gloam's vault
+    ///      and the swap could only wait for its deadline. A note already spent in Gloam's vault came from there, so it
+    ///      is resolved by its nullifier when the lookup fails. Every other case is the plain lookup, unchanged.
+    function _vaultOfSpend(Spend calldata s) internal view override returns (IGloamVault) {
+        try this.vaultFor(s.asset) returns (IGloamVault v) {
+            return v;
+        } catch {
+            if (s.asset != NATIVE && gloamVault.isSpent(s.nullifier)) return gloamVault;
+            revert NotListed(s.asset);
+        }
+    }
+
     /// @dev Gloam lists `asset` now (a limit above zero) or still holds notes of it (audit M-07: Gloam can zero a
     ///      limit while notes remain, and those notes must still find their vault).
     function _inGloam(address asset) private view returns (bool) {

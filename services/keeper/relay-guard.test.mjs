@@ -81,8 +81,8 @@ test("under the reserve the relay sends nothing, and says so", async () => {
   await assert.rejects(relayOf(d, { reserveWei: parseEther("0.05") })({ to: ESCROW, data: cancel(9n) }, { sender: "a" }), /low on gas/);
 });
 
-test("every allowed escrow function is one the relay can tell apart (no duplicates, 27 in all)", () => {
-  assert.equal(ESCROW_SELECTORS.size, 27);
+test("every allowed escrow function is one the relay can tell apart (no duplicates, 31 in all)", () => {
+  assert.equal(ESCROW_SELECTORS.size, 31);
 });
 
 test("a release on the testnet governor from before D-17 still goes through (governor part C)", () => {
@@ -237,4 +237,46 @@ test("an owner call or exit over 3M gas is refused with 'send it yourself'; a re
     await assert.rejects(run(26_000_000n, data), (e) => e.status === 413 && /send it yourself/.test(e.message));
     assert.equal(await run(1_300_000n, data), 1);
   }
+});
+
+// audit fix review M-11: the bids contract after the fixes (place with a signed deposit, placeHolder, NFTs out after the
+// timeout) and the gate's enterFor are relayed, with the same checks as the calls they sit beside
+const placeV2 = encodeFunctionData({ abi: parseAbi([`function place(${SPENDT} s, ${BID} k, uint256 deposit, bytes bidCall, bytes signature)`]), functionName: "place", args: [{ proof: "0x", root: "0x" + "00".repeat(32), nullifier: bidKey.nullifier, asset: "0x0000000000000000000000000000000000000000", amount: 1n }, bidKey, 1n, "0x", "0x"] });
+const placeHolder = encodeFunctionData({ abi: parseAbi([`function placeHolder(${SPENDT} s, ${BID} k, uint256 deposit, address gate, bytes gateCall, bytes bidCall, bytes signature)`]), functionName: "placeHolder", args: [{ proof: "0x", root: "0x" + "00".repeat(32), nullifier: bidKey.nullifier, asset: "0x0000000000000000000000000000000000000000", amount: 1n }, bidKey, 1n, TOKEN, "0x", "0x", "0x"] });
+const nftExit = (collection) => encodeFunctionData({ abi: parseAbi([`function exitNftsAfterTimeout(${BID} k, address collection, uint256[] tokenIds)`]), functionName: "exitNftsAfterTimeout", args: [bidKey, collection, [1n]] });
+
+test("the fixed bids contract's place and placeHolder are relayed only when they spend their note in the same call", async () => {
+  for (const data of [placeV2, placeHolder]) {
+    const w = bidWorld({ spent: true });
+    await assert.rejects(relayOf(w, { isCloakSale: w.isCloakSale })({ to: ESCROW, data }, { sender: "a" }), /spends its note in the same call/);
+    const u = bidWorld({ spent: false });
+    assert.equal(await relayOf(u, { isCloakSale: u.isCloakSale })({ to: ESCROW, data }, { sender: "a", dryRun: true }), null);
+    const x = bidWorld({ spent: false, sale: false });
+    await assert.rejects(relayOf(x, { isCloakSale: x.isCloakSale })({ to: ESCROW, data }, { sender: "a" }), /not a sale this relay serves/);
+  }
+});
+
+test("NFTs out after the timeout: only a placed bid, only to its own sale's collection", async () => {
+  const none = bidWorld({ placed: false });
+  await assert.rejects(relayOf(none, { isCloakSale: none.isCloakSale })({ to: ESCROW, data: nftExit(AUCTION) }, { sender: "a" }), /no open bid/);
+  const w = bidWorld();
+  await assert.rejects(relayOf(w, { isCloakSale: w.isCloakSale })({ to: ESCROW, data: nftExit(TOKEN) }, { sender: "a" }), /only to its own sale/);
+  assert.equal(await relayOf(w, { isCloakSale: w.isCloakSale })({ to: ESCROW, data: nftExit(AUCTION) }, { sender: "a", dryRun: true }), null);
+});
+
+test("on the fixed bids contract (finishNonce, no closed) a finished account's calls still go out", async () => {
+  const w = bidWorld();
+  const base = w.publicClient.readContract;
+  w.publicClient.readContract = async (q) => {
+    if (q.functionName === "finishNonce") return 1n;
+    if (q.functionName === "closed") throw new Error("no such function");
+    return base(q);
+  };
+  assert.equal(await relayOf(w, { isCloakSale: w.isCloakSale })({ to: ESCROW, data: bidExit }, { sender: "a", dryRun: true }), null);
+});
+
+test("the gate's enterFor is relayed", () => {
+  const abi = parseAbi(["function enterFor(uint256 gateId, address vault, address wallet, uint256[2] a, uint256[2][2] b, uint256[2] c, uint256[8] pub, bytes walletSig)"]);
+  const data = encodeFunctionData({ abi, functionName: "enterFor", args: [0n, TOKEN, ME, [0n, 0n], [[0n, 0n], [0n, 0n]], [0n, 0n], [0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n], "0x"] });
+  assert.ok(ESCROW_SELECTORS.has(data.slice(0, 10)));
 });

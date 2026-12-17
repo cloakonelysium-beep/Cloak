@@ -1385,7 +1385,7 @@ export class GloamPrivate {
     }
     const fallbackTo = await this.fallbackAddress(auction, 0n);
     const { gloamBid, gloamHolderBid } = await import("./gloamBids.js");
-    const base = { bids, auction, tick: q.tick, quantity: opts.quantity, tlockRound: s.tlockRound, amount, fallbackTo, exitAfter: BigInt(s.revealEnd) + 30n * 86_400n };
+    const base = { bids, auction, tick: q.tick, quantity: opts.quantity, tlockRound: s.tlockRound, amount, deposit, fallbackTo, exitAfter: BigInt(s.revealEnd) + 30n * 86_400n };
     const rec = terms
       ? await gloamHolderBid(core, { ...base, prover: opts.prover!, holderCore: await this.holderCoreFor(terms.gate, terms.gateId, onStatus) }, onStatus)
       : await gloamBid(core, base, onStatus);
@@ -1415,7 +1415,7 @@ export class GloamPrivate {
     const bps = await this.feeBpsOf(core);
     const amount = (cost * 10_000n + (10_000n - bps) - 1n) / (10_000n - bps);
     const fallbackTo = await this.fallbackAddress(drop, 0n);
-    const p = { bids: this.cfg.bids, auction: drop, tick, quantity: BigInt(o.quantity), tlockRound: s.tlockRound, amount, fallbackTo, exitAfter: BigInt(s.revealEnd) + 30n * 86_400n };
+    const p = { bids: this.cfg.bids, auction: drop, tick, quantity: BigInt(o.quantity), tlockRound: s.tlockRound, amount, deposit: cost, fallbackTo, exitAfter: BigInt(s.revealEnd) + 30n * 86_400n };
     const { dropBidCall, gloamBid, gloamHolderDropBid } = await import("./gloamBids.js");
     let rec;
     let gateTx: Hex | undefined;
@@ -1579,7 +1579,8 @@ export class GloamPrivate {
   /**
    * A bid placed from a wallet, its tokens moved into the private balance (the deposit is public). An auction that has
    * claimPrivate (audit L-05) claims straight into the launch vault in one transaction, so the tokens never sit in the
-   * wallet; an older auction claims to the wallet and the tokens are then deposited.
+   * wallet; an older auction, or an allocation bigger than one deposit into the launch vault, claims to the wallet and
+   * the tokens are then deposited (in several notes when needed).
    */
   async claimPrivately(wallet: WalletClient, auction: Address, bidId: bigint): Promise<{ txHash: Hex; tokens: bigint }> {
     const A = parseAbi([
@@ -1605,7 +1606,11 @@ export class GloamPrivate {
         return zeroAddress;
       }
     })();
-    const core = vault === zeroAddress ? undefined : this.cores.find((c) => lc(c.config.pool) === lc(vault));
+    const found = vault === zeroAddress ? undefined : this.cores.find((c) => lc(c.config.pool) === lc(vault));
+    // claimPrivate shields the whole allocation as one note, and a vault refuses a deposit over its per-deposit cap
+    // (audit fix review L-06). Above it, the tokens are claimed to the wallet and deposited in several notes instead
+    const cap = found ? await this.perDeposit(found.config.pool, token) : 0n;
+    const core = found && tokens <= cap ? found : undefined;
     if (core) {
       const hs = await core.shield(wallet, token, tokens, () => {}, (commitment, proof) =>
         // eslint-disable-next-line @typescript-eslint/no-explicit-any

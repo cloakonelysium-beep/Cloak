@@ -489,7 +489,11 @@ contract CloakAuctionPremium {
         clearingPrice = price;
         // Pro-rata fills round down and payments round up, so bidders always pay at least the unit price × filled. The
         // buffer keeps the contract solvent against the gap between `sold` and the sum of rounded-down fills.
-        uint256 gross = (pubUnit * soldPublic + holdUnit * soldHolder) / 1e18;
+        // audit fix review L-07: at full precision, as costAtClearing charges each winner, not with the unit prices
+        // rounded down (which counted a launch funded exactly at its minimum as short of it)
+        uint256 holdPaid = (clearingScore * soldHolder) / (BPS + hb);
+        if (holdPaid < p.minPrice * soldHolder) holdPaid = p.minPrice * soldHolder;
+        uint256 gross = ((clearingScore * soldPublic) / BPS + holdPaid) / 1e18;
         uint256 buffer = marginalRemaining < marginalDemand ? clearingReveals * (price / 1e18 + 1) : 0;
         raised = gross > buffer ? gross - buffer : 0;
 

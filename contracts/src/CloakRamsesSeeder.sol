@@ -103,8 +103,9 @@ interface ICloakAuctionParamsR {
 ///         refuses would leave the auction stuck with everyone's deposits. Steps 1 to 4 run in a self-call; if anything
 ///         there fails, the whole attempt rolls back.
 ///
-///         **Then it tries the next tier** (security review R-2): 2%, then 1%, 3% and 5%, each its own pool, each
-///         attempt with `ATTEMPT_GAS`. Pools are open to anyone, so someone could make the 2% pool first and fill it
+///         **Then it tries the next tier** (security review R-2): 2%, then 1%, each its own pool, each attempt with
+///         `ATTEMPT_GAS`. Two tiers, not four (audit fix review H-09): four griefed tiers burned 28M of a transaction's
+///         32M gas and left too little for the auction's Cloak v4 backup pool, so `settle` always reverted. Pools are open to anyone, so someone could make the 2% pool first and fill it
 ///         with so many tiny positions that moving it to the clearing price runs out of gas; the launch then opens in
 ///         the next tier instead. Only if every tier fails does the seeder hand everything back to the auction, which
 ///         reports no market (`SeedFailed` for each tier), and the auction fails the launch and refunds every bid (audit
@@ -130,14 +131,15 @@ contract CloakRamsesSeeder is IMarketSeeder {
     uint160 internal constant MAX_SQRT_RATIO = 1461446703485210103287273052203988822378723970342;
     /// @notice Cloak's share of every launch pool's fees and rewards, in basis points. Fixed, as in CloakV4Hook.
     uint256 public constant PROTOCOL_SHARE_BPS = 2_000;
-    /// @notice Gas for each tier's attempt: a fresh pool takes about 5.6M (creating the pool is most of it). Four
-    ///         attempts stay inside a transaction's 32M gas. `seed` needs all of it left before it starts, so a caller
+    /// @notice Gas for each tier's attempt: a fresh pool takes about 5.6M (creating the pool is most of it). Both
+    ///         attempts, the auction's backup (5M) and the rest of settle stay well inside a transaction's 32M gas. `seed` needs all of it left before it starts, so a caller
     ///         can't force a fallback or the no-market outcome by sending too little gas.
     uint256 public constant ATTEMPT_GAS = 7_000_000;
 
-    /// @notice The tiers a launch tries, in order: 2%, then 1%, 3% and 5% (tick spacings 200, 100, 300, 500).
-    function tiers() public pure returns (int24[4] memory) {
-        return [int24(200), int24(100), int24(300), int24(500)];
+    /// @notice The tiers a launch tries, in order: 2%, then 1% (tick spacings 200, 100). If both are blocked, the
+    ///         auction's backup opens a Cloak v4 pool instead (audit H-04, H-09).
+    function tiers() public pure returns (int24[2] memory) {
+        return [int24(200), int24(100)];
     }
 
     IRamsesV3Factory public immutable ramsesFactory;
@@ -237,7 +239,7 @@ contract CloakRamsesSeeder is IMarketSeeder {
         uint256 wPre = whype.balanceOf(address(this));
         uint256 tPre = IERC20R(token).balanceOf(address(this));
         require(IERC20R(token).transferFrom(msg.sender, address(this), tokenAmount), "tf");
-        int24[4] memory ts = tiers();
+        int24[2] memory ts = tiers();
         require(gasleft() > ts.length * ATTEMPT_GAS + 300_000, "gas");
 
         address feeTo = lpTo == DEAD ? DEAD : _creatorOf(msg.sender);

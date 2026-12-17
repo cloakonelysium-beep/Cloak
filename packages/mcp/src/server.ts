@@ -1585,14 +1585,25 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
 
   server.registerTool(
     "fill_wanted",
-    { title: "Fill a wanted post", description: "As the accepted seller, deliver the tokens and get paid in one transaction.", inputSchema: { post: z.string(), dry_run: dry }, annotations: WRITE },
-    safe(async (a: { post: string; dry_run?: boolean }) => {
+    {
+      title: "Fill a wanted post",
+      description: "As the accepted seller, deliver the tokens and get paid in one transaction. Give the amount and price you offered: if the buyer has changed the post's terms since, the fill is refused.",
+      inputSchema: { post: z.string(), amount: z.string(), price_hype: z.string(), dry_run: dry },
+      annotations: WRITE,
+    },
+    safe(async (a: { post: string; amount: string; price_hype: string; dry_run?: boolean }) => {
       const { wallet: w } = needWallet();
       const o = otcFor(w);
       const p = await o.getPost(BigInt(a.post));
-      const plan = { post: a.post, deliver: formatUnits(p.amount, await decimalsOf(p.token)), get: `${hype(p.price)} less 0.5%` };
+      // the terms this seller agreed to, never the post's current ones (audit H-03: a buyer can accept again with
+      // other terms, and passing the post's own terms made the contract's check always pass)
+      const agreed = { amount: parseUnits(a.amount, await decimalsOf(p.token)), price: parseEther(a.price_hype) };
+      if (agreed.amount !== p.amount || agreed.price !== p.price) {
+        return { filled: false, reason: "The post's terms don't match what you agreed to. Nothing was sent." };
+      }
+      const plan = { post: a.post, deliver: a.amount, get: `${a.price_hype} HYPE less 0.5%` };
       if (isDry(a.dry_run)) return { dryRun: true, wouldFill: plan };
-      return exclusive(async () => ({ filled: true, ...plan, tx: link(await o.fill(BigInt(a.post), { amount: p.amount, price: p.price })) }));
+      return exclusive(async () => ({ filled: true, ...plan, tx: link(await o.fill(BigInt(a.post), agreed)) }));
     }),
   );
 

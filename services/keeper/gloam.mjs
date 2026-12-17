@@ -77,6 +77,7 @@ const EXIT_SELECTORS = new Set(
     "finish((bytes32,uint256,address,address,address,uint256),(bytes,bytes32,address,uint256)[],bytes)",
     "exit((bytes32,uint256,address,address,address,uint256),address,address[],bytes)",
     "exitAfterTimeout((bytes32,uint256,address,address,address,uint256),address[])",
+    "exitNftsAfterTimeout((bytes32,uint256,address,address,address,uint256),address,uint256[])",
     // Gloam's routers: a refund is a swap() on a spent note, so only the exit is recognised here
     "exit(address,(bytes32,uint256,bytes32,address,uint256,bytes32,uint256,bytes32,address,uint256),address,bytes)",
   ].map((sig) => toFunctionSelector(`function ${sig}`)),
@@ -109,11 +110,18 @@ export const ESCROW_SELECTORS = new Set(
     "exit((bytes32,uint256,address,address,address,uint256),address,address[],bytes)",
     "exitAfterTimeout((bytes32,uint256,address,address,address,uint256),address[])",
     "ownerCall((bytes32,uint256,address,address,address,uint256),address,uint256,bytes,bytes)",
+    // the bids contract after the audit fixes: place signs the exact deposit (M-05), a holder bid enters its gate from
+    // the bid account itself (H-07), and won NFTs leave after the timeout (L-01)
+    "place((bytes,bytes32,bytes32,address,uint256),(bytes32,uint256,address,address,address,uint256),uint256,bytes,bytes)",
+    "placeHolder((bytes,bytes32,bytes32,address,uint256),(bytes32,uint256,address,address,address,uint256),uint256,address,bytes,bytes,bytes)",
+    "exitNftsAfterTimeout((bytes32,uint256,address,address,address,uint256),address,uint256[])",
     // receive (CloakReceive, CloakGloamReceive): the owner-signed shield. Its sweep (any target, the owner's own key)
     // isn't relayed: the app never sends it, and a made-up key could point it anywhere (second pass F-21)
     "shield(address,uint256,address,address,uint256,bytes32,bytes,bytes)",
     // proof of funds: joining a gate takes a proof (creating one doesn't, so it isn't here)
     "enter(uint256,address,address,uint256[2],uint256[2][2],uint256[2],uint256[8])",
+    // after the audit fixes only the wallet itself may enter (H-07): a relayed entry carries the wallet's signature
+    "enterFor(uint256,address,address,uint256[2],uint256[2][2],uint256[2],uint256[8],bytes)",
     // governor: spends and owner-signed changes
     "propose((bytes,bytes32,bytes32,uint256),(bytes32,uint256,address,address,uint256,bytes32),bytes32,string)",
     "placeDecisionDeposit((bytes,bytes32,bytes32,uint256),(bytes32,uint256,address,address,uint256,bytes32),uint256)",
@@ -140,6 +148,9 @@ const GOV_KEY = "(bytes32 nullifier, uint256 amount, address ownerKey, address f
 const SPEND = "(bytes proof, bytes32 root, bytes32 nullifier, address asset, uint256 amount)";
 const GUARDED_ABI = parseAbi([
   `function place(${SPEND} s, ${BID_KEY} k, bytes bidCall, bytes signature)`,
+  `function place(${SPEND} s, ${BID_KEY} k, uint256 deposit, bytes bidCall, bytes signature)`,
+  `function placeHolder(${SPEND} s, ${BID_KEY} k, uint256 deposit, address gate, bytes gateCall, bytes bidCall, bytes signature)`,
+  `function exitNftsAfterTimeout(${BID_KEY} k, address collection, uint256[] tokenIds)`,
   `function exit(${BID_KEY} k, address to, address[] tokens, bytes signature)`,
   `function exitAfterTimeout(${BID_KEY} k, address[] tokens)`,
   `function ownerCall(${BID_KEY} k, address target, uint256 value, bytes data, bytes signature)`,
@@ -151,6 +162,7 @@ const BIDS_READ = parseAbi([
   `function accountFor(${BID_KEY} k) view returns (address)`,
   "function bidIdPlus1(address) view returns (uint256)",
   "function closed(address) view returns (bool)",
+  "function finishNonce(address) view returns (uint256)",
 ]);
 const GOV_READ = parseAbi([
   `function accountFor(${GOV_KEY} k) view returns (address)`,
@@ -162,20 +174,26 @@ const BID_EXIT = sel("exitAfterTimeout((bytes32,uint256,address,address,address,
 const BID_OWNER_CALL = sel("ownerCall((bytes32,uint256,address,address,address,uint256),address,uint256,bytes,bytes)");
 const GOV_EXIT = sel("exitAfterTimeout((bytes32,uint256,address,address,uint256,bytes32))");
 const BID_PLACE = sel("place((bytes,bytes32,bytes32,address,uint256),(bytes32,uint256,address,address,address,uint256),bytes,bytes)");
+const BID_PLACE_V2 = sel("place((bytes,bytes32,bytes32,address,uint256),(bytes32,uint256,address,address,address,uint256),uint256,bytes,bytes)");
+const BID_PLACE_HOLDER = sel("placeHolder((bytes,bytes32,bytes32,address,uint256),(bytes32,uint256,address,address,address,uint256),uint256,address,bytes,bytes,bytes)");
+const BID_NFT_EXIT = sel("exitNftsAfterTimeout((bytes32,uint256,address,address,address,uint256),address,uint256[])");
+const PLACES = new Set([BID_PLACE, BID_PLACE_V2, BID_PLACE_HOLDER]);
 const BID_SIGNED_EXIT = sel("exit((bytes32,uint256,address,address,address,uint256),address,address[],bytes)");
+const BID_GUARDED = new Set([BID_EXIT, BID_OWNER_CALL, BID_SIGNED_EXIT, BID_NFT_EXIT, ...PLACES]);
 /** How often one bid account's no-spend calls are relayed in a day: a real bid needs one timeout exit, and a claim
  *  plus one call per NFT it won (third pass: a made-up bid must not loop) */
 const PER_ACCOUNT_DAY = new Map([
   [BID_EXIT, 3],
   [BID_OWNER_CALL, 40],
   [BID_SIGNED_EXIT, 4],
+  [BID_NFT_EXIT, 4],
 ]);
 // The calls above that carry no proof (owner calls and exits) are relayed only up to NO_PROOF_GAS_CAP. The biggest real
 // one, a drop win claiming 20 NFTs, uses about 1.3M gas, so 3M leaves more than twice that; a call above it is one a
 // sale's own contracts made costly on purpose, and its sender is told to send it themselves. place and finish carry the
 // proofs, which cost what they cost, so they have no cap.
 const NO_PROOF_GAS_CAP = BigInt(process.env.GLOAM_RELAY_NO_PROOF_GAS_CAP ?? 3_000_000);
-const NO_PROOF = new Set([BID_EXIT, BID_OWNER_CALL, BID_SIGNED_EXIT, GOV_EXIT]);
+const NO_PROOF = new Set([BID_EXIT, BID_OWNER_CALL, BID_SIGNED_EXIT, BID_NFT_EXIT, GOV_EXIT]);
 
 /**
  * @param vault Gloam's vault (base budget only), or omit it
@@ -369,18 +387,18 @@ export function createGloamRelay({
         }
         if (b[0] === 0n && b[1] === 0n) throw fail(400, "this round has no orders to refund");
       }
-      if (selector === BID_EXIT || selector === BID_OWNER_CALL || selector === BID_PLACE || selector === BID_SIGNED_EXIT) {
+      if (BID_GUARDED.has(selector)) {
         let args;
         try {
           ({ args } = decodeFunctionData({ abi: GUARDED_ABI, data: body.data }));
         } catch {
           throw fail(400, "not a call this relay serves");
         }
-        const k = selector === BID_PLACE ? args[1] : args[0];
+        const k = PLACES.has(selector) ? args[1] : args[0];
         // a bid on anything but a sale Cloak's factories made isn't relayed: a made-up "auction" is how a fake bid ran
         // code of its own on the relay's gas (third pass)
         if (isCloakSale && !(await isCloakSale(k.auction).catch(() => false))) throw fail(400, "not a sale this relay serves");
-        if (selector === BID_PLACE) {
+        if (PLACES.has(selector)) {
           // placing must spend the note in this same call; the contract also accepts a note spent earlier, which let
           // anyone reuse a stranger's spent nullifier for free (third pass). The app always spends and bids together
           const hv = await publicClient.readContract({ address: t.address, abi: BIDS_READ, functionName: "hypeVault" }).catch(() => null);
@@ -389,9 +407,12 @@ export function createGloamRelay({
         } else {
           const account = await publicClient.readContract({ address: t.address, abi: BIDS_READ, functionName: "accountFor", args: [k] }).catch(() => null);
           const placed = account ? await publicClient.readContract({ address: t.address, abi: BIDS_READ, functionName: "bidIdPlus1", args: [account] }).catch(() => 0n) : 0n;
-          const done = account ? await publicClient.readContract({ address: t.address, abi: BIDS_READ, functionName: "closed", args: [account] }).catch(() => true) : true;
+          // the bids contract from before the audit fixes closes an account for good once it finishes (closed); the
+          // fixed one has no such lock (M-10: finishNonce instead), so only a placed bid is needed there
+          const fixed = account ? await publicClient.readContract({ address: t.address, abi: BIDS_READ, functionName: "finishNonce", args: [account] }).then(() => true, () => false) : false;
+          const done = !account ? true : fixed ? false : await publicClient.readContract({ address: t.address, abi: BIDS_READ, functionName: "closed", args: [account] }).catch(() => true);
           if (!placed || done) throw fail(400, "no open bid with this key");
-          if (selector === BID_OWNER_CALL) {
+          if (selector === BID_OWNER_CALL || selector === BID_NFT_EXIT) {
             // only the bid's own sale: its claim, or its NFTs out of the sale's collection
             const target = lc(args[1]);
             const collection = await publicClient.readContract({ address: k.auction, abi: COLLECTION_ABI, functionName: "collection" }).catch(() => k.auction);

@@ -71,8 +71,17 @@ try {
   if ((await pub.getChainId()) !== CHAIN_ID) throw new Error("the node isn't Elysium mainnet");
   const before = await state(OLD);
   show(`live governor ${OLD}`, before);
-  if (before.locked === 0n && before.idle > 0n) console.log("  note: nothing is locked, so this HYPE goes to whoever locks next there (audit H-01). Lower the cap first.");
-  if (CHECK) process.exit(0);
+  // Audit fix review H-01: lowering the old governor's cap doesn't stop its _gather (it never checks the cap), so whoever
+  // gathers first while nothing is locked there takes all HYPE not yet counted for lockers. That HYPE comes only from
+  // $CLOAK the governor holds (Montra pays holders) or from someone sending it. The switch happens only while there
+  // is none: with nothing locked the old governor holds no $CLOAK and earns nothing, so what an attacker can take
+  // later is limited to rewards on their own gathered $CLOAK (their own share) and HYPE someone sends there by mistake.
+  const cloakHeld = await pub.readContract({ address: rec.cloak, abi: [{ type: "function", name: "balanceOf", stateMutability: "view", inputs: [{ type: "address" }], outputs: [{ type: "uint256" }] }], functionName: "balanceOf", args: [OLD] });
+  console.log(`  old governor holds ${formatEther(cloakHeld)} $CLOAK`);
+  const exposed = before.idle > 0n && before.locked === 0n;
+  if (exposed) console.log("  STOP: HYPE here is not counted for any locker, and anyone can take it once the switch is made (audit H-01).");
+  if (CHECK) process.exit(exposed ? 1 : 0);
+  if (exposed) throw new Error("the old governor holds HYPE nobody is counted for: the switch would leave it for whoever gathers first (audit H-01)");
 
   if (!same(dep.account.address, rec.deployer)) throw new Error(`the key is ${dep.account.address}, the record expects ${rec.deployer}`);
   const start = await pub.getBalance({ address: dep.account.address });
@@ -98,6 +107,8 @@ try {
   if (REHEARSE) {
     await sendAndLog(pub, "owner: old governor cap to 0", own.writeContract({ ...lower, account: own.account }));
     if ((await rd(OLD, "maxLocked")) !== 0n) throw new Error("the old governor's cap didn't go to 0");
+    const after = await state(OLD);
+    if (after.idle > 0n && after.locked === 0n) throw new Error("rehearsal: HYPE in the old governor is left for whoever gathers first");
     console.log("rehearsal: the old governor now refuses new locks; nothing was sent to mainnet");
   } else {
     rec.previousGovernors = [...(rec.previousGovernors ?? []), { address: OLD, block: rec.CloakGovernorBlock, why: "Phage audit H-01 and M-03 (Dec 16)" }];

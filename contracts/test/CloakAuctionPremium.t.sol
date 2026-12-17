@@ -186,6 +186,41 @@ contract CloakAuctionPremiumTest is Test {
         assertEq(auction.soldHolder(), 600_000e18);
     }
 
+    /// Audit fix review L-07: holders' part of the raise counted at full precision, so a launch whose winners pay
+    /// exactly its minimum raise settles (it used to come out 40,000 wei short and fail).
+    function test_L07_exactMinimumWithHoldersSettles() public {
+        CloakAuction.Params memory p = _params();
+        p.saleSupply = 215_000e18;
+        p.lpReserve = 215_000e18;
+        p.minRaise = 200 ether;
+        CloakAuctionPremium.Params memory pp;
+        assembly {
+            pp := p
+        }
+        (address a_,) = factory.createLaunch("Premium", "PRM", 0, 0, pp, "");
+        auction = CloakAuctionPremium(payable(a_));
+        Bid memory h1 = Bid(_who(1), 8, 57_500e18, _cost(8, 57_500e18), true, 0, 0);
+        Bid memory h2 = Bid(_who(2), 8, 57_500e18, _cost(8, 57_500e18), true, 0, 0);
+        Bid memory a = Bid(_who(3), 9, 100_000e18, _cost(9, 100_000e18), false, 0, 0);
+        gate.enter(auction.holderGateId(), h1.who);
+        gate.enter(auction.holderGateId(), h2.who);
+        _commit(h1, false);
+        _commit(h2, false);
+        _commit(a, false);
+        vm.warp(block.timestamp + 1 hours);
+        _reveal(h1, false);
+        _reveal(h2, false);
+        _reveal(a, false);
+        vm.warp(block.timestamp + 1 hours);
+        auction.settle();
+        assertFalse(auction.failed());
+        (, uint256 r1,) = auction.allocationOf(h1.idP);
+        (, uint256 r2,) = auction.allocationOf(h2.idP);
+        (, uint256 ra,) = auction.allocationOf(a.idP);
+        // what the winners pay adds up to the minimum raise
+        assertEq((h1.deposit - r1) + (h2.deposit - r2) + (a.deposit - ra), 200 ether);
+    }
+
     function test_holder_never_pays_under_the_minimum() public {
         _launchBoth();
         Bid memory h = Bid(_who(1), 0, 100_000e18, _cost(0, 100_000e18), true, 0, 0);

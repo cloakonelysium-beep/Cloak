@@ -281,19 +281,22 @@ contract CloakRamsesSeederTest is Test {
         _premade(HIGH, PRICE / 10, true);
     }
 
-    /// So much WHYPE in a pool made too expensive that half the launch's tokens can't move it all the way: the launch
-    /// still lists (where the price stopped), and still sold every token it moved at a price above the clearing price.
-    function test_premade_moveBudgetRunsOut_stillListsAndLosesNothing() public {
+    /// So much WHYPE in a pool made too expensive that half the launch's tokens can't move it all the way. Since audit
+    /// H-05 the launch no longer lists there, away from the clearing price: that attempt rolls back and the launch
+    /// opens in the 1% tier at the clearing price, losing nothing.
+    function test_premade_moveBudgetRunsOut_opensInTheNextTierAtTheClearingPrice() public {
         TT t = _token(LOW);
         bool tokenIs0 = address(t) < address(WHYPE);
         vm.prank(maker);
         address pool = RF.createPool(address(t), address(WHYPE), 200, seeder.sqrtPriceFor(PRICE * 10, tokenIs0));
+        uint160 before = _sqrtPrice(pool);
         _makerLiquidity(t, true, 5_000 ether);
         (address p, uint256 h, uint256 tk, uint256 hb, uint256 tb) = _settle(t, PRICE);
-        assertEq(p, pool, "listed anyway");
-        uint160 target = seeder.sqrtPriceFor(PRICE, tokenIs0);
-        assertTrue(_sqrtPrice(pool) != target, "stopped before the clearing price");
-        assertGe(_value(h + hb, tk + tb, PRICE), _value(HYPE_IN, TOKENS_IN, PRICE), "the launch lost nothing");
+        address onePercent = RF.getPool(address(t), address(WHYPE), 100);
+        assertEq(p, onePercent, "opened in the 1% pool");
+        assertEq(_sqrtPrice(onePercent), seeder.sqrtPriceFor(PRICE, tokenIs0), "at the clearing price");
+        assertEq(_sqrtPrice(pool), before, "the 2% attempt rolled back: nothing of the launch's was sold there");
+        assertGe(_value(h + hb, tk + tb, PRICE), _value(HYPE_IN, TOKENS_IN, PRICE) - 1e6, "the launch lost nothing");
     }
 
     /// Security review R-2: someone makes the 2% pool first, at 1000x the price, and puts a tiny position on every tick
@@ -328,11 +331,9 @@ contract CloakRamsesSeederTest is Test {
     }
 
     function test_tiersInOrder() public view {
-        int24[4] memory ts = seeder.tiers();
+        int24[2] memory ts = seeder.tiers();
         assertEq(ts[0], 200);
         assertEq(ts[1], 100);
-        assertEq(ts[2], 300);
-        assertEq(ts[3], 500);
     }
 
     // ───────── never reverts ─────────

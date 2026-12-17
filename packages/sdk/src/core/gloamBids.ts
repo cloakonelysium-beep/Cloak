@@ -85,6 +85,12 @@ export async function gloamBid(
     quantity: bigint;
     tlockRound: number;
     amount: bigint;
+    /**
+     * The deposit the bid account pays the sale, signed by the owner key (audit M-05). Pass the deposit the bid was
+     * priced with: if the vault's cash-out fee went up since, less arrives and the contract refuses the bid with
+     * ShortFunds (the note stays unspent) instead of placing a smaller one. Default: what `amount` delivers at the live fee.
+     */
+    deposit?: bigint;
     fallbackTo: Address;
     exitAfter: bigint;
     /** Builds the auction call from the commitment and sealed bid. Default: CloakAuction.commit. Drops: dropBidCall. */
@@ -97,6 +103,7 @@ export async function gloamBid(
   },
   onStatus: Status = () => {},
 ): Promise<GloamBidRecord> {
+  if (p.deposit !== undefined && (p.deposit === 0n || p.deposit > p.amount)) throw new Error("The bid's deposit is more than the note pays.");
   const pub = core.config.publicClient;
   const note = await core.exactNote("0x0000000000000000000000000000000000000000", p.amount, onStatus);
   const nullifier = toHex(note.nullifier, { size: 32 });
@@ -110,9 +117,10 @@ export async function gloamBid(
   const sealed = await sealBid({ auction: p.auction, bidder: account, tick: p.tick, quantity: p.quantity, salt }, p.tlockRound);
   const s = await core.spendProof(note, account, onStatus);
   const bidCall = (p.bidCall ?? launchBidCall)(commitment, sealed);
-  // the exact deposit the bid takes (audit M-05): what arrives once the HYPE vault's cash-out fee is off the note, signed,
-  // so a fee change between proving and placing refuses the bid instead of bidding a different amount
-  const deposit = await arrivingDeposit(core, p.bids, p.amount);
+  // the exact deposit the bid takes (audit M-05): the one it was priced with, signed, so a fee change between pricing and
+  // placing refuses the bid instead of bidding a smaller amount. Only a caller with no price of its own falls back to
+  // what arrives at the live fee
+  const deposit = p.deposit ?? (await arrivingDeposit(core, p.bids, p.amount));
   const signer = privateKeyToAccount(ownerPk);
   let data: Hex;
   if (holder) {

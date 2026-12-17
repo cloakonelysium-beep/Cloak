@@ -150,6 +150,12 @@ abstract contract CloakSwapBase is IEscrowPayee {
         return vault;
     }
 
+    /// @dev The vault a swap's input note comes from. Routers that know more than one vault override this to find a
+    ///      note that was already spent (audit fix review M-07).
+    function _vaultOfSpend(Spend calldata s) internal view virtual returns (IGloamVault) {
+        return vaultFor(s.asset);
+    }
+
     /// @notice Cloak's fee on a swap from `assetIn` to `assetOut`: what it takes (on top of the note's exact amount) and
     ///         where it goes. None here; CloakRouterV4 charges sales out of Cloak's vaults.
     function tradeFee(address assetIn, address assetOut, uint256 amountOut) public view virtual returns (uint256 fee, address to) {
@@ -233,7 +239,7 @@ abstract contract CloakSwapBase is IEscrowPayee {
     /// @dev Pays the note to the swap's escrow, unless a spend sent alone already did.
     function _enter(Spend calldata s, SwapKey memory k) private returns (bytes32 id, IGloamVault v) {
         id = idOf(k);
-        v = vaultFor(s.asset);
+        v = _vaultOfSpend(s);
         if (!v.isSpent(s.nullifier)) v.unshield(s.proof, s.root, s.nullifier, s.asset, escrowFor(k), s.amount);
     }
 

@@ -121,7 +121,7 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
   - **`CloakRamsesSeeder`:**
     - opens the pool at the clearing price and keeps the position forever;
     - splits fees 80 / 20 between the creator and Cloak;
-    - falls back to the 1%, 3% and 5% tiers if a pool was griefed.
+    - falls back to the 1% tier, then a Cloak v4 pool, if a pool was griefed.
   - **Private trading included:** router V5's CL route, and launch vault 2 lists the Ramses factory.
   - **What's lost:** the anti-snipe fee, which needs a hook.
   - **Security review:** a review kept privately, with two findings fixed.

@@ -430,16 +430,18 @@ export class CloakOtc {
   }
 
   /**
-   * The accepted seller fills: approves if needed, then tokens in and HYPE out in one transaction. The fill carries the
-   * terms the seller agreed to (`expected`, or the terms read here and shown to the seller): if the buyer accepts again
-   * with other terms in between, the contract refuses the fill (audit H-03) instead of selling at the new price.
+   * The accepted seller fills: approves if needed, then tokens in and HYPE out in one transaction. `expected` is the
+   * terms the seller agreed to (their offer, or the terms they were shown), never the post's terms read at fill time:
+   * if the buyer accepts again with other terms in between, the contract refuses the fill (audit H-03) instead of
+   * selling at the new price. Required, so a caller can't fall back to whatever the post says now.
    */
-  async fill(id: bigint, expected?: { amount: bigint; price: bigint }, w?: Wallet): Promise<Hex> {
+  async fill(id: bigint, expected: { amount: bigint; price: bigint }, w?: Wallet): Promise<Hex> {
+    if (!expected || typeof expected.amount !== "bigint" || typeof expected.price !== "bigint") throw new Error("fill needs the amount and price you agreed to.");
     const wallet = this.wallet(w);
     const wanted = this.need(this.addresses.wantedPost, "Wanted posts");
     const p = await this.getPost(id);
     if (p.state !== "accepted" || p.seller.toLowerCase() !== wallet.account.address.toLowerCase()) throw new Error("This post isn't waiting for you to fill it.");
-    const terms = expected ?? { amount: p.amount, price: p.price };
+    const terms = expected;
     if (terms.amount !== p.amount || terms.price !== p.price) throw new Error("The buyer changed the terms of this post. Check the new amount and price before filling.");
     // approve only with time left to fill: an approval left hanging past fillBy is what a re-accept used to exploit
     const now = (await this.publicClient.getBlock()).timestamp;
