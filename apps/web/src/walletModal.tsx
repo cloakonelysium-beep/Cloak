@@ -1,14 +1,8 @@
 import { useEffect, useState } from "react";
-import { IS_MAINNET, chain } from "./config";
 import { friendly } from "./errors";
-import { addElysium, installedWallets, onWalletsChanged, WC_PROJECT_ID, type WalletOption } from "./wallet";
+import { installedWallets, onWalletsChanged, WC_PROJECT_ID, type WalletOption } from "./wallet";
 
 export const FAUCET_URL = "https://elysium.kinetiq.xyz/testnet-faucet";
-
-const INSTALL = [
-  { name: "MetaMask", url: "https://metamask.io/download/" },
-  { name: "Rabby", url: "https://rabby.io/" },
-];
 
 function WcIcon() {
   return (
@@ -45,7 +39,6 @@ export function WalletModal({ onPick, onClose, onPasskey }: { onPick: (o: Wallet
   const [wallets, setWallets] = useState<WalletOption[]>(installedWallets);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
-  const [note, setNote] = useState("");
 
   useEffect(() => onWalletsChanged(() => setWallets(installedWallets())), []);
   useEffect(() => {
@@ -56,7 +49,6 @@ export function WalletModal({ onPick, onClose, onPasskey }: { onPick: (o: Wallet
 
   async function choose(o: WalletOption | "walletconnect" | "google") {
     setErr("");
-    setNote("");
     setBusy(o === "walletconnect" ? "WalletConnect" : o === "google" ? "Google" : o.name);
     try {
       await onPick(o);
@@ -67,96 +59,49 @@ export function WalletModal({ onPick, onClose, onPasskey }: { onPick: (o: Wallet
     }
   }
 
-  async function addNetwork() {
-    setErr("");
-    setNote("");
-    const w = wallets[0];
-    if (!w) return setErr(`Install a browser wallet first, then you can add ${chain.name} to it.`);
-    try {
-      await addElysium(w.provider);
-      setNote(`${chain.name} is now in ${w.name}.`);
-    } catch (e) {
-      setErr(friendly(e));
-    }
-  }
-
   return (
     <div className="modal-bg" onClick={() => !busy && onClose()}>
-      <div className="modal wallet-modal" role="dialog" aria-label="Connect a wallet" onClick={(e) => e.stopPropagation()}>
+      <div className="modal wallet-modal" role="dialog" aria-label={onPasskey ? "Sign in" : "Connect a wallet"} onClick={(e) => e.stopPropagation()}>
         <div className="wm-head">
-          <div>
-            <h2>{onPasskey ? "Sign in" : "Connect a wallet"}</h2>
-            <p className="mute small">Cloak runs on {chain.name}. Use test funds only.</p>
-          </div>
+          <h2>{onPasskey ? "Sign in" : "Connect a wallet"}</h2>
           <button className="icon-btn" aria-label="Close" onClick={onClose} disabled={!!busy}>✕</button>
         </div>
 
         <div className="wm-list">
           {onPasskey && (
-            <>
-              <div className="eyebrow">Quantum-safe</div>
-              <button className="wm-item" disabled={!!busy} onClick={() => onPasskey("signin")}>
-                <PasskeyIcon />
-                <span className="wm-name">Sign in with passkey</span>
-                <span className="wm-tag">Face ID or fingerprint</span>
-              </button>
-              <button className="wm-item" disabled={!!busy} onClick={() => onPasskey("create")}>
-                <PasskeyIcon />
-                <span className="wm-name">Create a passkey account</span>
-                <span className="wm-tag">New here</span>
-              </button>
-              <p className="xs mute">Only you hold it. Your passkey is saved encrypted in your Google or Apple account, and that's how you get back in on a new phone. There's no password reset.</p>
-              <div className="eyebrow">Easy start</div>
-            </>
+            <button className="wm-item" disabled={!!busy} onClick={() => onPasskey("signin")}>
+              <PasskeyIcon />
+              <span className="wm-name">Sign in with passkey</span>
+              <span className="wm-pq">PQ</span>
+            </button>
           )}
           <button className="wm-item" disabled={!!busy} onClick={() => choose("google")}>
             <GoogleIcon />
             <span className="wm-name">Continue with Google</span>
-            <span className="wm-tag">{busy === "Google" ? "Finish in Google's window…" : "No wallet app needed"}</span>
+            {busy === "Google" && <span className="wm-tag">Opening…</span>}
           </button>
-          <p className="xs mute">You and Privy hold this account. Privy can't see what it holds or does. For an account only you hold, use a passkey or your own wallet.</p>
-          {onPasskey && <div className="eyebrow">Wallet</div>}
           {wallets.map((w) => (
             <button key={w.id} className="wm-item" disabled={!!busy} onClick={() => choose(w)}>
               {w.icon ? <img src={w.icon} alt="" width={28} height={28} /> : <span className="wm-blank" />}
               <span className="wm-name">{w.name}</span>
-              <span className="wm-tag">{busy === w.name ? "Check your wallet…" : "Installed"}</span>
+              {busy === w.name && <span className="wm-tag">Check your wallet…</span>}
             </button>
           ))}
           {WC_PROJECT_ID && (
             <button className="wm-item" disabled={!!busy} onClick={() => choose("walletconnect")}>
               <WcIcon />
               <span className="wm-name">WalletConnect</span>
-              <span className="wm-tag">{busy === "WalletConnect" ? "Scan the QR code…" : "Mobile wallets"}</span>
+              {busy === "WalletConnect" && <span className="wm-tag">Scan the QR code…</span>}
             </button>
           )}
-          {!wallets.length && (
-            <div className="wm-empty">
-              <b>No wallet found in this browser.</b>
-              <span className="small mute">Install one, then refresh this page{WC_PROJECT_ID ? ", or use WalletConnect with a phone wallet" : ""}.</span>
-              <div className="row-flex" style={{ gap: 8, marginTop: 10, flexWrap: "wrap" }}>
-                {INSTALL.map((i) => <a key={i.name} className="btn btn-ghost btn-sm" href={i.url} target="_blank" rel="noreferrer">Get {i.name} ↗</a>)}
-              </div>
-            </div>
-          )}
         </div>
 
-        {busy && <p className="xs mute" style={{ marginTop: 12 }}>Approve the request in {busy}. Cloak will also ask it to switch to {chain.name}.</p>}
+        {onPasskey && (
+          <button className="btn btn-text btn-sm wm-new" disabled={!!busy} onClick={() => onPasskey("create")}>
+            New here? Create a passkey
+          </button>
+        )}
         {err && <div className="err">{err}</div>}
-        {note && <div className="okmsg">{note}</div>}
-
-        <div className="wm-setup">
-          <div className="eyebrow">New to Elysium?</div>
-          <div className="wm-steps">
-            <button className="btn btn-ghost btn-sm" onClick={addNetwork}>Add {chain.name}</button>
-            {IS_MAINNET ? (
-              <a className="btn btn-ghost btn-sm" href="/app/deposit/bridge">Bring HYPE or USDC over</a>
-            ) : (
-              <a className="btn btn-ghost btn-sm" href={FAUCET_URL} target="_blank" rel="noreferrer">Get testnet HYPE ↗</a>
-            )}
-          </div>
-          <p className="xs mute">Network: {chain.name} · Chain ID {chain.id} · Gas token HYPE</p>
-        </div>
       </div>
     </div>
   );
