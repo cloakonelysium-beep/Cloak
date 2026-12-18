@@ -257,7 +257,7 @@ Value comes from buybacks, which are "a treasury decision", plus the vote. That'
 - It's a new factory and auction, so it waits for the audit.
 - Creators choose it, holders get first and cheaper access to the best launches, and it's one more reason to launch on Cloak.
 
-**R3. Private holder lists for NFT auctions and launches.**
+**R3. Private holder lists for NFT auctions and launches.** Dropped (Bob, Dec 18): premium drops already give holders their boost, proven privately.
 - Once Gloam lists $CLOAK (11.5), replace the snapshot with a zero-knowledge proof: `CloakFundsGate`, already live, confirms wallets that privately hold at least the threshold, and its confirmed list becomes the drop's or launch's WL.
 - Holders get access without their holdings ever being public. That's the privacy version of 6.2.
 
