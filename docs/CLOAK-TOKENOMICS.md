@@ -248,7 +248,7 @@ Value comes from buybacks, which are "a treasury decision", plus the vote. That'
 
 ### Roadmap (needs contract work, after the audit)
 
-**R1. Pay the launch fee in $CLOAK.**
+**R1. Pay the launch fee in $CLOAK.** Dropped (Bob, Dec 18): not being built.
 - A creator pays 1.0% of the raise in $CLOAK, bought on the market and burned, instead of 1.5% in HYPE.
 - A new `CloakLaunchBoost` escrow plus `CloakBuyback`, which pays the HYPE fee back. The factory and the auction stay as they are.
 
