@@ -67,6 +67,9 @@ function applyTheme(t: Theme) {
   document.documentElement.dataset.theme = dark ? "dark" : "light";
 }
 
+/** How a Google sign-in shows where the wallet name goes (Privy's embedded wallet). */
+const GOOGLE_INFO = { name: "Google" };
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [wallet, setWallet] = useState<Wallet | null>(null);
   const [priv, setPriv] = useState<Priv | null>(null);
@@ -135,6 +138,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const disconnect = useCallback(() => {
     provider?.disconnect?.().catch(() => {});
+    let was: string | null = null;
+    try {
+      was = localStorage.getItem("cloak.wallet");
+    } catch {}
+    if (was === "google") import("./google").then((m) => m.googleLogout()).catch(() => {});
     walletGen.current++;
     account.current = "";
     setProvider(null);
@@ -178,6 +186,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       id = localStorage.getItem("cloak.wallet");
     } catch {}
     if (!id || id === "walletconnect") return;
+    if (id === "google") {
+      // a Google session still signed in with Privy comes back without any window
+      import("./google")
+        .then((m) => m.googleReconnect())
+        .then(async (eth) => {
+          const w = eth ? await silentReconnect(eth).catch(() => null) : null;
+          if (eth && w) attach(eth, w, GOOGLE_INFO, "google");
+        })
+        .catch(() => {});
+      return;
+    }
     const t = setTimeout(async () => {
       const opt = installedWallets().find((o) => o.id === id);
       if (!opt) return;
@@ -194,11 +213,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const pick = useCallback(async (opt: WalletOption | "walletconnect") => {
-    const eth = opt === "walletconnect" ? await walletConnectProvider() : opt.provider;
+  const pick = useCallback(async (opt: WalletOption | "walletconnect" | "google") => {
+    const eth = opt === "google" ? await (await import("./google")).googleProvider() : opt === "walletconnect" ? await walletConnectProvider() : opt.provider;
     const w = await connectProvider(eth);
-    const info = opt === "walletconnect" ? { name: "WalletConnect" } : { name: opt.name, icon: opt.icon };
-    attach(eth, w, info, opt === "walletconnect" ? "walletconnect" : opt.id);
+    const info = opt === "google" ? GOOGLE_INFO : opt === "walletconnect" ? { name: "WalletConnect" } : { name: opt.name, icon: opt.icon };
+    attach(eth, w, info, typeof opt === "string" ? opt : opt.id);
     setModal(false);
     pending.current?.(w);
     pending.current = null;
