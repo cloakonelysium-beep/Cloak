@@ -27,8 +27,28 @@ export async function passkeysAvailable(): Promise<boolean> {
 
 export class NoPrfError extends Error {
   constructor() {
-    super("This device's passkeys can't make a quantum-safe account. Try another device or browser (a recent Chrome, Safari or Edge), or use a wallet or Google.");
+    super("This device's passkeys can't open a Cloak account. Try a recent Chrome, Safari or Edge, or use Google or a wallet.");
   }
+}
+
+/**
+ * What a failed passkey request means (tested in Chrome, Dec 18). Browsers answer "not allowed" the same way for "no
+ * passkey for this site" (a new browser, or passkeys only for other apps, which a site never sees) and "the window
+ * was closed": both mean "offer to create one". "Not supported" means this browser can't use passkeys at all.
+ */
+export function passkeyFailure(e: unknown): "none" | "unsupported" | "other" {
+  const name = (e as { name?: string })?.name;
+  if (name === "NotAllowedError" || name === "AbortError") return "none";
+  if (name === "NotSupportedError" || name === "SecurityError") return "unsupported";
+  return "other";
+}
+
+/** Asks the password manager to forget a passkey that can't be used (Chrome's signalUnknownCredential, where offered). */
+async function forget(rawId: ArrayBuffer): Promise<void> {
+  const signal = (PublicKeyCredential as unknown as { signalUnknownCredential?: (o: { rpId: string; credentialId: string }) => Promise<void> }).signalUnknownCredential;
+  if (!signal) return;
+  const b64 = btoa(String.fromCharCode(...new Uint8Array(rawId))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  await signal.call(PublicKeyCredential, { rpId: rpId(), credentialId: b64 }).catch(() => {});
 }
 
 /** The PRF output of the passkey the user picks (any passkey for this site: none is named, so nothing is remembered). */
@@ -71,8 +91,18 @@ export async function createPasskey(chainId: number): Promise<Uint8Array> {
   })) as PublicKeyCredential | null;
   if (!cred) throw new Error("The passkey wasn't made.");
   const res = cred.getClientExtensionResults() as PrfResults;
-  if (res.prf?.enabled === false) throw new NoPrfError();
+  // a passkey that can't give the secret is useless here: the password manager is asked to forget it, so it never
+  // shows up later as a Cloak passkey that opens nothing (browsers claim PRF support even where a device lacks it)
+  if (res.prf?.enabled === false) {
+    await forget(cred.rawId);
+    throw new NoPrfError();
+  }
   const first = res.prf?.results?.first;
   if (first) return new Uint8Array(first);
-  return passkeySecret(chainId, cred.rawId);
+  try {
+    return await passkeySecret(chainId, cred.rawId);
+  } catch (e) {
+    if (e instanceof NoPrfError) await forget(cred.rawId);
+    throw e;
+  }
 }

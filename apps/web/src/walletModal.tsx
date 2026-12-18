@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { friendly } from "./errors";
+import type { PasskeyResult } from "./state";
 import { installedWallets, onWalletsChanged, WC_PROJECT_ID, type WalletOption } from "./wallet";
 
 export const FAUCET_URL = "https://elysium.kinetiq.xyz/testnet-faucet";
@@ -35,10 +36,26 @@ function GoogleIcon() {
   );
 }
 
-export function WalletModal({ onPick, onClose, onPasskey }: { onPick: (o: WalletOption | "walletconnect" | "google") => Promise<void>; onClose: () => void; onPasskey?: (mode: "create" | "signin") => Promise<void> }) {
+export function WalletModal({ onPick, onClose, onPasskey }: { onPick: (o: WalletOption | "walletconnect" | "google") => Promise<void>; onClose: () => void; onPasskey?: (mode: "create" | "signin") => Promise<PasskeyResult> }) {
   const [wallets, setWallets] = useState<WalletOption[]>(installedWallets);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
+  // one passkey button: it signs in first, and only when there's no passkey here (or the window was closed) does it
+  // turn into "Create a passkey"
+  const [pkCreate, setPkCreate] = useState(false);
+
+  async function passkey(mode: "create" | "signin") {
+    if (!onPasskey) return;
+    setErr("");
+    setBusy("passkey");
+    try {
+      const r = await onPasskey(mode);
+      if ("none" in r) setPkCreate(true);
+      else if ("error" in r) setErr(r.error);
+    } finally {
+      setBusy("");
+    }
+  }
 
   useEffect(() => onWalletsChanged(() => setWallets(installedWallets())), []);
   useEffect(() => {
@@ -69,10 +86,10 @@ export function WalletModal({ onPick, onClose, onPasskey }: { onPick: (o: Wallet
 
         <div className="wm-list">
           {onPasskey && (
-            <button className="wm-item" disabled={!!busy} onClick={() => onPasskey("signin")}>
+            <button className={`wm-item${pkCreate ? " wm-on" : ""}`} disabled={!!busy} onClick={() => passkey(pkCreate ? "create" : "signin")}>
               <PasskeyIcon />
-              <span className="wm-name">Sign in with passkey</span>
-              <span className="wm-pq">PQ</span>
+              <span className="wm-name">{pkCreate ? "Create a passkey" : "Continue with passkey"}</span>
+              {busy === "passkey" ? <span className="wm-tag">Check your device…</span> : <span className="wm-pq">PQ</span>}
             </button>
           )}
           <button className="wm-item" disabled={!!busy} onClick={() => choose("google")}>
@@ -96,9 +113,9 @@ export function WalletModal({ onPick, onClose, onPasskey }: { onPick: (o: Wallet
           )}
         </div>
 
-        {onPasskey && (
-          <button className="btn btn-text btn-sm wm-new" disabled={!!busy} onClick={() => onPasskey("create")}>
-            New here? Create a passkey
+        {onPasskey && pkCreate && (
+          <button className="btn btn-text btn-sm wm-new" disabled={!!busy} onClick={() => passkey("signin")}>
+            Have a passkey? Try again
           </button>
         )}
         {err && <div className="err">{err}</div>}

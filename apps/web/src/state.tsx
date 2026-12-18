@@ -38,6 +38,8 @@ export type Priv = GloamPrivate;
 
 export type Theme = "light" | "dark" | "auto";
 
+export type PasskeyResult = { ok: Priv } | { none: true } | { error: string };
+
 interface AppState {
   wallet: Wallet | null;
   connect: () => Promise<Wallet | null>;
@@ -55,6 +57,8 @@ interface AppState {
   unlockStep: string;
   /** Opens the private account with a passkey, no wallet (the quantum-safe door): "create" makes a new passkey. */
   unlockPasskey: (mode: "create" | "signin") => Promise<Priv | null>;
+  /** As unlockPasskey, but says why it didn't open: "none" (no passkey here, or the window was closed) or a message. */
+  passkeyAttempt: (mode: "create" | "signin") => Promise<PasskeyResult>;
   /** How the open private account was opened: a passkey account has no public wallet. */
   accountKind: "wallet" | "passkey" | null;
   /** A passkey that opened an account with nothing in it: maybe the user meant another passkey. */
@@ -294,20 +298,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return true;
   };
 
-  const unlockPasskey = useCallback(async (mode: "create" | "signin") => {
-    if (!GLOAM) {
-      setError("Private trading isn't available on this deployment yet.");
-      return null;
-    }
-    if (!RELAYER_URL) {
-      setError("A passkey account needs Cloak's relay, which isn't set up on this deployment.");
-      return null;
-    }
+  const passkeyAttempt = useCallback(async (mode: "create" | "signin"): Promise<PasskeyResult> => {
+    if (!GLOAM) return { error: "Private trading isn't available on this deployment yet." };
+    if (!RELAYER_URL) return { error: "A passkey account needs Cloak's relay, which isn't set up on this deployment." };
     const gen = ++walletGen.current;
     setUnlocking(true);
     setUnlockStep(mode === "create" ? "Make your passkey" : "Use your passkey");
+    let failure: ((e: unknown) => "none" | "unsupported" | "other") | null = null;
     try {
-      const { createPasskey, passkeySecret } = await import("./passkey");
+      const { createPasskey, passkeySecret, passkeyFailure } = await import("./passkey");
+      failure = passkeyFailure;
       const prf = mode === "create" ? await createPasskey(chain.id) : await passkeySecret(chain.id);
       const keys = passkeyAccountKeys(prf);
       prf.fill(0);
@@ -316,21 +316,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const g = new GloamPrivate(privConfig(id), keys);
       setUnlockStep("Finding your account");
       const active = await g.hasActivity().catch(() => true);
-      if (!(await opened(g, gen))) return null;
+      if (!(await opened(g, gen))) return { error: "Signed out while opening. Try again." };
       // there's no record to compare with, by design: an empty account after "Sign in" may mean another passkey
       setPasskeyEmpty(mode === "signin" && !active);
       setAccountKind("passkey");
       passkeyOpen.current = true;
       passkeyDone.current = g;
-      return g;
+      return { ok: g };
     } catch (e) {
-      setError(friendly(e));
-      return null;
+      const kind = failure ? failure(e) : "other";
+      if (kind === "none") return { none: true };
+      if (kind === "unsupported") return { error: "This browser can't use passkeys. Use Google or a wallet." };
+      return { error: friendly(e) };
     } finally {
       setUnlocking(false);
       setUnlockStep("");
     }
   }, []);
+
+  const unlockPasskey = useCallback(async (mode: "create" | "signin") => {
+    const r = await passkeyAttempt(mode);
+    if ("ok" in r) return r.ok;
+    if ("error" in r) setError(r.error);
+    return null;
+  }, [passkeyAttempt]);
 
   const unlock = useCallback(async (given?: Wallet) => {
     if (priv) return priv;
@@ -371,7 +380,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [priv, wallet, openPicker]);
 
   return (
-    <Ctx.Provider value={{ wallet, connect, disconnect, walletInfo, provider, wrongChain, switchNetwork, priv, privAddress, unlock, unlocking, unlockStep, unlockPasskey, accountKind, passkeyEmpty, error, setError, theme, setTheme, toast }}>
+    <Ctx.Provider value={{ wallet, connect, disconnect, walletInfo, provider, wrongChain, switchNetwork, priv, privAddress, unlock, unlocking, unlockStep, unlockPasskey, passkeyAttempt, accountKind, passkeyEmpty, error, setError, theme, setTheme, toast }}>
       {children}
       {modal && (
         <WalletModal
@@ -380,10 +389,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
           onPasskey={
             pickerPasskey
               ? async (mode) => {
+                  const r = await passkeyAttempt(mode);
+                  if (!("ok" in r)) return r; // the picker stays open: it offers to create one, or shows the error
                   setModal(false);
-                  await unlockPasskey(mode);
                   pending.current?.(null); // the unlock that opened the picker returns the passkey account (passkeyDone)
                   pending.current = null;
+                  return r;
                 }
               : undefined
           }
