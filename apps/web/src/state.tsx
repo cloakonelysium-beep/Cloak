@@ -63,6 +63,8 @@ interface AppState {
   accountKind: "wallet" | "passkey" | null;
   /** A passkey that opened an account with nothing in it: maybe the user meant another passkey. */
   passkeyEmpty: boolean;
+  /** The open passkey account's passkey isn't backed up: it lives only on this device. */
+  passkeyLocal: boolean;
   error: string;
   setError: (e: string) => void;
   theme: Theme;
@@ -89,6 +91,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [unlockStep, setUnlockStep] = useState("");
   const [accountKind, setAccountKind] = useState<"wallet" | "passkey" | null>(null);
   const [passkeyEmpty, setPasskeyEmpty] = useState(false);
+  const [passkeyLocal, setPasskeyLocal] = useState(false);
   // a passkey sign-in picked in the wallet picker answers the unlock that opened the picker
   const passkeyDone = useRef<Priv | null>(null);
   // a passkey account doesn't come from a wallet, so connecting or switching a public wallet leaves it open (spec 7)
@@ -170,6 +173,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPrivAddress("");
     setAccountKind(null);
     setPasskeyEmpty(false);
+    setPasskeyLocal(false);
     passkeyOpen.current = false;
     setWrongChain(false);
     try {
@@ -308,9 +312,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       const { createPasskey, passkeySecret, passkeyFailure } = await import("./passkey");
       failure = passkeyFailure;
-      const prf = mode === "create" ? await createPasskey(chain.id) : await passkeySecret(chain.id);
+      const { prf, backedUp } = mode === "create" ? await createPasskey(chain.id) : await passkeySecret(chain.id);
       const keys = passkeyAccountKeys(prf);
       prf.fill(0);
+      // a passkey on this device only is lost with the device: say so (the user can still go on)
+      setPasskeyLocal(!backedUp);
       // what this device keeps for the account, keyed by an id that names nothing outside this browser
       const id = `passkey-${keccak256(toHex(`cloak-passkey-store|${keys.noteSeed}`)).slice(2, 42)}`;
       const g = new GloamPrivate(privConfig(id), keys);
@@ -380,7 +386,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [priv, wallet, openPicker]);
 
   return (
-    <Ctx.Provider value={{ wallet, connect, disconnect, walletInfo, provider, wrongChain, switchNetwork, priv, privAddress, unlock, unlocking, unlockStep, unlockPasskey, passkeyAttempt, accountKind, passkeyEmpty, error, setError, theme, setTheme, toast }}>
+    <Ctx.Provider value={{ wallet, connect, disconnect, walletInfo, provider, wrongChain, switchNetwork, priv, privAddress, unlock, unlocking, unlockStep, unlockPasskey, passkeyAttempt, accountKind, passkeyEmpty, passkeyLocal, error, setError, theme, setTheme, toast }}>
       {children}
       {modal && (
         <WalletModal

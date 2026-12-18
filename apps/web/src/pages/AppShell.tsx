@@ -207,8 +207,9 @@ function Status({ keeper }: { keeper: "up" | "down" | "?" }) {
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const { path } = useRoute();
-  const { error, setError, priv, passkeyEmpty, disconnect, unlockPasskey } = useApp();
+  const { error, setError, priv, passkeyEmpty, passkeyLocal, disconnect, unlockPasskey } = useApp();
   const [emptyOk, setEmptyOk] = useState(false);
+  const [localOk, setLocalOk] = useState(false);
   const guide = useGuide();
   const [guideOpen, setGuideOpen] = useState(false);
   const [open, setOpen] = useSheet();
@@ -291,6 +292,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="summary" style={{ background: "var(--danger-soft)", marginBottom: 16, display: "flex", justifyContent: "space-between", gap: 12 }}>
             <span className="err" style={{ margin: 0 }}>{error}</span>
             <button className="btn btn-text xs" onClick={() => setError("")}>Dismiss</button>
+          </div>
+        )}
+        {passkeyLocal && !localOk && (
+          <div className="summary" style={{ background: "var(--seal-soft)", marginBottom: 16, display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+            <span>This passkey is only on this device. Lose the device and you lose this account.</span>
+            <button className="btn btn-ghost btn-sm" onClick={() => setLocalOk(true)}>I understand</button>
           </div>
         )}
         {passkeyEmpty && !emptyOk && (

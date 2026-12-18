@@ -96,6 +96,24 @@ function valueUsd(a: Asset, amount: bigint, px: number | null): number | null {
 const dollars = (n: number) => `$${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const amountOf = (a: Asset, x: bigint) => (a.kind === "hype" ? hype(x) : a.kind === "stable" ? usd(x, a.decimals) : a.kind === "token" ? tokens(x * 10n ** BigInt(18 - a.decimals)) : tokens(x));
 
+/** Shielding from a wallet, for an account without one (a passkey account): connect a wallet, or receive instead. */
+function NeedWallet({ title }: { title: string }) {
+  const { connect } = useApp();
+  return (
+    <>
+      <Link to="/app" className="back-btn"><span aria-hidden>←</span>Back to Portfolio</Link>
+      <div className="page-head"><div><h1>{title}</h1></div></div>
+      <div className="card">
+        <p className="small mute" style={{ marginTop: 0 }}>Shielding comes from a wallet. Connect one, or have money sent to your receive address.</p>
+        <div className="row-flex" style={{ gap: 8, flexWrap: "wrap" }}>
+          <button className="btn btn-ink" onClick={() => connect()}>Connect a wallet</button>
+          {GLOAM?.receive && <Link to="/app/deposit/receive" className="btn btn-ghost">Receive address</Link>}
+        </div>
+      </div>
+    </>
+  );
+}
+
 function Locked({ title, sub, back }: { title: string; sub?: string; back?: boolean }) {
   const { wallet, unlock, unlocking } = useApp();
   return (
@@ -195,7 +213,7 @@ export function Portfolio() {
     if (anyHeld) markDone("shield");
   }, [anyHeld]);
 
-  if (!wallet || !priv) return <Locked title="Portfolio" />;
+  if (!priv) return <Locked title="Portfolio" />;
 
   // only what's held, biggest dollar value first
   const held = assets
@@ -382,7 +400,9 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
     priv.depositCaps(cur.key === "HYPE" ? priv.hypeMarket.token : (cur.key as Address)).then(setCaps).catch(() => {});
   }, [kind, cur?.key, priv]);
 
-  if (!wallet || !priv) return <Locked title={TITLES[kind][0]} sub={TITLES[kind][1]} back />;
+  if (!priv) return <Locked title={TITLES[kind][0]} sub={TITLES[kind][1]} back />;
+  // shielding moves money in from a public wallet: a passkey account connects one, or uses its receive address
+  if (kind === "shield" && !wallet) return <NeedWallet title={TITLES[kind][0]} />;
 
   // the amount as it was read, named on the button, so a misread amount shows before anything is signed (review U-1)
   const readAmt = (() => {
@@ -414,7 +434,7 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
     return once("Portfolio:act:399", () => act_(...a));
   }
   async function act_() {
-    if (!priv || !wallet || !cur) return setRes({ err: "Pick a token first." });
+    if (!priv || !cur || (kind === "shield" && !wallet)) return setRes({ err: "Pick a token first." });
     setRes({});
     let a: bigint;
     try {
@@ -432,7 +452,7 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
         if (a > caps.left) throw new Hint(`The private vault has room for ${amountOf(cur, caps.left)} more ${cur.symbol} right now. Enter that or less.`);
         const parts = caps.perDeposit > 0n ? Number((a + caps.perDeposit - 1n) / caps.perDeposit) : 1;
         setBusy(parts > 1 ? `Depositing in ${parts} parts (up to ${amountOf(cur, caps.perDeposit)} ${cur.symbol} each), one wallet signature per part…` : "Depositing into your private balance…");
-        const tx = cur.key === "HYPE" ? await priv.shieldHype(wallet, a, setBusy) : await priv.shieldToken(wallet, cur.key, a, setBusy);
+        const tx = cur.key === "HYPE" ? await priv.shieldHype(wallet!, a, setBusy) : await priv.shieldToken(wallet!, cur.key, a, setBusy);
         markDone("shield");
         setRes({ ok: `${amt} ${cur.symbol} is now private.`, tx });
       } else {

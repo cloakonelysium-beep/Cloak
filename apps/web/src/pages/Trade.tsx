@@ -290,8 +290,7 @@ export function Trade() {
   const tracked = track ? trackText(track, orderStatus, now, round?.roundSecs ?? 30) : null;
 
   let cta: { label: string; act?: () => void; disabled?: boolean; href?: string };
-  if (!wallet) cta = { label: "Connect wallet", act: () => connect() };
-  else if (!priv) cta = { label: unlocking ? "Sign in your wallet…" : "Unlock private account", act: unlock, disabled: unlocking };
+  if (!priv) cta = { label: unlocking ? "Signing in…" : wallet ? "Unlock private account" : "Sign in", act: () => void unlock(), disabled: unlocking };
   else if (busy) cta = { label: busy, disabled: true };
   else if (amtErr) cta = { label: "Check the amount", disabled: true };
   else if (amountIn <= 0n) cta = { label: "Enter an amount", disabled: true }; // a pasted "-0.01" parses (review W-13)

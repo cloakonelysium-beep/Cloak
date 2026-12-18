@@ -15,6 +15,13 @@ const random = (n: number) => crypto.getRandomValues(new Uint8Array(n));
 
 type PrfResults = { prf?: { enabled?: boolean; results?: { first?: ArrayBuffer } } };
 
+/** A passkey's secret, and whether the passkey is backed up (synced to Google Password Manager or iCloud Keychain). */
+export type PasskeyOpen = { prf: Uint8Array; backedUp: boolean };
+
+/** The "backed up" bit of the authenticator data's flags (byte 32, bit 4): set for a synced passkey, clear for one that
+ *  lives only on this device (Chrome not signed in, Windows Hello, a security key). Tested in Chrome, Dec 18. */
+const backedUp = (authData: ArrayBuffer): boolean => (new Uint8Array(authData)[32] & 0x10) !== 0;
+
 /** Whether this browser offers passkeys at all. PRF support only shows when one is made or used. */
 export async function passkeysAvailable(): Promise<boolean> {
   if (typeof PublicKeyCredential === "undefined" || !navigator.credentials) return false;
@@ -52,7 +59,7 @@ async function forget(rawId: ArrayBuffer): Promise<void> {
 }
 
 /** The PRF output of the passkey the user picks (any passkey for this site: none is named, so nothing is remembered). */
-export async function passkeySecret(chainId: number, credentialId?: ArrayBuffer): Promise<Uint8Array> {
+export async function passkeySecret(chainId: number, credentialId?: ArrayBuffer): Promise<PasskeyOpen> {
   const cred = (await navigator.credentials.get({
     publicKey: {
       challenge: random(32),
@@ -65,14 +72,14 @@ export async function passkeySecret(chainId: number, credentialId?: ArrayBuffer)
   if (!cred) throw new Error("No passkey was chosen.");
   const first = (cred.getClientExtensionResults() as PrfResults).prf?.results?.first;
   if (!first) throw new NoPrfError();
-  return new Uint8Array(first);
+  return { prf: new Uint8Array(first), backedUp: backedUp((cred.response as AuthenticatorAssertionResponse).authenticatorData) };
 }
 
 /**
  * Makes a new passkey and returns its PRF output. Some authenticators give the PRF result at creation and some only
  * on use; when it's missing, the new passkey is used once straight away.
  */
-export async function createPasskey(chainId: number): Promise<Uint8Array> {
+export async function createPasskey(chainId: number): Promise<PasskeyOpen> {
   const date = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   const cred = (await navigator.credentials.create({
     publicKey: {
@@ -98,7 +105,7 @@ export async function createPasskey(chainId: number): Promise<Uint8Array> {
     throw new NoPrfError();
   }
   const first = res.prf?.results?.first;
-  if (first) return new Uint8Array(first);
+  if (first) return { prf: new Uint8Array(first), backedUp: backedUp((cred.response as AuthenticatorAttestationResponse).getAuthenticatorData()) };
   try {
     return await passkeySecret(chainId, cred.rawId);
   } catch (e) {
