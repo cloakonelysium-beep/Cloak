@@ -19,6 +19,17 @@ function WcIcon() {
   );
 }
 
+function PasskeyIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="9" cy="8" r="4" />
+      <path d="M2 21c0-3.9 3.1-7 7-7 1.4 0 2.7.4 3.8 1.1" />
+      <circle cx="18" cy="15" r="2.5" />
+      <path d="M18 17.5V22M18 20h2" />
+    </svg>
+  );
+}
+
 function GoogleIcon() {
   return (
     <svg viewBox="0 0 48 48" width="28" height="28" aria-hidden>
@@ -30,7 +41,7 @@ function GoogleIcon() {
   );
 }
 
-export function WalletModal({ onPick, onClose }: { onPick: (o: WalletOption | "walletconnect" | "google") => Promise<void>; onClose: () => void }) {
+export function WalletModal({ onPick, onClose, onPasskey }: { onPick: (o: WalletOption | "walletconnect" | "google") => Promise<void>; onClose: () => void; onPasskey?: (mode: "create" | "signin") => Promise<void> }) {
   const [wallets, setWallets] = useState<WalletOption[]>(installedWallets);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
@@ -74,18 +85,37 @@ export function WalletModal({ onPick, onClose }: { onPick: (o: WalletOption | "w
       <div className="modal wallet-modal" role="dialog" aria-label="Connect a wallet" onClick={(e) => e.stopPropagation()}>
         <div className="wm-head">
           <div>
-            <h2>Connect a wallet</h2>
+            <h2>{onPasskey ? "Sign in" : "Connect a wallet"}</h2>
             <p className="mute small">Cloak runs on {chain.name}. Use test funds only.</p>
           </div>
           <button className="icon-btn" aria-label="Close" onClick={onClose} disabled={!!busy}>✕</button>
         </div>
 
         <div className="wm-list">
+          {onPasskey && (
+            <>
+              <div className="eyebrow">Quantum-safe</div>
+              <button className="wm-item" disabled={!!busy} onClick={() => onPasskey("signin")}>
+                <PasskeyIcon />
+                <span className="wm-name">Sign in with passkey</span>
+                <span className="wm-tag">Face ID or fingerprint</span>
+              </button>
+              <button className="wm-item" disabled={!!busy} onClick={() => onPasskey("create")}>
+                <PasskeyIcon />
+                <span className="wm-name">Create a passkey account</span>
+                <span className="wm-tag">New here</span>
+              </button>
+              <p className="xs mute">Only you hold it. Your passkey is saved encrypted in your Google or Apple account, and that's how you get back in on a new phone. There's no password reset.</p>
+              <div className="eyebrow">Easy start</div>
+            </>
+          )}
           <button className="wm-item" disabled={!!busy} onClick={() => choose("google")}>
             <GoogleIcon />
             <span className="wm-name">Continue with Google</span>
             <span className="wm-tag">{busy === "Google" ? "Finish in Google's window…" : "No wallet app needed"}</span>
           </button>
+          <p className="xs mute">You and Privy hold this account. Privy can't see what it holds or does. For an account only you hold, use a passkey or your own wallet.</p>
+          {onPasskey && <div className="eyebrow">Wallet</div>}
           {wallets.map((w) => (
             <button key={w.id} className="wm-item" disabled={!!busy} onClick={() => choose(w)}>
               {w.icon ? <img src={w.icon} alt="" width={28} height={28} /> : <span className="wm-blank" />}

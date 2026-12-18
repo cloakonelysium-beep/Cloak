@@ -184,7 +184,7 @@ export function Pay() {
             )}
             {priv && have !== null && <p className="xs mute">You have {formatUnits(have, dec)} {t} private.</p>}
             {!priv ? (
-              <button className="btn btn-ink btn-lg btn-block" disabled={unlocking} onClick={() => (wallet ? unlock() : connect().then((w) => w && unlock(w)))}>{unlocking ? "Sign in your wallet…" : wallet ? "Unlock private account to pay" : "Connect wallet to pay"}</button>
+              <button className="btn btn-ink btn-lg btn-block" disabled={unlocking} onClick={() => unlock()}>{unlocking ? "Signing in…" : wallet ? "Unlock private account to pay" : "Sign in to pay"}</button>
             ) : short ? (
               <>
                 <button className="btn btn-ink btn-lg btn-block" disabled={!!busy} onClick={() => pay(true)}>{busy || `Shield ${t} and pay`}</button>

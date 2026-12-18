@@ -97,7 +97,7 @@ const dollars = (n: number) => `$${n.toLocaleString(undefined, { minimumFraction
 const amountOf = (a: Asset, x: bigint) => (a.kind === "hype" ? hype(x) : a.kind === "stable" ? usd(x, a.decimals) : a.kind === "token" ? tokens(x * 10n ** BigInt(18 - a.decimals)) : tokens(x));
 
 function Locked({ title, sub, back }: { title: string; sub?: string; back?: boolean }) {
-  const { wallet, connect, unlock, unlocking } = useApp();
+  const { wallet, unlock, unlocking } = useApp();
   return (
     <>
       {back && <Link to="/app" className="back-btn"><span aria-hidden>←</span>Back to Portfolio</Link>}
@@ -105,9 +105,9 @@ function Locked({ title, sub, back }: { title: string; sub?: string; back?: bool
       <div className="card wallet-hero">
         <div className="row-flex"><span className="soft">Private balance</span><span className="pill ok"><Icon.lock size={12} />Only you</span></div>
         <div className="wallet-total mute">$0.00</div>
-        <p className="small mute" style={{ margin: "0 0 18px" }}>{wallet ? "Sign one message (free, no transaction) to unlock your private account on this device." : "Connect a wallet to see your private balance."}</p>
-        <button className="btn btn-ink" disabled={unlocking} onClick={() => (wallet ? unlock() : connect().then((w) => w && unlock(w)))}>
-          {unlocking ? "Sign in your wallet…" : wallet ? "Unlock private account" : "Connect wallet"}
+        <p className="small mute" style={{ margin: "0 0 18px" }}>{wallet ? "Sign one message (free, no transaction) to unlock your private account on this device." : "Sign in with a passkey, Google or your wallet to see your private balance."}</p>
+        <button className="btn btn-ink" disabled={unlocking} onClick={() => unlock()}>
+          {unlocking ? "Signing in…" : wallet ? "Unlock private account" : "Sign in"}
         </button>
       </div>
     </>

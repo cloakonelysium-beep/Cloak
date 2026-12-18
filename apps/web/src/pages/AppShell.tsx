@@ -23,7 +23,7 @@ function Welcome({ onClose }: { onClose: () => void }) {
         <h2>Welcome to Cloak</h2>
         <p className="mute small">Fair launches and private trading on Elysium. Start with small amounts while the vault caps are low.</p>
         <div className="qs">
-          <div><span className="n">1</span><span>Connect a wallet. Cloak adds the <b>{chain.name}</b> network for you.</span></div>
+          <div><span className="n">1</span><span>Sign in with a passkey, Google or your wallet. A wallet gets the <b>{chain.name}</b> network added for you.</span></div>
           {IS_MAINNET ? (
             <div><span className="n">2</span><span>Have some HYPE on Elysium, or <a className="link" href="/app/deposit/bridge">bring HYPE or USDC over</a> from another chain or an exchange.</span></div>
           ) : (
@@ -32,7 +32,7 @@ function Welcome({ onClose }: { onClose: () => void }) {
           <div><span className="n">3</span><span><b>Shield</b> HYPE or USDC and trade launch tokens privately, or <b>bid</b> in a sealed launch.</span></div>
         </div>
         <div className="summary" style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
-          <Icon.lock size={16} /><span className="xs mute">Your private account comes from one wallet signature. Nothing is stored on a server, and the same wallet always restores it.</span>
+          <Icon.lock size={16} /><span className="xs mute">Your private account comes from how you sign in. Cloak stores nothing on a server, and signing in the same way always restores it. A passkey account is quantum-safe and only you hold it.</span>
         </div>
         <div className="row-flex" style={{ marginTop: 6 }}>
           <button className="btn btn-ink" style={{ flex: 1 }} onClick={onClose}>Enter the app</button>
@@ -71,7 +71,7 @@ const LEARN: Item[] = [
 ];
 
 const GUIDE: Record<Step, { title: string; text: string; go: string }> = {
-  unlock: { title: "Unlock your private account", text: "One free signature makes your private account on this device. No transaction.", go: "/app" },
+  unlock: { title: "Open your private account", text: "Sign in with a passkey, Google or your wallet. Free, no transaction.", go: "/app" },
   shield: { title: "Add money privately", text: "Shield HYPE, USDC or CLOAK. It moves into your private balance and stops showing in your wallet.", go: "/app/portfolio/shield" },
   swap: { title: "Swap privately", text: "Trade launch tokens from your private balance. Your wallet never appears on the trade.", go: "/app/trade" },
   bid: { title: "Bid in a sealed launch", text: "Nobody can see your price or size until bidding closes.", go: "/app/launches" },
@@ -207,7 +207,8 @@ function Status({ keeper }: { keeper: "up" | "down" | "?" }) {
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const { path } = useRoute();
-  const { error, setError, priv } = useApp();
+  const { error, setError, priv, passkeyEmpty, disconnect, unlockPasskey } = useApp();
+  const [emptyOk, setEmptyOk] = useState(false);
   const guide = useGuide();
   const [guideOpen, setGuideOpen] = useState(false);
   const [open, setOpen] = useSheet();
@@ -290,6 +291,23 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="summary" style={{ background: "var(--danger-soft)", marginBottom: 16, display: "flex", justifyContent: "space-between", gap: 12 }}>
             <span className="err" style={{ margin: 0 }}>{error}</span>
             <button className="btn btn-text xs" onClick={() => setError("")}>Dismiss</button>
+          </div>
+        )}
+        {passkeyEmpty && !emptyOk && (
+          <div className="summary" style={{ marginBottom: 16, display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+            <span>This passkey opened a new, empty account. Have you used Cloak with another passkey? Sign in with that one instead.</span>
+            <span className="row-flex" style={{ gap: 8 }}>
+              <button className="btn btn-ghost btn-sm" onClick={() => setEmptyOk(true)}>This is right</button>
+              <button
+                className="btn btn-primary btn-sm"
+                onClick={() => {
+                  disconnect();
+                  void unlockPasskey("signin");
+                }}
+              >
+                Try another passkey
+              </button>
+            </span>
           </div>
         )}
         <ErrorBoundary at={path}><Suspense fallback={<div className="skel" style={{ height: 240 }} aria-busy="true" />}>{children}</Suspense></ErrorBoundary>
