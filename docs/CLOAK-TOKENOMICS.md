@@ -298,7 +298,7 @@ Value comes from buybacks, which are "a treasury decision", plus the vote. That'
 - Day 7: the first holder vote (6.3).
 - Ask Gloam to list $CLOAK (H4), and seed the plain pool (11.5).
 
-**Phase 3 (roadmap, after the audit)**
+**Phase 3: done (Bob, Dec 18).** Private voting, $CLOAK in Gloam's vaults and premium sealed-bid launches are live.
 - R1 the launch fee in $CLOAK, R2 premium sealed-bid launches for holders, R3 private holder lists, R4 private voting, and graduation into Gloam's vault.
 
 ---
