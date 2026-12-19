@@ -421,7 +421,7 @@ export function Drop({ drop }: { drop: Address }) {
                 <>
                   <div className="card-head"><h3>GTD mint</h3><span className="pill">bidding opens in {duration(s.gtdEnd - now)}</span></div>
                   {!wallet ? (
-                    <><p className="small mute">Connect to see if your wallet has a guaranteed spot.</p><button className="btn btn-ghost" onClick={() => connect()}>Connect wallet</button></>
+                    <><p className="small mute">Sign in to see if you have a guaranteed spot.</p><button className="btn btn-ghost" onClick={() => connect()}>Sign in</button></>
                   ) : gtdLeft > 0 ? (
                     <>
                       <p className="small">You have <b>{gtdLeft}</b> guaranteed spot{gtdLeft > 1 ? "s" : ""} at <b>{hype(s.gtdPrice)} HYPE</b> each.</p>
@@ -487,7 +487,7 @@ export function Drop({ drop }: { drop: Address }) {
                       const prover = await getFundsProver();
                       const r = await g.bidDropPrivately(drop, { price: priceWei, quantity: qty, nftTo: getAddress(nftTo || w.account.address), holder: true, prover }, setBusy);
                       return r.txHash;
-                    })}>{busy || (wallet ? `Seal a holder bid for ${qty} at ${hype(level)} HYPE` : "Connect wallet to bid")}</button>
+                    })}>{busy || (wallet ? `Seal a holder bid for ${qty} at ${hype(level)} HYPE` : "Sign in to bid")}</button>
                   ) : (
                   <button className="btn btn-ink btn-lg btn-block" disabled={!!busy} onClick={act("Sealed bid placed", async (w) => {
                     if (priceWei < s.floor) throw new Hint(`Bid at least the creator's price, ${hype(s.floor)} HYPE.`);
@@ -500,7 +500,7 @@ export function Drop({ drop }: { drop: Address }) {
                     const r = await c.bid(drop, { price: priceWei, quantity: qty, wl: listed.wl, fields: answers });
                     if (sale && listWallet && getAddress(listWallet) !== getAddress(w.account.address)) saveListWallet(drop, r.id, getAddress(listWallet));
                     return r.txHash;
-                  })}>{busy || (wallet ? `Seal a bid for ${qty} at ${hype(level)} HYPE` : "Connect wallet to bid")}</button>
+                  })}>{busy || (wallet ? `Seal a bid for ${qty} at ${hype(level)} HYPE` : "Sign in to bid")}</button>
                   )}
                 </>
               )}
@@ -527,7 +527,7 @@ export function Drop({ drop }: { drop: Address }) {
                           const c = dropsClient(w);
                           if (openLate) await c.revealAll(drop);
                           else await c.settle(drop);
-                        })}>{busy || (wallet ? (openLate ? "Open the bids now" : "Settle now") : "Connect to do it yourself")}</button>
+                        })}>{busy || (wallet ? (openLate ? "Open the bids now" : "Settle now") : "Sign in to do it yourself")}</button>
                       </>
                     )}
                   </>

@@ -177,7 +177,7 @@ export function EscrowCreate() {
         {info && (
           <div className="escrow-col">
             <b>{info.name}</b> <span className="mute small">{info.symbol}</span>
-            <button className="btn btn-ghost btn-sm" disabled={!!loading} onClick={loadMine}>{loading || (owned ? "Reload my tokens" : wallet ? "Load my tokens" : "Connect and load my tokens")}</button>
+            <button className="btn btn-ghost btn-sm" disabled={!!loading} onClick={loadMine}>{loading || (owned ? "Reload my tokens" : wallet ? "Load my tokens" : "Sign in and load my tokens")}</button>
           </div>
         )}
         {owned && (
@@ -238,7 +238,7 @@ export function EscrowCreate() {
           <div className="row"><span className="mute">Cloak fee</span><span>1.5% of sales</span></div>
         </div>
         <p className="note">Your tokens move into the auction contract when you create it, so bidders can check on chain that every one is there. Bids are sealed until bidding closes, the highest win, and every winner pays one price. Which winner gets which token is drawn at random once the bids open. Anything unsold comes back to you, and so does everything if nobody bids. The collection's own royalties still apply on resale. Creating takes up to two confirmations: approving the auction factory for this collection, then the auction.</p>
-        <button className="btn btn-ink btn-lg btn-block" style={{ marginTop: 12 }} disabled={!!busy || !!loading} onClick={create}>{busy || (wallet ? `List ${tokenIds.length || ""} token${tokenIds.length === 1 ? "" : "s"} for auction` : "Connect wallet and create")}</button>
+        <button className="btn btn-ink btn-lg btn-block" style={{ marginTop: 12 }} disabled={!!busy || !!loading} onClick={create}>{busy || (wallet ? `List ${tokenIds.length || ""} token${tokenIds.length === 1 ? "" : "s"} for auction` : "Sign in and create")}</button>
         {err && <div className="err">{err}</div>}
         {!err && problem && <p className="xs mute" style={{ marginTop: 8 }}>{problem}</p>}
       </div>

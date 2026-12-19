@@ -103,7 +103,7 @@ const RULES: [RegExp, string][] = [
   [/no private market for this token/, "This token doesn't have private trading yet. It opens after the launch settles."],
   [/loadmarkets/, "Still loading the markets. Try again in a second."],
   [/no batcher configured|batching disabled/, "Batch mode isn't available on this deployment."],
-  [/walletclient is required/, "Connect a wallet first."],
+  [/walletclient is required/, "Sign in with a wallet first."],
   [/factory address required/, "This site isn't set up with a launch factory."],
   // payment links and proofs: short technical words from the SDK
   [/^\s*bad link( secret)?\s*$|unknown sealed bid version/m, "This link is damaged or cut short. Ask the sender to copy the whole link again."],

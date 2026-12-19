@@ -252,11 +252,11 @@ export function Launch({ auction }: { auction: Address }) {
               </p>
               {s.phase === "reveal" && s.reveals < s.commits && now >= drandRoundTime(s.tlockRound) && (
                 <button className="btn btn-ghost btn-block" style={{ marginTop: 14 }} disabled={!wallet || !!busy} onClick={() => run("reveal", (c) => c.revealAll(s.address))}>
-                  {busy === "reveal" ? "Opening bids…" : wallet ? "Open the bids yourself" : "Connect to open bids"}
+                  {busy === "reveal" ? "Opening bids…" : wallet ? "Open the bids yourself" : "Sign in to open bids"}
                 </button>
               )}
               {s.phase === "settle" && (
-                <button className="btn btn-ink btn-block" style={{ marginTop: 14 }} disabled={!wallet || !!busy} onClick={() => run("settle", (c) => c.settle(s.address))}>{busy === "settle" ? "Settling…" : wallet ? "Settle it now" : "Connect to settle"}</button>
+                <button className="btn btn-ink btn-block" style={{ marginTop: 14 }} disabled={!wallet || !!busy} onClick={() => run("settle", (c) => c.settle(s.address))}>{busy === "settle" ? "Settling…" : wallet ? "Settle it now" : "Sign in to settle"}</button>
               )}
             </div>
           )}

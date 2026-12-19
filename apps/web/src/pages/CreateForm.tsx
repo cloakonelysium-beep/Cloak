@@ -341,7 +341,7 @@ export function CreateForm({ wallet, onCreated }: { wallet: Wallet | null; onCre
           </div>
           {plan.problem && (name || symbol) && <div className="hint">{plan.problem}</div>}
           <button className="btn btn-primary btn-block" disabled={!FACTORY || (!!wallet && (busy || !!plan.problem))} onClick={wallet ? create : () => connect()}>
-            {!FACTORY ? "Launches aren't available on this network" : !wallet ? "Connect a wallet" : busy ? "Creating the launch…" : "Create sealed-bid launch"}
+            {!FACTORY ? "Launches aren't available on this network" : !wallet ? "Sign in" : busy ? "Creating the launch…" : "Create sealed-bid launch"}
           </button>
           {err && <div className="err">{err}</div>}
           <p className="note">

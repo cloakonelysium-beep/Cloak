@@ -328,7 +328,7 @@ export function BidCard({ s, wallet, onDone }: { s: AuctionState; wallet: Wallet
       )}
       {problem && <div className="hint">{problem}</div>}
       <button className="btn btn-ink btn-lg btn-block" disabled={(!!wallet || (from === "private" && !!priv)) && (!!problem || busy)} onClick={from === "private" || wallet ? submit : () => connect()}>
-        {from === "wallet" && !wallet ? "Connect a wallet to bid" : busy ? status || "Sealing your bid…" : from === "private" ? (priv ? "Seal bid from private balance" : "Sign in to bid privately") : "Seal bid"}
+        {from === "wallet" && !wallet ? "Sign in to bid" : busy ? status || "Sealing your bid…" : from === "private" ? (priv ? "Seal bid from private balance" : "Sign in to bid privately") : "Seal bid"}
       </button>
       {err && <div className="err">{err}</div>}
       {ok && <div className="okmsg">Bid sealed. You can close this tab, it opens by itself. <Tx hash={ok} /></div>}
@@ -623,7 +623,7 @@ export function TradeCard({ s, wallet }: { s: AuctionState; wallet: Wallet | nul
         <div className="row"><span className="mute">You receive ≈</span><span className="mono">{side === "buy" ? `${tokens(out)} ${s.tokenSymbol}` : `${hype(out)} HYPE`}</span></div>
       </div>
       <button className="btn btn-primary btn-block" disabled={!!wallet && (busy || out === 0n)} onClick={wallet ? trade : () => connect()}>
-        {!wallet ? "Connect a wallet" : busy ? "Swapping…" : side === "buy" ? `Buy ${s.tokenSymbol}` : `Sell ${s.tokenSymbol}`}
+        {!wallet ? "Sign in" : busy ? "Swapping…" : side === "buy" ? `Buy ${s.tokenSymbol}` : `Sell ${s.tokenSymbol}`}
       </button>
       {wallet && !busy && out === 0n && Number(amt) > 0 && (
         // say why the button is off (stress test W-16): a launch that sold almost nothing leaves a pool too thin to quote
@@ -754,7 +754,7 @@ export function CreateLaunch({ wallet, onCreated }: { wallet: Wallet | null; onC
         </Select>
       </div>
       <button className="btn btn-primary btn-block" disabled={!FACTORY || (!!wallet && (busy || !f.name || !f.symbol))} onClick={wallet ? create : () => connect()}>
-        {!FACTORY ? "Set VITE_FACTORY to enable" : !wallet ? "Connect a wallet" : busy ? "Deploying…" : "Create sealed-bid launch"}
+        {!FACTORY ? "Set VITE_FACTORY to enable" : !wallet ? "Sign in" : busy ? "Deploying…" : "Create sealed-bid launch"}
       </button>
       {err && <div className="err">{err}</div>}
       <p className="note">Cloak takes a launch fee from a successful raise only (none if the launch doesn't fill). Same as <span className="mono">cloak.createLaunch(&#123;…&#125;)</span> in <span className="mono">@cloakely/sdk</span>. A launchpad can call <span className="mono">CloakFactory.createLaunch</span> from its own contracts.</p>

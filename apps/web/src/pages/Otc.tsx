@@ -281,7 +281,7 @@ function Sell() {
       <div className="field"><label><span>Floor per lot, in HYPE</span><span>public</span></label><input className="input" value={f.floor} onChange={set("floor")} inputMode="decimal" placeholder="0.5" /></div>
       <div className="field"><label><span>Bidding lasts, in hours</span></label><input className="input" value={f.hours} onChange={set("hours")} inputMode="decimal" /></div>
       <div className="field"><label><span>Title</span><span>optional</span></label><input className="input" value={f.name} onChange={set("name")} maxLength={64} /></div>
-      <button className="btn btn-ink btn-lg btn-block" style={{ marginTop: 8 }} disabled={!!busy} onClick={go}>{busy || (wallet ? (Number(f.lots) > 0 && readAmount(f.lotSize, 18) ? `List ${f.lots} lots of ${readAmount(f.lotSize, 18)} tokens` : "List the block") : "Connect wallet")}</button>
+      <button className="btn btn-ink btn-lg btn-block" style={{ marginTop: 8 }} disabled={!!busy} onClick={go}>{busy || (wallet ? (Number(f.lots) > 0 && readAmount(f.lotSize, 18) ? `List ${f.lots} lots of ${readAmount(f.lotSize, 18)} tokens` : "List the block") : "Sign in")}</button>
       {err && <div className="err">{err}</div>}
     </div>
   );
@@ -337,7 +337,7 @@ function MakeDeal() {
       <div className="field"><label><span>Price for all of it, in HYPE</span></label><input className="input" value={f.price} onChange={set("price")} inputMode="decimal" /></div>
       <div className="field"><label><span>Buyer's wallet</span><span>empty = anyone with the link</span></label><input className="input mono" value={f.buyer} onChange={set("buyer")} placeholder="0x…" /></div>
       <div className="field"><label><span>Lasts, in days</span></label><input className="input" value={f.days} onChange={set("days")} inputMode="decimal" /></div>
-      <button className="btn btn-ink btn-lg btn-block" style={{ marginTop: 8 }} disabled={!!busy} onClick={go}>{busy || (wallet ? "Make the deal link" : "Connect wallet")}</button>
+      <button className="btn btn-ink btn-lg btn-block" style={{ marginTop: 8 }} disabled={!!busy} onClick={go}>{busy || (wallet ? "Make the deal link" : "Sign in")}</button>
       {err && <div className="err">{err}</div>}
     </div>
   );
@@ -416,7 +416,7 @@ function Wanted() {
               <p className="note">Only the buyer can read your offer. If they accept it, you have an hour to fill it here.</p>
               <button className="btn btn-ink btn-block" style={{ marginTop: 16 }} disabled={!!busy} onClick={run("Sending your sealed offer", async () => {
                 const w = wallet ?? (await connect());
-                if (!w) throw new Hint("Connect the wallet that holds the tokens.");
+                if (!w) throw new Hint("Sign in with the wallet that holds the tokens.");
                 const m = meta[p.token.toLowerCase()] ?? (await tokenMeta(p.token));
                 await otcClient(w).offer(p.id, { seller: w.account.address, amount: toUnits(o.amount, m.decimals), price: parseEther(o.price || "0"), note: o.note });
                 toast("Offer sent");
@@ -493,7 +493,7 @@ function PostWanted() {
           saveOfferSecret(r.id, r.offerSecret);
           toast("Posted. Offers show on the Wanted tab.");
           navigate("/app/otc");
-        })}>{busy || (wallet ? "Post and lock the HYPE" : "Connect wallet")}</button>
+        })}>{busy || (wallet ? "Post and lock the HYPE" : "Sign in")}</button>
       </div>
       {err && <div className="err">{err}</div>}
     </>
@@ -580,7 +580,7 @@ export function OtcSale({ sale }: { sale: Address }) {
             const r = await otcSales(w).bid(sale, { price: p, quantity: q });
             toast("Sealed bid placed");
             return r.txHash;
-          })}>{busy || (wallet ? `Seal a bid for ${lots || 0} lot${lots === "1" ? "" : "s"}` : "Connect wallet to bid")}</button>
+          })}>{busy || (wallet ? `Seal a bid for ${lots || 0} lot${lots === "1" ? "" : "s"}` : "Sign in to bid")}</button>
         </div>
       )}
       {s.phase === "settled" && wallet && (
@@ -672,7 +672,7 @@ export function OtcDeal({ id }: { id: bigint }) {
             } finally {
               setBusy("");
             }
-          })}>{busy || (wallet ? `Pay ${hype(d.price)} HYPE and take it` : "Connect wallet")}</button>
+          })}>{busy || (wallet ? `Pay ${hype(d.price)} HYPE and take it` : "Sign in")}</button>
         )}
         {d.state === "open" && (mineToGive || expired) && (
           <button className="btn btn-ghost btn-block" style={{ marginTop: 16 }} disabled={!!busy} onClick={() => once("Otc:giveBack", async () => {

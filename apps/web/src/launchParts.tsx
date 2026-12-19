@@ -126,7 +126,7 @@ export function CreatorProceedsCard({ s, wallet }: { s: AuctionState; wallet: Wa
         <div className="row"><span className="mute">Paid to</span><span className="mono">{mine ? "you" : short(s.creator)}</span></div>
       </div>
       <button className={`btn ${mine ? "btn-primary" : "btn-ghost"} btn-block`} disabled={busy} onClick={withdraw}>
-        {busy ? "Sending…" : !wallet ? "Connect a wallet" : mine ? "Withdraw to my wallet" : "Send it to the creator"}
+        {busy ? "Sending…" : !wallet ? "Sign in" : mine ? "Withdraw to my wallet" : "Send it to the creator"}
       </button>
       {err && <div className="err">{err}</div>}
     </div>
@@ -185,7 +185,7 @@ export function CreatorFeesCard({ s, wallet }: { s: AuctionState; wallet: Wallet
       </div>
       {earned && (
         <button className={`btn ${mine ? "btn-primary" : "btn-ghost"} btn-block`} disabled={busy} onClick={claim}>
-          {busy ? "Collecting…" : !wallet ? "Connect a wallet" : mine ? "Collect fees" : "Send the fees to the creator"}
+          {busy ? "Collecting…" : !wallet ? "Sign in" : mine ? "Collect fees" : "Send the fees to the creator"}
         </button>
       )}
       {err && <div className="err">{err}</div>}
