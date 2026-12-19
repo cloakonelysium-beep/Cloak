@@ -360,7 +360,7 @@ export function Claim() {
               {dest === "wallet" && <div className="row"><span className="mute">The vault's withdrawal fee</span><span className="mono">applies</span></div>}
             </div>
             <button className="btn btn-ink btn-lg btn-block" disabled={!!busy || unlocking} onClick={claim}>
-              {busy || (dest === "private" ? (priv ? "Claim it" : wallet ? "Unlock and claim" : "Connect wallet and claim") : "Claim to this wallet")}
+              {busy || (dest === "private" ? (priv ? "Claim it" : wallet ? "Unlock and claim" : "Sign in and claim") : "Claim to this wallet")}
             </button>
             <p className="note">Anyone who has this link can claim it, so claim it now. The proof is made on this device and a relayer submits it, so nobody sees who sent it to you.</p>
           </div>

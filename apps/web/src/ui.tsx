@@ -138,7 +138,7 @@ export function ThemeToggle() {
 }
 
 export function WalletButton({ up }: { up?: boolean }) {
-  const { wallet, walletInfo, connect, disconnect, provider, wrongChain, switchNetwork, toast, accountKind } = useApp();
+  const { wallet, walletInfo, connect, disconnect, provider, wrongChain, switchNetwork, toast, accountKind, unlock, unlocking } = useApp();
   const [open, setOpen] = useState(false);
   // a passkey account has no public wallet: it shows as the passkey, with a way to add a wallet for public actions
   if (!wallet && accountKind === "passkey")
@@ -154,14 +154,14 @@ export function WalletButton({ up }: { up?: boolean }) {
             <div className="menu-scrim" onClick={() => setOpen(false)} />
             <div className="menu wallet-dd" onClick={() => setOpen(false)}>
               <div className="wallet-dd-head"><span className="xs mute">Signed in with a passkey. Quantum-safe, and only you hold it.</span></div>
-              <button onClick={() => connect()}><Icon.wallet size={15} />Connect a wallet for public actions</button>
+              <button onClick={() => connect()}><Icon.wallet size={15} />Use a wallet for public actions</button>
               <button onClick={disconnect}><Icon.arrowDown size={15} />Sign out</button>
             </div>
           </>
         )}
       </div>
     );
-  if (!wallet) return <button className="btn btn-ink btn-sm" onClick={() => connect()}>Connect wallet</button>;
+  if (!wallet) return <button className="btn btn-ink btn-sm" disabled={unlocking} onClick={() => void unlock()}>{unlocking ? "Signing in…" : "Sign in"}</button>;
   if (wrongChain) return <button className="btn btn-sm wrong-net" onClick={switchNetwork}>Switch to Elysium</button>;
   const addr = wallet.account.address;
   return (
@@ -175,12 +175,12 @@ export function WalletButton({ up }: { up?: boolean }) {
         <>
           <div className="menu-scrim" onClick={() => setOpen(false)} />
           <div className="menu wallet-dd" onClick={() => setOpen(false)}>
-            <div className="wallet-dd-head"><span className="xs mute">Connected with {walletInfo?.name ?? "wallet"}</span><span className="small"><Who address={addr} /></span></div>
+            <div className="wallet-dd-head"><span className="xs mute">Signed in with {walletInfo?.name ?? "a wallet"}</span><span className="small"><Who address={addr} /></span></div>
             <button onClick={() => { navigator.clipboard?.writeText(addr).catch(() => {}); toast("Address copied"); }}><Icon.copy size={15} />Copy address</button>
             {EXPLORER && <a href={`${EXPLORER}/address/${addr}`} target="_blank" rel="noreferrer"><Icon.eye size={15} />View on explorer</a>}
             {provider && <button onClick={() => addElysium(provider).then(() => toast(`${chain.name} added to your wallet`)).catch(() => toast("Your wallet didn't add the network"))}><Icon.plus size={15} />Add {chain.name}</button>}
             {!IS_MAINNET && <a href={FAUCET_URL} target="_blank" rel="noreferrer"><Icon.wallet size={15} />Get testnet HYPE</a>}
-            <button onClick={disconnect}><Icon.arrowDown size={15} />Disconnect</button>
+            <button onClick={disconnect}><Icon.arrowDown size={15} />Sign out</button>
           </div>
         </>
       )}

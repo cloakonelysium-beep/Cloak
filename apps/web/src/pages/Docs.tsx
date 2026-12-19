@@ -92,7 +92,7 @@ export function Docs() {
 
           <h2 id="quickstart">Quickstart (2 minutes)</h2>
           <ol>
-            <li>Open the <Link to="/app">app</Link> and connect a wallet. Cloak adds <b>{chain.name}</b> (chain {CHAIN_ID}) for you.</li>
+            <li>Open the <Link to="/app">app</Link> and sign in with a passkey, Google or a wallet. A wallet gets <b>{chain.name}</b> (chain {CHAIN_ID}) added for you.</li>
             {IS_MAINNET ? (
               <li>Have some HYPE on Elysium, or <Link to="/app/deposit/bridge">bring HYPE or USDC over</Link> from another chain or an exchange.</li>
             ) : (

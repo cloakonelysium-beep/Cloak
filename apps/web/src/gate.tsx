@@ -7,7 +7,7 @@ export function Gate({ what }: { what: string }) {
   return (
     <div className="card gate">
       <span className="gate-ico"><Icon.lock size={18} /></span>
-      <p>{wallet ? `Sign one message (free, no transaction) to unlock your private account. Then you can ${what}.` : `Connect a wallet to ${what}.`}</p>
+      <p>{wallet ? `Sign one message (free, no transaction) to unlock your private account. Then you can ${what}.` : `Sign in to ${what}.`}</p>
       <button className="btn btn-ink" disabled={unlocking} onClick={() => unlock()}>
         {unlocking ? "Signing in…" : wallet ? "Unlock private account" : "Sign in"}
       </button>

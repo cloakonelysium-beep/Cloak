@@ -104,9 +104,9 @@ function NeedWallet({ title }: { title: string }) {
       <Link to="/app" className="back-btn"><span aria-hidden>←</span>Back to Portfolio</Link>
       <div className="page-head"><div><h1>{title}</h1></div></div>
       <div className="card">
-        <p className="small mute" style={{ marginTop: 0 }}>Shielding comes from a wallet. Connect one, or have money sent to your receive address.</p>
+        <p className="small mute" style={{ marginTop: 0 }}>Shielding comes from a wallet. Use one, or have money sent to your receive address.</p>
         <div className="row-flex" style={{ gap: 8, flexWrap: "wrap" }}>
-          <button className="btn btn-ink" onClick={() => connect()}>Connect a wallet</button>
+          <button className="btn btn-ink" onClick={() => connect()}>Use a wallet</button>
           {GLOAM?.receive && <Link to="/app/deposit/receive" className="btn btn-ghost">Receive address</Link>}
         </div>
       </div>

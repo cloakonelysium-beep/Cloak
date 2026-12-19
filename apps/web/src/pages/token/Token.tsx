@@ -470,11 +470,11 @@ function BurnSection({ cfg, data, reload, flameCanvas, fx }: { cfg: CloakTokenCo
               <p className="tk-pan-lead">Burn everything in the contract</p>
               <button className={`tk-burnbtn ${busy ? "busy" : ""}`} type="button" disabled={busy || !data || data.pending === 0n} onClick={burn}>
                 {busy ? <span className="tk-spin" /> : <Flame />}
-                <span>{step === 0 ? "Connecting wallet" : step === 1 ? "Confirm in your wallet" : step === 2 ? "Burning" : step === 3 ? "Burned" : data && data.pending === 0n ? "Nothing to burn yet" : "Burn"}</span>
+                <span>{step === 0 ? "Signing in" : step === 1 ? "Confirm in your wallet" : step === 2 ? "Burning" : step === 3 ? "Burned" : data && data.pending === 0n ? "Nothing to burn yet" : "Burn"}</span>
               </button>
               {step >= 0 && (
                 <div className="tk-steps">
-                  {["Connecting your wallet", "Confirm in your wallet", "Burning"].map((t, i) => (
+                  {["Signing in", "Confirm in your wallet", "Burning"].map((t, i) => (
                     <div key={t} className={`tk-step ${step > i ? "done" : step === i ? "now" : ""}`}><span className="dot" /><span>{t}</span><small>{step === i ? note : ""}</small></div>
                   ))}
                 </div>
