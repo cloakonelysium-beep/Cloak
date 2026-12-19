@@ -350,7 +350,7 @@ type Option = PickerOption<Key>;
 
 const TITLES: Record<Kind, [string, string]> = {
   shield: ["Shield", "Move HYPE, USDC or any token Cloak trades privately from your wallet into your private balance."],
-  send: ["Send privately", "Pay any cloak: address from your private balance. Nobody can see who paid whom, or how much."],
+  send: ["Send privately", "Pay a cloak address or a Gloam @name from your private balance. Nobody can see who paid whom, or how much."],
   withdraw: ["Withdraw", "Move funds from your private balance to a normal wallet address."],
 };
 
@@ -566,7 +566,7 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
               </div>
               {kind !== "shield" && (
                 <div className="field">
-                  <label><span>{kind === "send" ? "Recipient cloak: address" : "To address"}</span><span>{kind === "send" ? "amount stays hidden" : "use a fresh one"}</span></label>
+                  <label><span>{kind === "send" ? "Recipient" : "To address"}</span><span>{kind === "send" ? "amount stays hidden" : "use a fresh one"}</span></label>
                   <input className="input" value={to} onChange={(e) => setTo(e.target.value.trim())} placeholder={kind === "send" ? "cloak:…, gloamr3.… or @name" : "0x… or name.ely"} />
                   {kind === "send" && <PayeePreview st={payee} />}
                   {kind === "withdraw" && <RecipientNote input={to} />}
