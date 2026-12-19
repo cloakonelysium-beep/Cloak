@@ -99,12 +99,18 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
 
 ## Next: product
 
+- [ ] **Sign in (decided, Bob Dec 18):** Google through Privy, the C1 way (Privy's embedded wallet makes the private
+  account), plus the post-quantum passkey option, both per the Dec 8 login spec (research note 20). No migration of
+  existing accounts unless the community asks. Before building C1: Privy confirms it keeps no readable record of the
+  embedded wallet's signatures. Passkey: nothing stored, the passkey syncs through Google or Apple (spec decision 3).
+  Built on `logins` (Dec 19), spec `docs/specs/LOGINS.md`; its two optional recovery paths (an encrypted passkey backup and
+  a recovery phrase) wait on what testnet shows.
 - [ ] **Sign in with Google (priority, build fast).** Open a Cloak private account without a wallet app: Google sign-in
   makes an embedded wallet (Privy is already in the site for Spicenet; it needs Cloak's own Privy app id), and that
   wallet signs the usual account message, so it's the same private account on every device that signs in. Say plainly
   on the page that Google and the wallet provider know who signed in (they can't see what the private account holds or
   does), and offer exporting the wallet's key. Mainnet and testnet.
-- [ ] **$CLOAK in Gloam's launch vault.** Once $CLOAK exists, ask Gloam to list it in their launch vault so it can be
+- [x] **$CLOAK in Gloam's vaults (done, Bob Dec 18).** Once $CLOAK exists, ask Gloam to list it in their launch vault so it can be
   held and traded privately on Gloam's side too. Pick its home vault first: Cloak's router always sends a token to the
   vault it's listed in, and listings are permanent.
 - [ ] **Pay by card (Spicenet):** watch the first real card payment end to end (it reaches the receive address, the
@@ -112,7 +118,7 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
   without paying twice.
 - [ ] **Deposits after a browser is cleared** (`docs/specs/BROWSER-RECOVERY.md`): choose option A, B or C.
 - [ ] **$CLOAK** (the `Cloak` branch): the five open questions in `docs/CLOAK.md`, then `CloakBuyback`.
-- [ ] **Listings:** DexScreener and GeckoTerminal chain requests, the DefiLlama pull request, and the token list to the
+- [x] **Listings (done, Bob Dec 18):** DexScreener, GeckoTerminal and DefiLlama. Was: the chain requests, the pull request, and the token list to the
   explorer (the message drafts are in the archive).
 - [ ] **Cloak OTC** (`docs/specs/OTC.md`).
 - [ ] **Launches into Ramses pools** (branch `ramses`, `docs/specs/RAMSES-LAUNCHES.md`). Built and tested on the branch,
@@ -150,9 +156,10 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
 - **Vote with a $CLOAK/HYPE liquidity position** (D-17, Bob Dec 11): lock pool shares instead of plain $CLOAK, earn the
   pool's trading fees, and vote with the $CLOAK part of the position, priced over time. Opt-in, with a plain warning
   about getting back a different mix. Built only once governance has traction.
-- Confidential tokens on Elysium (a design doc first), Cloak on Solana (`docs/specs/SOLANA.md`), xStocks,
-  partner launchpads, creator dashboard, private holder proofs, notifications, run-your-own keeper and relayer,
-  compliance tools, a stricter security policy on the claim page, a team workspace on Slack.
+- Confidential tokens on Elysium (a design doc first), xStocks, partner launchpads, creator dashboard, private holder
+  proofs, run-your-own keeper and relayer, a stricter security policy on the claim page, a team workspace on Slack.
+  Off the list (Bob, Dec 18): Cloak on Solana (for now), compliance tools (Gloam handles compliance), notifications
+  (live).
 - **Claude:** a smaller bundle (lighter Poseidon), and escrows that post their payout's memo in the same transaction
   (waiting on Gloam's memo board).
 

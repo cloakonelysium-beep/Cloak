@@ -154,3 +154,10 @@ export const CLOAK_TOKEN: CloakTokenConfig | undefined = IS_MAINNET
         governor: D?.token?.governor,
       }
     : undefined;
+
+/**
+ * Cloak's own Privy app (Google sign-in, path C1 of the login spec: Privy's embedded wallet signs the usual account
+ * message). Public by design: Privy app ids go in the page. The app secret never does; only a server would need it.
+ * Separate from Spicenet's Privy app, which the card flow keeps using.
+ */
+export const PRIVY_APP_ID = setting("PRIVY_APP_ID") ?? "cmxtjjcle000e0hl9544outjm";

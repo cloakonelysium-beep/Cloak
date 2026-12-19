@@ -248,7 +248,7 @@ Value comes from buybacks, which are "a treasury decision", plus the vote. That'
 
 ### Roadmap (needs contract work, after the audit)
 
-**R1. Pay the launch fee in $CLOAK.**
+**R1. Pay the launch fee in $CLOAK.** Dropped (Bob, Dec 18): not being built.
 - A creator pays 1.0% of the raise in $CLOAK, bought on the market and burned, instead of 1.5% in HYPE.
 - A new `CloakLaunchBoost` escrow plus `CloakBuyback`, which pays the HYPE fee back. The factory and the auction stay as they are.
 
@@ -257,7 +257,7 @@ Value comes from buybacks, which are "a treasury decision", plus the vote. That'
 - It's a new factory and auction, so it waits for the audit.
 - Creators choose it, holders get first and cheaper access to the best launches, and it's one more reason to launch on Cloak.
 
-**R3. Private holder lists for NFT auctions and launches.**
+**R3. Private holder lists for NFT auctions and launches.** Dropped (Bob, Dec 18): premium drops already give holders their boost, proven privately.
 - Once Gloam lists $CLOAK (11.5), replace the snapshot with a zero-knowledge proof: `CloakFundsGate`, already live, confirms wallets that privately hold at least the threshold, and its confirmed list becomes the drop's or launch's WL.
 - Holders get access without their holdings ever being public. That's the privacy version of 6.2.
 
@@ -298,7 +298,7 @@ Value comes from buybacks, which are "a treasury decision", plus the vote. That'
 - Day 7: the first holder vote (6.3).
 - Ask Gloam to list $CLOAK (H4), and seed the plain pool (11.5).
 
-**Phase 3 (roadmap, after the audit)**
+**Phase 3: done (Bob, Dec 18).** Private voting, $CLOAK in Gloam's vaults and premium sealed-bid launches are live.
 - R1 the launch fee in $CLOAK, R2 premium sealed-bid launches for holders, R3 private holder lists, R4 private voting, and graduation into Gloam's vault.
 
 ---

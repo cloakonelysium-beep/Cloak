@@ -138,8 +138,29 @@ export function ThemeToggle() {
 }
 
 export function WalletButton({ up }: { up?: boolean }) {
-  const { wallet, walletInfo, connect, disconnect, provider, wrongChain, switchNetwork, toast } = useApp();
+  const { wallet, walletInfo, connect, disconnect, provider, wrongChain, switchNetwork, toast, accountKind } = useApp();
   const [open, setOpen] = useState(false);
+  // a passkey account has no public wallet: it shows as the passkey, with a way to add a wallet for public actions
+  if (!wallet && accountKind === "passkey")
+    return (
+      <div className={`wallet-menu ${up ? "up" : ""}`}>
+        <button className="btn btn-ghost btn-sm wallet-btn" onClick={() => setOpen(!open)} aria-expanded={open}>
+          <span className="dot" />
+          Passkey account
+          <Icon.chev size={13} />
+        </button>
+        {open && (
+          <>
+            <div className="menu-scrim" onClick={() => setOpen(false)} />
+            <div className="menu wallet-dd" onClick={() => setOpen(false)}>
+              <div className="wallet-dd-head"><span className="xs mute">Signed in with a passkey. Quantum-safe, and only you hold it.</span></div>
+              <button onClick={() => connect()}><Icon.wallet size={15} />Connect a wallet for public actions</button>
+              <button onClick={disconnect}><Icon.arrowDown size={15} />Sign out</button>
+            </div>
+          </>
+        )}
+      </div>
+    );
   if (!wallet) return <button className="btn btn-ink btn-sm" onClick={() => connect()}>Connect wallet</button>;
   if (wrongChain) return <button className="btn btn-sm wrong-net" onClick={switchNetwork}>Switch to Elysium</button>;
   const addr = wallet.account.address;

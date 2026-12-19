@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { GloamPrivate, warmPrivateCode, gloamRelaySubmitter, privateConfigFor, walletCoreSubmitter, type SignatureForm, type SignatureFormStore, type Wallet } from "@cloakely/sdk";
+import { GloamPrivate, warmPrivateCode, gloamRelaySubmitter, passkeyAccountKeys, privateConfigFor, walletCoreSubmitter, type GloamPrivateConfig, type SignatureForm, type SignatureFormStore, type Wallet } from "@cloakely/sdk";
+import { keccak256, toHex } from "viem";
 import { ASSETS, BASELINE, DEPLOYMENT, RELAYER_URL, chain, GLOAM } from "./config";
 import { cloakAssetReady } from "./cloakAsset";
 import { setSdkQuote } from "./pages/markets";
@@ -37,6 +38,8 @@ export type Priv = GloamPrivate;
 
 export type Theme = "light" | "dark" | "auto";
 
+export type PasskeyResult = { ok: Priv } | { none: true } | { error: string };
+
 interface AppState {
   wallet: Wallet | null;
   connect: () => Promise<Wallet | null>;
@@ -52,6 +55,16 @@ interface AppState {
   unlocking: boolean;
   /** What unlocking is doing right now, for the unlock buttons ("" when idle). */
   unlockStep: string;
+  /** Opens the private account with a passkey, no wallet (the quantum-safe door): "create" makes a new passkey. */
+  unlockPasskey: (mode: "create" | "signin") => Promise<Priv | null>;
+  /** As unlockPasskey, but says why it didn't open: "none" (no passkey here, or the window was closed) or a message. */
+  passkeyAttempt: (mode: "create" | "signin") => Promise<PasskeyResult>;
+  /** How the open private account was opened: a passkey account has no public wallet. */
+  accountKind: "wallet" | "passkey" | null;
+  /** A passkey that opened an account with nothing in it: maybe the user meant another passkey. */
+  passkeyEmpty: boolean;
+  /** The open passkey account's passkey isn't backed up: it lives only on this device. */
+  passkeyLocal: boolean;
   error: string;
   setError: (e: string) => void;
   theme: Theme;
@@ -67,12 +80,22 @@ function applyTheme(t: Theme) {
   document.documentElement.dataset.theme = dark ? "dark" : "light";
 }
 
+/** How a Google sign-in shows where the wallet name goes (Privy's embedded wallet). */
+const GOOGLE_INFO = { name: "Google" };
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [wallet, setWallet] = useState<Wallet | null>(null);
   const [priv, setPriv] = useState<Priv | null>(null);
   const [privAddress, setPrivAddress] = useState("");
   const [unlocking, setUnlocking] = useState(false);
   const [unlockStep, setUnlockStep] = useState("");
+  const [accountKind, setAccountKind] = useState<"wallet" | "passkey" | null>(null);
+  const [passkeyEmpty, setPasskeyEmpty] = useState(false);
+  const [passkeyLocal, setPasskeyLocal] = useState(false);
+  // a passkey sign-in picked in the wallet picker answers the unlock that opened the picker
+  const passkeyDone = useRef<Priv | null>(null);
+  // a passkey account doesn't come from a wallet, so connecting or switching a public wallet leaves it open (spec 7)
+  const passkeyOpen = useRef(false);
   const [error, setError] = useState("");
   const [toastMsg, setToast] = useState("");
   const [theme, setThemeState] = useState<Theme>(() => {
@@ -116,7 +139,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const attach = useCallback((eth: Eip1193, w: Wallet, info: { name: string; icon?: string }, id: string) => {
     const addr = w.account.address.toLowerCase();
-    if (addr !== account.current) {
+    if (addr !== account.current && !passkeyOpen.current) {
       walletGen.current++;
       setPriv(null);
       setSdkQuote(null);
@@ -135,6 +158,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const disconnect = useCallback(() => {
     provider?.disconnect?.().catch(() => {});
+    let was: string | null = null;
+    try {
+      was = localStorage.getItem("cloak.wallet");
+    } catch {}
+    if (was === "google") import("./google").then((m) => m.googleLogout()).catch(() => {});
     walletGen.current++;
     account.current = "";
     setProvider(null);
@@ -143,6 +171,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPriv(null);
     setSdkQuote(null);
     setPrivAddress("");
+    setAccountKind(null);
+    setPasskeyEmpty(false);
+    setPasskeyLocal(false);
+    passkeyOpen.current = false;
     setWrongChain(false);
     try {
       localStorage.removeItem("cloak.wallet");
@@ -158,6 +190,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       walletGen.current++;
       account.current = accs[0].toLowerCase();
       setWallet(walletFor(provider, accs[0] as `0x${string}`));
+      if (passkeyOpen.current) return; // the passkey account doesn't depend on the wallet
       setPriv(null); // private keys come from the wallet, so a new account means a new private account
       setSdkQuote(null);
       setPrivAddress("");
@@ -178,6 +211,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       id = localStorage.getItem("cloak.wallet");
     } catch {}
     if (!id || id === "walletconnect") return;
+    if (id === "google") {
+      // a Google session still signed in with Privy comes back without any window
+      import("./google")
+        .then((m) => m.googleReconnect())
+        .then(async (eth) => {
+          const w = eth ? await silentReconnect(eth).catch(() => null) : null;
+          if (eth && w) attach(eth, w, GOOGLE_INFO, "google");
+        })
+        .catch(() => {});
+      return;
+    }
     const t = setTimeout(async () => {
       const opt = installedWallets().find((o) => o.id === id);
       if (!opt) return;
@@ -187,18 +231,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(t);
   }, [attach]);
 
-  const connect = useCallback(async () => {
+  // the picker offers the passkey only when it opens to sign in privately (a public action needs a real wallet)
+  const [pickerPasskey, setPickerPasskey] = useState(false);
+  const openPicker = useCallback(async (withPasskey: boolean) => {
     return new Promise<Wallet | null>((res) => {
       pending.current = res;
+      setPickerPasskey(withPasskey);
       setModal(true);
     });
   }, []);
+  const connect = useCallback(() => openPicker(false), [openPicker]);
 
-  const pick = useCallback(async (opt: WalletOption | "walletconnect") => {
-    const eth = opt === "walletconnect" ? await walletConnectProvider() : opt.provider;
+  const pick = useCallback(async (opt: WalletOption | "walletconnect" | "google") => {
+    const eth = opt === "google" ? await (await import("./google")).googleProvider() : opt === "walletconnect" ? await walletConnectProvider() : opt.provider;
     const w = await connectProvider(eth);
-    const info = opt === "walletconnect" ? { name: "WalletConnect" } : { name: opt.name, icon: opt.icon };
-    attach(eth, w, info, opt === "walletconnect" ? "walletconnect" : opt.id);
+    const info = opt === "google" ? GOOGLE_INFO : opt === "walletconnect" ? { name: "WalletConnect" } : { name: opt.name, icon: opt.icon };
+    attach(eth, w, info, typeof opt === "string" ? opt : opt.id);
     setModal(false);
     pending.current?.(w);
     pending.current = null;
@@ -220,6 +268,85 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [provider]);
 
+  /**
+   * The private account's settings. `id` keys what this device keeps for the account (pending bids, governance
+   * records, notes in flight): the wallet's address, or for a passkey account an id made from its keys. A passkey
+   * account has no wallet, so everything it sends goes through Cloak's relay.
+   */
+  const privConfig = (id: string, w?: Wallet): GloamPrivateConfig => ({
+    ...privateConfigFor(DEPLOYMENT!, { legacyProvers: gloamProvers() }),
+    publicClient,
+    chainId: chain.id,
+    provers: BASELINE ? gloamPqProvers() : gloamProvers(),
+    submit: RELAYER_URL ? gloamRelaySubmitter(RELAYER_URL) : walletCoreSubmitter(publicClient, w!),
+    records: launchRecords(id),
+    govRecords: govRecords(id),
+    pendingStore: gloamPending(id),
+    logChunk: 1_000_000n, // the public RPCs cap logs per call, not ranges: 1M blocks answer in under a second
+  }) as GloamPrivateConfig;
+
+  /** Loads markets and balances, then makes `g` the open account. False when the session changed meanwhile. */
+  const opened = async (g: Priv, gen: number): Promise<boolean> => {
+    setUnlockStep("Reading your private balance");
+    // side by side: neither needs the other ($CLOAK joins the assets once a vault lists it)
+    await Promise.all([g.loadMarkets(), cloakAssetReady()]);
+    ASSETS.forEach((a) => g.addAsset({ ...a, pool: a.hop }));
+    const addr = await g.address();
+    if (gen !== walletGen.current) return false;
+    setPrivAddress(addr);
+    setPriv(g);
+    setSdkQuote((a, b, x) => g.quoteTrade(a, b, x)); // $CLOAK's Montra pool is quoted by running the swap
+    warmPrivateCode().catch(() => {}); // so a deploy can't pull the prover out from under the first private action
+    g.finishPending().catch(() => {}); // a swap's buffer, a bid, a batch payout: whatever can finish now
+    collectOnUnlock(g).catch(() => {}); // payments waiting at this account's receive addresses
+    return true;
+  };
+
+  const passkeyAttempt = useCallback(async (mode: "create" | "signin"): Promise<PasskeyResult> => {
+    if (!GLOAM) return { error: "Private trading isn't available on this deployment yet." };
+    if (!RELAYER_URL) return { error: "A passkey account needs Cloak's relay, which isn't set up on this deployment." };
+    const gen = ++walletGen.current;
+    setUnlocking(true);
+    setUnlockStep(mode === "create" ? "Make your passkey" : "Use your passkey");
+    let failure: ((e: unknown) => "none" | "unsupported" | "other") | null = null;
+    try {
+      const { createPasskey, passkeySecret, passkeyFailure } = await import("./passkey");
+      failure = passkeyFailure;
+      const { prf, backedUp } = mode === "create" ? await createPasskey(chain.id) : await passkeySecret(chain.id);
+      const keys = passkeyAccountKeys(prf);
+      prf.fill(0);
+      // a passkey on this device only is lost with the device: say so (the user can still go on)
+      setPasskeyLocal(!backedUp);
+      // what this device keeps for the account, keyed by an id that names nothing outside this browser
+      const id = `passkey-${keccak256(toHex(`cloak-passkey-store|${keys.noteSeed}`)).slice(2, 42)}`;
+      const g = new GloamPrivate(privConfig(id), keys);
+      setUnlockStep("Finding your account");
+      const active = await g.hasActivity().catch(() => true);
+      if (!(await opened(g, gen))) return { error: "Signed out while opening. Try again." };
+      // there's no record to compare with, by design: an empty account after "Sign in" may mean another passkey
+      setPasskeyEmpty(mode === "signin" && !active);
+      setAccountKind("passkey");
+      passkeyOpen.current = true;
+      passkeyDone.current = g;
+      return { ok: g };
+    } catch (e) {
+      const kind = failure ? failure(e) : "other";
+      if (kind === "none") return { none: true };
+      if (kind === "unsupported") return { error: "This browser can't use passkeys. Use Google or a wallet." };
+      return { error: friendly(e) };
+    } finally {
+      setUnlocking(false);
+      setUnlockStep("");
+    }
+  }, []);
+
+  const unlockPasskey = useCallback(async (mode: "create" | "signin") => {
+    const r = await passkeyAttempt(mode);
+    if ("ok" in r) return r.ok;
+    if ("error" in r) setError(r.error);
+    return null;
+  }, [passkeyAttempt]);
+
   const unlock = useCallback(async (given?: Wallet) => {
     if (priv) return priv;
     // also used directly as a click handler, so ignore anything that isn't a wallet (such as the click event)
@@ -228,8 +355,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setError("Private trading isn't available on this deployment yet.");
       return null;
     }
-    const w = fresh ?? wallet ?? (await connect());
-    if (!w) return null;
+    passkeyDone.current = null;
+    const w = fresh ?? wallet ?? (await openPicker(!!RELAYER_URL));
+    if (!w) return passkeyDone.current;
     const gen = walletGen.current;
     setUnlocking(true);
     let firstTime = true;
@@ -243,30 +371,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // one signature opens both vaults (Gloam's and Cloak's launch vault)
       // the record's vaults, routers and escrows (the post-quantum baseline, or the layout before it), Gloam's
       // post-quantum provers on the baseline (Groth16 final keys before it and for legacy vaults' moves)
-      const g = await GloamPrivate.unlock(w, {
-        ...privateConfigFor(DEPLOYMENT!, { legacyProvers: gloamProvers() }),
-        publicClient,
-        chainId: chain.id,
-        provers: BASELINE ? gloamPqProvers() : gloamProvers(),
-        submit: RELAYER_URL ? gloamRelaySubmitter(RELAYER_URL) : walletCoreSubmitter(publicClient, w),
-        records: launchRecords(w.account.address),
-        govRecords: govRecords(w.account.address),
-        pendingStore: gloamPending(w.account.address),
-        logChunk: 1_000_000n, // the public RPCs cap logs per call, not ranges: 1M blocks answer in under a second
-      }, { forms: signatureFormStore(chain.id, w.account.address), onStatus: (m: string) => setUnlockStep(m) });
-      setUnlockStep("Reading your private balance");
-      // side by side: neither needs the other ($CLOAK joins the assets once a vault lists it)
-      await Promise.all([g.loadMarkets(), cloakAssetReady()]);
-      ASSETS.forEach((a) => g.addAsset({ ...a, pool: a.hop }));
-      const addr = await g.address();
+      const g = await GloamPrivate.unlock(w, privConfig(w.account.address, w), { forms: signatureFormStore(chain.id, w.account.address), onStatus: (m: string) => setUnlockStep(m) });
       // the wallet changed while this unlock ran: its private account belongs to the old wallet, so drop it
-      if (gen !== walletGen.current) return null;
-      setPrivAddress(addr);
-      setPriv(g);
-      setSdkQuote((a, b, x) => g.quoteTrade(a, b, x)); // $CLOAK's Montra pool is quoted by running the swap
-      warmPrivateCode().catch(() => {}); // so a deploy can't pull the prover out from under the first private action
-      g.finishPending().catch(() => {}); // a swap's buffer, a bid, a batch payout: whatever can finish now
-      collectOnUnlock(g).catch(() => {}); // payments waiting at this account's receive addresses
+      if (!(await opened(g, gen))) return null;
+      setAccountKind("wallet");
       return g;
     } catch (e) {
       setError(friendly(e));
@@ -275,12 +383,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setUnlocking(false);
       setUnlockStep("");
     }
-  }, [priv, wallet, connect]);
+  }, [priv, wallet, openPicker]);
 
   return (
-    <Ctx.Provider value={{ wallet, connect, disconnect, walletInfo, provider, wrongChain, switchNetwork, priv, privAddress, unlock, unlocking, unlockStep, error, setError, theme, setTheme, toast }}>
+    <Ctx.Provider value={{ wallet, connect, disconnect, walletInfo, provider, wrongChain, switchNetwork, priv, privAddress, unlock, unlocking, unlockStep, unlockPasskey, passkeyAttempt, accountKind, passkeyEmpty, passkeyLocal, error, setError, theme, setTheme, toast }}>
       {children}
-      {modal && <WalletModal onPick={pick} onClose={closeModal} />}
+      {modal && (
+        <WalletModal
+          onPick={pick}
+          onClose={closeModal}
+          onPasskey={
+            pickerPasskey
+              ? async (mode) => {
+                  const r = await passkeyAttempt(mode);
+                  if (!("ok" in r)) return r; // the picker stays open: it offers to create one, or shows the error
+                  setModal(false);
+                  pending.current?.(null); // the unlock that opened the picker returns the passkey account (passkeyDone)
+                  pending.current = null;
+                  return r;
+                }
+              : undefined
+          }
+        />
+      )}
       {toastMsg && <div className="toast">{toastMsg}</div>}
     </Ctx.Provider>
   );

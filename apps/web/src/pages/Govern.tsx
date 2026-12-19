@@ -138,12 +138,12 @@ function usePrivateCloak(): bigint | null {
 
 /** The unlock prompt, centred, with what the wallet is waiting for while it unlocks. */
 function UnlockBox({ text }: { text: string }) {
-  const { unlock, unlocking, unlockStep, wallet, connect } = useApp();
+  const { unlock, unlocking, unlockStep, wallet } = useApp();
   return (
     <div className="card gov-unlock">
       <p>{text}</p>
-      <button className="btn btn-ink" disabled={unlocking} onClick={() => (wallet ? unlock() : connect().then((w) => w && unlock(w)))}>
-        {unlocking ? "Unlocking…" : wallet ? "Unlock" : "Connect wallet"}
+      <button className="btn btn-ink" disabled={unlocking} onClick={() => unlock()}>
+        {unlocking ? "Unlocking…" : wallet ? "Unlock" : "Sign in"}
       </button>
       {unlocking && unlockStep && <p className="gov-unlock-step">{unlockStep}</p>}
     </div>

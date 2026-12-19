@@ -269,7 +269,7 @@ export function Links() {
                 </div>
               )}
               <button className="btn btn-ink btn-lg btn-block" style={{ marginTop: 14 }} disabled={!!busy || unlocking} onClick={createClaim}>
-                {busy || (unlocking ? "Sign in your wallet…" : !wallet ? "Connect wallet" : !priv ? "Unlock private account" : readAmount(sf.amt, TOKEN_DECIMALS[sf.token]) ? `Create a link for ${readAmount(sf.amt, TOKEN_DECIMALS[sf.token])} ${sf.token}` : "Create link")}
+                {busy || (unlocking ? "Signing in…" : !priv ? (wallet ? "Unlock private account" : "Sign in") : readAmount(sf.amt, TOKEN_DECIMALS[sf.token]) ? `Create a link for ${readAmount(sf.amt, TOKEN_DECIMALS[sf.token])} ${sf.token}` : "Create link")}
               </button>
               <p className="note">The link holds its own private account. Anyone who opens it can claim the money into their private balance, or straight to any wallet with no gas. Until someone does, you can take it back below. Treat it like cash.</p>
             </>
@@ -305,7 +305,7 @@ export function Links() {
                 </div>
               )}
               <button className="btn btn-ink btn-lg btn-block" disabled={unlocking} onClick={createRequest}>
-                {rf.payTo === "me" && !priv ? (wallet ? "Unlock and create request" : "Connect wallet") : "Create request link"}
+                {rf.payTo === "me" && !priv ? (wallet ? "Unlock and create request" : "Sign in") : "Create request link"}
               </button>
               <p className="note">Nothing about a request goes on chain. The payer opens the link, checks the details and pays from their private balance.</p>
             </>

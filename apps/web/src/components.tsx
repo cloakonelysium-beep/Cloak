@@ -191,7 +191,8 @@ export function BidCard({ s, wallet, onDone }: { s: AuctionState; wallet: Wallet
     return once("components:submit:189", () => submit_(...a));
   }
   async function submit_() {
-    if (!wallet || !quote || problem) return;
+    if (!quote || problem) return;
+    if (from === "wallet" && !wallet) return void connect();
     setBusy(true);
     setErr("");
     setOk(undefined);
@@ -211,7 +212,7 @@ export function BidCard({ s, wallet, onDone }: { s: AuctionState; wallet: Wallet
         setOk(r.secret.txHash);
         toast("Bid sealed from a one-time wallet");
       } else {
-        const c = new Cloak(publicClient, wallet);
+        const c = new Cloak(publicClient, wallet!);
         const secret = await c.bid(s.address, { maxPrice: parseEther(maxPrice), quantity: parseEther(qty), deposit });
         saveSecret(secret);
         setOk(secret.txHash);
@@ -326,8 +327,8 @@ export function BidCard({ s, wallet, onDone }: { s: AuctionState; wallet: Wallet
         </div>
       )}
       {problem && <div className="hint">{problem}</div>}
-      <button className="btn btn-ink btn-lg btn-block" disabled={!!wallet && (!!problem || busy)} onClick={wallet ? submit : () => connect()}>
-        {!wallet ? "Connect a wallet to bid" : busy ? status || "Sealing your bid…" : from === "private" ? "Seal bid from private balance" : "Seal bid"}
+      <button className="btn btn-ink btn-lg btn-block" disabled={(!!wallet || (from === "private" && !!priv)) && (!!problem || busy)} onClick={from === "private" || wallet ? submit : () => connect()}>
+        {from === "wallet" && !wallet ? "Connect a wallet to bid" : busy ? status || "Sealing your bid…" : from === "private" ? (priv ? "Seal bid from private balance" : "Sign in to bid privately") : "Seal bid"}
       </button>
       {err && <div className="err">{err}</div>}
       {ok && <div className="okmsg">Bid sealed. You can close this tab, it opens by itself. <Tx hash={ok} /></div>}
