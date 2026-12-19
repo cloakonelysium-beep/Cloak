@@ -22,7 +22,9 @@ const HYPE = "0x0000000000000000000000000000000000000000";
 const TCLOAK = D.cloak.token;
 const raw = process.env.DEPLOYER_PK?.trim();
 if (!raw) throw new Error("set DEPLOYER_PK");
-const main = clients(ELYSIUM_TESTNET_RPC, raw.startsWith("0x") ? raw : `0x${raw}`, ELYSIUM_TESTNET_ID);
+// BASELINE_RPC: run against a local copy of testnet instead (e2e-gloam/fork-baseline.mjs), gas paid in fake HYPE
+const RPC = process.env.BASELINE_RPC ?? ELYSIUM_TESTNET_RPC;
+const main = clients(RPC, raw.startsWith("0x") ? raw : `0x${raw}`, ELYSIUM_TESTNET_ID);
 const pub = main.pub;
 const log = [];
 let failed = 0;
@@ -49,12 +51,12 @@ const relay = createGloamRelay({
 const KEYS = process.env.BASELINE_KEYS ?? "/tmp/cloak-baseline-keys.json";
 const keys = existsSync(KEYS) ? JSON.parse(readFileSync(KEYS, "utf8")) : [generatePrivateKey()];
 writeFileSync(KEYS, JSON.stringify(keys), { mode: 0o600 });
-const a = clients(ELYSIUM_TESTNET_RPC, keys[0], ELYSIUM_TESTNET_ID);
+const a = clients(RPC, keys[0], ELYSIUM_TESTNET_ID);
 
 const t0 = Date.now();
 const gasOf = async (h) => Number((await pub.getTransactionReceipt({ hash: h })).gasUsed);
 try {
-  console.log(`Baseline on live testnet: router ${R.CloakRouter}, post-quantum vault ${R.gloamVault}. Main wallet ${formatEther(await pub.getBalance({ address: main.account.address }))} HYPE.`);
+  console.log(`Baseline on ${process.env.BASELINE_RPC ? "a local copy of testnet" : "live testnet"}: router ${R.CloakRouter}, post-quantum vault ${R.gloamVault}. Main wallet ${formatEther(await pub.getBalance({ address: main.account.address }))} HYPE.`);
   let saved = [];
   const A = await GloamPrivate.unlock(a.wallet, {
     ...privateConfigFor(D),
@@ -115,6 +117,6 @@ try {
   check("run finished", false, [e.shortMessage ?? e.message, e.details, body].filter(Boolean).join(" | "));
   if (process.env.DEBUG === "1") console.error(e);
 }
-console.log(`\nBaseline live: ${log.length - failed} of ${log.length} passed in ${Math.round((Date.now() - t0) / 60000)} min`);
+console.log(`\nBaseline ${process.env.BASELINE_RPC ? "on the local copy" : "live"}: ${log.length - failed} of ${log.length} passed in ${Math.round((Date.now() - t0) / 60000)} min`);
 writeFileSync(new URL("./live-baseline.last.json", import.meta.url), JSON.stringify({ at: new Date().toISOString(), router: R.CloakRouter, log }, null, 1));
 process.exit(failed ? 1 : 0);

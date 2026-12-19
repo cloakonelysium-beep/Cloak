@@ -292,6 +292,12 @@ What's left is mostly the relay: about 7.5 s of "Sending" is gas estimates (abou
 staged proof parts, each sent and waited for in turn. Next ideas there: a part's gas from its size instead of an
 estimate, and the parts sent back to back with one wait.
 
+**Testing costs (Dec 19).** These live runs used up two testnet top-ups. Small test payments to the test account's
+own address broke its balance into many tiny notes, and a private trade goes out as one relayed trade per note, so one
+test buy became about six trades (about 0.005 HYPE of gas each). From now on the baseline runs on a local copy of
+testnet first (`e2e-gloam/fork-baseline.mjs`: the same contracts, notes, proofs and relay code, gas in fake HYPE), and
+it buys from one note that covers the trade. Live runs only when a change needs the real chain.
+
 ## Order of work
 
 1. Measure (above).

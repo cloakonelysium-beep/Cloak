@@ -1,5 +1,5 @@
 {
- "at": "2026-12-19T15:34:21.211Z",
+ "at": "2026-12-19T15:47:28.159Z",
  "router": "0xdb273648647d8d42f79d4807ee1751cadb1a9a22",
  "log": [
   {
@@ -8,19 +8,19 @@
    "detail": "3 vaults, 1 legacy"
   },
   {
-   "name": "A holds private HYPE from an earlier run",
+   "name": "A shields 0.02 HYPE into the post-quantum vault from their wallet",
    "ok": true,
-   "detail": "0.007293140155960526"
+   "detail": "5578358 gas"
   },
   {
    "name": "A buys tCLOAK privately through CloakRouter (post-quantum proofs, sent by the relay)",
    "ok": true,
-   "detail": "8098.473390705028926477 tCLOAK for 0.005 HYPE, min 3383.496709314620212026, 13527962 gas"
+   "detail": "9256.949565695637069899 tCLOAK for 0.005 HYPE, min 3283.240360262613665801, 13594010 gas"
   },
   {
    "name": "A's private HYPE fell by the trade, never by more than it was given",
    "ok": true,
-   "detail": "0.004847852216677082 HYPE spent of 0.005"
+   "detail": "0.004844702889436947 HYPE spent of 0.005"
   },
   {
    "name": "A's wallet isn't on the trade (the relay sent it)",
@@ -30,12 +30,12 @@
   {
    "name": "the relay wrote the proof in parts first where it was too large for one transaction",
    "ok": true,
-   "detail": "[gloam relay] escrow (cloak) 0x5cc928b4e6ced8cab255c54d9bdf26ea87c82fefd12ac38dc62f726236e7c9fa gas 13636794 after 2 staged part writes | [gloam relay] memo 0x3"
+   "detail": "[gloam relay] vault 0x8fed970671e18dce3cc6a386f10d150dfb5a6350e1e62e94430d29262fffc7a2 gas 9673872 after 1 staged part writes | [gloam relay] memo 0xa976f16b65f"
   },
   {
-   "name": "run finished",
-   "ok": false,
-   "detail": "the relay is low on gas right now, try again later or send it yourself"
+   "name": "A sells half the tCLOAK back for HYPE through CloakRouter",
+   "ok": true,
+   "detail": "+0.006423516176651024 HYPE (min 0.006423516176651024), -4486.190950540143433846 tCLOAK of 4628.474782847818534949, 13508410 gas"
   }
  ]
 }
