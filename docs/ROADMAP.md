@@ -103,6 +103,8 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
   account), plus the post-quantum passkey option, both per the Dec 8 login spec (research note 20). No migration of
   existing accounts unless the community asks. Before building C1: Privy confirms it keeps no readable record of the
   embedded wallet's signatures. Passkey: nothing stored, the passkey syncs through Google or Apple (spec decision 3).
+  Built on `logins` (Dec 19), spec `docs/specs/LOGINS.md`; its two optional recovery paths (an encrypted passkey backup and
+  a recovery phrase) wait on what testnet shows.
 - [ ] **Sign in with Google (priority, build fast).** Open a Cloak private account without a wallet app: Google sign-in
   makes an embedded wallet (Privy is already in the site for Spicenet; it needs Cloak's own Privy app id), and that
   wallet signs the usual account message, so it's the same private account on every device that signs in. Say plainly
