@@ -236,7 +236,31 @@ round trips done one after another.
 **Round 1 (`fast-shield-names`, Dec 19):** the relay's independent reads side by side (simulation, staging contract,
 written parts, gas price), one gas price per request, fee caps sent with every transaction, receipts polled every
 250 ms (keeper and site, was 1 s), and the site posts sealed memos in the background (`memoInBackground`, kept and
-retried if the page closes). To measure again once testnet's main wallet is topped up.
+retried if the page closes).
+
+**Measured after round 1 (Dec 19, same script, `TRACE=1 MEMO_BG=1 RELAY_POLL_MS=250`):** "Sending" 10.4 s, a small
+gain. The trace showed two more causes, fixed in round 1b:
+
+- viem sent each whole transaction (up to 85 KB) to the node first to fill in its nonce (`eth_fillTransaction`). The
+  relay now gives the chain id, the pending nonce (still the chain's own count, read in turn, review O-06), gas and
+  fees, so viem sends at once: about 1.5 s per transaction down to about 0.5 s.
+- The gas check was made again in turn even with nothing queued ahead. Now only when another relayed call went first.
+  The spent and root checks, the balance read and the nonce lookup after sending now run side by side.
+- The SDK swept received payments right before every payment and cash out, a whole private transfer first (16 s
+  before a cash out even started, after receiving money). Now a spend syncs without the sweep, and sweeps only when
+  what's spendable isn't enough (or for "max"). The next plain sync sweeps as before. The sender of an unswept payment
+  can still take it back until then, as before, so the window is only as long as the gap to the next sync.
+
+| | Round 0 | Round 1 | Round 1b |
+|---|---|---|---|
+| Private send, end to end | 17.0 s | 17.0 s | **13.1 s** |
+| "Sending" | 11.4 to 11.9 s | 10.4 s | **7.2 s** |
+| Cash out, end to end | 21 to 23 s (30 s right after receiving) | 30.1 s | **22.2 s**, with a split first |
+| One relayed transaction sent | about 1.3 s | 1.5 s | **0.5 s** |
+
+The cash out still splits first when no note matches the amount (a private transfer, then the withdrawal). What's
+left in "Sending" is mostly gas estimates (about 1.2 s each on Elysium, three per staged send). Live baseline 7/7
+after these changes.
 
 ## Order of work
 

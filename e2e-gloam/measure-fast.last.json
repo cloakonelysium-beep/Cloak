@@ -1,26 +1,41 @@
 {
- "at": "2026-12-19T13:57:01.167Z",
+ "at": "2026-12-19T14:51:10.911Z",
  "sdk": "gloam 0.16.0",
  "unlock_s": 0.05,
  "cold": [
   {
    "vault": "0x7D52280545E1Ba80A057E7AA48d09567559Cc093",
-   "total_s": 4.91,
+   "total_s": 4.95,
    "steps": [
     {
      "step": "Reading the vault",
-     "s": 2.31
+     "s": 2.33
     },
     {
      "step": "Reading sealed notes",
-     "s": 2.59
+     "s": 2.62
     }
    ],
    "notes": 17
   },
   {
    "vault": "0xbf261e0811f13dd8216fc1e29ecc2de89c266cc1",
-   "total_s": 2.31,
+   "total_s": 2.39,
+   "steps": [
+    {
+     "step": "Reading the vault",
+     "s": 0.69
+    },
+    {
+     "step": "Reading sealed notes",
+     "s": 1.7
+    }
+   ],
+   "notes": 0
+  },
+  {
+   "vault": "0x4a584c5718f98b350075b458d621c49cc92b9ded",
+   "total_s": 2.39,
    "steps": [
     {
      "step": "Reading the vault",
@@ -28,34 +43,19 @@
     },
     {
      "step": "Reading sealed notes",
-     "s": 1.65
-    }
-   ],
-   "notes": 0
-  },
-  {
-   "vault": "0x4a584c5718f98b350075b458d621c49cc92b9ded",
-   "total_s": 2.34,
-   "steps": [
-    {
-     "step": "Reading the vault",
-     "s": 0.68
-    },
-    {
-     "step": "Reading sealed notes",
-     "s": 1.66
+     "s": 1.73
     }
    ],
    "notes": 0
   }
  ],
- "warm_all_s": 1.35,
- "cold_all_parallel_s": 3.56,
- "hype_private": "0.013719897944572364",
+ "warm_all_s": 1.4,
+ "cold_all_parallel_s": 3.69,
+ "hype_private": "0.012719897944572364",
  "hype_notes": [
   "0.004625192345057042",
   "0.004207008306985973",
-  "0.003597097914988134",
+  "0.002597097914988134",
   "0.000365564188045628",
   "0.000300949102951558",
   "0.000156349304173118",
@@ -64,215 +64,183 @@
   "0.000155452296843577"
  ],
  "send": {
-  "total_s": 34.49,
+  "total_s": 13.05,
   "steps": [
    {
     "step": "start",
-    "s": 1.08
+    "s": 1.11
    },
    {
     "step": "Reading the vault",
-    "s": 0.63
+    "s": 0.65
    },
    {
     "step": "Reading sealed notes",
-    "s": 1.1
+    "s": 1.23
    },
    {
     "step": "Proving the private send",
-    "s": 0.85
+    "s": 1.17
    },
    {
     "step": "Sending",
-    "s": 11.93
-   },
-   {
-    "step": "Posting the sealed note",
-    "s": 3.15
+    "s": 7.23
    },
    {
     "step": "Reading the vault",
-    "s": 0.89
+    "s": 0.93
    },
    {
     "step": "Reading sealed notes",
-    "s": 0.79
-   },
-   {
-    "step": "Securing a received payment",
-    "s": 0.66
-   },
-   {
-    "step": "Proving the private send",
-    "s": 2.06
-   },
-   {
-    "step": "Sending",
-    "s": 11.35
+    "s": 0.73
    }
   ]
  },
  "sendCalls": [
   {
-   "call": "pub.readContract:isSpent",
-   "ms": 237
+   "call": "pub.readContract:isKnownRoot",
+   "ms": 226
   },
   {
-   "call": "pub.readContract:isKnownRoot",
-   "ms": 209
+   "call": "pub.readContract:isSpent",
+   "ms": 235
   },
   {
    "call": "pub.getBalance",
-   "ms": 208
+   "ms": 217
   },
   {
-   "call": "pub.estimateGas",
-   "ms": 1461
-  },
-  {
-   "call": "pub.getCode",
-   "ms": 215
-  },
-  {
-   "call": "pub.getCode",
-   "ms": 200
-  },
-  {
-   "call": "pub.getCode",
-   "ms": 214
-  },
-  {
-   "call": "pub.getCode",
-   "ms": 220
-  },
-  {
-   "call": "pub.estimateGas",
-   "ms": 1238
-  },
-  {
-   "call": "pub.getGasPrice",
+   "call": "pub.getBalance",
    "ms": 204
   },
   {
-   "call": "pub.getBalance",
-   "ms": 223
+   "call": "pub.getCode",
+   "ms": 207
   },
   {
    "call": "pub.getGasPrice",
-   "ms": 206
-  },
-  {
-   "call": "pub.estimateGas",
-   "ms": 1779
-  },
-  {
-   "call": "wallet.sendTransaction",
-   "ms": 1582
-  },
-  {
-   "call": "pub.waitForTransactionReceipt",
-   "ms": 209
-  },
-  {
-   "call": "pub.estimateGas",
-   "ms": 1296
-  },
-  {
-   "call": "wallet.sendTransaction",
-   "ms": 1695
-  },
-  {
-   "call": "pub.getTransaction",
-   "ms": 696
-  },
-  {
-   "call": "pub.waitForTransactionReceipt",
    "ms": 210
   },
   {
-   "call": "pub.readContract:commitmentSeen",
-   "ms": 215
+   "call": "pub.getCode",
+   "ms": 211
   },
   {
-   "call": "pub.getBalance",
-   "ms": 208
+   "call": "pub.getCode",
+   "ms": 216
   },
   {
-   "call": "pub.estimateGas",
-   "ms": 395
-  },
-  {
-   "call": "pub.getGasPrice",
-   "ms": 206
-  },
-  {
-   "call": "pub.getBalance",
-   "ms": 475
-  },
-  {
-   "call": "pub.getGasPrice",
-   "ms": 207
-  },
-  {
-   "call": "pub.estimateGas",
-   "ms": 408
-  },
-  {
-   "call": "wallet.sendTransaction",
-   "ms": 609
-  },
-  {
-   "call": "pub.getTransaction",
-   "ms": 207
-  },
-  {
-   "call": "pub.waitForTransactionReceipt",
-   "ms": 220
-  },
-  {
-   "call": "pub.readContract:isSpent",
+   "call": "pub.getCode",
    "ms": 236
   },
   {
-   "call": "pub.readContract:isKnownRoot",
+   "call": "pub.estimateGas",
+   "ms": 1660
+  },
+  {
+   "call": "pub.estimateGas",
+   "ms": 1243
+  },
+  {
+   "call": "pub.getTransactionCount",
+   "ms": 212
+  },
+  {
+   "call": "wallet.sendTransaction",
+   "ms": 565
+  },
+  {
+   "call": "pub.waitForTransactionReceipt",
+   "ms": 222
+  },
+  {
+   "call": "pub.estimateGas",
+   "ms": 1319
+  },
+  {
+   "call": "pub.getTransactionCount",
    "ms": 210
   },
   {
+   "call": "wallet.sendTransaction",
+   "ms": 611
+  },
+  {
+   "call": "pub.waitForTransactionReceipt",
+   "ms": 263
+  },
+  {
+   "call": "pub.getTransaction",
+   "ms": 697
+  },
+  {
+   "call": "pub.readContract:commitmentSeen",
+   "ms": 242
+  },
+  {
    "call": "pub.getBalance",
-   "ms": 219
+   "ms": 216
   },
   {
-   "call": "pub.estimateGas",
-   "ms": 1653
-  },
-  {
-   "call": "pub.getCode",
-   "ms": 207
-  },
-  {
-   "call": "pub.getCode",
-   "ms": 206
-  },
-  {
-   "call": "pub.getCode",
-   "ms": 495
-  },
-  {
-   "call": "pub.getCode",
-   "ms": 497
-  },
-  {
-   "call": "pub.estimateGas",
-   "ms": 1008
+   "call": "pub.getBalance",
+   "ms": 216
   },
   {
    "call": "pub.getGasPrice",
-   "ms": 206
+   "ms": 225
   },
   {
-   "call": "pub.getBalance",
-   "ms": 225
+   "call": "pub.estimateGas",
+   "ms": 666
+  },
+  {
+   "call": "pub.getTransactionCount",
+   "ms": 212
+  },
+  {
+   "call": "wallet.sendTransaction",
+   "ms": 254
   }
  ],
- "error": "the relay is low on gas right now, try again later or send it yourself"
+ "cashout": {
+  "total_s": 22.15,
+  "steps": [
+   {
+    "step": "start",
+    "s": 1.13
+   },
+   {
+    "step": "Reading the vault",
+    "s": 0.65
+   },
+   {
+    "step": "Reading sealed notes",
+    "s": 1.12
+   },
+   {
+    "step": "Proving the private send",
+    "s": 0.97
+   },
+   {
+    "step": "Sending",
+    "s": 6.74
+   },
+   {
+    "step": "Reading the vault",
+    "s": 1
+   },
+   {
+    "step": "Reading sealed notes",
+    "s": 1.46
+   },
+   {
+    "step": "Proving the withdrawal",
+    "s": 1.24
+   },
+   {
+    "step": "Withdrawing",
+    "s": 7.83
+   }
+  ]
+ }
 }

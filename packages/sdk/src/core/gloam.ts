@@ -994,14 +994,25 @@ export class GloamCore implements PrivateCore {
     return out;
   }
 
+  /**
+   * FAST: the sync before a spend. Received payments are swept first only when what's spendable now isn't enough (or
+   * for "max", which spends them too): a sweep is a whole private transfer before this one. Otherwise the next plain
+   * sync sweeps them, as it always has.
+   */
+  private async syncToSpend(asset: Address, amount: bigint | "max", onStatus: Status): Promise<void> {
+    if (amount === "max") return this.sync(onStatus);
+    await this.sync(onStatus, { sweep: false });
+    if (this.ownNotes(asset).reduce((a, n) => a + n.amount, 0n) < amount) await this.sync(onStatus);
+  }
+
   async send(asset: Address, to: string, amount: bigint, onStatus: Status = () => {}): Promise<SendResult> {
     gloam.assertReceiveTag(to, "recipient");
     if (amount <= 0n) throw new Error("Amount must be positive.");
-    await this.sync(onStatus);
+    await this.syncToSpend(asset, amount, onStatus);
     const plan = this.plan(asset, amount);
     const txHashes: Hex[] = [];
     for (const p of plan) txHashes.push(...(await this.transferOne(p.note, p.take, to, onStatus)));
-    await this.sync(onStatus);
+    await this.sync(onStatus, { sweep: false });
     return { txHashes, pieces: plan.length };
   }
 
@@ -1015,7 +1026,7 @@ export class GloamCore implements PrivateCore {
   }
 
   private async exit(asset: Address, to: Address, amount: bigint | "max", onStatus: Status): Promise<Hex[]> {
-    await this.sync(onStatus);
+    await this.syncToSpend(asset, amount, onStatus);
     const want = amount === "max" ? this.ownNotes(asset).reduce((s, n) => s + n.amount, 0n) : amount;
     if (want <= 0n) throw new Error("Nothing to withdraw.");
     const out: Hex[] = [];
@@ -1024,7 +1035,7 @@ export class GloamCore implements PrivateCore {
       if (p.take < note.amount) {
         // split: the exact amount into a fresh note of this account, the rest stays as change
         out.push(...(await this.transferOne(note, p.take, undefined, onStatus)));
-        await this.sync(onStatus);
+        await this.sync(onStatus, { sweep: false });
         note = this.ownNotes(asset).find((n) => n.amount === p.take)!;
       }
       const path = await this.pathOf(note.commitment);

@@ -675,10 +675,15 @@ export class GloamPrivate {
   /** The vault to spend `amount` of `asset` from: Gloam's first, then the launch vault. */
   private async coreFor(asset: Address, amount: bigint): Promise<GloamCore> {
     // every vault synced side by side, then the first in order that holds enough (as before, without the wait in turn)
+    // FAST: without sweeping received payments first, which is a whole private transfer before this one. Only when
+    // what's spendable now isn't enough is the sweep done here; otherwise the app's next sync does it
+    const pick = () => this.cores.find((c) => c.ownNotes(asset).reduce((a, n) => a + n.amount, 0n) >= amount);
+    await Promise.all(this.cores.map((c) => c.sync(undefined, { sweep: false })));
+    const now = pick();
+    if (now) return now;
     await Promise.all(this.cores.map((c) => c.sync()));
-    for (const c of this.cores) {
-      if (c.ownNotes(asset).reduce((a, n) => a + n.amount, 0n) >= amount) return c;
-    }
+    const swept = pick();
+    if (swept) return swept;
     throw new Error("Not enough private balance in one vault for this. Move some first, or send a smaller amount.");
   }
 

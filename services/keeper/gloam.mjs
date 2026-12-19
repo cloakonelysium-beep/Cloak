@@ -238,6 +238,7 @@ export function createGloamRelay({
   // nonce and one would fail (the mainnet-fork stress run, Dec 4). The keeper also queues its whole wallet, so its
   // other jobs take turns with the relay too.
   const sendInTurn = makeQueue();
+  let relayQueued = 0; // relayed calls waiting for or holding their turn (FAST: the in-turn recheck only when one was ahead)
   let memoSpentWei = 0n; // the memo budget spent this hour
   const memoed = new Set(); // commitment:hash of each memo relayed, so the same memo never goes twice
   const memosPer = new Map(); // commitment:caller -> memos relayed for it
@@ -324,9 +325,10 @@ export function createGloamRelay({
       if (decoded.functionName !== "transfer" && decoded.functionName !== "unshield") throw fail(400, "not a call this relay serves");
       const [, root, nullifier] = decoded.args;
       spendKey = `${lc(t.address)}:${nullifier}`;
-      // spent and root first: a spent note or an unknown root never reaches the gas estimate
-      if (await read(t.address, "isSpent", [nullifier])) throw fail(409, "already spent");
-      if (!(await read(t.address, "isKnownRoot", [root]))) throw fail(400, "the proof's tree isn't one this vault knows");
+      // spent and root first: a spent note or an unknown root never reaches the gas estimate (FAST: both read together)
+      const [spent, known] = await Promise.all([read(t.address, "isSpent", [nullifier]), read(t.address, "isKnownRoot", [root])]);
+      if (spent) throw fail(409, "already spent");
+      if (!known) throw fail(400, "the proof's tree isn't one this vault knows");
       if (decoded.functionName === "unshield") {
         const [, , , asset, to] = decoded.args;
         // nowhere the money would stop or be lost: the zero address, a vault, the memo board, the token itself, an escrow
@@ -542,10 +544,11 @@ export function createGloamRelay({
       }
       // FAST: the reads that don't depend on each other go side by side (each was one round trip after another): the
       // simulation of the call, the staging contract's code, which parts are already written, and the gas price
-      const [sim, stage, price0] = await Promise.all([
+      const [sim, stage, price0, bal0] = await Promise.all([
         publicClient.estimateGas({ account: walletClient.account, to: body.to, data: body.data }).then((g) => ({ g }), (e) => ({ e })),
         plan ? Promise.all([proofStageReady(publicClient, plan.stage), writtenParts(publicClient, plan)]) : null,
         publicClient.getGasPrice().catch(() => null),
+        publicClient.getBalance({ address: walletClient.account.address }).catch(() => null),
       ]);
       // simulate: a call that would revert is refused before it costs anything
       if (sim.e) throw fail(400, `this call would fail: ${sim.e.shortMessage ?? sim.e.message}`);
@@ -562,7 +565,7 @@ export function createGloamRelay({
       // the reserve counts this call's own cost: one call can't take the wallet under it (second pass)
       {
         const price = price0;
-        const bal = await publicClient.getBalance({ address: walletClient.account.address }).catch(() => null);
+        const bal = bal0;
         const cost = price === null ? 0n : ((gas * 12n) / 10n + writeGas) * price;
         // sends already checked and still going out count too, so calls arriving together can't all pass (third pass)
         if (price === null || bal === null || bal - committedWei - cost < reserveWei) throw fail(503, "the relay is low on gas right now, try again later or send it yourself");
@@ -597,16 +600,26 @@ export function createGloamRelay({
       // FAST: the fee caps go with each send, so viem doesn't look the fees up again for every transaction. Twice the
       // price read for this request: Elysium's base fee barely moves, and only the base fee is paid (no tip)
       const fees = price0 ? { maxFeePerGas: price0 * 2n, maxPriorityFeePerGas: 0n } : {};
+      // FAST: with the chain id, nonce, gas and fees all given, viem sends at once instead of first sending the whole
+      // call (up to 85 KB) to the node to fill them in. The nonce is still the chain's own pending count, read in turn
+      const chainId = walletClient.chain?.id;
+      const fill = async () =>
+        price0 && chainId ? { ...fees, chainId, nonce: await publicClient.getTransactionCount({ address: walletClient.account.address, blockTag: "pending" }) } : {};
+      // FAST: the check again in turn is only needed when another relayed call went out ahead of this one since the
+      // first check. With none queued ahead, the first check (just made) stands
+      const ahead = relayQueued++ > 0;
       const hash = await sendInTurn(async () => {
-        try {
-          await publicClient.estimateGas({ account: walletClient.account, to: body.to, data: body.data });
-        } catch (e) {
-          throw fail(409, `this call would fail now (a price may have moved while it waited): ${e.shortMessage ?? e.message}`);
+        if (ahead) {
+          try {
+            await publicClient.estimateGas({ account: walletClient.account, to: body.to, data: body.data });
+          } catch (e) {
+            throw fail(409, `this call would fail now (a price may have moved while it waited): ${e.shortMessage ?? e.message}`);
+          }
         }
-        if (!plan) return walletClient.sendTransaction({ account: walletClient.account, chain: walletClient.chain, to: body.to, data: body.data, gas: (gas * 12n) / 10n, ...fees });
+        if (!plan) return walletClient.sendTransaction({ account: walletClient.account, chain: walletClient.chain, to: body.to, data: body.data, gas: (gas * 12n) / 10n, ...(await fill()) });
         // the parts first, each waited for (forward() reads them); what landed is paid for and kept for a retry
         for (const w of writes) {
-          const h = await walletClient.sendTransaction({ account: walletClient.account, chain: walletClient.chain, to: plan.stage, data: w.data, gas: (w.gas * 12n) / 10n, ...fees });
+          const h = await walletClient.sendTransaction({ account: walletClient.account, chain: walletClient.chain, to: plan.stage, data: w.data, gas: (w.gas * 12n) / 10n, ...(await fill()) });
           const wr = await publicClient.waitForTransactionReceipt({ hash: h, timeout: STAGE_RECEIPT_MS }).catch(() => null);
           if (wr) staged.wei += wr.gasUsed * wr.effectiveGasPrice;
           if (!wr) throw fail(504, "writing this call's parts is taking longer than usual, try again in a minute");
@@ -619,13 +632,17 @@ export function createGloamRelay({
         } catch (e) {
           throw fail(409, `this call would fail now: ${e.shortMessage ?? e.message}`);
         }
-        return walletClient.sendTransaction({ account: walletClient.account, chain: walletClient.chain, to: plan.stage, data: plan.forward, gas: (fgas * 12n) / 10n, ...fees });
-      });
+        return walletClient.sendTransaction({ account: walletClient.account, chain: walletClient.chain, to: plan.stage, data: plan.forward, gas: (fgas * 12n) / 10n, ...(await fill()) });
+      }).finally(() => relayQueued--);
       sent = true;
       // what was sent for this spend, kept a day: a later request for it waits until this send can no longer land
+      // FAST: the receipt is awaited while the nonce is read, not after. Kept before the receipt as before, so a retry
+      // still finds this send if the wait fails
+      const receipt = publicClient.waitForTransactionReceipt({ hash });
+      receipt.catch(() => {});
       const nonce = (await publicClient.getTransaction({ hash }).catch(() => null))?.nonce;
       if (spendKey) sends.set(spendKey, { hash, nonce, at: Date.now() });
-      const r = await publicClient.waitForTransactionReceipt({ hash });
+      const r = await receipt;
       reverted = r.status !== "success";
       const cost = r.gasUsed * r.effectiveGasPrice + staged.wei;
       staged.wei = 0n; // counted here, not again below
