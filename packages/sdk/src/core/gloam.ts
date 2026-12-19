@@ -88,6 +88,12 @@ export interface GloamCoreConfig {
   /** Move received payments into this account's own notes during sync (default true). */
   autoSweep?: boolean;
   /**
+   * Post a payment's sealed memo after the action returns, not before (FAST: about 3 s off every send and deposit).
+   * The memo is saved as still to post before it goes, so a closed page or a failed post is retried on the next sync,
+   * as a refused one already is. Default false: the action waits for its memo, and returns its hash.
+   */
+  memoInBackground?: boolean;
+  /**
    * Spend received payments directly, as if they were own notes, and never sweep them (a claim link's account: whoever
    * holds the link holds the account, so a sweep into it first would only cost a transaction).
    */
@@ -228,6 +234,8 @@ export class GloamCore implements PrivateCore {
   /** Own notes made and not yet seen in the vault (by commitment), and memos not yet posted: persisted (pendingStore). */
   private pendingOwn = new Map<string, { nonce: string; asset: Address; amount: string; at: number }>();
   private unposted: { commitment: string; tickets: string[]; at: number }[] = [];
+  /** Memos being posted in the background right now (memoInBackground): a sync doesn't post them a second time. */
+  private memoInFlight = new Set<string>();
   private pendingLoaded = false;
   private sweeping = false;
 
@@ -305,6 +313,18 @@ export class GloamCore implements PrivateCore {
    */
   /** @internal */ async postSafe(commitment: bigint, tickets: string[], onStatus: Status): Promise<Hex | null> {
     const k = h32(commitment);
+    if (this.cfg.memoInBackground && !this.memoInFlight.has(k)) {
+      // kept first, so it survives a closed page; posted after the action returns; dropped from the list once it's out
+      this.unposted = this.unposted.filter((m) => m.commitment !== k).concat({ commitment: k, tickets, at: Date.now() });
+      this.savePending();
+      this.memoInFlight.add(k);
+      void this.postNow(k, commitment, tickets).finally(() => this.memoInFlight.delete(k));
+      return null;
+    }
+    return this.postNow(k, commitment, tickets, onStatus);
+  }
+
+  private async postNow(k: string, commitment: bigint, tickets: string[], onStatus: Status = () => {}): Promise<Hex | null> {
     try {
       const h = await this.post(commitment, tickets, onStatus);
       if (this.unposted.some((m) => m.commitment === k)) {
@@ -516,6 +536,10 @@ export class GloamCore implements PrivateCore {
       const keep: typeof this.unposted = [];
       for (const m of this.unposted) {
         if (Date.now() - m.at > PENDING_TTL_MS) continue;
+        if (this.memoInFlight.has(m.commitment)) {
+          keep.push(m); // being posted in the background right now
+          continue;
+        }
         if (!this.tree.indexByCommitment.has(m.commitment.toLowerCase())) {
           keep.push(m);
           continue;

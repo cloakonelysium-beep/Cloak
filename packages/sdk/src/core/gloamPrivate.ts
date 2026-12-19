@@ -98,6 +98,8 @@ export interface GloamPrivateConfig {
   launchVault2?: { pool: Address; poolBlock: bigint; pq?: boolean };
   ecosystemVault2?: { pool: Address; poolBlock: bigint; pq?: boolean };
   /** Sweep received payments on every sync (default true). Tools that read without sending turn it off and sweep with syncAll({ sweep: true }). */
+  /** See GloamCoreConfig.memoInBackground: post sealed memos after the action returns (the site turns it on). */
+  memoInBackground?: boolean;
   autoSweep?: boolean;
   /** A claim link's account: spend received payments directly, never sweep them (see GloamCoreConfig). */
   spendReceived?: boolean;
@@ -282,7 +284,7 @@ export class GloamPrivate {
     const keys = typeof sigOrKeys === "string" ? gloamKeysFromSignature(sigOrKeys) : sigOrKeys;
     const encPriv = toBytes(keccak256(encodeAbiParameters([{ type: "string" }, { type: "uint256" }], ["cloak-gloam-device-v1", keys.noteSeed])));
     this.keys = { encPriv, encPub: toBytes(keccak256(encPriv)) };
-    const base = { publicClient: cfg.publicClient, chainId: cfg.chainId, payMemo: cfg.payMemo, provers: cfg.provers, submit: cfg.submit, logChunk: cfg.logChunk, spendReceived: cfg.spendReceived, autoSweep: cfg.autoSweep };
+    const base = { publicClient: cfg.publicClient, chainId: cfg.chainId, payMemo: cfg.payMemo, provers: cfg.provers, submit: cfg.submit, logChunk: cfg.logChunk, spendReceived: cfg.spendReceived, autoSweep: cfg.autoSweep, memoInBackground: cfg.memoInBackground };
     // each vault opened once (the baseline's router names one launch vault and one ecosystem vault)
     const vaults = [cfg.gloamVault, cfg.launchVault, cfg.ecosystemVault, cfg.launchVault2, cfg.ecosystemVault2].filter((v): v is { pool: Address; poolBlock: bigint; pq?: boolean; provers?: GloamCoreConfig["provers"] } => !!v);
     this.cores = vaults.filter((v, i) => vaults.findIndex((w) => lc(w.pool) === lc(v.pool)) === i).map((v) => new GloamCore({ ...base, pool: v.pool, poolBlock: v.poolBlock, pq: v.pq, provers: v.provers ?? base.provers, pendingStore: cfg.pendingStore?.(v.pool) }, keys));

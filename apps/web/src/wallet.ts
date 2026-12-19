@@ -18,7 +18,8 @@ const transport: Transport = (opts) => {
   const a = anyRpc(opts), l = logs(opts);
   return { ...a, request: (args: { method: string; params?: unknown }) => (args.method === "eth_getLogs" ? l.request(args as never) : a.request(args as never)) } as ReturnType<Transport>;
 };
-export const publicClient = createPublicClient({ chain, transport, batch: { multicall: { wait: 16 } }, pollingInterval: 1000 });
+// receipts checked every 250 ms: Elysium makes a block every 0.15 s on mainnet and 0.36 s on testnet (FAST, Dec 19)
+export const publicClient = createPublicClient({ chain, transport, batch: { multicall: { wait: 16 } }, pollingInterval: 250 });
 export const readCloak = new Cloak(publicClient, undefined, FACTORY, undefined, PREMIUM_LAUNCH_FACTORY, RAMSES_LAUNCH_FACTORY);
 
 export type Eip1193 = {

@@ -215,6 +215,29 @@ Before building, time each part on mainnet with a real account of many notes, so
 
 Desktop and phone both. Then build in the order above, measuring again after each.
 
+## Measured (Dec 19, live testnet, Gloam SDK 0.16.0, `e2e-gloam/measure-fast.mjs`)
+
+| Step | Time |
+|---|---|
+| Opening the account, new device, three vaults side by side | 3.5 to 3.9 s (Gloam's vault alone 4.5 to 4.9 s, 17 notes) |
+| Opening again, nothing new | 1.4 s |
+| A post-quantum proof (server) | 0.9 to 2.8 s |
+| **"Sending" a private send through the relay** | **11.4 to 11.9 s** (17 s with the e2e library's retrying client, a test artifact) |
+| Posting the sealed memo after it | 2.7 to 3.2 s |
+| A cash out, end to end | 21 to 23 s, of which 17 to 18 s "Withdrawing" |
+
+Blocks: 0.15 s on mainnet, 0.36 s on testnet. One plain RPC call: about 200 ms.
+
+**Where "Sending" goes** (the relay's calls, timed, two sends): 8 gas estimates (about 1.15 s each), 3 sends (about
+1.3 s each: viem looked up the fees and nonce for every one), balance and gas price read again and again, the staged
+parts' code read, receipts (about 0.2 s each, not the problem). Scanning and proving are already fast: the time is in
+round trips done one after another.
+
+**Round 1 (`fast-shield-names`, Dec 19):** the relay's independent reads side by side (simulation, staging contract,
+written parts, gas price), one gas price per request, fee caps sent with every transaction, receipts polled every
+250 ms (keeper and site, was 1 s), and the site posts sealed memos in the background (`memoInBackground`, kept and
+retried if the page closes). To measure again once testnet's main wallet is topped up.
+
 ## Order of work
 
 1. Measure (above).

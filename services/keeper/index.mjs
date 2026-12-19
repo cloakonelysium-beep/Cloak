@@ -67,7 +67,8 @@ const transport = BACKUPS.length
   : http(RPC, { retryCount: 5, retryDelay: 500, timeout: 20_000 });
 // Elysium's public RPC rate-limits busy callers, so reads made together go out as one multicall and receipts are polled
 // once a second: a relay must never fail because the keeper's own polling used up the limit.
-const publicClient = createPublicClient({ chain, transport, pollingInterval: 1000, batch: { multicall: { wait: 16 } } });
+// receipts checked every 250 ms: Elysium makes a block every 0.15 s on mainnet and 0.36 s on testnet (FAST, Dec 19)
+const publicClient = createPublicClient({ chain, transport, pollingInterval: 250, batch: { multicall: { wait: 16 } } });
 if (chain !== anvilLocal) {
   const rpcChain = await publicClient.getChainId().catch(() => null);
   if (rpcChain !== null && rpcChain !== chain.id) {

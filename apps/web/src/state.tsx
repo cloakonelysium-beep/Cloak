@@ -283,6 +283,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     govRecords: govRecords(id),
     pendingStore: gloamPending(id),
     logChunk: 1_000_000n, // the public RPCs cap logs per call, not ranges: 1M blocks answer in under a second
+    memoInBackground: true, // FAST: a send or deposit shows done without waiting about 3 s for its sealed memo
   }) as GloamPrivateConfig;
 
   /** Loads markets and balances, then makes `g` the open account. False when the session changed meanwhile. */
