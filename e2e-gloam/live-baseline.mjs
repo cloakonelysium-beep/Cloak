@@ -72,12 +72,15 @@ try {
 
   const SHIELD = parseEther("0.02");
   await A.syncAll();
-  if ((await A.balance(HYPE)) === 0n) {
+  // a fresh note when no single note covers the buy: a trade goes out as one piece per note, each a full relayed trade
+  // (about 0.005 HYPE of relay gas on testnet), so a balance in small notes would cost several times that (Dec 19)
+  const BUY_NOTE = parseEther("0.005");
+  if (!A.cores.some((c) => c.ownNotes(HYPE).some((n) => n.amount >= BUY_NOTE))) {
     if ((await pub.getBalance({ address: a.account.address })) < parseEther("0.022")) await sendAndLog(pub, "HYPE for A", main.wallet.sendTransaction({ to: a.account.address, value: parseEther("0.025"), account: main.account }));
     const hs = await A.shieldHype(a.wallet, SHIELD);
     await A.syncAll();
-    check("A shields 0.02 HYPE into the post-quantum vault from their wallet", (await A.balance(HYPE)) === SHIELD, `${await gasOf(hs)} gas`);
-  } else check("A holds private HYPE from an earlier run", true, formatEther(await A.balance(HYPE)));
+    check("A shields 0.02 HYPE into the post-quantum vault from their wallet", A.cores.some((c) => c.ownNotes(HYPE).some((n) => n.amount === SHIELD)), `${await gasOf(hs)} gas`);
+  } else check("A holds a private HYPE note that covers the buy, from an earlier run", true, formatEther(await A.balance(HYPE)));
 
   // buy tCLOAK through CloakRouter: HYPE leaves the post-quantum vault, tCLOAK comes back into it
   const hype0 = await A.balance(HYPE);
