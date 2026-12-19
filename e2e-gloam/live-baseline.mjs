@@ -107,7 +107,10 @@ try {
     `+${formatEther(hype2 - hype1)} HYPE (min ${formatEther(sell.minOut)}), -${formatEther(got - cloak2)} tCLOAK of ${formatEther(sellAmt)}, ${await gasOf(sell.txHash)} gas`,
   );
 } catch (e) {
-  check("run finished", false, e.shortMessage ?? e.message);
+  // the node's own reason and the call that failed, not only viem's short line ("RPC Request failed.")
+  const body = /Request body: (.{0,160})/.exec(e.message ?? "")?.[1];
+  check("run finished", false, [e.shortMessage ?? e.message, e.details, body].filter(Boolean).join(" | "));
+  if (process.env.DEBUG === "1") console.error(e);
 }
 console.log(`\nBaseline live: ${log.length - failed} of ${log.length} passed in ${Math.round((Date.now() - t0) / 60000)} min`);
 writeFileSync(new URL("./live-baseline.last.json", import.meta.url), JSON.stringify({ at: new Date().toISOString(), router: R.CloakRouter, log }, null, 1));
