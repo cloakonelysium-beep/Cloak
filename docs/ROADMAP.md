@@ -146,6 +146,17 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
   - **Audit:** the new contracts join the audit scope before mainnet.
 - [x] **More swap pairs**: covered by router V5 (every pool kind, all three vaults, private swaps between any listed tokens).
 - [x] **Cloak OTC on testnet** (Dec 9): token sales, deal links, wanted posts, gasless sales, page `/app/otc` (`docs/specs/OTC.md`).
+- [ ] **Short addresses only (decided, Bob Dec 19, after the audit):** every account gets a 36-character `gloamr3.`
+  address, written once on Base by Cloak's keeper (a cent or two each), and long addresses leave the UI completely
+  (`docs/specs/SHORT-ADDRESSES.md`). Gloam names stay an extra people buy for themselves; paying `@names` is built
+  (`docs/specs/NAMES.md`, including whether a name is worth $GLOAM).
+- [ ] **On-ramps and off-ramps (research, Dec 19):** getting money in and out of the private balance in local
+  currency (naira and dollars first), studied with the research session (`docs/research/21-RAMPS-NGN-USD.md`, not
+  yet committed while the audit freeze lasts). Builds on what exists: card payments (Spicenet), Relay deposits from
+  exchanges and other chains, and the optional bridge-out off-ramp through Relay. To plan once the research lands.
+- [ ] **FAST, auto-shield and names (built Dec 19, on testnet):** payments about 10 s instead of 17, received money
+  shown at once, receive addresses found and moved in on any device, `@name` and short addresses on Send
+  (`docs/specs/FAST.md`, `AUTO-SHIELD.md`, `NAMES.md`).
 - [ ] **The Telegram helper bot** (`docs/specs/TELEGRAM-BOT.md`): the open decisions in its section 15.
 - [x] **Solana deposits** through Relay (Dec 9, on `continuous-innovation`): USDC, USDT and SOL from Solana to a
   one-time deposit address. The key stays on the server (`api/relay-quote.js`), and the bridge offers Solana only

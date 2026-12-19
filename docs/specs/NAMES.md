@@ -110,6 +110,23 @@ every step checkable.
 > only gloamr2 addresses, and gloam.trade still hands out gloamr1, so names and addresses going post-quantum together
 > would line up nicely on our side.
 
+## Does a name still make sense if it costs $GLOAM? (Bob, Dec 19)
+
+Today, yes for people who want one, no as the default:
+
+- **What it costs:** 50, 15 or 5 $GLOAM a year for 3, 4 or 5+ characters, paid in $GLOAM on Robinhood Chain to Gloam's
+  treasury. A Cloak user on Elysium holds neither $GLOAM nor anything on Robinhood Chain, so buying one today means
+  leaving Cloak, getting $GLOAM, and buying on Gloam's site.
+- **What it buys:** a name people can read and say out loud (`@bob`), the same on every chain Gloam runs, which its
+  holder can point at a new address later.
+- **What's free instead:** the short address (SHORT-ADDRESSES.md), 36 characters, for every account, at a cent or two
+  of Base gas paid by Cloak. Shareable, but not memorable.
+
+So the plan is: short addresses for everyone (free), names as an extra for people who buy one. **Paying** a name is
+built and free (Dec 19). **Buying** one from Elysium stays parked until Gloam offers buying in the user's own money
+(the idea above for Duke). Until then Cloak doesn't send users to buy $GLOAM. `@cloak` was unregistered on Dec 19 (5
+letters: 5 $GLOAM a year), worth taking for Cloak itself.
+
 ## Open questions
 
 1. Duke's answer to the idea above.
