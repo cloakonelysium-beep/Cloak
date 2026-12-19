@@ -12,6 +12,8 @@ import { Link, navigate, useRoute } from "../router";
 import { Icon, Select, TokenIcon } from "../ui";
 import { recipientNow } from "../names";
 import { RecipientNote, RetiredNote } from "../recipient";
+import { PayeePreview, isLookup, rememberPaid, usePayee, useShortAddress } from "../payee";
+import { resolvePayee, type Payee } from "@cloakely/sdk";
 import { TokenPicker, type PickerOption } from "../tokenPicker";
 import { useFeePct, useMarkets, vaultOf, type Market } from "./markets";
 import { usePrivateBalances } from "../balances";
@@ -208,6 +210,7 @@ export function Portfolio() {
   const { bals, arriving, refresh, loaded, synced } = usePrivateBalances();
   const px = useHypeUsd();
   const gloak = useGloak();
+  const short = useShortAddress(privAddress ?? "");
   const anyHeld = Object.values(bals).some((b) => b > 0n);
   useEffect(() => {
     if (anyHeld) markDone("shield");
@@ -227,6 +230,10 @@ export function Portfolio() {
     navigator.clipboard?.writeText(privAddress).catch(() => {});
     toast("Cloak address copied. Payments to it use post-quantum sealing.");
   };
+  const copyShort = () => {
+    navigator.clipboard?.writeText(short!).catch(() => {});
+    toast("Short address copied. It pays your post-quantum address.");
+  };
 
   return (
     <>
@@ -244,6 +251,7 @@ export function Portfolio() {
           {GLOAM?.receive && <Link to="/app/deposit/receive" className="btn btn-ghost"><Icon.wallet size={16} />Receive</Link>}
           {GLOAM?.receive && <Link to="/app/deposit/bridge" className="btn btn-ghost"><Icon.bridge size={16} />Bridge</Link>}
           <button className="btn btn-ghost" onClick={copy} title="Your cloak address, with post-quantum sealing"><Icon.copy size={16} />Copy cloak address</button>
+          {short && <button className="btn btn-ghost" onClick={copyShort} title={short}><Icon.copy size={16} />Copy short address</button>}
         </div>
       </div>
 
@@ -358,6 +366,7 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
   const feePct = useFeePct(sel?.kind === "stable" || sel?.kind === "token" ? GLOAM?.gloamVault : vaultOf(sel?.market ?? null));
   const [amt, setAmt] = useState("");
   const [to, setTo] = useState("");
+  const payee = usePayee(kind === "send" ? to : "");
   // withdraw in pieces over time
   const [spread, setSpread] = useState(false);
   const [windowSecs, setWindowSecs] = useState(3600);
@@ -457,7 +466,21 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
         markDone("shield");
         setRes({ ok: `${amt} ${cur.symbol} is now private.`, tx });
       } else {
+        let payTo = to;
+        let named: Payee | null = null;
+        if (kind === "send" && isLookup(to)) {
+          // a Gloam @name or a short address: looked up again now (names change hands), and it must still match the
+          // address shown under the field, so nothing goes somewhere the payer didn't see
+          setBusy("Looking up the address…");
+          named = await resolvePayee(to).catch((e) => {
+            throw new Hint((e as Error).message);
+          });
+          const shown = payee && "payee" in payee ? payee.payee.tag : null;
+          if (shown !== named.tag) throw new Hint("Where this pays changed since it was shown. Check the line under the address and send again.");
+          payTo = `cloak:${named.tag}`;
+        }
         if (kind === "send") {
+          const to = payTo;
           // the address first, before anything is proved (review W-05)
           if (!to.startsWith("cloak:") && !/^gloamr[12]\./.test(to)) throw new Hint("Paste the recipient's cloak: address. They can copy it from their Portfolio page.");
           const t = /^gloamr[12]\./.test(to) ? `cloak:${to}` : to;
@@ -469,8 +492,9 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
           }
         }
         if (kind === "send") {
-          const tx = await priv.send(cur.key === "HYPE" ? priv.hypeMarket.token : cur.key, to, a, setBusy);
-          setRes({ ok: "Sent privately. The chain can't see who paid whom, or how much.", tx });
+          const tx = await priv.send(cur.key === "HYPE" ? priv.hypeMarket.token : cur.key, payTo, a, setBusy);
+          if (named) rememberPaid(named);
+          setRes({ ok: named?.kind === "name" ? `Sent privately to @${named.name}. The chain can't see who paid whom, or how much.` : "Sent privately. The chain can't see who paid whom, or how much.", tx });
         } else {
           // a .ely name is looked up again now: names expire and change hands
           const dest = await recipientNow(to).catch((e) => {
@@ -543,7 +567,8 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
               {kind !== "shield" && (
                 <div className="field">
                   <label><span>{kind === "send" ? "Recipient cloak: address" : "To address"}</span><span>{kind === "send" ? "amount stays hidden" : "use a fresh one"}</span></label>
-                  <input className="input" value={to} onChange={(e) => setTo(e.target.value.trim())} placeholder={kind === "send" ? "cloak:…" : "0x… or name.ely"} />
+                  <input className="input" value={to} onChange={(e) => setTo(e.target.value.trim())} placeholder={kind === "send" ? "cloak:…, gloamr3.… or @name" : "0x… or name.ely"} />
+                  {kind === "send" && <PayeePreview st={payee} />}
                   {kind === "withdraw" && <RecipientNote input={to} />}
                   {kind === "send" && <RetiredNote to={to} />}
                 </div>

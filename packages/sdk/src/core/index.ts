@@ -14,3 +14,4 @@ export * from "./sigForms.js";
 export * from "./proofStage.js";
 export * from "./privateConfig.js";
 export * from "./passkey.js";
+export * from "./gloamNames.js";

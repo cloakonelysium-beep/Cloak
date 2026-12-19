@@ -1,5 +1,19 @@
 # Gloam names on Cloak
 
+**Built (Dec 19, `fast-shield-names`): paying names and short addresses.**
+- Send privately takes `@name` and short `gloamr3.…` addresses as well as `cloak:` ones (SDK `resolvePayee`,
+  `packages/sdk/src/core/gloamNames.ts`). A name is read from `GloamNamesPQ` on Robinhood Chain (free, public RPC) and
+  pays only when its holder set the post-quantum key; a short address is read from Base and checked by Gloam's SDK.
+- As the payer types, a line under the field shows the address it pays, the name's expiry, a warning in the 30 days'
+  grace, and a warning when the name now points somewhere other than this browser's last payment to it. On send it's
+  looked up again and must match what was shown.
+- Portfolio offers "Copy short address" once this account's short address is written on Base (it pays only then).
+  Writing it takes a transaction on Base (Gloam SDK `shortReceiveTagStageCall`); not offered yet, see open questions.
+- Checked live, read only, Dec 19: `@duke` has its post-quantum key set and pays a `gloamr2.` address. `@cloak` is
+  unregistered (5 letters: 5 $GLOAM a year).
+- Not built: showing this account's own names (needs the registry's events for its key), buying a name from Elysium
+  (waits on Gloam, below), and names in payment links, OTC and the MCP tools.
+
 Status: **unblocked Dec 11, 22:17 UTC: Gloam's post-quantum names are live** (`GloamNamesPQ` on Robinhood Chain at
 `0xEF8103d6563e0C292655c1a8a3624b3a6171cD4a`, checked on chain Dec 12: it reads the registry at `0x62c4…3457`, and no
 name has a post-quantum key set yet, Duke's included). Not started: after launch, on Bob's word. First written Dec 9, rewritten Dec 11 after reading
@@ -102,3 +116,5 @@ every step checkable.
 2. When `GloamNamesPQ` goes live on mainnet, and when gloam.trade switches post-quantum addresses on
    (`NEXT_PUBLIC_PQ_ADDRESSES`, off on Dec 11: Gloam's Receive page still shows `gloamr1.`).
 3. Cloak's frontend fee on a name, once buying is possible on Elysium.
+4. Who writes a Cloak account's short address on Base (one transaction, anyone may send it): Gloam's relay, Cloak's
+   keeper on Base, or the user's wallet. Until then only accounts whose short address someone already wrote get one.
