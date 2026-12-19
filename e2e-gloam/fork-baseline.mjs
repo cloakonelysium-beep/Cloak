@@ -3,7 +3,8 @@
 // anvil forks testnet at its latest block, gives the main wallet and the test account 10 HYPE each, and the baseline
 // runs against it.
 //
-//   DEPLOYER_PK="$TESTNET_KEEPER_PK" BASELINE_KEYS=<scratch>/baseline-keys.json NODE_USE_ENV_PROXY=1 node e2e-gloam/fork-baseline.mjs
+//   DEPLOYER_PK="$TESTNET_KEEPER_PK" BASELINE_KEYS=<scratch>/baseline-keys.json NODE_USE_ENV_PROXY=1 node e2e-gloam/fork-baseline.mjs [script]
+// [script]: another test that reads BASELINE_RPC (fork-autoshield.mjs, fast-stale.mjs), run the same way instead.
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { privateKeyToAccount } from "viem/accounts";
@@ -18,7 +19,7 @@ const call = (method, params) => fetch(anvil.rpcUrl, { method: "POST", headers: 
 for (const who of [main, a]) await call("anvil_setBalance", [who, "0x8ac7230489e80000"]); // 10 HYPE, fake
 console.log(`local copy of testnet at ${anvil.rpcUrl}, main ${main} and A ${a} given 10 fake HYPE`);
 const code = await new Promise((done) => {
-  const p = spawn(process.execPath, [new URL("./live-baseline.mjs", import.meta.url).pathname], { env: { ...process.env, BASELINE_RPC: anvil.rpcUrl }, stdio: "inherit" });
+  const p = spawn(process.execPath, [new URL(`./${process.argv[2] ?? "live-baseline.mjs"}`, import.meta.url).pathname], { env: { ...process.env, BASELINE_RPC: anvil.rpcUrl }, stdio: "inherit" });
   p.on("exit", done);
 });
 anvil.stop();

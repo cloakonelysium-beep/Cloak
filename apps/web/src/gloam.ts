@@ -1,7 +1,7 @@
 import { gloamProvers as sdkProvers, gloamPqProvers as sdkPqProvers, warmGloamPqProvers, toJson, fromJson, type GloamCoreConfig, type GloamPrivate, type GovRecord, type LaunchRecord } from "@cloakely/sdk";
 import type { Hex } from "viem";
-import { openBox } from "./deviceBox";
-import { CHAIN_ID } from "./config";
+import { openBox, sealBox } from "./deviceBox";
+import { ASSETS, CHAIN_ID } from "./config";
 import { collectionPass } from "./collection";
 
 /** Gloam's final-key provers, made once per page load (their 13.5 MB of files download on the first proof). */
@@ -87,11 +87,23 @@ function spicenetPending(): string[] {
 /** Where the turn through older receive addresses is (this session): each pass checks the next 12 of them. */
 let olderTurn = 0;
 
+/** One collection at a time (sign-in, the minute check, the Receive page): two would prove the same money twice. */
+let collecting: Promise<number> | null = null;
+
 /** Move what waits at these receive addresses into the private balance. Returns how many deposits it made. */
-export async function collectIssued(p: GloamPrivate, issued: { n: number; address: string }[]): Promise<number> {
+export async function collectIssued(p: GloamPrivate, issued: { n: number; address: string }[], must: number[] = []): Promise<number> {
+  if (collecting) return collecting.then(() => 0, () => 0);
+  collecting = collectNow(p, issued, must).finally(() => (collecting = null));
+  return collecting;
+}
+
+async function collectNow(p: GloamPrivate, issued: { n: number; address: string }[], must: number[]): Promise<number> {
   let made = 0;
-  const { pick, nextTurn } = collectionPass(issued, spicenetPending(), olderTurn);
+  const { pick: pass, nextTurn } = collectionPass(issued, spicenetPending(), olderTurn);
   olderTurn = nextTurn;
+  // the ones known to hold money now (the sign-in scan) first, then the usual pass
+  const first = issued.filter((x) => must.includes(x.n));
+  const pick = [...first, ...pass.filter((x) => !must.includes(x.n))];
   for (const x of pick) {
     for (const d of await p.collectReceived(x.n)) {
       const k = x.address.toLowerCase();
@@ -102,14 +114,49 @@ export async function collectIssued(p: GloamPrivate, issued: { n: number; addres
   return made;
 }
 
-/** The addresses this account handed out (the Receive page keeps them on this device), moved in on every unlock. */
+type Issued = { n: number; address: string; at?: number; relay?: boolean; found?: boolean };
+const loadIssued = async (p: GloamPrivate): Promise<Issued[]> => {
+  try {
+    return JSON.parse((await openBox(p, "receive")) ?? "[]") as Issued[];
+  } catch {
+    return [];
+  }
+};
+
+/**
+ * Auto-shield on open (docs/specs/AUTO-SHIELD.md, option 1). On every sign-in: this device's receive addresses, plus
+ * any the account's keys show were used elsewhere (another device, or before this browser's data was cleared), found
+ * by a scan that stops after 50 unused in a row. New ones join this device's list, and whatever is waiting is moved
+ * into the private balance.
+ */
 export async function collectOnUnlock(p: GloamPrivate): Promise<number> {
   try {
-    const issued = JSON.parse((await openBox(p, "receive")) ?? "[]") as { n: number; address: string }[];
-    return issued.length ? await collectIssued(p, issued) : 0;
+    const issued = await loadIssued(p);
+    const found = await p.findReceived({ known: issued.map((x) => x.n), gap: 50, tokens: ASSETS.map((a) => a.token) }).catch(() => []);
+    const have = new Set(issued.map((x) => x.n));
+    const added: Issued[] = found.filter((f) => !have.has(f.n)).map((f) => ({ n: f.n, address: f.address, at: Date.now(), found: true }));
+    let all = issued;
+    if (added.length) {
+      // read again just before writing: the Receive page may have made an address meanwhile
+      const now = await loadIssued(p);
+      const seen = new Set(now.map((x) => x.n));
+      all = [...now, ...added.filter((x) => !seen.has(x.n))].sort((a, b) => a.n - b.n);
+      await sealBox(p, "receive", JSON.stringify(all));
+    }
+    return all.length ? await collectIssued(p, all, found.filter((f) => f.waiting).map((f) => f.n)) : 0;
   } catch {
     return 0;
   }
+}
+
+/** While the app is open: this device's receive addresses checked once a minute, so a payment moves in without a reload. */
+export function autoCollect(p: GloamPrivate, alive: () => boolean): void {
+  const id = setInterval(async () => {
+    if (!alive()) return clearInterval(id);
+    if (typeof document !== "undefined" && document.hidden) return; // a background tab waits for the next look
+    const issued = await loadIssued(p);
+    if (issued.length) await collectIssued(p, issued).catch(() => 0);
+  }, 60_000);
 }
 
 /** In the shape the Receive page reads from the keeper for Cloak's own addresses. */

@@ -1,7 +1,9 @@
 # Browser recovery for deposits (to brainstorm)
 
-Status: open question, to sit down and decide. Nothing here is built. Until it is, the Receive page warns that only the
-browser that made an address moves its payments into the private balance.
+Status (Dec 19): **option B built** on `fast-shield-names` (auto-shield on open, AUTO-SHIELD.md): a scan from the keys
+on every sign-in, gap 50, and the Receive page no longer warns that only one browser moves payments in. Options A and C
+and the reuse rules below are still open. Until the reuse rules exist, a run of more than 50 unused addresses (Relay,
+card or bridge targets never paid) can hide a later one from other devices.
 
 The question: when someone pays into Cloak (Elysium receive address, Relay from another network, card, bridge) and
 then clears their browser or switches device, how does the money still reach their private balance? Below are the

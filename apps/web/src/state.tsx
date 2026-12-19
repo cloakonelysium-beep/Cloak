@@ -4,7 +4,7 @@ import { keccak256, toHex } from "viem";
 import { ASSETS, BASELINE, DEPLOYMENT, RELAYER_URL, chain, GLOAM } from "./config";
 import { cloakAssetReady } from "./cloakAsset";
 import { setSdkQuote } from "./pages/markets";
-import { collectOnUnlock, gloamProvers, gloamPqProvers, warmPqProvers, govRecords, launchRecords, gloamPending } from "./gloam";
+import { autoCollect, collectOnUnlock, gloamProvers, gloamPqProvers, warmPqProvers, govRecords, launchRecords, gloamPending } from "./gloam";
 import { friendly, Hint } from "./errors";
 import { WalletModal } from "./walletModal";
 import { connectProvider, ensureElysium, installedWallets, publicClient, silentReconnect, walletConnectProvider, walletFor, type Eip1193, type WalletOption } from "./wallet";
@@ -300,7 +300,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     warmPrivateCode().catch(() => {}); // so a deploy can't pull the prover out from under the first private action
     if (BASELINE) warmPqProvers(); // FAST: the prover's files ready before the first payment
     g.finishPending().catch(() => {}); // a swap's buffer, a bid, a batch payout: whatever can finish now
-    collectOnUnlock(g).catch(() => {}); // payments waiting at this account's receive addresses
+    // auto-shield: payments waiting at this account's receive addresses (any device's), now and once a minute after
+    collectOnUnlock(g).catch(() => {}).finally(() => autoCollect(g, () => gen === walletGen.current));
     return true;
   };
 

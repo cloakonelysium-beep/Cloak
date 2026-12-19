@@ -3,6 +3,15 @@
 Status (Dec 18): **design only.** Bob, Dec 18: build after the audit. Option 1 (shield what's waiting whenever the app
 opens) comes first and needs no design. This note is option 2: shielding while the user is offline.
 
+**Option 1 built (Dec 19, `fast-shield-names`).** On every sign-in the app finds the account's receive addresses from
+its keys (`findReceived` in the SDK, BROWSER-RECOVERY.md option B, a gap of 50), adds any this device didn't know to its
+list, and moves whatever is waiting into the private balance. While the app is open it checks the known addresses once
+a minute (skipped while the tab is hidden). One collection runs at a time across sign-in, the minute check and the
+Receive page. Tested on a local copy of testnet with real proofs and the relay (`e2e-gloam/fork-autoshield.mjs`, 7 of
+7): a payment to address #4 made on one device is found and moved in by another that knew no addresses. The scan takes
+about 2.8 s for 50 addresses on live testnet, read only, in the background. Its limit: an address handed out after a
+run of more than 50 unused ones is found only by the device that made it (shown in the test).
+
 ## 1. The problem
 
 A Cloak account has public receive addresses (`CloakReceive`, one box per `(ownerKey, n)`). Anyone can pay one. Today

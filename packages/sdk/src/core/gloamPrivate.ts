@@ -1669,6 +1669,44 @@ export class GloamPrivate {
   }
 
   /**
+   * Auto-shield (option 1): this account's receive addresses, found from its keys alone, so any device finds them,
+   * not only the one that handed them out (docs/specs/BROWSER-RECOVERY.md, option B). Checks indices from 0 in batches
+   * and stops after `gap` in a row that were never used: no money waiting and never collected (a box is made on its
+   * first collection, so a used one has code). Balances are read for HYPE and `tokens` in one multicall per batch where
+   * the chain has one. Returns every used index, each with whether money is waiting there now.
+   */
+  async findReceived(o: { known?: number[]; gap?: number; tokens?: Address[]; max?: number } = {}): Promise<{ n: number; address: Address; waiting: boolean }[]> {
+    const rx = this.cfg.receive;
+    if (!rx) return [];
+    const pub = this.cfg.publicClient;
+    const gap = o.gap ?? 50;
+    const max = o.max ?? 1000;
+    const tokens = (o.tokens ?? []).filter((t) => lc(t) !== lc(zeroAddress));
+    const MC = parseAbi(["function getEthBalance(address) view returns (uint256)"]);
+    const ERC = parseAbi(["function balanceOf(address) view returns (uint256)"]);
+    const mc = pub.chain?.contracts?.multicall3?.address as Address | undefined;
+    const known = new Set(o.known ?? []);
+    const out: { n: number; address: Address; waiting: boolean }[] = [];
+    // used: the last index found used (known to this device, money waiting, or collected before)
+    let lastUsed = Math.max(-1, ...known);
+    for (let from = 0; from <= lastUsed + gap && from < max; from += gap) {
+      const ns = Array.from({ length: Math.min(gap, max - from) }, (_, i) => from + i);
+      const boxes = await Promise.all(ns.map((n) => pub.readContract({ address: rx, abi: RECEIVE, functionName: "boxOf", args: [this.receiveKey(n).address, BigInt(n)] })));
+      const hype = await Promise.all(boxes.map((b) => (mc ? pub.readContract({ address: mc, abi: MC, functionName: "getEthBalance", args: [b] }) : pub.getBalance({ address: b })).catch(() => 0n)));
+      const held = await Promise.all(boxes.map((b) => Promise.all(tokens.map((t) => pub.readContract({ address: t, abi: ERC, functionName: "balanceOf", args: [b] }).catch(() => 0n)))));
+      const code = await Promise.all(boxes.map((b) => pub.getCode({ address: b }).then((c) => !!c && c !== "0x", () => false)));
+      ns.forEach((n, i) => {
+        const waiting = hype[i] > 0n || held[i].some((x) => x > 0n);
+        if (waiting || code[i] || known.has(n)) {
+          out.push({ n, address: boxes[i], waiting });
+          if (n > lastUsed) lastUsed = n;
+        }
+      });
+    }
+    return out;
+  }
+
+  /**
    * Move what waits at receive address `n` into the private balance: one deposit per vault cap's worth, each a note of
    * exactly that amount, proved here, signed by the address's owner key, and sent by the relay. Run it on every open.
    * What a vault can't take now (not listed, cap full) stays at the address for next time.
