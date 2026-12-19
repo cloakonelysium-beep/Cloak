@@ -78,9 +78,30 @@ function pqBackendFrom(sources: string[]) {
   return pqBackend;
 }
 
+const pqFiles = new Map<string, Promise<[Uint8Array, Uint8Array]>>();
+
+/** One circuit's witness generator and post-quantum blob, downloaded and hash-checked once (a failure is tried again). */
+function pqCircuitFiles(circuit: "shield" | "transfer" | "unshield", sources: string[]) {
+  const k = `${circuit}|${sources.join(",")}`;
+  if (!pqFiles.has(k)) {
+    const blobPin = gloam.PQ_ARTIFACTS.blob[circuit];
+    const p = fetchCircuit(sources, [`${circuit}.wasm`, blobPin.file], { wasm: GLOAM_CIRCUIT_HASHES[circuit].wasm, zkey: blobPin.sha256 }, `Gloam's post-quantum ${circuit} circuit`);
+    pqFiles.set(k, p.catch((e) => (pqFiles.delete(k), Promise.reject(e))));
+  }
+  return pqFiles.get(k)!;
+}
+
+/**
+ * FAST: download and check the post-quantum prover and circuit files ahead of time (about 0.5 MB for the prover and
+ * 2.3 MB per circuit), so the first payment doesn't wait for them. Safe to call more than once; never throws (a
+ * failed warm-up just leaves the download to the first proof, as before).
+ */
+export async function warmGloamPqProvers(circuits: ("shield" | "transfer" | "unshield")[] = ["transfer", "unshield"], sources: string[] = GLOAM_PQ_SOURCES): Promise<void> {
+  await Promise.all([pqBackendFrom(sources), ...circuits.map((c) => pqCircuitFiles(c, sources))]).catch(() => {});
+}
+
 /** One circuit's post-quantum prover in GloamCore's shape. Downloads its files on first use. */
 export function gloamPqProver(circuit: "shield" | "transfer" | "unshield", sources: string[] = GLOAM_PQ_SOURCES): GloamCoreConfig["provers"]["shield"] {
-  const blobPin = gloam.PQ_ARTIFACTS.blob[circuit];
   let prove: gloam.PqProve | null = null;
   return async (input) => {
     if (!prove) {
@@ -89,7 +110,7 @@ export function gloamPqProver(circuit: "shield" | "transfer" | "unshield", sourc
         backend,
         circuit,
         load: async () => {
-          const [wasm, blob] = await fetchCircuit(sources, [`${circuit}.wasm`, blobPin.file], { wasm: GLOAM_CIRCUIT_HASHES[circuit].wasm, zkey: blobPin.sha256 }, `Gloam's post-quantum ${circuit} circuit`);
+          const [wasm, blob] = await pqCircuitFiles(circuit, sources);
           return { wasm, blob };
         },
       });

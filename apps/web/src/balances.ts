@@ -19,6 +19,10 @@ import { every } from "./every";
 type Bals = Record<string, bigint>;
 interface Store {
   bals: Bals;
+  /** FAST: received but not yet in the balance (being moved in), per asset */
+  arriving: Bals;
+  /** a background sweep of received payments is running */
+  sweeping?: boolean;
   /** a balance is known: from this device's saved copy or a finished sync */
   loaded: boolean;
   /** a sync has finished since unlocking (the numbers are current) */
@@ -81,7 +85,7 @@ async function restoreSync(p: Priv) {
 function storeFor(p: Priv): Store {
   let s = stores.get(p);
   if (!s) {
-    const st: Store = { bals: {}, loaded: false, synced: false, syncing: false, again: false, subs: new Set(), ready: Promise.resolve() };
+    const st: Store = { bals: {}, arriving: {}, loaded: false, synced: false, syncing: false, again: false, subs: new Set(), ready: Promise.resolve() };
     st.ready = readSaved(p).then((b) => {
       if (b && !st.synced) {
         st.bals = b;
@@ -111,8 +115,31 @@ async function sync(p: Priv, markets: Market[], queue = false) {
     // hypeMarket throws while the account is still loading its markets right after unlocking
     const jobs: [string, Address][] = [["HYPE", p.hypeMarket.pool], ...markets.map((m): [string, Address] => [m.token, m.pool]), ...ASSETS.map((x): [string, Address] => [x.token, x.pool])];
     await (s.restored ??= restoreSync(p).catch(() => {}));
-    // asked for together, so one sync of each vault serves every balance
-    await Promise.all(jobs.map(([k, pool]) => p.balance(pool).then((b) => (put(k)(b), k === "HYPE" && (hypeOk = true))).catch((e) => console.error(`[balance] ${k}: ${(e as Error)?.message ?? e}`))));
+    // FAST: every vault read side by side without sweeping, and the balance shown at once. Payments received show as
+    // arriving, and are swept in behind it (below), instead of holding the whole refresh for a private transfer
+    const failed = new Set<number>();
+    await Promise.all(p.cores.map((c, i) => c.sync(undefined, { sweep: false }).catch((e) => (failed.add(i), console.error(`[balance] sync: ${(e as Error)?.message ?? e}`)))));
+    const arriving: Bals = {};
+    for (const [k, pool] of jobs) {
+      try {
+        put(k)(p.heldBalance(pool));
+        if (k === "HYPE" && !failed.size) hypeOk = true;
+        const a = await p.arriving(pool);
+        if (a > 0n) arriving[k] = a;
+      } catch (e) {
+        console.error(`[balance] ${k}: ${(e as Error)?.message ?? e}`);
+      }
+    }
+    s.arriving = arriving;
+    if (Object.keys(arriving).length && !s.sweeping) {
+      s.sweeping = true;
+      p.syncAll(() => {}, { sweep: true })
+        .catch((e) => console.error(`[balance] sweep: ${(e as Error)?.message ?? e}`))
+        .finally(() => {
+          s.sweeping = false;
+          sync(p, markets, true);
+        });
+    }
     if (!hypeOk && !s.loaded) return; // nothing trustworthy to show yet: keep the skeleton and try again
     const changed = !same(next, s.bals);
     s.bals = next;
@@ -156,5 +183,5 @@ export function usePrivateBalances() {
   }, [priv, markets]);
   const s = priv ? storeFor(priv) : null;
   const refresh = () => (priv && markets ? sync(priv, markets, true) : Promise.resolve());
-  return { bals: s?.bals ?? {}, loaded: !!s?.loaded, synced: !!s?.synced, syncing: !!s?.syncing, refresh };
+  return { bals: s?.bals ?? {}, arriving: s?.arriving ?? {}, loaded: !!s?.loaded, synced: !!s?.synced, syncing: !!s?.syncing, refresh };
 }

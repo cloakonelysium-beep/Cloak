@@ -1,4 +1,4 @@
-import { gloamProvers as sdkProvers, gloamPqProvers as sdkPqProvers, toJson, fromJson, type GloamCoreConfig, type GloamPrivate, type GovRecord, type LaunchRecord } from "@cloakely/sdk";
+import { gloamProvers as sdkProvers, gloamPqProvers as sdkPqProvers, warmGloamPqProvers, toJson, fromJson, type GloamCoreConfig, type GloamPrivate, type GovRecord, type LaunchRecord } from "@cloakely/sdk";
 import type { Hex } from "viem";
 import { openBox } from "./deviceBox";
 import { CHAIN_ID } from "./config";
@@ -10,6 +10,20 @@ export const gloamProvers = () => (provers ??= sdkProvers());
 /** Gloam's post-quantum provers (the hash-based prover, about 61 KB and 152 KB proofs), for the post-quantum vaults. */
 let pqProvers: GloamCoreConfig["provers"] | null = null;
 export const gloamPqProvers = () => (pqProvers ??= sdkPqProvers());
+
+/**
+ * FAST: fetch the post-quantum prover's files (about 5 MB, kept by the browser after the first time) once an account
+ * is open and the page is idle, so the first payment or cash out proves at once. Skipped when the browser asks to
+ * save data; the first proof then downloads them, as before.
+ */
+export function warmPqProvers(): void {
+  const nav = globalThis.navigator as (Navigator & { connection?: { saveData?: boolean } }) | undefined;
+  if (nav?.connection?.saveData) return;
+  const go = () => void warmGloamPqProvers(["transfer", "unshield"]);
+  const idle = (globalThis as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
+  if (idle) idle(go, { timeout: 5000 });
+  else setTimeout(go, 1500);
+}
 
 /**
  * The follow-ups this device owes (a swap's buffer, a bid), per wallet. They hold no secrets: the keys come back

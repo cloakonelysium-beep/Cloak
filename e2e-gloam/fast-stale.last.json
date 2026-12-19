@@ -1,0 +1,89 @@
+{
+ "at": "2026-12-19T15:17:51.115Z",
+ "stale": {
+  "total_s": 12.5,
+  "steps": [
+   {
+    "step": "start",
+    "s": 0.92
+   },
+   {
+    "step": "Proving the private send",
+    "s": 0.89
+   },
+   {
+    "step": "Sending",
+    "s": 0.69
+   },
+   {
+    "step": "Reading the vault",
+    "s": 0.67
+   },
+   {
+    "step": "Reading sealed notes",
+    "s": 0.83
+   },
+   {
+    "step": "Proving the private send",
+    "s": 0.82
+   },
+   {
+    "step": "Sending",
+    "s": 7.68
+   }
+  ]
+ },
+ "fresh 1": {
+  "total_s": 9.89,
+  "steps": [
+   {
+    "step": "start",
+    "s": 0.85
+   },
+   {
+    "step": "Proving the private send",
+    "s": 1.49
+   },
+   {
+    "step": "Sending",
+    "s": 7.55
+   }
+  ]
+ },
+ "fresh 2": {
+  "total_s": 9.29,
+  "steps": [
+   {
+    "step": "start",
+    "s": 0.92
+   },
+   {
+    "step": "Proving the private send",
+    "s": 0.82
+   },
+   {
+    "step": "Sending",
+    "s": 7.55
+   }
+  ]
+ },
+ "cashout": {
+  "total_s": 8.73,
+  "steps": [
+   {
+    "step": "start",
+    "s": 0.92
+   },
+   {
+    "step": "Proving the withdrawal",
+    "s": 0.81
+   },
+   {
+    "step": "Withdrawing",
+    "s": 7.01
+   }
+  ]
+ },
+ "held": "0.004719877260415898",
+ "synced": "0.004719877260415898"
+}

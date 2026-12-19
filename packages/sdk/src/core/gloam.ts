@@ -94,6 +94,12 @@ export interface GloamCoreConfig {
    */
   memoInBackground?: boolean;
   /**
+   * FAST: a payment or cash out spends from the notes held, without a full sync first, when the last full sync is
+   * at most this many ms old (default 60,000; 0 always syncs first). The vault still refuses a note spent elsewhere
+   * or an unknown tree, and the action then syncs and tries once more, before anything went out.
+   */
+  spendFreshMs?: number;
+  /**
    * Spend received payments directly, as if they were own notes, and never sweep them (a claim link's account: whoever
    * holds the link holds the account, so a sweep into it first would only cost a transaction).
    */
@@ -222,6 +228,9 @@ export function memoGroups(tickets: string[], max = MEMO_MAX_BYTES): string[][] 
 
 const noteOut = (n: OwnedGloamNote) => ({ asset: n.asset, amount: n.amount.toString(), secret: n.secret.toString(), commitment: n.commitment.toString(), nullifier: n.nullifier.toString(), own: n.own });
 const noteIn = (x: Record<string, unknown>): OwnedGloamNote => ({ asset: x.asset as Address, amount: BigInt(x.amount as string), secret: BigInt(x.secret as string), commitment: BigInt(x.commitment as string), nullifier: BigInt(x.nullifier as string), own: !!x.own });
+
+/** A tree read this recent serves an action's next step (FAST). */
+const TREE_FRESH_MS = 3_000;
 
 export class GloamCore implements PrivateCore {
   readonly kind = "gloam" as const;
@@ -407,6 +416,15 @@ export class GloamCore implements PrivateCore {
   private tree: GloamTree;
   private syncing: Promise<void> | null = null;
   private syncedAt = 0;
+  private treeAt = 0;
+
+  /** The vault's tree brought up to date, unless it was read within `maxAgeMs` (FAST: one read per action, not three). */
+  private async readTree(maxAgeMs = 0): Promise<void> {
+    if (maxAgeMs > 0 && Date.now() - this.treeAt <= maxAgeMs) return;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await this.tree.update(this.cfg.publicClient as any);
+    this.treeAt = Date.now();
+  }
 
   /** @param opts.sweep sweep received payments now (default: the config's autoSweep) */
   async sync(onStatus: Status = () => {}, opts: { sweep?: boolean } = {}): Promise<void> {
@@ -491,8 +509,7 @@ export class GloamCore implements PrivateCore {
     const pub = this.cfg.publicClient;
     await this.loadPending();
     onStatus("Reading the vault");
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await this.tree.update(pub as any);
+    await this.readTree();
     onStatus("Reading sealed notes");
     // up to the block the tree just read (one head lookup per sync), a few back if a lagging node refuses the range
     const treeHead = this.tree.scannedTo - 1n;
@@ -512,16 +529,7 @@ export class GloamCore implements PrivateCore {
     }
     if (head + 1n > this.memoFrom) this.memoFrom = head + 1n; // only forward (a lagging head never re-reads or skips)
     // Keep what is in the tree and unspent.
-    const stillWaiting: typeof this.candidates = [];
-    for (const c of this.candidates) {
-      if (!this.tree.indexByCommitment.has(h32(c.commitment).toLowerCase())) {
-        stillWaiting.push(c);
-        continue;
-      }
-      const nullifier = await gloam.noteNullifierPoseidon(c.secret, c.commitment);
-      this.notes.set(h32(c.commitment), { ...c, nullifier });
-    }
-    this.candidates = stillWaiting;
+    await this.takeLanded();
     // pending own notes: done once in the tree; given up on after PENDING_TTL_MS (the call that would make them failed)
     let changed = false;
     for (const [k, e] of this.pendingOwn) {
@@ -533,8 +541,9 @@ export class GloamCore implements PrivateCore {
     }
     // memos that didn't go out: once their note is in the vault, try again (best effort, kept until they go or expire)
     if (this.unposted.length) {
+      const before = [...this.unposted];
       const keep: typeof this.unposted = [];
-      for (const m of this.unposted) {
+      for (const m of before) {
         if (Date.now() - m.at > PENDING_TTL_MS) continue;
         if (this.memoInFlight.has(m.commitment)) {
           keep.push(m); // being posted in the background right now
@@ -550,8 +559,11 @@ export class GloamCore implements PrivateCore {
           keep.push({ ...m, tickets: unpostedOf(e, m.tickets) }); // only what's still to go
         }
       }
-      if (keep.length !== this.unposted.length) changed = true;
-      this.unposted = keep;
+      // what was added while this ran (a payment's memo, posted in the background) stays
+      const added = this.unposted.filter((m) => !before.includes(m));
+      if (keep.length !== before.length) changed = true;
+      // and what was taken off meanwhile (a background post that finished) isn't put back
+      this.unposted = [...keep.filter((m) => !before.includes(m) || this.unposted.includes(m)), ...added];
     }
     if (changed) this.savePending();
     // every note's spent flag at once (one round trip, not one per note: review O-14)
@@ -783,9 +795,13 @@ export class GloamCore implements PrivateCore {
   }
 
   /** @internal */ async pathOf(commitment: bigint) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await this.tree.update(this.cfg.publicClient as any);
-    const p = await this.tree.pathForCommitment(h32(commitment));
+    // FAST: the tree read a moment ago serves (its root is one the vault still knows); read again only for a new note
+    await this.readTree(TREE_FRESH_MS);
+    let p = await this.tree.pathForCommitment(h32(commitment));
+    if (!p) {
+      await this.readTree();
+      p = await this.tree.pathForCommitment(h32(commitment));
+    }
     if (!p) throw new Error("That note is not in the vault yet. Sync and try again.");
     return p;
   }
@@ -999,21 +1015,75 @@ export class GloamCore implements PrivateCore {
    * for "max", which spends them too): a sweep is a whole private transfer before this one. Otherwise the next plain
    * sync sweeps them, as it always has.
    */
-  private async syncToSpend(asset: Address, amount: bigint | "max", onStatus: Status): Promise<void> {
-    if (amount === "max") return this.sync(onStatus);
+  private async syncToSpend(asset: Address, amount: bigint | "max", onStatus: Status, full = false): Promise<boolean> {
+    if (amount === "max") {
+      await this.sync(onStatus);
+      return false;
+    }
+    const enough = () => this.ownNotes(asset).reduce((a, n) => a + n.amount, 0n) >= amount;
+    // FAST: synced a moment ago: the notes held are right but for this account's own new notes, which a tree read finds
+    if (!full && this.isFresh()) {
+      await this.takeOwnLanded();
+      if (enough()) return true;
+    }
     await this.sync(onStatus, { sweep: false });
-    if (this.ownNotes(asset).reduce((a, n) => a + n.amount, 0n) < amount) await this.sync(onStatus);
+    if (!enough()) await this.sync(onStatus);
+    return false;
+  }
+
+  /** The last full sync is recent enough to spend from what's held (`spendFreshMs`). */
+  isFresh(): boolean {
+    const ms = this.cfg.spendFreshMs ?? 60_000;
+    return ms > 0 && this.syncedAt > 0 && Date.now() - this.syncedAt <= ms;
+  }
+
+  /**
+   * FAST: the light part of a sync, after this account's own transfer landed: the tree read and the notes now in it
+   * kept. No memo scan and no spent reads (the next full sync does those).
+   */
+  async takeOwnLanded(): Promise<void> {
+    await this.readTree(TREE_FRESH_MS);
+    await this.takeLanded();
+  }
+
+  /**
+   * Candidates now in the tree become notes. Only those are taken off the list, at the end: a sync or a ticket running
+   * alongside (the background sweep and a payment, say) can add candidates meanwhile, and none of them is dropped.
+   */
+  private async takeLanded(): Promise<void> {
+    const landed = new Set<(typeof this.candidates)[number]>();
+    for (const c of [...this.candidates]) {
+      if (!this.tree.indexByCommitment.has(h32(c.commitment).toLowerCase())) continue;
+      this.notes.set(h32(c.commitment), { ...c, nullifier: await gloam.noteNullifierPoseidon(c.secret, c.commitment) });
+      landed.add(c);
+    }
+    if (landed.size) this.candidates = this.candidates.filter((c) => !landed.has(c));
+  }
+
+  /** The vault refused a spend because what was held was out of date (spent elsewhere, or an old tree). */
+  private static stale(e: unknown): boolean {
+    const m = String((e as { message?: string })?.message ?? e);
+    return /already spent|tree isn't one this vault knows|unknown root|isKnownRoot/i.test(m);
   }
 
   async send(asset: Address, to: string, amount: bigint, onStatus: Status = () => {}): Promise<SendResult> {
     gloam.assertReceiveTag(to, "recipient");
     if (amount <= 0n) throw new Error("Amount must be positive.");
-    await this.syncToSpend(asset, amount, onStatus);
-    const plan = this.plan(asset, amount);
-    const txHashes: Hex[] = [];
-    for (const p of plan) txHashes.push(...(await this.transferOne(p.note, p.take, to, onStatus)));
-    await this.sync(onStatus, { sweep: false });
-    return { txHashes, pieces: plan.length };
+    let skipped = await this.syncToSpend(asset, amount, onStatus);
+    for (;;) {
+      const plan = this.plan(asset, amount);
+      const txHashes: Hex[] = [];
+      try {
+        for (const p of plan) txHashes.push(...(await this.transferOne(p.note, p.take, to, onStatus)));
+      } catch (e) {
+        // spent from notes held without a sync, and they were out of date: sync and try once more, if nothing went out
+        if (!skipped || txHashes.length || !GloamCore.stale(e)) throw e;
+        skipped = await this.syncToSpend(asset, amount, onStatus, true);
+        continue;
+      }
+      await this.takeOwnLanded(); // FAST: the change note at once, instead of a full sync
+      return { txHashes, pieces: plan.length };
+    }
   }
 
   /** Cashes out `amount` to `to` (an exact amount needs a split first when no note matches it). */
@@ -1026,7 +1096,18 @@ export class GloamCore implements PrivateCore {
   }
 
   private async exit(asset: Address, to: Address, amount: bigint | "max", onStatus: Status): Promise<Hex[]> {
-    await this.syncToSpend(asset, amount, onStatus);
+    const skipped = await this.syncToSpend(asset, amount, onStatus);
+    try {
+      return await this.exitFromHeld(asset, to, amount, onStatus);
+    } catch (e) {
+      // as send: held notes out of date and nothing sent yet (exitFromHeld marks what went out on the error)
+      if (!skipped || (e as { sent?: boolean }).sent || !GloamCore.stale(e)) throw e;
+      await this.syncToSpend(asset, amount, onStatus, true);
+      return this.exitFromHeld(asset, to, amount, onStatus);
+    }
+  }
+
+  private async exitFromHeld(asset: Address, to: Address, amount: bigint | "max", onStatus: Status): Promise<Hex[]> {
     const want = amount === "max" ? this.ownNotes(asset).reduce((s, n) => s + n.amount, 0n) : amount;
     if (want <= 0n) throw new Error("Nothing to withdraw.");
     const out: Hex[] = [];
@@ -1034,9 +1115,11 @@ export class GloamCore implements PrivateCore {
       let note = p.note;
       if (p.take < note.amount) {
         // split: the exact amount into a fresh note of this account, the rest stays as change
-        out.push(...(await this.transferOne(note, p.take, undefined, onStatus)));
-        await this.sync(onStatus, { sweep: false });
-        note = this.ownNotes(asset).find((n) => n.amount === p.take)!;
+        out.push(...(await this.transferOne(note, p.take, undefined, onStatus).catch((e) => Promise.reject(Object.assign(e, { sent: out.length > 0 })))));
+        await this.takeOwnLanded(); // FAST: the split note at once, instead of a full sync
+        const split = () => this.ownNotes(asset).find((n) => n.amount === p.take);
+        if (!split()) await this.sync(onStatus, { sweep: false }); // a node answering a block behind
+        note = split()!;
       }
       const path = await this.pathOf(note.commitment);
       onStatus("Proving the withdrawal");
@@ -1054,7 +1137,7 @@ export class GloamCore implements PrivateCore {
       try {
         out.push(await this.cfg.submit({ kind: "unshield", to: this.cfg.pool, data: encodeFunctionData({ abi: GLOAM_POOL_ABI, functionName: "unshield", args: [proofBytes, h32(path.root), h32(note.nullifier), asset, to, note.amount] }) }));
       } catch (e) {
-        if (!(await this.landedAnyway(note.nullifier, { to }))) throw e;
+        if (!(await this.landedAnyway(note.nullifier, { to }))) throw Object.assign(e as object, { sent: out.length > 0 });
         onStatus("It went through, though the relay's answer was lost");
       }
       this.notes.delete(h32(note.commitment));

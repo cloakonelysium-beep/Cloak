@@ -1,0 +1,114 @@
+// FAST round 2: payments received show as arriving at once, and are swept in behind (the site's balance refresh).
+// One account pays its own address (a received payment, as from anyone else). A second device then reads without
+// sweeping: the payment is arriving and the balance hasn't moved. Then the sweep runs: arriving goes to zero and the
+// balance takes it in.
+//
+//   DEPLOYER_PK="$TESTNET_KEEPER_PK" BASELINE_KEYS=<scratch>/baseline-keys.json NODE_USE_ENV_PROXY=1 node e2e-gloam/fast-arriving.mjs
+// Spends gas only (the relay's): 0.0005 test HYPE goes round to the same account.
+import { readFileSync, writeFileSync } from "node:fs";
+import { createPublicClient, formatEther, http, parseEther } from "viem";
+import { GloamPrivate, deployments, gloamPqProvers, privateConfigFor } from "../packages/sdk/dist/index.js";
+import { createGloamRelay } from "../services/keeper/gloam.mjs";
+import { ELYSIUM_TESTNET_ID, ELYSIUM_TESTNET_RPC, GLOAM, clients } from "./lib.mjs";
+
+const D = deployments[ELYSIUM_TESTNET_ID];
+const R = JSON.parse(readFileSync(new URL("../deployments/elysium-testnet.json", import.meta.url), "utf8"));
+const HYPE = "0x0000000000000000000000000000000000000000";
+const raw = process.env.DEPLOYER_PK?.trim();
+if (!raw) throw new Error("set DEPLOYER_PK");
+const main = clients(ELYSIUM_TESTNET_RPC, raw.startsWith("0x") ? raw : `0x${raw}`, ELYSIUM_TESTNET_ID);
+const pub = main.pub;
+// every network call the relay makes, timed (TRACE=1), to see where "Sending" goes
+const calls = [];
+const timed = (obj, label) =>
+  new Proxy(obj, {
+    get(t, k) {
+      const v = t[k];
+      if (typeof v !== "function" || process.env.TRACE !== "1") return v;
+      return async (...args) => {
+        const t0 = performance.now();
+        try {
+          return await v.apply(t, args);
+        } finally {
+          calls.push({ call: `${label}.${String(k)}${k === "readContract" ? `:${args[0]?.functionName}` : ""}`, ms: Math.round(performance.now() - t0) });
+        }
+      };
+    },
+  });
+// the relay's client as the keeper makes it (services/keeper/index.mjs): no test-only retries, receipts polled every
+// RELAY_POLL_MS (the keeper's 1,000 today)
+const keeperPub = createPublicClient({ chain: main.chain, transport: http(ELYSIUM_TESTNET_RPC), pollingInterval: Number(process.env.RELAY_POLL_MS ?? 1000), batch: { multicall: { wait: 16 } } });
+const relay = createGloamRelay({
+  publicClient: timed(keeperPub, "pub"),
+  walletClient: timed(main.wallet, "wallet"),
+  vault: R.gloamVault,
+  launchVault: R.CloakLaunchVault,
+  ecosystemVault: R.CloakEcosystemVault,
+  extraVaults: [R.legacy.testVault],
+  memoBoard: R.memoBoard,
+  escrows: [R.CloakRouter, R.CloakBatcher, R.CloakBids, R.CloakReceive, R.CloakFundsGate, R.CloakGovernor],
+  gloamEscrows: [R.moveRouter, R.proofStage],
+  hourlySpendWei: parseEther("1"),
+  log: () => {},
+});
+const keys = JSON.parse(readFileSync(process.env.BASELINE_KEYS ?? "/tmp/cloak-baseline-keys.json", "utf8"));
+const a = clients(ELYSIUM_TESTNET_RPC, keys[0], ELYSIUM_TESTNET_ID);
+
+/** A status callback that records how long each step took (until the next status, or `end()`). */
+function stopwatch() {
+  const steps = [];
+  let at = performance.now();
+  let name = "start";
+  const mark = (next) => {
+    const now = performance.now();
+    if (steps.length && steps[steps.length - 1].name === name) steps[steps.length - 1].ms += now - at;
+    else steps.push({ name, ms: now - at });
+    at = now;
+    name = next;
+  };
+  return { status: (s) => mark(s), end: () => (mark("end"), steps.filter((s) => s.ms >= 1).map((s) => ({ step: s.name, s: +(s.ms / 1000).toFixed(2) }))) };
+}
+const secs = (t0) => +((performance.now() - t0) / 1000).toFixed(2);
+
+const config = () => ({
+  ...privateConfigFor(D),
+  publicClient: pub,
+  chainId: ELYSIUM_TESTNET_ID,
+  provers: gloamPqProvers([`file://${GLOAM}/app/public/circuits`]),
+  submit: (call) => relay({ kind: call.kind, to: call.to, data: call.data }),
+  logChunk: 2_000_000n,
+  records: { load: () => [], save: () => {} },
+  memoInBackground: process.env.MEMO_BG === "1", // as the site has it since FAST round 1
+});
+const out = { at: new Date().toISOString() };
+const check = (ok, what) => {
+  console.log(`  ${ok ? "ok  " : "FAIL"} ${what}`);
+  if (!ok) process.exitCode = 1;
+};
+try {
+  const AMT = parseEther("0.0005");
+  const pool = HYPE; // the asset (heldBalance and arriving take a token or a market pool)
+  const A = await GloamPrivate.unlock(a.wallet, config(), { checkStable: false, search: false });
+  await A.syncAll(() => {}, { sweep: false });
+  await A.send(HYPE, await A.address(), AMT);
+  const B = await GloamPrivate.unlock(a.wallet, config(), { checkStable: false, search: false });
+  let t = performance.now();
+  await Promise.all(B.cores.map((c) => c.sync(undefined, { sweep: false })));
+  out.read_s = secs(t);
+  const before = B.heldBalance(pool);
+  const arriving = await B.arriving(pool);
+  out.before = formatEther(before);
+  out.arriving = formatEther(arriving);
+  check(arriving >= AMT, `read without sweeping in ${out.read_s} s, ${out.arriving} HYPE arriving, balance ${out.before}`);
+  t = performance.now();
+  await B.syncAll(() => {}, { sweep: true });
+  out.sweep_s = secs(t);
+  out.after = formatEther(B.heldBalance(pool));
+  out.left = formatEther(await B.arriving(pool));
+  check((await B.arriving(pool)) === 0n, `swept in ${out.sweep_s} s, nothing left arriving`);
+  check(B.heldBalance(pool) === before + arriving, `the balance took it in (${out.before} + ${out.arriving} = ${out.after})`);
+} catch (e) {
+  out.error = e.shortMessage ?? e.message;
+  check(false, `error: ${out.error}`);
+}
+writeFileSync(new URL("./fast-arriving.last.json", import.meta.url), JSON.stringify(out, null, 1) + "\n");

@@ -100,6 +100,8 @@ export interface GloamPrivateConfig {
   /** Sweep received payments on every sync (default true). Tools that read without sending turn it off and sweep with syncAll({ sweep: true }). */
   /** See GloamCoreConfig.memoInBackground: post sealed memos after the action returns (the site turns it on). */
   memoInBackground?: boolean;
+  /** See GloamCoreConfig.spendFreshMs: spend from notes held when the last full sync is this recent (default 60 s). */
+  spendFreshMs?: number;
   autoSweep?: boolean;
   /** A claim link's account: spend received payments directly, never sweep them (see GloamCoreConfig). */
   spendReceived?: boolean;
@@ -284,7 +286,7 @@ export class GloamPrivate {
     const keys = typeof sigOrKeys === "string" ? gloamKeysFromSignature(sigOrKeys) : sigOrKeys;
     const encPriv = toBytes(keccak256(encodeAbiParameters([{ type: "string" }, { type: "uint256" }], ["cloak-gloam-device-v1", keys.noteSeed])));
     this.keys = { encPriv, encPub: toBytes(keccak256(encPriv)) };
-    const base = { publicClient: cfg.publicClient, chainId: cfg.chainId, payMemo: cfg.payMemo, provers: cfg.provers, submit: cfg.submit, logChunk: cfg.logChunk, spendReceived: cfg.spendReceived, autoSweep: cfg.autoSweep, memoInBackground: cfg.memoInBackground };
+    const base = { publicClient: cfg.publicClient, chainId: cfg.chainId, payMemo: cfg.payMemo, provers: cfg.provers, submit: cfg.submit, logChunk: cfg.logChunk, spendReceived: cfg.spendReceived, autoSweep: cfg.autoSweep, memoInBackground: cfg.memoInBackground, spendFreshMs: cfg.spendFreshMs };
     // each vault opened once (the baseline's router names one launch vault and one ecosystem vault)
     const vaults = [cfg.gloamVault, cfg.launchVault, cfg.ecosystemVault, cfg.launchVault2, cfg.ecosystemVault2].filter((v): v is { pool: Address; poolBlock: bigint; pq?: boolean; provers?: GloamCoreConfig["provers"] } => !!v);
     this.cores = vaults.filter((v, i) => vaults.findIndex((w) => lc(w.pool) === lc(v.pool)) === i).map((v) => new GloamCore({ ...base, pool: v.pool, poolBlock: v.poolBlock, pq: v.pq, provers: v.provers ?? base.provers, pendingStore: cfg.pendingStore?.(v.pool) }, keys));
@@ -607,6 +609,20 @@ export class GloamPrivate {
     return sum;
   }
 
+  /** FAST: the spendable balance of a vault's asset from the notes held now, with no sync (to show at once). */
+  heldBalance(pool: Address): bigint {
+    const asset = this.assetOf(pool);
+    return this.cores.reduce((s, c) => s + c.ownNotes(asset).reduce((a, n) => a + n.amount, 0n), 0n);
+  }
+
+  /** FAST: received but not swept yet, of a vault's asset, from the notes held now (no sync): shown as arriving. */
+  async arriving(pool: Address): Promise<bigint> {
+    const asset = this.assetOf(pool).toLowerCase();
+    let sum = 0n;
+    for (const c of this.cores) for (const [a, v] of await c.pending()) if (a.toLowerCase() === asset) sum += v;
+    return sum;
+  }
+
   /** Received but not yet swept, per asset, across both vaults. */
   async pending(): Promise<Map<Address, bigint>> {
     const out = new Map<Address, bigint>();
@@ -678,7 +694,8 @@ export class GloamPrivate {
     // FAST: without sweeping received payments first, which is a whole private transfer before this one. Only when
     // what's spendable now isn't enough is the sweep done here; otherwise the app's next sync does it
     const pick = () => this.cores.find((c) => c.ownNotes(asset).reduce((a, n) => a + n.amount, 0n) >= amount);
-    await Promise.all(this.cores.map((c) => c.sync(undefined, { sweep: false })));
+    // FAST: a vault synced a moment ago only reads its tree for this account's own new notes (spendFreshMs)
+    await Promise.all(this.cores.map((c) => (c.isFresh() ? c.takeOwnLanded() : c.sync(undefined, { sweep: false }))));
     const now = pick();
     if (now) return now;
     await Promise.all(this.cores.map((c) => c.sync()));

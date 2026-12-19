@@ -205,7 +205,7 @@ function LegacyMove({ onMoved }: { onMoved: () => void }) {
 export function Portfolio() {
   const { wallet, priv, privAddress, toast } = useApp();
   const assets = useAssets();
-  const { bals, refresh, loaded, synced } = usePrivateBalances();
+  const { bals, arriving, refresh, loaded, synced } = usePrivateBalances();
   const px = useHypeUsd();
   const gloak = useGloak();
   const anyHeld = Object.values(bals).some((b) => b > 0n);
@@ -216,9 +216,10 @@ export function Portfolio() {
   if (!priv) return <Locked title="Portfolio" />;
 
   // only what's held, biggest dollar value first
+  // what's arriving (received, being moved into the balance) shows with it, a row of its own when nothing is held yet
   const held = assets
-    .filter((a) => (bals[a.key] ?? 0n) > 0n)
-    .map((a) => ({ a, bal: bals[a.key]!, v: valueUsd(a, bals[a.key]!, px) }))
+    .filter((a) => (bals[a.key] ?? 0n) > 0n || (arriving[a.key] ?? 0n) > 0n)
+    .map((a) => ({ a, bal: bals[a.key] ?? 0n, v: valueUsd(a, bals[a.key] ?? 0n, px) }))
     .sort((x, y) => (y.v ?? -1) - (x.v ?? -1));
   const total = held.reduce((s, h) => s + (h.v ?? 0), 0);
   const unpriced = held.some((h) => h.v === null);
@@ -270,7 +271,7 @@ export function Portfolio() {
                 <div key={a.key} className="asset-row held">
                   <TokenIcon symbol={a.symbol} token={a.iconToken} size={34} />
                   <div className="nm"><b>{a.symbol}{gloak.is(a.key) && <span className="pill ok" style={{ marginLeft: 6 }} title="Free to trade privately; 10% burned when it leaves for a wallet">private-only</span>}</b><span className="xs mute">{a.name}</span></div>
-                  <div className="amt"><b className="mono">{amountOf(a, bal)}</b><span className="xs mute">{v === null ? a.symbol : dollars(v)}</span></div>
+                  <div className="amt"><b className="mono">{amountOf(a, bal)}</b><span className="xs mute">{v === null ? a.symbol : dollars(v)}</span>{(arriving[a.key] ?? 0n) > 0n && <span className="xs updating" title="Received. Moving into your private balance">+{amountOf(a, arriving[a.key]!)} arriving</span>}</div>
                   <div className="asset-acts">
                     {a.kind === "hype" ? <Link to="/app/trade" className="btn btn-ghost btn-xs" title="Swap HYPE for another token privately">Swap</Link> : a.market && <Link to={`/app/trade?token=${a.key}&side=sell`} className="btn btn-ghost btn-xs" title={`Swap ${a.symbol} for HYPE privately`}>Swap</Link>}
                     <Link to={`/app/portfolio/withdraw?token=${a.key}`} className="btn btn-ghost btn-xs" title={`Withdraw ${a.symbol} to a wallet`}>Withdraw</Link>

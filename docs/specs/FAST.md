@@ -262,6 +262,36 @@ The cash out still splits first when no note matches the amount (a private trans
 left in "Sending" is mostly gas estimates (about 1.2 s each on Elysium, three per staged send). Live baseline 7/7
 after these changes.
 
+**Round 2 (`fast-shield-names`, Dec 19):**
+
+- **No full sync before a payment.** When the last full sync is under a minute old (`spendFreshMs`, the site refreshes
+  every 8 s), a payment or cash out spends from the notes held. A tree read (shared by every step of the action, not
+  read three times) picks up this account's own new notes, so the change from the last payment is spendable at once,
+  and nothing waits for a full sync after a payment either. If the notes held were out of date (spent from another
+  device), the relay refuses before anything goes out, and the payment syncs and goes again by itself
+  (`e2e-gloam/fast-stale.mjs`, two devices of one account, live).
+- **Prover files fetched ahead.** Once an account is open and the page is idle, the site fetches and checks the
+  post-quantum prover and the transfer and cash out circuits (about 5 MB, kept by the browser), unless the browser
+  asks to save data. The first payment no longer waits for them.
+- **Received money shows at once.** The balance refresh reads every vault without sweeping and shows the balance
+  straight away, with received payments as "+amount arriving" on the Portfolio. The sweep runs behind it and the
+  balance takes the money in when it lands (`e2e-gloam/fast-arriving.mjs`: arriving shown after a 4.5 s read on a new
+  device, swept 12 s later). Before, the whole refresh waited for every sweep.
+- **Overlapping syncs are safe.** A sync now takes off its lists only what it handled, so a payment, a background memo
+  post and a sweep running together can't drop a note just received (a race the old code could already hit).
+
+| | Start of the day | After round 2 |
+|---|---|---|
+| A private payment, end to end | 17.0 s | **9.3 to 9.9 s** |
+| Wait before the first step | 1.1 to 2.2 s | **0.9 s** |
+| Cash out, a note of the exact amount | 21 to 23 s | **8.7 s** |
+| Cash out, after receiving money | 30 s | no sweep first, **8.7 s** plus a split when no note matches |
+| Money received, on screen | after its sweep (10 s or more) | **at the next refresh, as arriving** |
+
+What's left is mostly the relay: about 7.5 s of "Sending" is gas estimates (about 1.2 s each on Elysium) and the
+staged proof parts, each sent and waited for in turn. Next ideas there: a part's gas from its size instead of an
+estimate, and the parts sent back to back with one wait.
+
 ## Order of work
 
 1. Measure (above).
