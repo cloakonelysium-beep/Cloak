@@ -24,9 +24,9 @@ After the upgrade, everyone got a new post-quantum receive address. Share the ne
 
 ## 4/
 
-Security review underway.
+Under review.
 
-Cloak's contracts are being reviewed by outside security researchers, a security firm and an independent researcher. The review wraps up next week, and we'll share what they find.
+Cloak's contracts are with external security researchers for a full review. It wraps up next week, and we'll share more then.
 
 ## 5/
 
