@@ -14,14 +14,58 @@ export const config = { maxDuration: 20 };
 const REFERRER = "oncloak.xyz";
 const PAGES = 20; // up to 2,000 bridges a refresh; past that the total says "at least"
 
-/** The bridge's value in USD, wherever this API version puts it (the request's route, then its metadata). */
-function usdOf(r) {
-  const tries = [r?.data?.route?.outputCurrency?.amountUsd, r?.data?.metadata?.currencyOut?.amountUsd, r?.data?.route?.inputCurrency?.amountUsd, r?.data?.metadata?.currencyIn?.amountUsd, r?.data?.amountUsd];
-  for (const t of tries) {
-    const n = Number(t);
-    if (Number.isFinite(n) && n > 0) return n;
-  }
+/** A positive number from a USD string, or 0. */
+const num = (t) => {
+  const n = Number(t);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
+
+/**
+ * The bridge's value in USD from Relay's own record. Relay's requests/v3 keeps it under data.route.actual (or .quoted),
+ * then destination.outputCurrency or origin.inputCurrency; older records used data.metadata.currencyIn/Out. Until Dec 20
+ * this read only data.route.outputCurrency, which v3 never has, so every bridge counted as $0.
+ */
+export function usdOf(r) {
+  const d = r?.data ?? {};
+  const route = d.route ?? {};
+  const tries = [
+    route.actual?.destination?.outputCurrency?.amountUsd,
+    route.quoted?.destination?.outputCurrency?.amountUsd,
+    route.actual?.origin?.inputCurrency?.amountUsd,
+    route.quoted?.origin?.inputCurrency?.amountUsd,
+    route.outputCurrency?.amountUsd,
+    route.inputCurrency?.amountUsd,
+    d.metadata?.currencyOut?.amountUsd,
+    d.metadata?.currencyIn?.amountUsd,
+    d.amountUsd,
+  ];
+  for (const t of tries) if (num(t)) return num(t);
   return 0;
+}
+
+/** What arrived (token and amount) when Relay gave no USD value: priced with Relay's public price below. */
+export function receivedOf(r) {
+  const route = r?.data?.route ?? {};
+  const o = route.actual?.destination?.outputCurrency ?? route.quoted?.destination?.outputCurrency ?? r?.data?.metadata?.currencyOut;
+  const c = o?.currency;
+  const amount = Number(o?.amountFormatted);
+  if (!c || !Number.isFinite(amount) || amount <= 0) return null;
+  return { chainId: Number(c.chainId), address: String(c.address ?? "").toLowerCase(), amount };
+}
+
+/** Relay's public token price (no key needed), once per token per refresh. */
+async function priceOf(cache, t) {
+  const k = `${t.chainId}:${t.address}`;
+  if (!cache.has(k)) {
+    cache.set(
+      k,
+      fetch(`https://api.relay.link/currencies/token/price/v2?address=${t.address}&chainId=${t.chainId}`, { signal: AbortSignal.timeout(5000) })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((j) => num(j?.price))
+        .catch(() => 0),
+    );
+  }
+  return cache.get(k);
 }
 
 export async function GET(req) {
@@ -34,6 +78,7 @@ export async function GET(req) {
   let since = null;
   let more = false;
   let continuation;
+  const prices = new Map();
   try {
     for (let page = 0; page < PAGES; page++) {
       const q = new URLSearchParams({ referrer: REFERRER, destinationChainId: String(n.id), status: "success", limit: "100" });
@@ -44,7 +89,12 @@ export async function GET(req) {
       const rows = Array.isArray(d?.requests) ? d.requests : [];
       for (const r of rows) {
         count++;
-        usd += usdOf(r);
+        let v = usdOf(r);
+        if (!v) {
+          const got = receivedOf(r);
+          if (got) v = got.amount * (await priceOf(prices, got));
+        }
+        usd += v;
         const at = Date.parse(r?.createdAt ?? "");
         if (Number.isFinite(at) && (since === null || at < since)) since = at;
       }
