@@ -28,9 +28,27 @@ Security review underway.
 
 Cloak's contracts are being reviewed by outside security researchers, a security firm and an independent researcher. The review wraps up next week, and we'll share what they find.
 
-## 5/ [from Cloak CI's list of this week's changes]
+## 5/
+
+Sign in without a wallet.
+
+On testnet you can now continue with Google, or sign in with a post-quantum passkey. Nothing to back up. Your account comes from your passkey.
 
 ## 6/
+
+Faster private payments.
+
+On testnet a private payment now takes about 10 seconds, down from 17. A cash out takes about 9, down from 21.
+
+Money you receive shows as arriving right away, and deposits move into your private balance on their own.
+
+## 7/
+
+Pay people by name.
+
+On testnet, Send privately now takes Gloam @names and short addresses, and shows exactly where the money goes before you confirm.
+
+## 8/
 
 More next week.
 
