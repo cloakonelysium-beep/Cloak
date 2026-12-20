@@ -1,6 +1,12 @@
 // Bridge volume for /volume: money brought onto Elysium through Cloak's bridge (Relay), counted from Relay's own record
-// of the bridges Cloak's site tagged with its referrer (src/bridge.tsx, RELAY_REFERRER). Nothing about who bridged is
-// read or returned: only totals.
+// of the bridges Cloak's site made. Nothing about who bridged is read or returned: only totals.
+//
+// Two kinds of record, read separately and counted once each:
+//   - keyless quotes (before RELAY_API_KEY was set), tagged with Cloak's referrer: GET /requests/v3?referrer=
+//   - quotes made with Cloak's key (api/relay-quote.js): GET /requests/v3?appId=, Cloak's App at Relay
+// Relay's referrer filter alone returns only keyless requests ("Without apiKeyId or apiKey, returns only matching
+// public keyless requests"), and referrer together with appId returns nothing, so until Dec 20 every keyed bridge
+// (from Dec 15 on) was missing from the count.
 //
 //   GET /api/bridges -> { available, count, usd, since }
 //
@@ -12,7 +18,9 @@ import { MAINNET } from "./_net.js";
 export const config = { maxDuration: 20 };
 
 const REFERRER = "oncloak.xyz";
-const PAGES = 20; // up to 2,000 bridges a refresh; past that the total says "at least"
+/** Cloak's App at Relay (the "Cloak" key belongs to it). An id, not a secret: it reads nothing without Cloak's key. */
+const APP_ID = "app_id_26f61596-43b4-4b15-99ce-38ee4e54fa06";
+const PAGES = 20; // up to 2,000 bridges per query a refresh; past that the total says "at least"
 
 /** A positive number from a USD string, or 0. */
 const num = (t) => {
@@ -68,31 +76,40 @@ async function priceOf(cache, t) {
   return cache.get(k);
 }
 
-export async function GET(req) {
-  const n = netOf(req);
-  const key = (typeof process !== "undefined" ? process.env.RELAY_API_KEY : "")?.trim();
-  const headers = { "content-type": "application/json", "cache-control": "public, s-maxage=600, stale-while-revalidate=3600" };
-  if (n.id !== MAINNET || !key) return new Response(JSON.stringify({ available: false }), { headers });
+/** The GET /requests/v3 queries that together hold every Cloak bridge into `destinationChainId`. */
+export function bridgeQueries(destinationChainId, appId = APP_ID) {
+  const base = { destinationChainId: String(destinationChainId), status: "success", limit: "100" };
+  return [new URLSearchParams({ referrer: REFERRER, ...base }), new URLSearchParams({ appId, ...base })];
+}
+
+/**
+ * Totals over Relay's records. `page(query)` answers one GET /requests/v3 page ({ requests, continuation }). A bridge
+ * that comes back from both queries counts once. `price(token)` gives a USD price when a record has no USD value.
+ */
+export async function tally(queries, page, price) {
   let count = 0;
   let usd = 0;
   let since = null;
   let more = false;
-  let continuation;
-  const prices = new Map();
-  try {
-    for (let page = 0; page < PAGES; page++) {
-      const q = new URLSearchParams({ referrer: REFERRER, destinationChainId: String(n.id), status: "success", limit: "100" });
+  const seen = new Set();
+  for (const base of queries) {
+    let continuation;
+    for (let p = 0; p < PAGES; p++) {
+      const q = new URLSearchParams(base);
       if (continuation) q.set("continuation", continuation);
-      const res = await fetch(`https://api.relay.link/requests/v3?${q}`, { headers: { "x-api-key": key }, signal: AbortSignal.timeout(8000) });
-      if (!res.ok) throw new Error(`relay ${res.status}`);
-      const d = await res.json();
+      const d = await page(q);
       const rows = Array.isArray(d?.requests) ? d.requests : [];
       for (const r of rows) {
+        const id = typeof r?.id === "string" ? r.id.toLowerCase() : null;
+        if (id) {
+          if (seen.has(id)) continue;
+          seen.add(id);
+        }
         count++;
         let v = usdOf(r);
         if (!v) {
           const got = receivedOf(r);
-          if (got) v = got.amount * (await priceOf(prices, got));
+          if (got) v = got.amount * (await price(got));
         }
         usd += v;
         const at = Date.parse(r?.createdAt ?? "");
@@ -100,10 +117,29 @@ export async function GET(req) {
       }
       continuation = typeof d?.continuation === "string" && d.continuation && rows.length ? d.continuation : undefined;
       if (!continuation) break;
-      if (page === PAGES - 1) more = true;
+      if (p === PAGES - 1) more = true;
     }
+  }
+  return { count, usd: Math.round(usd * 100) / 100, atLeast: more, since: since ? new Date(since).toISOString() : null };
+}
+
+export async function GET(req) {
+  const n = netOf(req);
+  const key = (typeof process !== "undefined" ? process.env.RELAY_API_KEY : "")?.trim();
+  const appId = (typeof process !== "undefined" ? process.env.RELAY_APP_ID : "")?.trim() || APP_ID;
+  const headers = { "content-type": "application/json", "cache-control": "public, s-maxage=600, stale-while-revalidate=3600" };
+  if (n.id !== MAINNET || !key) return new Response(JSON.stringify({ available: false }), { headers });
+  const prices = new Map();
+  const page = async (q) => {
+    const res = await fetch(`https://api.relay.link/requests/v3?${q}`, { headers: { "x-api-key": key }, signal: AbortSignal.timeout(8000) });
+    if (!res.ok) throw new Error(`relay ${res.status}`);
+    return res.json();
+  };
+  let t;
+  try {
+    t = await tally(bridgeQueries(n.id, appId), page, (tok) => priceOf(prices, tok));
   } catch {
     return new Response(JSON.stringify({ available: false }), { headers: { ...headers, "cache-control": "public, s-maxage=60" } });
   }
-  return new Response(JSON.stringify({ available: true, count, usd: Math.round(usd * 100) / 100, atLeast: more, since: since ? new Date(since).toISOString() : null }), { headers });
+  return new Response(JSON.stringify({ available: true, ...t }), { headers });
 }
