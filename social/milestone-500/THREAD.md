@@ -30,11 +30,17 @@ Cloak's contracts are being reviewed by outside security researchers, a security
 
 ## 5/
 
+Bridges now counted.
+
+The Volume page on oncloak.xyz now counts every bridge made through Cloak's Bridge page, at real dollar values.
+
+## 6/
+
 Sign in without a wallet.
 
 On testnet you can now continue with Google, or sign in with a post-quantum passkey. Nothing to back up. Your account comes from your passkey.
 
-## 6/
+## 7/
 
 Faster private payments.
 
@@ -42,13 +48,13 @@ On testnet a private payment now takes about 10 seconds, down from 17. A cash ou
 
 Money you receive shows as arriving right away, and deposits move into your private balance on their own.
 
-## 7/
+## 8/
 
 Pay people by name.
 
 On testnet, Send privately now takes Gloam @names and short addresses, and shows exactly where the money goes before you confirm.
 
-## 8/
+## 9/
 
 More next week.
 
