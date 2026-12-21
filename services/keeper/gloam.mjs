@@ -34,7 +34,7 @@
 //
 //   POST /gloam/relay {kind, to, data} -> {txHash}
 import { makeQueue } from "./sendQueue.mjs";
-import { decodeFunctionData, keccak256, parseAbi, parseEther, toFunctionSelector, zeroAddress } from "viem";
+import { decodeFunctionData, encodeFunctionData, keccak256, parseAbi, parseEther, toFunctionSelector, zeroAddress } from "viem";
 import { PROOF_STAGE_NOT_READY_MESSAGE, cloakStagePlan, proofStageReady, remainingWrites, writtenParts } from "@cloakely/sdk";
 
 const VAULT_ABI = parseAbi([
@@ -118,8 +118,8 @@ export const ESCROW_SELECTORS = new Set(
     // receive (CloakReceive, CloakGloamReceive): the owner-signed shield. Its sweep (any target, the owner's own key)
     // isn't relayed: the app never sends it, and a made-up key could point it anywhere (second pass F-21)
     "shield(address,uint256,address,address,uint256,bytes32,bytes,bytes)",
-    // proof of funds: joining a gate takes a proof (creating one doesn't, so it isn't here)
-    "enter(uint256,address,address,uint256[2],uint256[2][2],uint256[2],uint256[8])",
+    // proof of funds: a gate's plain enter isn't relayed (audit round 3 M-02): it takes only the wallet itself as the
+    // sender, so the one wallet the relay could enter is the relay. Private holder bids enter inside placeHolder
     // after the audit fixes only the wallet itself may enter (H-07): a relayed entry carries the wallet's signature
     "enterFor(uint256,address,address,uint256[2],uint256[2][2],uint256[2],uint256[8],bytes)",
     // governor: spends and owner-signed changes
@@ -150,6 +150,7 @@ const GUARDED_ABI = parseAbi([
   `function place(${SPEND} s, ${BID_KEY} k, bytes bidCall, bytes signature)`,
   `function place(${SPEND} s, ${BID_KEY} k, uint256 deposit, bytes bidCall, bytes signature)`,
   `function placeHolder(${SPEND} s, ${BID_KEY} k, uint256 deposit, address gate, bytes gateCall, bytes bidCall, bytes signature)`,
+  `function finish(${BID_KEY} k, (bytes,bytes32,address,uint256)[] notes, bytes signature)`,
   `function exitNftsAfterTimeout(${BID_KEY} k, address collection, uint256[] tokenIds)`,
   `function exit(${BID_KEY} k, address to, address[] tokens, bytes signature)`,
   `function exitAfterTimeout(${BID_KEY} k, address[] tokens)`,
@@ -179,7 +180,23 @@ const BID_PLACE_HOLDER = sel("placeHolder((bytes,bytes32,bytes32,address,uint256
 const BID_NFT_EXIT = sel("exitNftsAfterTimeout((bytes32,uint256,address,address,address,uint256),address,uint256[])");
 const PLACES = new Set([BID_PLACE, BID_PLACE_V2, BID_PLACE_HOLDER]);
 const BID_SIGNED_EXIT = sel("exit((bytes32,uint256,address,address,address,uint256),address,address[],bytes)");
-const BID_GUARDED = new Set([BID_EXIT, BID_OWNER_CALL, BID_SIGNED_EXIT, BID_NFT_EXIT, ...PLACES]);
+const BID_FINISH = sel("finish((bytes32,uint256,address,address,address,uint256),(bytes,bytes32,address,uint256)[],bytes)");
+// finish calls the bid's auction, so it gets the same checks as the other bid calls: a Cloak sale, an open bid (audit
+// round 3 M-02: a bid placed against a contract of the caller's own made every relayed finish run that contract)
+const BID_GUARDED = new Set([BID_EXIT, BID_OWNER_CALL, BID_SIGNED_EXIT, BID_NFT_EXIT, BID_FINISH, ...PLACES]);
+const GATE_ENTER_FOR = sel("enterFor(uint256,address,address,uint256[2],uint256[2][2],uint256[2],uint256[8],bytes)");
+const FUNDS_GATE_ENTER = parseAbi(["function enter(uint256 gateId, address vault, address wallet, uint256[2] a, uint256[2][2] b, uint256[2] c, uint256[8] pub)"]);
+const ENTER_FOR_ABI = parseAbi(["function enterFor(uint256 gateId, address vault, address wallet, uint256[2] a, uint256[2][2] b, uint256[2] c, uint256[8] pub, bytes walletSig)"]);
+const HOLDER_BID = parseAbi(["function commitHolder(bytes32 commitment, bytes sealedBid)"]);
+const SALE_GATE = parseAbi(["function holderGate() view returns (address)", "function holderGateId() view returns (uint256)"]);
+// A real sealed bid is 857 to 987 bytes (a drand time-lock, measured Dec 21), a little more with a drop's answers.
+// Four times that, so no real bid is refused, and a padded one costs the relay at most ~65k gas of calldata
+const MAX_SEALED_BID = 4096;
+// a bid's whole call (a drop's allow-list proof included) is never near this
+const MAX_BID_CALL = 8192;
+// relayed gate entries for plain wallets only, and few of them: each costs the relay a full proof check
+const ENTER_FOR_PER_WALLET_DAY = 3;
+const ENTER_FOR_PER_HOUR = Number(process.env.GLOAM_RELAY_ENTER_FOR_PER_HOUR ?? 30);
 /** How often one bid account's no-spend calls are relayed in a day: a real bid needs one timeout exit, and a claim
  *  plus one call per NFT it won (third pass: a made-up bid must not loop) */
 const PER_ACCOUNT_DAY = new Map([
@@ -256,6 +273,7 @@ export function createGloamRelay({
   // nonce and one would fail (the mainnet-fork stress run, Dec 4). The keeper also queues its whole wallet, so its
   // other jobs take turns with the relay too.
   const sendInTurn = makeQueue();
+  const enterForHour = { h: -1, n: 0 }; // relayed gate entries this hour (audit round 3 M-02)
   let memoSpentWei = 0n; // the memo budget spent this hour
   const memoed = new Set(); // commitment:hash of each memo relayed, so the same memo never goes twice
   const memosPer = new Map(); // commitment:caller -> memos relayed for it
@@ -328,6 +346,7 @@ export function createGloamRelay({
     if (body.data.length > 2 + 2 * (t.role === "memo" ? 20_000 : MAX_CALL_BYTES)) throw fail(413, "request too large");
 
     let spendKey = null;
+    let placeLock = null; // a bid placement's lock: the note it spends (audit round 3 M-02)
     let memoKey = null;
     let memoCommit = null;
     let cloakCall = t.cloak;
@@ -404,6 +423,35 @@ export function createGloamRelay({
           const hv = await publicClient.readContract({ address: t.address, abi: BIDS_READ, functionName: "hypeVault" }).catch(() => null);
           const spent = hv ? await publicClient.readContract({ address: hv, abi: BIDS_READ, functionName: "isSpent", args: [k.nullifier] }).catch(() => true) : true;
           if (spent) throw fail(400, "a bid is relayed only when it spends its note in the same call");
+          // audit round 3 M-02: a placement runs only the sale's own bid (and, for a holder, the sale's own gate entry
+          // for this bid account), with nothing extra in it, so the relay never pays for code the caller picked
+          const bidCall = selector === BID_PLACE_HOLDER ? args[5] : selector === BID_PLACE_V2 ? args[3] : args[2];
+          if ((bidCall.length - 2) / 2 > MAX_BID_CALL) throw fail(413, "this bid is larger than any real bid");
+          if (selector === BID_PLACE_HOLDER) {
+            const [gate, gateCall] = [args[3], args[4]];
+            const [saleGate, gateId] = await Promise.all([
+              publicClient.readContract({ address: k.auction, abi: SALE_GATE, functionName: "holderGate" }).catch(() => null),
+              publicClient.readContract({ address: k.auction, abi: SALE_GATE, functionName: "holderGateId" }).catch(() => null),
+            ]);
+            if (!saleGate || lc(gate) !== lc(saleGate)) throw fail(400, "a holder bid enters only its own sale's gate");
+            const account = await publicClient.readContract({ address: t.address, abi: BIDS_READ, functionName: "accountFor", args: [k] }).catch(() => null);
+            let entry, holderBid;
+            try {
+              entry = decodeFunctionData({ abi: FUNDS_GATE_ENTER, data: gateCall });
+              holderBid = decodeFunctionData({ abi: HOLDER_BID, data: bidCall });
+            } catch {
+              throw fail(400, "not a holder bid this relay serves");
+            }
+            // exactly those calls, nothing appended (a decoder ignores trailing bytes, so encode again and compare)
+            const same = (a, b) => lc(a) === lc(b);
+            if (!same(encodeFunctionData({ abi: FUNDS_GATE_ENTER, functionName: "enter", args: entry.args }), gateCall)) throw fail(400, "not a holder bid this relay serves");
+            if (!same(encodeFunctionData({ abi: HOLDER_BID, functionName: "commitHolder", args: holderBid.args }), bidCall)) throw fail(400, "not a holder bid this relay serves");
+            if (entry.args[0] !== gateId || !account || lc(entry.args[2]) !== lc(account)) throw fail(400, "a holder bid enters its own bid account in its sale's gate");
+            if ((holderBid.args[1].length - 2) / 2 > MAX_SEALED_BID) throw fail(413, "this sealed bid is larger than any real one");
+          }
+          // locked by the note it spends, as a private transfer of that note is, not by the call's exact bytes (which
+          // another signature or padding changes): the same note can't be relayed twice at once, as a bid or a transfer
+          placeLock = `${lc(hv)}:${args[0].nullifier}`;
         } else {
           const account = await publicClient.readContract({ address: t.address, abi: BIDS_READ, functionName: "accountFor", args: [k] }).catch(() => null);
           const placed = account ? await publicClient.readContract({ address: t.address, abi: BIDS_READ, functionName: "bidIdPlus1", args: [account] }).catch(() => 0n) : 0n;
@@ -441,7 +489,28 @@ export function createGloamRelay({
         const pos = account ? await publicClient.readContract({ address: t.address, abi: GOV_READ, functionName: "positions", args: [account] }).catch(() => null) : null;
         if (!pos || pos[5] === 0n) throw fail(400, "nothing held for this key");
       }
-      spendKey = `${lc(t.address)}:call:${keccak256(body.data)}`;
+      if (selector === GATE_ENTER_FOR) {
+        // audit round 3 M-02: a plain wallet's entry only (its signature is a cheap ecrecover; a contract wallet's is a
+        // call into code of its own, so it sends its own entry), and few: a full proof check each
+        let a;
+        try {
+          a = decodeFunctionData({ abi: ENTER_FOR_ABI, data: body.data }).args;
+        } catch {
+          throw fail(400, "not a call this relay serves");
+        }
+        const code = await publicClient.getCode({ address: a[2] }).catch(() => "0x01");
+        if (code && code !== "0x") throw fail(400, "a contract wallet sends its own gate entry");
+        const hour = Math.floor(Date.now() / 3_600_000);
+        if (enterForHour.h !== hour) Object.assign(enterForHour, { h: hour, n: 0 });
+        if (enterForHour.n >= ENTER_FOR_PER_HOUR) throw fail(429, "the relay has sent all the gate entries it sends this hour, try again later or send it yourself");
+        const key = `enterFor:${lc(a[2])}`;
+        const day = Math.floor(Date.now() / DAY_MS);
+        const c = perAccount.get(key);
+        if ((c && c.day === day ? c.n : 0) >= ENTER_FOR_PER_WALLET_DAY) throw fail(429, "this wallet has had all the relayed gate entries it needs today, send it yourself");
+        countKey = key;
+        enterForHour.n++;
+      }
+      spendKey = placeLock ?? `${lc(t.address)}:call:${keccak256(body.data)}`;
     }
     if (spendKey) {
       expireLocks();

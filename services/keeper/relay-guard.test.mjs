@@ -81,8 +81,8 @@ test("under the reserve the relay sends nothing, and says so", async () => {
   await assert.rejects(relayOf(d, { reserveWei: parseEther("0.05") })({ to: ESCROW, data: cancel(9n) }, { sender: "a" }), /low on gas/);
 });
 
-test("every allowed escrow function is one the relay can tell apart (no duplicates, 31 in all)", () => {
-  assert.equal(ESCROW_SELECTORS.size, 31);
+test("every allowed escrow function is one the relay can tell apart (no duplicates, 30 in all: the gate's plain enter left, audit round 3 M-02)", () => {
+  assert.equal(ESCROW_SELECTORS.size, 30);
 });
 
 test("a release on the testnet governor from before D-17 still goes through (governor part C)", () => {
@@ -141,6 +141,8 @@ function bidWorld({ spent = false, sale = true, placed = true } = {}) {
   c.publicClient.readContract = async (q) => {
     if (q.functionName === "hypeVault") return "0x00000000000000000000000000000000000ba017";
     if (q.functionName === "isSpent") return spent;
+    if (q.functionName === "holderGate") return GATE;
+    if (q.functionName === "holderGateId") return 7n;
     return base(q);
   };
   return { ...c, isCloakSale: async (a) => sale && a.toLowerCase() === AUCTION };
@@ -242,7 +244,15 @@ test("an owner call or exit over 3M gas is refused with 'send it yourself'; a re
 // audit fix review M-11: the bids contract after the fixes (place with a signed deposit, placeHolder, NFTs out after the
 // timeout) and the gate's enterFor are relayed, with the same checks as the calls they sit beside
 const placeV2 = encodeFunctionData({ abi: parseAbi([`function place(${SPENDT} s, ${BID} k, uint256 deposit, bytes bidCall, bytes signature)`]), functionName: "place", args: [{ proof: "0x", root: "0x" + "00".repeat(32), nullifier: bidKey.nullifier, asset: "0x0000000000000000000000000000000000000000", amount: 1n }, bidKey, 1n, "0x", "0x"] });
-const placeHolder = encodeFunctionData({ abi: parseAbi([`function placeHolder(${SPENDT} s, ${BID} k, uint256 deposit, address gate, bytes gateCall, bytes bidCall, bytes signature)`]), functionName: "placeHolder", args: [{ proof: "0x", root: "0x" + "00".repeat(32), nullifier: bidKey.nullifier, asset: "0x0000000000000000000000000000000000000000", amount: 1n }, bidKey, 1n, TOKEN, "0x", "0x", "0x"] });
+// a well-formed holder bid: the sale's own gate, its gate id, this bid account, the sale's commitHolder, nothing extra
+const GATE = "0x000000000000000000000000000000000000ga7e".replace("ga7e", "6a7e");
+const ACCOUNT = "0x00000000000000000000000000000000000acc01";
+const ENTER = parseAbi(["function enter(uint256 gateId, address vault, address wallet, uint256[2] a, uint256[2][2] b, uint256[2] c, uint256[8] pub)"]);
+const gateEnter = (gateId = 7n, wallet = ACCOUNT) => encodeFunctionData({ abi: ENTER, functionName: "enter", args: [gateId, TOKEN, wallet, [0n, 0n], [[0n, 0n], [0n, 0n]], [0n, 0n], [0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n]] });
+const commitHolder = (sealedBytes = 950) => encodeFunctionData({ abi: parseAbi(["function commitHolder(bytes32 commitment, bytes sealedBid)"]), functionName: "commitHolder", args: ["0x" + "33".repeat(32), "0x" + "44".repeat(sealedBytes)] });
+const holderPlace = ({ gate = GATE, gateCall = gateEnter(), bidCall = commitHolder() } = {}) =>
+  encodeFunctionData({ abi: parseAbi([`function placeHolder(${SPENDT} s, ${BID} k, uint256 deposit, address gate, bytes gateCall, bytes bidCall, bytes signature)`]), functionName: "placeHolder", args: [{ proof: "0x", root: "0x" + "00".repeat(32), nullifier: bidKey.nullifier, asset: "0x0000000000000000000000000000000000000000", amount: 1n }, bidKey, 1n, gate, gateCall, bidCall, "0x"] });
+const placeHolder = holderPlace();
 const nftExit = (collection) => encodeFunctionData({ abi: parseAbi([`function exitNftsAfterTimeout(${BID} k, address collection, uint256[] tokenIds)`]), functionName: "exitNftsAfterTimeout", args: [bidKey, collection, [1n]] });
 
 test("the fixed bids contract's place and placeHolder are relayed only when they spend their note in the same call", async () => {
@@ -279,4 +289,44 @@ test("the gate's enterFor is relayed", () => {
   const abi = parseAbi(["function enterFor(uint256 gateId, address vault, address wallet, uint256[2] a, uint256[2][2] b, uint256[2] c, uint256[8] pub, bytes walletSig)"]);
   const data = encodeFunctionData({ abi, functionName: "enterFor", args: [0n, TOKEN, ME, [0n, 0n], [[0n, 0n], [0n, 0n]], [0n, 0n], [0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n], "0x"] });
   assert.ok(ESCROW_SELECTORS.has(data.slice(0, 10)));
+});
+
+// audit round 3 M-02: what the relay pays for is only the sale's own code
+test("a holder bid is relayed only in its one real shape: the sale's gate, its own account, the sale's commitHolder", async () => {
+  const ok = bidWorld();
+  assert.equal(await relayOf(ok, { isCloakSale: ok.isCloakSale })({ to: ESCROW, data: holderPlace() }, { sender: "a", dryRun: true }), null);
+  const bad = [
+    [holderPlace({ gate: TOKEN }), /its own sale's gate/],
+    [holderPlace({ gateCall: gateEnter(8n) }), /its own bid account in its sale's gate/],
+    [holderPlace({ gateCall: gateEnter(7n, ME) }), /its own bid account in its sale's gate/],
+    [holderPlace({ gateCall: gateEnter() + "00" }), /not a holder bid/],
+    [holderPlace({ bidCall: commitHolder() + "ff" }), /not a holder bid/],
+    [holderPlace({ bidCall: "0x12345678" }), /not a holder bid/],
+    [holderPlace({ bidCall: commitHolder(5000) }), /larger than any real/],
+  ];
+  for (const [data, why] of bad) {
+    const w = bidWorld();
+    await assert.rejects(relayOf(w, { isCloakSale: w.isCloakSale })({ to: ESCROW, data }, { sender: "a", dryRun: true }), why);
+  }
+});
+
+test("finish is relayed only for an open bid on one of Cloak's sales", async () => {
+  const finish = encodeFunctionData({ abi: parseAbi([`function finish(${BID} k, (bytes,bytes32,address,uint256)[] notes, bytes signature)`]), functionName: "finish", args: [bidKey, [], "0x"] });
+  const fake = bidWorld({ sale: false });
+  await assert.rejects(relayOf(fake, { isCloakSale: fake.isCloakSale })({ to: ESCROW, data: finish }, { sender: "a" }), /not a sale this relay serves/);
+  const none = bidWorld({ placed: false });
+  await assert.rejects(relayOf(none, { isCloakSale: none.isCloakSale })({ to: ESCROW, data: finish }, { sender: "a" }), /no open bid/);
+});
+
+test("the gate's plain enter isn't relayed; enterFor only for a plain wallet, a few a day", async () => {
+  const plain = encodeFunctionData({ abi: ENTER, functionName: "enter", args: [7n, TOKEN, ME, [0n, 0n], [[0n, 0n], [0n, 0n]], [0n, 0n], [0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n]] });
+  await assert.rejects(relayOf(clients())({ to: ESCROW, data: plain }, { sender: "a" }), /not a call this relay serves/);
+  const enterFor = (wallet) => encodeFunctionData({ abi: parseAbi(["function enterFor(uint256 gateId, address vault, address wallet, uint256[2] a, uint256[2][2] b, uint256[2] c, uint256[8] pub, bytes walletSig)"]), functionName: "enterFor", args: [7n, TOKEN, wallet, [0n, 0n], [[0n, 0n], [0n, 0n]], [0n, 0n], [0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n], "0x"] });
+  const world = (code) => {
+    const c = clients();
+    c.publicClient.getCode = async () => code;
+    return c;
+  };
+  await assert.rejects(relayOf(world("0x6080"))({ to: ESCROW, data: enterFor(ME) }, { sender: "a", dryRun: true }), /contract wallet sends its own/);
+  assert.equal(await relayOf(world(undefined))({ to: ESCROW, data: enterFor(ME) }, { sender: "a", dryRun: true }), null);
 });
