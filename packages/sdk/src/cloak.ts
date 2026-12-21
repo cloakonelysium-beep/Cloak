@@ -277,6 +277,11 @@ export interface LaunchHolderTerms {
 }
 
 /** CloakRamsesSeeder, as far as telling it apart and paying its fees go. */
+const AUCTION_FACTORY_ABI = parseAbi(["function factory() view returns (address)"]);
+const BACKUP_FACTORY_ABI = parseAbi(["function backupSeeder() view returns (address)"]);
+const BACKUP_HOOK_ABI = parseAbi(["function poolIdOf(address token) view returns (bytes32)"]);
+const ZERO32 = "0x0000000000000000000000000000000000000000000000000000000000000000";
+
 const RAMSES_SEEDER = parseAbi([
   "function ramsesFactory() view returns (address)",
   "function launchOf(address token) view returns ((address pool, uint256 tokenId, address feeTo, uint64 listedAt))",
@@ -506,8 +511,27 @@ export class Cloak {
     // a v4 launch's seeder is CloakV4Hook, the only seeder that says it can't hand LP back after a timed lock
     const seeder = await r.readContract({ ...c, functionName: "seeder" }).catch(() => zeroAddress);
     // CloakRamsesSeeder also refuses timed locks: it is the one that names a Ramses factory
-    const ramses = seeder !== zeroAddress && (await r.readContract({ address: seeder, abi: RAMSES_SEEDER, functionName: "ramsesFactory" }).then((f) => f !== zeroAddress, () => false));
-    const v4 = !ramses && seeder !== zeroAddress && (await r.readContract({ address: seeder, abi: cloakV4HookAbi, functionName: "timedLocks" }).then((t) => t === false, () => false));
+    const ramsesFactorySeeder = seeder !== zeroAddress && (await r.readContract({ address: seeder, abi: RAMSES_SEEDER, functionName: "ramsesFactory" }).then((f) => f !== zeroAddress, () => false));
+    // audit round 3 M-01: a Ramses launch whose Ramses pools were griefed opens on the factory's backup v4 hook
+    // instead. It's Ramses only when the Ramses seeder holds its pool; otherwise it's a v4 launch on the backup hook
+    // when that hook recorded a pool for the token (poolIdOf, never keyFor, which builds a key for any token)
+    let backupHook: Address | null = null;
+    let ramses = ramsesFactorySeeder;
+    if (ramsesFactorySeeder) {
+      const listed = await r.readContract({ address: seeder, abi: RAMSES_SEEDER, functionName: "launchOf", args: [token] }).then((l) => l.pool !== zeroAddress, () => false);
+      if (!listed && settled) {
+        const backup = await r
+          .readContract({ ...c, abi: AUCTION_FACTORY_ABI, functionName: "factory" })
+          .then((f) => r.readContract({ address: f, abi: BACKUP_FACTORY_ABI, functionName: "backupSeeder" }))
+          .catch(() => zeroAddress as Address);
+        const id = backup !== zeroAddress ? await r.readContract({ address: backup, abi: BACKUP_HOOK_ABI, functionName: "poolIdOf", args: [token] }).catch(() => ZERO32) : ZERO32;
+        if (id !== ZERO32) {
+          backupHook = backup;
+          ramses = false;
+        }
+      }
+    }
+    const v4 = !!backupHook || (!ramses && seeder !== zeroAddress && (await r.readContract({ address: seeder, abi: cloakV4HookAbi, functionName: "timedLocks" }).then((t) => t === false, () => false)));
     const [creator, saleSupply, lpReserve, minPrice, tickSize, numTicks, commitEnd, revealEnd, lpBps, noRevealPenaltyBps, lpLockUntil, tlockRound, minRaise] =
       params;
     const [tokenName, tokenSymbol] = await Promise.all([
@@ -544,7 +568,7 @@ export class Cloak {
       pair,
       uniPair,
       pool: v4 ? "v4" : ramses ? "ramses" : uniPair !== zeroAddress ? "v2" : "cloak",
-      ...(v4 ? { hook: seeder } : {}),
+      ...(v4 ? { hook: backupHook ?? seeder } : {}),
       ...(ramses ? { ramsesSeeder: seeder } : {}),
       // a v4 or Ramses launch "locked forever" pays its creator through its seeder rather than the V2 fee locker
       creatorFees: creatorFees || ((v4 || ramses) && BigInt(lpLockUntil) === LOCK_FOREVER_FEES),

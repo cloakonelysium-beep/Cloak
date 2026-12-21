@@ -156,8 +156,9 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
   const account = settings.privateKey ? privateKeyToAccount(settings.privateKey) : undefined;
   const wallet = account ? (createWalletClient({ chain: settings.chain, transport: http(settings.rpcUrl), account }) as Wallet) : undefined;
   // premium launches (D-18) where the network has them: listed with the others, and every new launch is made there
+  // and the Ramses factory, so Ramses launches (and those that opened on its backup hook) list too (audit round 3, M-01)
   const premiumLaunchFactory = isBaseline(d) ? d.factory : d.gloam?.v5?.premiumLaunchFactory;
-  const cloak = new Cloak(pub, wallet, d.factory, undefined, premiumLaunchFactory);
+  const cloak = Cloak.forNetwork(pub, wallet, d);
   /** Where to start scanning a launch's bids: the factory's first block. */
   const bidsFrom = async (_auction: Address) => d.factoryBlock;
   const spending = account ? new Spending(settings.limits, settings.stateDir, account.address) : undefined;

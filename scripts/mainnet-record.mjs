@@ -55,6 +55,8 @@ export function buildMainnetRecord(R, M, GM = rd("deployments/elysium-mainnet-gl
         premiumLaunchFactoryBlock: B(R.CloakFactoryPremiumBlock),
         ramsesLaunchFactory: R.CloakFactoryRamses,
         ramsesSeeder: R.CloakRamsesSeeder,
+        // audit round 3 M-01: the backup hook a griefed Ramses launch opens on, from this deployment's own record
+        ...(R.CloakV4HookRamsesBackup ? { ramsesBackupHook: R.CloakV4HookRamsesBackup } : {}),
         ramsesQuoter: "0xAdAe75447D112cfC401C952744de3E6d32456465",
         ramsesWhype: "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
         legacyVaults: [
