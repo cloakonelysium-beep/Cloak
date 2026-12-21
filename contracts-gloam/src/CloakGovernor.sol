@@ -194,7 +194,12 @@ contract CloakGovernor {
     bytes32 private constant REMOVE_DOMAIN = keccak256("cloak.gov.remove.v1");
     bytes32 private constant FINISH_DOMAIN = keccak256("cloak.gov.finish.v1");
     bytes32 private constant EXIT_DOMAIN = keccak256("cloak.gov.exit.v1");
-    bytes32 public constant ACCOUNT_CODE_HASH = keccak256(type(GovAccount).creationCode);
+    /// @notice The one GovAccount every action's account runs (each account is an EIP-1167 proxy to it). Made in the
+    ///         constructor, so its factory, the only address its `run` answers, is this governor. Keeping GovAccount's
+    ///         own code out of this contract's runtime code keeps the governor under Elysium's 24,576-byte limit.
+    address public immutable accountImpl;
+    /// @notice The init code hash of an action's account (an EIP-1167 proxy to `accountImpl`), for `accountFor`.
+    bytes32 public immutable ACCOUNT_CODE_HASH;
 
     address public guardian;
     address public pendingGuardian;
@@ -295,6 +300,9 @@ contract CloakGovernor {
         guardian = guardian_;
         params = p;
         maxLocked = maxLocked_;
+        address impl = address(new GovAccount());
+        accountImpl = impl;
+        ACCOUNT_CODE_HASH = keccak256(_accountCode(impl));
     }
 
     // ───────────────────────────── keys and actions ─────────────────────────────
@@ -892,10 +900,21 @@ contract CloakGovernor {
 
     function _openAccount(Key calldata k, address account) private returns (GovAccount) {
         if (account.code.length == 0) {
-            GovAccount created = new GovAccount{salt: keccak256(abi.encode(k))}();
-            if (address(created) != account) revert BadKey();
+            bytes memory code = _accountCode(accountImpl);
+            bytes32 salt = keccak256(abi.encode(k));
+            address created;
+            assembly {
+                created := create2(0, add(code, 0x20), mload(code), salt)
+            }
+            if (created == address(0) || created != account) revert BadKey();
         }
         return GovAccount(account);
+    }
+
+    /// @dev EIP-1167's minimal proxy init code for `impl`: every call is delegated to it, so an account behaves as a
+    ///      GovAccount whose factory is this governor, and holds what it receives at its own address.
+    function _accountCode(address impl) private pure returns (bytes memory) {
+        return abi.encodePacked(hex"3d602d80600a3d3981f3363d3d373d3d3d363d73", impl, hex"5af43d82803e903d91602b57fd5bf3");
     }
 
     function _checkSigned(bytes32 digest, bytes calldata sig, address key) private pure {
