@@ -72,6 +72,20 @@ try {
   A.addAsset({ symbol: "tCLOAK", token: TCLOAK, decimals: 18, pool: { fee: D.cloak.pool.fee, tickSpacing: D.cloak.pool.tickSpacing } });
   check("the private balance opens every baseline vault, the legacy one apart", A.cores.length === 3 && A.legacy.length === 1, `${A.cores.length} vaults, ${A.legacy.length} legacy`);
 
+  // SELL_ONLY=1: finish a run that stopped before its sell (the relay's gas floor, Dec 21): sell half of the tCLOAK A
+  // already holds, nothing shielded or bought first
+  if (process.env.SELL_ONLY === "1") {
+    await A.syncAll();
+    const held = await A.balance(TCLOAK);
+    check("A holds tCLOAK privately from the earlier buy", held > 0n, formatEther(held));
+    const h1 = await A.balance(HYPE);
+    const s1 = await A.trade(TCLOAK, D.whype, held / 2n, { slippageBps: 300, maxImpactBps: 10_000 });
+    await A.syncAll();
+    const [h2, c2] = [await A.balance(HYPE), await A.balance(TCLOAK)];
+    const tx1 = await pub.getTransaction({ hash: s1.txHash });
+    check("A sells half its tCLOAK back for HYPE through CloakRouter, sent by the relay", h2 - h1 >= s1.minOut && held - c2 > 0n && held - c2 <= held / 2n && tx1.from.toLowerCase() !== a.account.address.toLowerCase(), `+${formatEther(h2 - h1)} HYPE (min ${formatEther(s1.minOut)}), -${formatEther(held - c2)} tCLOAK, ${await gasOf(s1.txHash)} gas`);
+  }
+  if (process.env.SELL_ONLY !== "1") {
   const SHIELD = parseEther("0.02");
   await A.syncAll();
   // a fresh note when no single note covers the buy: a trade goes out as one piece per note, each a full relayed trade
@@ -111,6 +125,7 @@ try {
     hype2 - hype1 >= sell.minOut && got - cloak2 > 0n && got - cloak2 <= sellAmt,
     `+${formatEther(hype2 - hype1)} HYPE (min ${formatEther(sell.minOut)}), -${formatEther(got - cloak2)} tCLOAK of ${formatEther(sellAmt)}, ${await gasOf(sell.txHash)} gas`,
   );
+  }
 } catch (e) {
   // the node's own reason and the call that failed, not only viem's short line ("RPC Request failed.")
   const body = /Request body: (.{0,160})/.exec(e.message ?? "")?.[1];
