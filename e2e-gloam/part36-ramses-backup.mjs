@@ -58,7 +58,7 @@ try {
   const creator = Cloak.forNetwork(pub, creatorW.wallet, D);
   const now = Number((await pub.getBlock()).timestamp);
   const unit = 10n ** 9n;
-  const l = await creator.createLaunch({ ramses: true, name: "Fork Backup", symbol: "FBAK", saleSupply: 1_000_000n * 10n ** 18n, minPrice: unit, tickSize: unit, numTicks: 50, commitEnd: now + 120, revealEnd: now + 400, lpBps: 8000, lpLockUntil: "fees" });
+  const l = await creator.createLaunch({ ramses: true, name: "Fork Backup", symbol: "FBAK", saleSupply: 1_000_000n * 10n ** 18n, minPrice: unit, tickSize: unit, numTicks: 50, commitEnd: now + 120, revealEnd: now + 120 + 330, lpBps: 8000, lpLockUntil: "fees" });
   console.log(`  Ramses launch ${l.token} (auction ${l.auction})`);
   await new Cloak(pub, bob.wallet).bid(l.auction, { maxPrice: unit * 10n, quantity: 900_000n * 10n ** 18n });
   const s0 = await creator.getAuction(l.auction);
