@@ -67,8 +67,9 @@ contract BidAccount {
  * What stays public: the deposit (as for any bid), the bid's account, and the amounts paid back. Who bid stays
  * private: the account is funded from the vault and pays back into it.
  */
-interface IFeeBps {
-    function withdrawFeeBps() external view returns (uint16);
+interface IERC721Exit {
+    function ownerOf(uint256 tokenId) external view returns (address);
+    function transferFrom(address from, address to, uint256 tokenId) external;
 }
 
 contract CloakBids {
@@ -100,16 +101,21 @@ contract CloakBids {
     IGloamVault public immutable vault;
     /// @notice The vault HYPE comes from and goes back into: Gloam's vault, or the launch vault when built with none.
     IGloamVault public immutable hypeVault;
-    bytes32 private constant PLACE_DOMAIN = keccak256("cloak.gloam.bid.place.v1");
+    bytes32 private constant PLACE_DOMAIN = keccak256("cloak.gloam.bid.place.v2");
+    bytes32 private constant HOLDER_DOMAIN = keccak256("cloak.gloam.bid.holder.v1");
+    /// @notice A key's timeout must be at least this far ahead when it bids (final sweep FS-C-5: with 0, anyone could
+    ///         push the account out to the fallback at once).
+    uint256 public constant MIN_EXIT_DELAY = 1 days;
     bytes32 private constant CALL_DOMAIN = keccak256("cloak.gloam.bid.call.v1");
-    bytes32 private constant FINISH_DOMAIN = keccak256("cloak.gloam.bid.finish.v1");
+    bytes32 private constant FINISH_DOMAIN = keccak256("cloak.gloam.bid.finish.v2");
     bytes32 private constant EXIT_DOMAIN = keccak256("cloak.gloam.bid.exit.v1");
     bytes32 public constant ACCOUNT_CODE_HASH = keccak256(type(BidAccount).creationCode);
 
     /// @notice The auction's bid id for each account, +1 (0: no bid yet).
     mapping(address => uint256) public bidIdPlus1;
-    /// @notice Set once an account has paid out (finish or exit): later calls are refused.
-    mapping(address => bool) public closed;
+    /// @notice Finishes signed and used per account (audit M-10: each finish signature works once, and an account
+    ///         that has finished can't bid any more).
+    mapping(address => uint256) public finishNonce;
     /// @notice Owner calls made from each account (each signature names the next one).
     mapping(address => uint256) public callNonce;
 
@@ -160,42 +166,74 @@ contract CloakBids {
      *        or CloakDrop.commit(commitment, sealedBid, false, []), with the commitment made for this account. It must
      *        return the bid id.
      */
-    function place(Spend calldata s, BidKey calldata k, bytes calldata bidCall, bytes calldata signature)
+    function place(Spend calldata s, BidKey calldata k, uint256 deposit, bytes calldata bidCall, bytes calldata signature)
         external
         nonReentrant
         returns (uint256 bidId)
     {
+        address account = _startBid(s, k);
+        _checkSigned(placeDigest(account, deposit, bidCall), signature, k.ownerKey);
+        bidId = _bid(k, account, deposit, bidCall);
+    }
+
+    /**
+     * @notice A holder bid: the account first enters the sale's holder gate itself (gateCall, e.g.
+     *         CloakFundsGate.enter with `wallet` = this account), then bids. The owner key signs the gate call too.
+     * @dev Audit H-07: the gate only lets a wallet enter itself, and a bid account can't sign, so it has to send the
+     *      enter call. A copier can't change the gate call or the bid: both are in the signature.
+     */
+    function placeHolder(
+        Spend calldata s,
+        BidKey calldata k,
+        uint256 deposit,
+        address gate,
+        bytes calldata gateCall,
+        bytes calldata bidCall,
+        bytes calldata signature
+    ) external nonReentrant returns (uint256 bidId) {
+        address account = _startBid(s, k);
+        _checkSigned(holderDigest(account, deposit, gate, gateCall, bidCall), signature, k.ownerKey);
+        if (gate == address(vault) || gate == address(hypeVault) || gate == address(this) || gate == k.auction) revert BadKey();
+        _open(k, account).run(gate, 0, gateCall);
+        bidId = _bid(k, account, deposit, bidCall);
+    }
+
+    function _startBid(Spend calldata s, BidKey calldata k) private returns (address account) {
         if (s.nullifier != k.nullifier || s.amount != k.amount || s.asset != address(0)) revert BadKey();
-        address account = accountFor(k);
-        _checkSigned(placeDigest(account, bidCall), signature, k.ownerKey);
-        if (closed[account] || bidIdPlus1[account] != 0) revert Closed();
+        if (k.exitAfter < block.timestamp + MIN_EXIT_DELAY) revert TooEarly();
+        account = accountFor(k);
+        if (finishNonce[account] != 0 || bidIdPlus1[account] != 0) revert Closed();
         if (!hypeVault.isSpent(s.nullifier)) {
             hypeVault.unshield(s.proof, s.root, s.nullifier, s.asset, account, s.amount);
         }
-        bidId = _bid(k, account, bidCall);
     }
 
-    function _bid(BidKey calldata k, address account, bytes calldata bidCall) private returns (uint256 bidId) {
-        BidAccount a = _open(k, account);
-        // bid what the note brought (its amount less the vault's fee), not the account's whole balance: a stranger's
-        // top-up can't push a bid at the auction's cap over it (review C-09); anything extra stays for an exit
-        uint256 deposit = _arrived(k.amount);
-        if (account.balance < deposit) deposit = account.balance;
+    /// @dev Bids exactly the deposit the owner key signed (audit M-05: it used to bid whatever had arrived, so a fee
+    ///      change or a short note made a smaller bid than the one signed, and its no-reveal penalty burned). A
+    ///      stranger's top-up can't push a bid over the auction's cap either (review C-09): extra stays for an exit.
+    function _bid(BidKey calldata k, address account, uint256 deposit, bytes calldata bidCall) private returns (uint256 bidId) {
         if (deposit == 0) revert NothingHere();
+        if (account.balance < deposit) revert ShortFunds(account.balance, deposit);
+        BidAccount a = _open(k, account);
         bidId = abi.decode(a.run(k.auction, deposit, bidCall), (uint256));
         bidIdPlus1[account] = bidId + 1;
         emit BidPlaced(account, k.auction, bidId, deposit);
     }
 
-    /// @dev What a note of `amount` brings out of the vault: the amount less the vault's cash-out fee (its rounding).
-    function _arrived(uint256 amount) private view returns (uint256) {
-        uint256 bps = IFeeBps(address(hypeVault)).withdrawFeeBps();
-        return amount - ((amount / 10_000) * bps + ((amount % 10_000) * bps) / 10_000);
+    /// @notice What the owner key signs to bid: this account, the exact deposit and this exact bid call.
+    function placeDigest(address account, uint256 deposit, bytes calldata bidCall) public view returns (bytes32) {
+        return keccak256(abi.encode(PLACE_DOMAIN, block.chainid, address(this), account, deposit, keccak256(bidCall)));
     }
 
-    /// @notice What the owner key signs to bid: this account and this exact bid call.
-    function placeDigest(address account, bytes calldata bidCall) public view returns (bytes32) {
-        return keccak256(abi.encode(PLACE_DOMAIN, block.chainid, address(this), account, keccak256(bidCall)));
+    /// @notice What the owner key signs for a holder bid: as placeDigest, plus the gate and its exact call.
+    function holderDigest(address account, uint256 deposit, address gate, bytes calldata gateCall, bytes calldata bidCall)
+        public
+        view
+        returns (bytes32)
+    {
+        return keccak256(
+            abi.encode(HOLDER_DOMAIN, block.chainid, address(this), account, deposit, gate, keccak256(gateCall), keccak256(bidCall))
+        );
     }
 
     /// @notice What the owner key signs for one call from the account (an NFT out to a wallet, claimTo, ...).
@@ -225,7 +263,9 @@ contract CloakBids {
     function finishDigest(address account, Deposit[] calldata ds) public view returns (bytes32) {
         bytes32[] memory parts = new bytes32[](ds.length);
         for (uint256 i = 0; i < ds.length; i++) parts[i] = keccak256(abi.encode(ds[i].commitment, ds[i].asset, ds[i].amount));
-        return keccak256(abi.encode(FINISH_DOMAIN, block.chainid, address(this), account, keccak256(abi.encodePacked(parts))));
+        return keccak256(
+            abi.encode(FINISH_DOMAIN, block.chainid, address(this), account, finishNonce[account], keccak256(abi.encodePacked(parts)))
+        );
     }
 
     /// @notice Per account: exits signed and used so far. Each exit signature works once (review C-10).
@@ -242,12 +282,14 @@ contract CloakBids {
      */
     function finish(BidKey calldata k, Deposit[] calldata ds, bytes calldata signature) external nonReentrant {
         address account = accountFor(k);
-        if (closed[account]) revert Closed();
+        if (ds.length == 0) revert NothingHere();
         if (_recover(finishDigest(account, ds), signature) != k.ownerKey || k.ownerKey == address(0)) revert BadSignature();
         if (!hypeVault.isSpent(k.nullifier)) revert NotSpent();
+        // audit M-10: a nonce, not a permanent lock. The old lock closed the account for good when a finish emptied
+        // it, so tokens or a refund that arrived later (a late claim) were stuck; each signature now works once.
+        finishNonce[account] += 1;
         BidAccount a = _open(k, account);
         _tryClaim(k.auction, account);
-        closed[account] = true;
         _finishing = true;
         for (uint256 i = 0; i < ds.length; i++) {
             Deposit calldata d = ds[i];
@@ -267,8 +309,6 @@ contract CloakBids {
             }
         }
         _finishing = false;
-        closed[account] = false; // dust may still leave by exit
-        _closeIfEmpty(account, ds);
         emit BidFinished(account, ds.length);
     }
 
@@ -284,6 +324,27 @@ contract CloakBids {
     function exitAfterTimeout(BidKey calldata k, address[] calldata tokens) external nonReentrant {
         if (block.timestamp < k.exitAfter) revert TooEarly();
         _exit(k, accountFor(k), k.fallbackTo, tokens);
+    }
+
+    /**
+     * @notice After the key's timeout anyone can push won NFTs still in the account to the key's fallback address
+     *         (audit L-01: exitAfterTimeout only moved HYPE and ERC20s, so a lost owner key left NFTs stuck).
+     * @dev transferFrom, not safeTransferFrom, so a fallback that is a contract without a receiver hook still works.
+     */
+    function exitNftsAfterTimeout(BidKey calldata k, address collection, uint256[] calldata tokenIds) external nonReentrant {
+        if (block.timestamp < k.exitAfter) revert TooEarly();
+        address account = accountFor(k);
+        address to = k.fallbackTo;
+        if (to == address(0) || to == account || to == address(this) || to == address(vault) || to == address(hypeVault)) revert BadKey();
+        if (collection == address(vault) || collection == address(hypeVault) || collection == address(this)) revert BadKey();
+        if (!hypeVault.isSpent(k.nullifier)) revert NotSpent();
+        BidAccount a = _open(k, account);
+        _tryClaim(k.auction, account);
+        for (uint256 i = 0; i < tokenIds.length; i++) {
+            if (IERC721Exit(collection).ownerOf(tokenIds[i]) == account) {
+                a.run(collection, 0, abi.encodeCall(IERC721Exit.transferFrom, (account, to, tokenIds[i])));
+            }
+        }
     }
 
     /// @notice HYPE comes in only from a bid account during finish(), on its way into the vault (review C-11).
@@ -322,14 +383,6 @@ contract CloakBids {
         if (idp1 == 0) return;
         (bool ok, ) = auction.call(abi.encodeCall(ISealedAuction.claim, (idp1 - 1)));
         ok;
-    }
-
-    function _closeIfEmpty(address account, Deposit[] calldata ds) private {
-        if (account.balance != 0) return;
-        for (uint256 i = 0; i < ds.length; i++) {
-            if (ds[i].asset != address(0) && IERC20Bal(ds[i].asset).balanceOf(account) != 0) return;
-        }
-        closed[account] = true;
     }
 
     function _checkSigned(bytes32 digest, bytes calldata signature, address key) private pure {

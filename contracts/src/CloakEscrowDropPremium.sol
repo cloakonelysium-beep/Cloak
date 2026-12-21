@@ -47,6 +47,10 @@ contract CloakEscrowDropPremium {
     /// @dev The shortest reveal window: a bid that isn't revealed loses its penalty, so an honest bidder must always have
     ///      time to be revealed, by the keeper or by themselves (review, Haider Ali, Nov 8).
     uint256 public constant MIN_REVEAL_WINDOW = 5 minutes;
+    /// @notice As CloakAuction: a reveal window can't be set so long that deposits wait on it for ever (audit H-08).
+    uint256 public constant MAX_REVEAL_WINDOW = 7 days;
+    /// @notice Bidding can't be set to run for more than this from creation (audit H-08), which also bounds gtdEnd.
+    uint256 public constant MAX_COMMIT_WINDOW = 30 days;
     /// Gas a token transfer may use: a collection can't make delivering a bid run out of gas.
     uint256 public constant TRANSFER_GAS = 300_000;
 
@@ -163,7 +167,7 @@ contract CloakEscrowDropPremium {
         require(p.gtdRoot == bytes32(0) && p.gtdPrice == 0, "no gtd");
         require(p.wlBoostBps <= MAX_BOOST_BPS && (p.wlRoot != bytes32(0) || p.wlBoostBps == 0), "boost");
         require(p.royaltyBps == 0, "royalty"); // royalties are the collection's own
-        require(p.gtdEnd >= block.timestamp && p.commitEnd > p.gtdEnd && p.revealEnd >= p.commitEnd + MIN_REVEAL_WINDOW, "times");
+        require(p.gtdEnd >= block.timestamp && p.commitEnd > p.gtdEnd && p.commitEnd <= block.timestamp + MAX_COMMIT_WINDOW && p.revealEnd >= p.commitEnd + MIN_REVEAL_WINDOW && p.revealEnd <= p.commitEnd + MAX_REVEAL_WINDOW, "times");
         if (p.tlockRound != 0) {
             uint256 at = DRAND_GENESIS + (uint256(p.tlockRound) - 1) * DRAND_PERIOD;
             require(at >= p.commitEnd && at + REVEAL_MARGIN <= p.revealEnd, "tlock round");
@@ -531,7 +535,7 @@ contract CloakEscrowDropPremium {
 
     function claimTo(uint256 id, address to) external nonReentrant {
         require(msg.sender == _bids[id].bidder, "bidder");
-        require(to != address(0), "to");
+        require(to != address(0) && to != address(this) && to != address(collection), "to");
         _claim(id, to);
     }
 
@@ -558,6 +562,9 @@ contract CloakEscrowDropPremium {
                 ++got;
                 emit Delivered(id, to, tokenId);
             } else {
+                // only a refusal of the winner itself is refunded; a recipient the winner chose is its own risk, so a
+                // bad `to` can't turn a won bid into a free option (audit H-02, same class)
+                require(to == b.bidder, "delivery failed");
                 // the collection refused: the winner gets its money back for this one, the owner gets the token back
                 undelivered[idx] = true;
                 emit DeliveryFailed(id, tokenId, each);
@@ -590,6 +597,9 @@ contract CloakEscrowDropPremium {
     function mintUnsold(address to, uint32 quantity) external nonReentrant {
         require(msg.sender == _p.creator, "creator");
         require(settled && to != address(0), "not settled");
+        // which tokens are unsold depends on the slot rotation drawn when ties are numbered: until then the creator
+        // could take tokens that belong to winners (audit M-01)
+        require(failed || tiesReady, "ties not numbered");
         uint32 soldNow = failed ? 0 : sold;
         uint32 left = _p.supply - soldNow - unsoldMinted;
         require(quantity > 0 && quantity <= left, "none left");
@@ -610,11 +620,22 @@ contract CloakEscrowDropPremium {
     }
 
     function withdrawProceeds() external nonReentrant {
+        _withdrawProceeds(_p.creator);
+    }
+
+    /// @notice The creator's proceeds to another address, for a creator contract that can't take HYPE (audit L-03).
+    function withdrawProceedsTo(address to) external nonReentrant {
+        require(msg.sender == _p.creator, "creator");
+        require(to != address(0), "to");
+        _withdrawProceeds(to);
+    }
+
+    function _withdrawProceeds(address to) internal {
         uint256 amount = creatorOwed;
         require(amount > 0, "nothing");
         creatorOwed = 0;
-        _sendHype(_p.creator, amount);
-        emit ProceedsWithdrawn(_p.creator, amount);
+        _sendHype(to, amount);
+        emit ProceedsWithdrawn(to, amount);
     }
 
     function collectFees() external nonReentrant {

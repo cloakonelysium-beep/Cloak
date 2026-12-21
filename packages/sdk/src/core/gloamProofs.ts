@@ -41,6 +41,8 @@ export const CLOAK_FUNDS_GATE_ABI = parseAbi([
   "function verifierString(uint256 gateId, address wallet) view returns (string)",
   "function contextFor(uint256 gateId, address vault, address wallet) view returns (uint256)",
   "function enter(uint256 gateId, address vault, address wallet, uint256[2] a, uint256[2][2] b, uint256[2] c, uint256[8] pub)",
+  "function enterFor(uint256 gateId, address vault, address wallet, uint256[2] a, uint256[2][2] b, uint256[2] c, uint256[8] pub, bytes walletSig)",
+  "function enterDigest(uint256 gateId, address vault, address wallet, uint256[8] pub) view returns (bytes32)",
   "function isEligible(uint256 gateId, address wallet) view returns (bool)",
   "function isConfirmed(uint256 gateId, address wallet) view returns (bool)",
   "function confirm(uint256 gateId, address wallet)",
@@ -73,15 +75,17 @@ export function notesFor(core: GloamCore, asset: Address, threshold: bigint): Ow
   return out;
 }
 
+type GateArgs = readonly [bigint, Address, Address, readonly [bigint, bigint], readonly [readonly [bigint, bigint], readonly [bigint, bigint]], readonly [bigint, bigint], readonly [bigint, bigint, bigint, bigint, bigint, bigint, bigint, bigint]];
+
 /**
- * Enter `wallet` in an allocation gate by proving at least the gate's threshold, from this account's balance in
- * core's vault. The proof's notes must stay unspent until the gate closes, or the wallet drops out.
+ * The funds proof that puts `wallet` in an allocation gate: at least the gate's threshold, from this account's balance
+ * in core's vault. The proof's notes must stay unspent until the gate closes, or the wallet drops out.
  */
-export async function joinFundsGate(
+export async function fundsGateProof(
   core: GloamCore,
   p: { gate: Address; gateId: bigint; wallet: Address; prover: HolderProver },
   onStatus: Status = () => {},
-): Promise<{ txHash: Hex; nullifiers: bigint[] }> {
+): Promise<{ args: GateArgs; nullifiers: bigint[] }> {
   const pub = core.config.publicClient;
   await core.sync(onStatus);
   const [, asset, threshold, closesAt] = (await pub.readContract({ address: p.gate, abi: CLOAK_FUNDS_GATE_ABI, functionName: "gates", args: [p.gateId] })) as readonly [Address, Address, bigint, bigint, number, number];
@@ -97,14 +101,32 @@ export async function joinFundsGate(
   onStatus("Proving your balance (it stays private)");
   const { proof, publicSignals } = await p.prover(w.circomInput);
   const sp = toSolidityProof(proof, publicSignals);
+  const args = [p.gateId, core.config.pool, p.wallet, sp.a, sp.b, sp.c, sp.pub] as unknown as GateArgs;
+  return { args, nullifiers: w.publicInputs.nullifiers };
+}
+
+/** The gate's enter call, sent by the wallet itself: a private bid account runs it inside CloakBids.placeHolder. */
+export const fundsGateEnterCall = (args: GateArgs): Hex => encodeFunctionData({ abi: CLOAK_FUNDS_GATE_ABI, functionName: "enter", args });
+
+/**
+ * Enter `wallet` in an allocation gate. The gate takes an entry only from the wallet itself (audit H-07: anyone could
+ * enter anyone's wallet with their own notes, then spend them and leave it stuck), so the relay sends enterFor with the
+ * wallet's signature: `signer` must be that wallet's key (a viem local account; a contract wallet signs for EIP-1271).
+ */
+export async function joinFundsGate(
+  core: GloamCore,
+  p: { gate: Address; gateId: bigint; wallet: Address; prover: HolderProver; signer: { sign: (a: { hash: Hex }) => Promise<Hex> } },
+  onStatus: Status = () => {},
+): Promise<{ txHash: Hex; nullifiers: bigint[] }> {
+  const pub = core.config.publicClient;
+  const { args, nullifiers } = await fundsGateProof(core, p, onStatus);
+  const digest = (await pub.readContract({ address: p.gate, abi: CLOAK_FUNDS_GATE_ABI, functionName: "enterDigest", args: [args[0], args[1], args[2], args[6]] })) as Hex;
+  onStatus("Signing the entry with your wallet");
+  const sig = await p.signer.sign({ hash: digest }); // the raw digest (a viem local account's sign), no message prefix
   onStatus("Joining the gate");
-  const data = encodeFunctionData({
-    abi: CLOAK_FUNDS_GATE_ABI,
-    functionName: "enter",
-    args: [p.gateId, core.config.pool, p.wallet, sp.a, sp.b, sp.c, sp.pub as unknown as readonly [bigint, bigint, bigint, bigint, bigint, bigint, bigint, bigint]],
-  });
+  const data = encodeFunctionData({ abi: CLOAK_FUNDS_GATE_ABI, functionName: "enterFor", args: [...args, sig] });
   const txHash = await core.config.submit({ kind: "escrow", to: p.gate, data });
-  return { txHash, nullifiers: w.publicInputs.nullifiers };
+  return { txHash, nullifiers };
 }
 
 /**

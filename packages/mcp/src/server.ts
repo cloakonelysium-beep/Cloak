@@ -156,8 +156,9 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
   const account = settings.privateKey ? privateKeyToAccount(settings.privateKey) : undefined;
   const wallet = account ? (createWalletClient({ chain: settings.chain, transport: http(settings.rpcUrl), account }) as Wallet) : undefined;
   // premium launches (D-18) where the network has them: listed with the others, and every new launch is made there
+  // and the Ramses factory, so Ramses launches (and those that opened on its backup hook) list too (audit round 3, M-01)
   const premiumLaunchFactory = isBaseline(d) ? d.factory : d.gloam?.v5?.premiumLaunchFactory;
-  const cloak = new Cloak(pub, wallet, d.factory, undefined, premiumLaunchFactory);
+  const cloak = Cloak.forNetwork(pub, wallet, d);
   /** Where to start scanning a launch's bids: the factory's first block. */
   const bidsFrom = async (_auction: Address) => d.factoryBlock;
   const spending = account ? new Spending(settings.limits, settings.stateDir, account.address) : undefined;
@@ -819,11 +820,14 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
         if (priv8) {
           const p = await priv();
           for (const b of open.filter((x) => x.tokens > 0n)) {
-            // a deposit limit can refuse a large claim; that bid is then claimed to the wallet instead
-            const ok = await pub
-              .simulateContract({ address: s.address, abi: cloakAuctionAbi, functionName: "claimPrivate", args: [b.id, 1n, 1n, "0x"], account: account.address })
-              .then(() => true, (e) => ((publicWhy = explain(e)), false));
-            if (!ok) continue;
+            // a deposit limit can refuse a large claim; that bid is then claimed to the wallet instead. claimPrivately
+            // uses the auction's claimPrivate where the auction has it (one transaction, the tokens never reach the
+            // wallet; audit L-05), and on older auctions claims to the wallet and deposits right after.
+            const caps = await p.depositCaps(s.token).catch(() => ({ perDeposit: 0n, left: 0n }));
+            if (caps.perDeposit === 0n || caps.left < b.tokens) {
+              publicWhy = "the private vault has no room for this amount right now";
+              continue;
+            }
             txs.push(link((await p.claimPrivately(wallet!, s.address, b.id)).txHash));
             won.push(b);
           }
@@ -1582,14 +1586,38 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
 
   server.registerTool(
     "fill_wanted",
-    { title: "Fill a wanted post", description: "As the accepted seller, deliver the tokens and get paid in one transaction.", inputSchema: { post: z.string(), dry_run: dry }, annotations: WRITE },
-    safe(async (a: { post: string; dry_run?: boolean }) => {
+    {
+      title: "Fill a wanted post",
+      description: "As the accepted seller, deliver the tokens and get paid in one transaction. Give the amount and price you offered: if the buyer has changed the post's terms since, the fill is refused. If the accepted terms aren't one of the offers this wallet sent, nothing is sent and the terms come back: fill only after the user confirms those exact terms, with confirm_terms true.",
+      inputSchema: { post: z.string(), amount: z.string(), price_hype: z.string(), confirm_terms: z.boolean().optional(), dry_run: dry },
+      annotations: WRITE,
+    },
+    safe(async (a: { post: string; amount: string; price_hype: string; confirm_terms?: boolean; dry_run?: boolean }) => {
       const { wallet: w } = needWallet();
       const o = otcFor(w);
       const p = await o.getPost(BigInt(a.post));
-      const plan = { post: a.post, deliver: formatUnits(p.amount, await decimalsOf(p.token)), get: `${hype(p.price)} less 0.5%` };
+      const dec = await decimalsOf(p.token);
+      // the terms this seller agreed to, never the post's current ones (audit H-03: a buyer can accept again with
+      // other terms, and passing the post's own terms made the contract's check always pass)
+      const agreed = { amount: parseUnits(a.amount, await decimalsOf(p.token)), price: parseEther(a.price_hype) };
+      if (agreed.amount !== p.amount || agreed.price !== p.price) {
+        return { filled: false, reason: "The post's terms don't match what you agreed to. Nothing was sent." };
+      }
+      // audit round 3 H-01: the buyer sets the accepted amount and offers are sealed, so check it against the offers
+      // this wallet actually sent (read back from the chain with its own key); otherwise ask the user first
+      const own = await o.acceptedTerms(BigInt(a.post));
+      if (!own.matches && !a.confirm_terms) {
+        return {
+          filled: false,
+          needsConfirmation: true,
+          accepted: { deliver: formatUnits(p.amount, dec), get: `${formatEther(p.price)} HYPE less 0.5%` },
+          yourOffers: own.offers.map((x) => ({ amount: formatUnits(x.amount, dec), price: `${formatEther(x.price)} HYPE` })),
+          reason: "These accepted terms aren't one of the offers this wallet sent. Show them to the user, and fill only if they confirm these exact terms (confirm_terms true).",
+        };
+      }
+      const plan = { post: a.post, deliver: a.amount, get: `${a.price_hype} HYPE less 0.5%` };
       if (isDry(a.dry_run)) return { dryRun: true, wouldFill: plan };
-      return exclusive(async () => ({ filled: true, ...plan, tx: link(await o.fill(BigInt(a.post))) }));
+      return exclusive(async () => ({ filled: true, ...plan, tx: link(await o.fill(BigInt(a.post), agreed)) }));
     }),
   );
 

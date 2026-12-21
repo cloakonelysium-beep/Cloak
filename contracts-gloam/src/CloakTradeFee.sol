@@ -76,6 +76,12 @@ contract CloakTradeFee {
         if (feeBps_ >= feeBps) revert NotLower();
         feeBps = feeBps_;
         emit FeeSet(feeBps_, treasury);
+        // A raise queued before this cut would otherwise still apply (anyone can apply it), undoing the cut
+        // (same mistake as Phage M-06 in the OTC fees).
+        if (queued.eta != 0) {
+            delete queued;
+            emit ChangeCancelled();
+        }
     }
 
     /// @notice Queue a new fee and treasury, applied after DELAY. The owner. Replaces anything queued.

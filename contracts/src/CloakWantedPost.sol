@@ -18,9 +18,12 @@ interface IERC20Want {
 ///  OFFERS    — `offer` only publishes bytes encrypted to the post's one-time key (`offerKey`), so nobody else, Cloak
 ///              included, can read them. The contract never reads an offer: anyone can send one, through the relay.
 ///  ACCEPT    — the buyer names the seller, the amount of tokens and the price (at most what's locked). That seller has
-///              until `fillBy` to fill; nobody else can.
-///  FILL      — the seller's tokens go to the buyer and the price (less the fee) to the seller in one transaction. A
-///              token that arrives short is refused. What the buyer locked above the price goes back to the buyer.
+///              until `fillBy` (at least MIN_FILL_WINDOW away, never past `expiry`) to fill; nobody else can.
+///  FILL      — the seller names the amount and price it agreed to; if the post's terms differ, the fill reverts. The
+///              seller's tokens go to the buyer and the price (less the fee) to the seller in one transaction. A token
+///              that arrives short is refused. What the buyer locked above the price goes back to the buyer.
+///              (Audit H-03: the buyer could re-accept at 1 wei between the seller's approve and its fill; the fill
+///              used whatever terms stood at that moment.)
 ///  WAY OUT   — the buyer can close the post and take the HYPE back any time it isn't mid-fill; after `expiry`, or after
 ///              an accepted seller misses `fillBy`, anyone can return it to the buyer.
 ///  FEE       — the factory fee (0.5% at launch, the deal-link rate: the price is agreed), off the seller's price.
@@ -28,6 +31,9 @@ contract CloakWantedPost is CloakOtcFees {
     uint256 internal constant BPS = 10_000;
     uint256 public constant MAX_LIFE = 30 days;
     uint256 public constant MAX_FILL_WINDOW = 1 days;
+    /// @notice An accepted seller always gets at least this long to fill, so a window can't be set to lapse before the
+    ///         seller's transaction lands (audit H-03).
+    uint256 public constant MIN_FILL_WINDOW = 5 minutes;
     uint256 public constant MAX_OFFER_BYTES = 2_048;
     uint256 public constant TRANSFER_GAS = 300_000;
 
@@ -106,7 +112,9 @@ contract CloakWantedPost is CloakOtcFees {
         require(p.state == State.Open || (p.state == State.Accepted && block.timestamp >= p.fillBy), "not open");
         require(block.timestamp < p.expiry, "expired");
         require(seller != address(0) && seller != p.buyer && amount > 0 && price > 0 && price <= p.locked, "terms");
-        require(fillBy > block.timestamp && fillBy <= block.timestamp + MAX_FILL_WINDOW, "fill window");
+        require(fillBy >= block.timestamp + MIN_FILL_WINDOW && fillBy <= block.timestamp + MAX_FILL_WINDOW, "fill window");
+        // the fill window ends by the post's expiry, so nobody can close the post under an accepted seller (audit M-09)
+        require(fillBy <= p.expiry, "past expiry");
         p.state = State.Accepted;
         p.seller = seller;
         p.amount = amount;
@@ -115,11 +123,13 @@ contract CloakWantedPost is CloakOtcFees {
         emit Accepted(id, seller, amount, price, fillBy);
     }
 
-    /// @notice The accepted seller delivers (tokens approved to this contract) and is paid, in one transaction.
-    function fill(uint256 id) external nonReentrant {
+    /// @notice The accepted seller delivers (tokens approved to this contract) and is paid, in one transaction, on the
+    ///         exact terms it agreed to: `amount` tokens for `price` HYPE.
+    function fill(uint256 id, uint256 expectedAmount, uint128 expectedPrice) external nonReentrant {
         Post storage p = _posts[id];
         require(p.state == State.Accepted && block.timestamp < p.fillBy, "not accepted");
         require(msg.sender == p.seller, "seller");
+        require(p.amount == expectedAmount && p.price == expectedPrice, "terms changed");
         p.state = State.Filled;
         uint256 before = IERC20Want(p.token).balanceOf(p.buyer);
         require(IERC20Want(p.token).transferFrom(msg.sender, p.buyer, p.amount), "transfer");
@@ -137,7 +147,8 @@ contract CloakWantedPost is CloakOtcFees {
         Post storage p = _posts[id];
         bool midFill = p.state == State.Accepted && block.timestamp < p.fillBy;
         require(p.state == State.Open || p.state == State.Accepted, "not open");
-        require((msg.sender == p.buyer && !midFill) || block.timestamp >= p.expiry || (p.state == State.Accepted && !midFill), "not yet");
+        // audit M-09: nobody, the buyer included, closes a post while its accepted seller is inside the fill window
+        require(!midFill && (msg.sender == p.buyer || block.timestamp >= p.expiry || p.state == State.Accepted), "not yet");
         p.state = State.Closed;
         _pay(p.buyer, p.locked);
         emit Closed(id, msg.sender, p.locked);

@@ -44,6 +44,10 @@ contract CloakDrop {
     /// @dev The shortest reveal window: a bid that isn't revealed loses its penalty, so an honest bidder must always have
     ///      time to be revealed, by the keeper or by themselves (review, Haider Ali, Nov 8).
     uint256 public constant MIN_REVEAL_WINDOW = 5 minutes;
+    /// @notice As CloakAuction: a reveal window can't be set so long that deposits wait on it for ever (audit H-08).
+    uint256 public constant MAX_REVEAL_WINDOW = 7 days;
+    /// @notice Bidding can't be set to run for more than this from creation (audit H-08), which also bounds gtdEnd.
+    uint256 public constant MAX_COMMIT_WINDOW = 30 days;
 
     struct Params {
         address creator; // set by the factory to the caller
@@ -161,7 +165,7 @@ contract CloakDrop {
         require(p.floor > 0, "floor");
         require(p.wlBoostBps <= MAX_BOOST_BPS && (p.wlRoot != bytes32(0) || p.wlBoostBps == 0), "boost");
         require(p.royaltyBps <= MAX_ROYALTY_BPS, "royalty");
-        require(p.gtdEnd >= block.timestamp && p.commitEnd > p.gtdEnd && p.revealEnd >= p.commitEnd + MIN_REVEAL_WINDOW, "times");
+        require(p.gtdEnd >= block.timestamp && p.commitEnd > p.gtdEnd && p.commitEnd <= block.timestamp + MAX_COMMIT_WINDOW && p.revealEnd >= p.commitEnd + MIN_REVEAL_WINDOW && p.revealEnd <= p.commitEnd + MAX_REVEAL_WINDOW, "times");
         if (p.tlockRound != 0) {
             uint256 at = DRAND_GENESIS + (uint256(p.tlockRound) - 1) * DRAND_PERIOD;
             require(at >= p.commitEnd && at + REVEAL_MARGIN <= p.revealEnd, "tlock round");
@@ -519,11 +523,22 @@ contract CloakDrop {
     }
 
     function withdrawProceeds() external {
+        _withdrawProceeds(_p.creator);
+    }
+
+    /// @notice The creator's proceeds to another address, for a creator contract that can't take HYPE (audit L-03).
+    function withdrawProceedsTo(address to) external {
+        require(msg.sender == _p.creator, "creator");
+        require(to != address(0), "to");
+        _withdrawProceeds(to);
+    }
+
+    function _withdrawProceeds(address to) internal {
         uint256 amount = creatorOwed;
         require(amount > 0, "nothing");
         creatorOwed = 0;
-        _sendHype(_p.creator, amount);
-        emit ProceedsWithdrawn(_p.creator, amount);
+        _sendHype(to, amount);
+        emit ProceedsWithdrawn(to, amount);
     }
 
     function collectFees() external {

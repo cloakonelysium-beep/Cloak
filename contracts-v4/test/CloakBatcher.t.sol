@@ -52,6 +52,7 @@ contract CloakGloamBatcherV4Test is CloakLaunchSwapV4Test {
     function test_aRoundSettlesThroughTheV4Market() public {
         _setUpBatcher();
         batcher.register(0);
+        vm.warp(block.timestamp + ROUND); // orders open once the price history is a round old (audit M-08)
         (CloakBatcherBase.OrderKey memory kb, bytes32 buyId) = _place(bytes32(uint256(0xE0)), true, 1 ether);
         (, bytes32 sellId) = _place(bytes32(uint256(0x70)), false, 2_000e18);
         uint64 round = batcher.currentRound();
@@ -95,6 +96,7 @@ contract CloakGloamBatcherV4Test is CloakLaunchSwapV4Test {
         gv.shieldBound{value: 1 ether}(address(0), 1 ether, bytes32(uint256(0xA0)), hex"00");
         batcher = new CloakBatcher(address(lv), address(gv), address(factory), ROUND, 200, 600, address(0));
         batcher.register(0);
+        vm.warp(block.timestamp + ROUND); // orders open once the price history is a round old (audit M-08)
     }
 
     function _placeIn(bytes32 n, bool buy, uint128 size) internal returns (CloakBatcherBase.OrderKey memory k, bytes32 id) {
@@ -152,6 +154,7 @@ contract CloakGloamBatcherV4Test is CloakLaunchSwapV4Test {
         CloakTradeFee fees = new CloakTradeFee(address(this), treasury, 50);
         batcher = new CloakBatcher(address(lv), address(gv), address(factory), ROUND, 200, 600, address(fees));
         batcher.register(0);
+        vm.warp(block.timestamp + ROUND); // orders open once the price history is a round old (audit M-08)
         lv.lowerWithdrawFee(0); // the launch vault charges nothing: the round takes Cloak's fee in HYPE
         (, bytes32 buyId) = _placeIn(bytes32(uint256(0xA0)), true, 1 ether);
         (, bytes32 sellId) = _placeIn(bytes32(uint256(0x70)), false, 2_000e18);

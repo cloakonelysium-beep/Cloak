@@ -133,6 +133,11 @@ export interface GloamDeployment {
     ramsesLaunchFactory?: Address;
     ramsesLaunchFactoryBlock?: bigint;
     ramsesSeeder?: Address;
+    /**
+     * The Ramses factory's backup hook (CloakV4HookRamsesBackup): a Ramses launch whose Ramses pools were griefed opens
+     * its market here instead (audit round 3, M-01), so private trades list it with the launch hooks.
+     */
+    ramsesBackupHook?: Address;
     /** Ramses' QuoterV2 and the WHYPE its pools pair with (Elysium's), for private trades of Ramses-launched tokens. */
     ramsesQuoter?: Address;
     ramsesWhype?: Address;
@@ -165,6 +170,8 @@ export interface GloamDeployment {
     premiumLaunchFactoryBlock?: bigint;
     ramsesLaunchFactory?: Address;
     ramsesSeeder?: Address;
+    /** See the baseline record's ramsesBackupHook (audit round 3, M-01). */
+    ramsesBackupHook?: Address;
     ramsesQuoter?: Address;
     ramsesWhype?: Address;
   };

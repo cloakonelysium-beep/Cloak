@@ -67,19 +67,19 @@ try {
   const closesAt = (await pub.getBlock()).timestamp + 3600n;
   await sendAndLog(pub, "createGate", bob.wallet.writeContract({ address: gate, abi: CLOAK_FUNDS_GATE_ABI, functionName: "createGate", args: [zeroAddress, parseEther("5"), closesAt] }));
   const gateId = 0n;
-  const joinedA = await joinFundsGate(A, { gate, gateId, wallet: aliceWallet, prover: holderProver("funds") });
+  const joinedA = await joinFundsGate(A, { gate, gateId, wallet: aliceWallet, signer: who(4).account, prover: holderProver("funds") });
   assert(await pub.readContract({ address: gate, abi: CLOAK_FUNDS_GATE_ABI, functionName: "isEligible", args: [gateId, aliceWallet] }), "Alice's wallet joins the gate on a final-key funds proof from two notes (4 + 2 HYPE), her balance unshown");
   assert(joinedA.nullifiers.filter((n) => n !== 0n).length === 2, "the proof used two notes");
   const tx = await pub.getTransaction({ hash: joinedA.txHash });
   assert(tx.from.toLowerCase() === keeper.account.address.toLowerCase(), "sent by the relay, so no wallet of Alice's sent it");
   let again = null;
   try {
-    await joinFundsGate(A, { gate, gateId, wallet: who(5).account.address, prover: holderProver("funds") });
+    await joinFundsGate(A, { gate, gateId, wallet: who(5).account.address, signer: who(5).account, prover: holderProver("funds") });
   } catch (e) {
     again = e;
   }
   assert(again?.status === 400, "the same notes can't qualify a second wallet (refused at the relay's simulation, cost nothing)");
-  await joinFundsGate(C, { gate, gateId, wallet: carolWallet, prover: holderProver("funds") });
+  await joinFundsGate(C, { gate, gateId, wallet: carolWallet, signer: who(6).account, prover: holderProver("funds") });
   assert(await pub.readContract({ address: gate, abi: CLOAK_FUNDS_GATE_ABI, functionName: "isEligible", args: [gateId, carolWallet] }), "Carol's wallet joins too");
   // Carol moves her funds before the close (say, to prove them again for another wallet): she drops out
   await C.withdraw(zeroAddress, carol.account.address, parseEther("6"));

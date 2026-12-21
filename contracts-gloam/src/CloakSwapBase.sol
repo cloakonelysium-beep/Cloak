@@ -150,6 +150,12 @@ abstract contract CloakSwapBase is IEscrowPayee {
         return vault;
     }
 
+    /// @dev The vault a swap's input note comes from. Routers that know more than one vault override this to find a
+    ///      note that was already spent (audit fix review M-07).
+    function _vaultOfSpend(Spend calldata s) internal view virtual returns (IGloamVault) {
+        return vaultFor(s.asset);
+    }
+
     /// @notice Cloak's fee on a swap from `assetIn` to `assetOut`: what it takes (on top of the note's exact amount) and
     ///         where it goes. None here; CloakRouterV4 charges sales out of Cloak's vaults.
     function tradeFee(address assetIn, address assetOut, uint256 amountOut) public view virtual returns (uint256 fee, address to) {
@@ -157,6 +163,18 @@ abstract contract CloakSwapBase is IEscrowPayee {
         assetOut;
         amountOut;
         return (0, address(0));
+    }
+
+    /// @dev The fee on a swap whose input note was spent from `vIn` (audit M-07: the vault resolved when the note was
+    ///      spent, not looked up again after it left). Routers that charge by vault override this.
+    function _tradeFeeFrom(IGloamVault vIn, address assetIn, address assetOut, uint256 amountOut)
+        internal
+        view
+        virtual
+        returns (uint256 fee, address to)
+    {
+        vIn;
+        return tradeFee(assetIn, assetOut, amountOut);
     }
 
     /// @dev The venue's own contracts, where money sent in an exit would stop.
@@ -209,28 +227,29 @@ abstract contract CloakSwapBase is IEscrowPayee {
         if (s.asset == d.asset) revert SameAsset();
         if (d.amount == 0 || ownerKey == address(0)) revert BadKey();
         if (block.timestamp > deadline) revert Expired();
-        id = _enter(s, keyOf(s, d, route, ownerKey, deadline));
+        IGloamVault vIn;
+        (id, vIn) = _enter(s, keyOf(s, d, route, ownerKey, deadline));
         uint256 available = _open(id, s.asset);
-        uint256 amountIn = _buy(id, d, available, s.asset, route);
+        uint256 amountIn = _buy(id, d, available, s.asset, vIn, route);
         leftover = available - amountIn;
         if (leftover != 0) owed[id] = Owed(s.asset, ownerKey, leftover);
         emit LaunchSwap(id, s.asset, d.asset, amountIn, d.amount, leftover);
     }
 
     /// @dev Pays the note to the swap's escrow, unless a spend sent alone already did.
-    function _enter(Spend calldata s, SwapKey memory k) private returns (bytes32 id) {
+    function _enter(Spend calldata s, SwapKey memory k) private returns (bytes32 id, IGloamVault v) {
         id = idOf(k);
-        IGloamVault v = vaultFor(s.asset);
+        v = _vaultOfSpend(s);
         if (!v.isSpent(s.nullifier)) v.unshield(s.proof, s.root, s.nullifier, s.asset, escrowFor(k), s.amount);
     }
 
     /// @dev Buys exactly d.amount (plus Cloak's fee, if any) and deposits d.amount as note d, the fee to the treasury.
     ///      Returns the input spent.
-    function _buy(bytes32 id, Deposit calldata d, uint256 available, address assetIn, bytes calldata route)
+    function _buy(bytes32 id, Deposit calldata d, uint256 available, address assetIn, IGloamVault vIn, bytes calldata route)
         private
         returns (uint256 amountIn)
     {
-        (uint256 fee, address feeTo) = tradeFee(assetIn, d.asset, d.amount);
+        (uint256 fee, address feeTo) = _tradeFeeFrom(vIn, assetIn, d.asset, d.amount);
         uint256 want = d.amount + fee;
         uint256 outBefore = _balance(d.asset);
         _swappingNow = true;

@@ -48,6 +48,10 @@ contract CloakOtcTokenSale {
     uint256 public constant DRAND_PERIOD = 3;
     uint256 public constant REVEAL_MARGIN = 120;
     uint256 public constant MIN_REVEAL_WINDOW = 5 minutes;
+    /// @notice As CloakAuction: a reveal window can't be set so long that deposits wait on it for ever (audit H-08).
+    uint256 public constant MAX_REVEAL_WINDOW = 7 days;
+    /// @notice Bidding can't be set to run for more than this from creation (audit H-08), which also bounds gtdEnd.
+    uint256 public constant MAX_COMMIT_WINDOW = 30 days;
     /// Gas a token transfer may use: a token can't make delivering a bid run out of gas.
     uint256 public constant TRANSFER_GAS = 300_000;
 
@@ -166,7 +170,7 @@ contract CloakOtcTokenSale {
         require(p.gtdRoot == bytes32(0) && p.gtdPrice == 0, "no gtd");
         require(p.wlBoostBps <= MAX_BOOST_BPS && (p.wlRoot != bytes32(0) || p.wlBoostBps == 0), "boost");
         require(p.royaltyBps == 0, "royalty");
-        require(p.gtdEnd >= block.timestamp && p.commitEnd > p.gtdEnd && p.revealEnd >= p.commitEnd + MIN_REVEAL_WINDOW, "times");
+        require(p.gtdEnd >= block.timestamp && p.commitEnd > p.gtdEnd && p.commitEnd <= block.timestamp + MAX_COMMIT_WINDOW && p.revealEnd >= p.commitEnd + MIN_REVEAL_WINDOW && p.revealEnd <= p.commitEnd + MAX_REVEAL_WINDOW, "times");
         if (p.tlockRound != 0) {
             uint256 at = DRAND_GENESIS + (uint256(p.tlockRound) - 1) * DRAND_PERIOD;
             require(at >= p.commitEnd && at + REVEAL_MARGIN <= p.revealEnd, "tlock round");
@@ -523,7 +527,7 @@ contract CloakOtcTokenSale {
 
     function claimTo(uint256 id, address to) external nonReentrant {
         require(msg.sender == _bids[id].bidder, "bidder");
-        require(to != address(0), "to");
+        require(to != address(0) && to != address(this) && to != address(token), "to");
         _claim(id, to);
     }
 
@@ -543,10 +547,14 @@ contract CloakOtcTokenSale {
         ++claimedCount;
         uint256 kept;
         if (lots > 0) {
-            if (_sendTokens(to, uint256(lots) * lotSize)) {
+            if (_deliver(to, uint256(lots) * lotSize)) {
                 delivered += lots;
                 kept = paid;
             } else {
+                // A refund for a failed delivery is only for a token that refuses the winner itself. When the winner
+                // chose another recipient, the choice is theirs: revert, so a bad `to` (this sale, a blocked address)
+                // can't turn a won bid into a free, risk-less option (audit H-02).
+                require(to == b.bidder, "delivery failed");
                 // the token refused: the winner gets back what it paid, the seller gets the lots back
                 undeliveredLots += lots;
                 refund += paid;
@@ -595,6 +603,18 @@ contract CloakOtcTokenSale {
     }
 
     function withdrawProceeds() external nonReentrant {
+        _withdrawProceeds(_p.creator);
+    }
+
+    /// @notice The creator's proceeds to another address, for a creator contract that can't take HYPE (audit L-03).
+    ///         The relay's gas is still repaid first.
+    function withdrawProceedsTo(address to) external nonReentrant {
+        require(msg.sender == _p.creator, "creator");
+        require(to != address(0), "to");
+        _withdrawProceeds(to);
+    }
+
+    function _withdrawProceeds(address to) internal {
         uint256 amount = creatorOwed;
         require(amount > 0, "nothing");
         creatorOwed = 0;
@@ -606,8 +626,8 @@ contract CloakOtcTokenSale {
             amount -= gas;
             if (!_trySendHype(gasPayee, gas)) amount += gas; // a payee that refuses forfeits it to the seller
         }
-        _sendHype(_p.creator, amount);
-        emit ProceedsWithdrawn(_p.creator, amount);
+        _sendHype(to, amount);
+        emit ProceedsWithdrawn(to, amount);
     }
 
     uint256 public gasRepaid;
@@ -631,11 +651,36 @@ contract CloakOtcTokenSale {
     /// Move `amount` tokens to `to` with bounded gas, and check this contract's balance fell by exactly that. False if
     /// the token refused, returned false, or moved a different amount.
     function _sendTokens(address to, uint256 amount) internal returns (bool) {
+        return _sendTokens(to, amount, false);
+    }
+
+    /// A winner's delivery: all of it reaches `to`, or none of it moves. The exact send runs in a self-call so that a
+    /// short arrival is rolled back whole (the caller then refunds) instead of leaving the cut tokens with the winner.
+    function _deliver(address to, uint256 amount) internal returns (bool) {
+        try this.deliverExact(to, amount) {
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
+    /// @dev Only this contract calls it, from `_deliver`.
+    function deliverExact(address to, uint256 amount) external {
+        require(msg.sender == address(this), "self");
+        require(_sendTokens(to, amount, true), "short");
+    }
+
+    /// With `exactAtRecipient`, also check that `to` received the whole amount, so a buyer is never short-changed by a
+    /// token that takes a cut on transfer (team review FS-C-4). Used for deliveries to buyers; a seller taking back
+    /// their own token's lots takes whatever its token gives.
+    function _sendTokens(address to, uint256 amount, bool exactAtRecipient) internal returns (bool) {
         uint256 before = token.balanceOf(address(this));
         if (before < amount) return false;
+        uint256 toBefore = exactAtRecipient ? token.balanceOf(to) : 0;
         (bool ok, bytes memory r) = address(token).call{gas: TRANSFER_GAS}(abi.encodeCall(IERC20Otc.transfer, (to, amount)));
         if (!ok || (r.length > 0 && (r.length < 32 || abi.decode(r, (uint256)) != 1))) return false;
-        return token.balanceOf(address(this)) == before - amount;
+        if (token.balanceOf(address(this)) != before - amount) return false;
+        return !exactAtRecipient || token.balanceOf(to) == toBefore + amount;
     }
 
     function _verify(bytes32[] calldata proof, bytes32 root, bytes32 leaf) internal pure returns (bool) {

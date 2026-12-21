@@ -144,12 +144,14 @@ contract CloakLaunchVault is ShieldPoolCore, CloakDelayed {
         if (msg.sender != admin && msg.sender != launchPauser) revert NotPauser();
         if (!isFactory[factory]) revert NotFactory();
         isFactory[factory] = false;
+        _clearQueuedSettings();
         emit FactoryRemoved(factory);
     }
 
     /// @notice Lower the caps new launches get, at once. The admin.
     function lowerLaunchCaps(uint128 perDeposit_, uint128 total_) external onlyAdmin {
         if (perDeposit_ > launchPerDeposit || total_ > launchTotal) revert BadLaunchCaps();
+        _clearQueuedSettings();
         _setCaps(perDeposit_, total_);
     }
 

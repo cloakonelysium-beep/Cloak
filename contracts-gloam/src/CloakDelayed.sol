@@ -12,7 +12,11 @@ pragma solidity ^0.8.24;
  *         take it over later.
  *
  * @dev A change is the exact ABI-encoded setter call, whitelisted per contract by _settingArgWords(), applied through
- *      the contract's internal _applySetting() dispatch (no external self-call). Its id is keccak256(call).
+ *      the contract's internal _applySetting() dispatch (no external self-call). Its id is keccak256(settingGen, call).
+ *
+ *      Every instant tightening and every admin handover moves settingGen on, which drops every loosening queued before
+ *      it (final sweep FS-C-2, the same mistake as Phage M-06): otherwise a loosening queued earlier could still be
+ *      applied by anyone after the admin tightened, or after a new admin took over, undoing the tightening.
  */
 abstract contract CloakDelayed {
     uint256 public constant SETTING_DELAY = 3 days;
@@ -23,12 +27,15 @@ abstract contract CloakDelayed {
 
     /// @notice keccak256(call) => eta (0: not queued).
     mapping(bytes32 => uint256) public settingEta;
+    /// @notice Bumped by every tightening and admin handover; changes queued under an older value can't apply.
+    uint256 public settingGen;
 
     event SettingQueued(bytes32 indexed id, bytes call, uint256 eta);
     event SettingApplied(bytes32 indexed id);
     event SettingCancelled(bytes32 indexed id);
     event AdminOffered(address indexed to);
     event AdminTaken(address indexed admin);
+    event SettingsCleared(uint256 gen);
 
     error NotAdmin();
     error UnknownSetting();
@@ -57,7 +64,7 @@ abstract contract CloakDelayed {
         if (words == 0) revert UnknownSetting();
         if (call.length != 4 + 32 * words) revert BadSettingLength();
         _checkSetting(bytes4(call[:4]), call[4:]);
-        id = keccak256(call);
+        id = settingId(call);
         uint256 cur = settingEta[id];
         if (cur != 0 && block.timestamp <= cur + SETTING_GRACE) revert SettingAlreadyQueued();
         eta = block.timestamp + SETTING_DELAY;
@@ -67,7 +74,7 @@ abstract contract CloakDelayed {
 
     /// @notice Apply a matured change. Anyone. Runs at most once.
     function applySetting(bytes calldata call) external {
-        bytes32 id = keccak256(call);
+        bytes32 id = settingId(call);
         uint256 eta = settingEta[id];
         if (eta == 0) revert SettingNotQueued();
         if (block.timestamp < eta) revert SettingNotReady();
@@ -79,10 +86,22 @@ abstract contract CloakDelayed {
 
     /// @notice Drop a queued change. The admin.
     function cancelSetting(bytes calldata call) external onlyAdmin {
-        bytes32 id = keccak256(call);
+        bytes32 id = settingId(call);
         if (settingEta[id] == 0) revert SettingNotQueued();
         delete settingEta[id];
         emit SettingCancelled(id);
+    }
+
+    /// @notice The id a change has now (settingEta key).
+    function settingId(bytes calldata call) public view returns (bytes32) {
+        return keccak256(abi.encode(settingGen, call));
+    }
+
+    /// @dev Call from every instant tightening: drops every loosening queued before it.
+    function _clearQueuedSettings() internal {
+        uint256 g = settingGen + 1;
+        settingGen = g;
+        emit SettingsCleared(g);
     }
 
     function transferAdmin(address to) external onlyAdmin {
@@ -94,6 +113,7 @@ abstract contract CloakDelayed {
         if (msg.sender != pendingAdmin || msg.sender == address(0)) revert NotAdmin();
         admin = msg.sender;
         pendingAdmin = address(0);
+        _clearQueuedSettings();
         emit AdminTaken(msg.sender);
     }
 

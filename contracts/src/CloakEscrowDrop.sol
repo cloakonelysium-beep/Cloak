@@ -39,6 +39,10 @@ contract CloakEscrowDrop {
     /// @dev The shortest reveal window: a bid that isn't revealed loses its penalty, so an honest bidder must always have
     ///      time to be revealed, by the keeper or by themselves (review, Haider Ali, Nov 8).
     uint256 public constant MIN_REVEAL_WINDOW = 5 minutes;
+    /// @notice As CloakAuction: a reveal window can't be set so long that deposits wait on it for ever (audit H-08).
+    uint256 public constant MAX_REVEAL_WINDOW = 7 days;
+    /// @notice Bidding can't be set to run for more than this from creation (audit H-08), which also bounds gtdEnd.
+    uint256 public constant MAX_COMMIT_WINDOW = 30 days;
     /// Gas a token transfer may use: a collection can't make delivering a bid run out of gas.
     uint256 public constant TRANSFER_GAS = 300_000;
 
@@ -122,10 +126,15 @@ contract CloakEscrowDrop {
     event UnsoldMinted(address to, uint32 quantity);
 
     modifier nonReentrant() {
-        require(_lock == 1, "busy");
-        _lock = 2;
+        _enter();
         _;
         _lock = 1;
+    }
+
+    /// Out of line so each guarded function doesn't carry its own copy (keeps the factory under the code size limit).
+    function _enter() internal {
+        require(_lock == 1, "busy");
+        _lock = 2;
     }
 
     constructor(
@@ -146,7 +155,7 @@ contract CloakEscrowDrop {
         require(p.gtdRoot == bytes32(0) && p.gtdPrice == 0, "no gtd");
         require(p.wlBoostBps <= MAX_BOOST_BPS && (p.wlRoot != bytes32(0) || p.wlBoostBps == 0), "boost");
         require(p.royaltyBps == 0, "royalty"); // royalties are the collection's own
-        require(p.gtdEnd >= block.timestamp && p.commitEnd > p.gtdEnd && p.revealEnd >= p.commitEnd + MIN_REVEAL_WINDOW, "times");
+        require(p.gtdEnd >= block.timestamp && p.commitEnd > p.gtdEnd && p.commitEnd <= block.timestamp + MAX_COMMIT_WINDOW && p.revealEnd >= p.commitEnd + MIN_REVEAL_WINDOW && p.revealEnd <= p.commitEnd + MAX_REVEAL_WINDOW, "times");
         if (p.tlockRound != 0) {
             uint256 at = DRAND_GENESIS + (uint256(p.tlockRound) - 1) * DRAND_PERIOD;
             require(at >= p.commitEnd && at + REVEAL_MARGIN <= p.revealEnd, "tlock round");
@@ -462,7 +471,7 @@ contract CloakEscrowDrop {
 
     function claimTo(uint256 id, address to) external nonReentrant {
         require(msg.sender == _bids[id].bidder, "bidder");
-        require(to != address(0), "to");
+        require(to != address(0) && to != address(this) && to != address(collection), "to");
         _claim(id, to);
     }
 
@@ -489,6 +498,9 @@ contract CloakEscrowDrop {
                 ++got;
                 emit Delivered(id, to, tokenId);
             } else {
+                // only a refusal of the winner itself is refunded; a recipient the winner chose is its own risk, so a
+                // bad `to` can't turn a won bid into a free option (audit H-02, same class)
+                require(to == b.bidder, "delivery failed");
                 // the collection refused: the winner gets its money back for this one, the owner gets the token back
                 undelivered[idx] = true;
                 emit DeliveryFailed(id, tokenId, each);
@@ -519,8 +531,11 @@ contract CloakEscrowDrop {
     /// @notice After settling, the owner takes back what nobody bought (everything, if the auction failed). The name
     ///         matches CloakDrop's, where unsold NFTs are minted instead.
     function mintUnsold(address to, uint32 quantity) external nonReentrant {
-        require(msg.sender == _p.creator, "creator");
+        _onlyCreator();
         require(settled && to != address(0), "not settled");
+        // which tokens are unsold depends on the slot rotation drawn when ties are numbered: until then the creator
+        // could take tokens that belong to winners (audit M-01)
+        require(failed || tiesReady, "ties not numbered");
         uint32 soldNow = failed ? 0 : sold;
         uint32 left = _p.supply - soldNow - unsoldMinted;
         require(quantity > 0 && quantity <= left, "none left");
@@ -534,18 +549,28 @@ contract CloakEscrowDrop {
 
     /// @notice The owner takes back a token the collection refused to deliver to its winner (who was refunded).
     function recoverUndelivered(uint256 index, address to) external nonReentrant {
-        require(msg.sender == _p.creator, "creator");
+        _onlyCreator();
         require(undelivered[index] && !recovered[index] && to != address(0), "nothing");
         recovered[index] = true;
         collection.transferFrom(address(this), to, _tokenIds[index]);
     }
 
     function withdrawProceeds() external nonReentrant {
+        _withdrawProceeds(_p.creator);
+    }
+
+    /// @notice The creator's proceeds to another address, for a creator contract that can't take HYPE (audit L-03).
+    function withdrawProceedsTo(address to) external nonReentrant {
+        _onlyCreator(); // the creator's own money: where it goes is the creator's choice
+        _withdrawProceeds(to);
+    }
+
+    function _withdrawProceeds(address to) internal {
         uint256 amount = creatorOwed;
         require(amount > 0, "nothing");
         creatorOwed = 0;
-        _sendHype(_p.creator, amount);
-        emit ProceedsWithdrawn(_p.creator, amount);
+        _sendHype(to, amount);
+        emit ProceedsWithdrawn(to, amount);
     }
 
     function collectFees() external nonReentrant {
@@ -568,14 +593,22 @@ contract CloakEscrowDrop {
     /// Move one token to `to` with bounded gas, and check it arrived. False if the collection refused or lied.
     function _send(uint256 tokenId, address to) internal returns (bool) {
         (bool ok,) = address(collection).call{gas: TRANSFER_GAS}(abi.encodeCall(IERC721Min.transferFrom, (address(this), to, tokenId)));
-        if (!ok) return false;
-        (bool ok2, bytes memory r) = address(collection).staticcall{gas: 50_000}(abi.encodeCall(IERC721Min.ownerOf, (tokenId)));
-        return ok2 && r.length >= 32 && abi.decode(r, (uint256)) == uint256(uint160(to)); // compare the whole word: a collection returning dirty upper bits must not brick claims
+        return ok && _owns(tokenId, to);
     }
 
     function _ownsToken(uint256 tokenId) internal view returns (bool) {
+        return _owns(tokenId, address(this));
+    }
+
+    /// Whether the collection says `who` owns the token. Compares the whole word: a collection returning dirty upper bits
+    /// must not brick claims.
+    function _owns(uint256 tokenId, address who) internal view returns (bool) {
         (bool ok, bytes memory r) = address(collection).staticcall{gas: 50_000}(abi.encodeCall(IERC721Min.ownerOf, (tokenId)));
-        return ok && r.length >= 32 && abi.decode(r, (uint256)) == uint256(uint160(address(this)));
+        return ok && r.length >= 32 && abi.decode(r, (uint256)) == uint256(uint160(who));
+    }
+
+    function _onlyCreator() internal view {
+        require(msg.sender == _p.creator, "creator");
     }
 
     function _verify(bytes32[] calldata proof, bytes32 root, bytes32 leaf) internal pure returns (bool) {

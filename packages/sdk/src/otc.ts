@@ -65,7 +65,7 @@ export const wantedPostAbi = parseAbi([
   "function post(address token, uint256 wantAmount, uint64 expiry, bytes32 offerKey) payable returns (uint256)",
   "function offer(uint256 id, bytes sealedOffer)",
   "function accept(uint256 id, address seller, uint256 amount, uint128 price, uint64 fillBy)",
-  "function fill(uint256 id)",
+  "function fill(uint256 id, uint256 amount, uint128 price)",
   "function close(uint256 id)",
   "function getPost(uint256 id) view returns ((address buyer,address token,uint256 wantAmount,uint128 locked,uint16 feeBps,uint64 expiry,bytes32 offerKey,uint8 state,address seller,uint256 amount,uint128 price,uint64 fillBy))",
   "function postsCount() view returns (uint256)",
@@ -374,8 +374,19 @@ export class CloakOtc {
     return { ...p, state: POST_STATES[p.state] ?? "none" };
   }
 
-  /** Seal an offer to a post's key: only the buyer can read it. */
-  static sealOffer(offerKey: Hex, offer: OtcOffer): Hex {
+  /**
+   * Seal an offer to a post's key: only the buyer can read it. With `sellerKey` (the seller's own public key, see
+   * sellerOfferKey), a second sealed copy goes with it that only the seller can read, so any of the seller's devices
+   * can tell later what it offered (audit round 3, H-01): 0x02 | buyer copy length (2 bytes) | buyer copy | seller copy.
+   */
+  static sealOffer(offerKey: Hex, offer: OtcOffer, sellerKey?: Hex): Hex {
+    const buyer = CloakOtc.sealBox(offerKey, offer);
+    if (!sellerKey) return buyer;
+    const n = (buyer.length - 2) / 2;
+    return concatHex(["0x02", toHex(n, { size: 2 }), buyer, CloakOtc.sealBox(sellerKey, offer)]);
+  }
+
+  private static sealBox(offerKey: Hex, offer: OtcOffer): Hex {
     const eph = randomBytes(32);
     const shared = x25519.getSharedSecret(eph, hexToBytes(offerKey));
     const key = hexToBytes(keccak256(concatHex([toHex(shared), toHex("cloak-otc-offer-v1")])));
@@ -385,10 +396,26 @@ export class CloakOtc {
     return concatHex([bytesToHex(x25519.getPublicKey(eph)), bytesToHex(nonce), bytesToHex(ct)]);
   }
 
-  /** Open a sealed offer with the post's secret. Null for anything that isn't an offer to this post. */
+  /**
+   * Open a sealed offer with the post's secret (the buyer) or the seller's own secret (sellerOfferKey). Null for
+   * anything that secret can't open. Reads both layouts: one box, or 0x02 | length | buyer copy | seller copy.
+   */
   static openOffer(offerSecret: Hex, sealed: Hex): OtcOffer | null {
+    const b = hexToBytes(sealed);
+    const boxes: Uint8Array[] = [b];
+    if (b.length > 3 && b[0] === 2) {
+      const n = (b[1] << 8) | b[2];
+      if (3 + n < b.length) boxes.push(b.slice(3, 3 + n), b.slice(3 + n));
+    }
+    for (const x of boxes) {
+      const o = CloakOtc.openBox(offerSecret, x);
+      if (o) return o;
+    }
+    return null;
+  }
+
+  private static openBox(offerSecret: Hex, b: Uint8Array): OtcOffer | null {
     try {
-      const b = hexToBytes(sealed);
       const shared = x25519.getSharedSecret(hexToBytes(offerSecret), b.slice(0, 32));
       const key = hexToBytes(keccak256(concatHex([toHex(shared), toHex("cloak-otc-offer-v1")])));
       const j = JSON.parse(new TextDecoder().decode(xchacha20poly1305(key, b.slice(32, 56)).decrypt(b.slice(56))));
@@ -398,12 +425,52 @@ export class CloakOtc {
     }
   }
 
+  private sellerSecrets = new Map<string, Hex>();
+
+  /**
+   * The seller's own offer key, from one signature of a fixed message by its wallet: the same on every device, so a
+   * seller can read back its own offers anywhere (audit round 3, H-01). Asked once per session. Signing it moves
+   * nothing and approves nothing.
+   */
+  async sellerOfferKey(w?: Wallet): Promise<{ secret: Hex; publicKey: Hex }> {
+    const wallet = this.wallet(w);
+    const k = wallet.account.address.toLowerCase();
+    let secret = this.sellerSecrets.get(k);
+    if (!secret) {
+      const chainId = await this.publicClient.getChainId();
+      const sig = await wallet.signMessage({ account: wallet.account, message: `Cloak OTC: read back my own sealed offers on chain ${chainId}.\n\nThis signature moves nothing and approves nothing.` } as never);
+      secret = keccak256(concatHex([sig, toHex("cloak-otc-seller-v1")]));
+      this.sellerSecrets.set(k, secret);
+    }
+    return { secret, publicKey: bytesToHex(x25519.getPublicKey(hexToBytes(secret))) };
+  }
+
+  /** The offers this wallet sent to post `id`, read back from the chain with its own key (any device). */
+  async myOffers(id: bigint, w?: Wallet): Promise<OtcOffer[]> {
+    const wallet = this.wallet(w);
+    const { secret } = await this.sellerOfferKey(wallet);
+    return (await this.offers(id, secret)).filter((o) => o.seller.toLowerCase() === wallet.account.address.toLowerCase());
+  }
+
+  /**
+   * What an accepted post asks this wallet to deliver, and whether it is exactly one of the offers this wallet sent
+   * (audit round 3, H-01: the buyer sets the accepted amount, and offers are sealed, so the contract can't check it).
+   * Fill with `accepted` only when `matches`, or after the seller confirmed those exact terms.
+   */
+  async acceptedTerms(id: bigint, w?: Wallet): Promise<{ accepted: { amount: bigint; price: bigint }; matches: boolean; offers: OtcOffer[] }> {
+    const p = await this.getPost(id);
+    const offers = await this.myOffers(id, w);
+    const accepted = { amount: p.amount, price: p.price };
+    return { accepted, matches: offers.some((o) => o.amount === p.amount && o.price === p.price), offers };
+  }
+
   /** Send a sealed offer to a post (anyone may; the relay can send it so the seller's wallet doesn't show). */
   async offer(id: bigint, offer: OtcOffer, w?: Wallet): Promise<Hex> {
     const wallet = this.wallet(w);
     const p = await this.getPost(id);
     if (p.state !== "open") throw new Error("This post isn't taking offers.");
-    const sealed = CloakOtc.sealOffer(p.offerKey, offer);
+    const { publicKey } = await this.sellerOfferKey(wallet);
+    const sealed = CloakOtc.sealOffer(p.offerKey, offer, publicKey);
     const h = await wallet.writeContract({ address: this.need(this.addresses.wantedPost, "Wanted posts"), abi: wantedPostAbi, functionName: "offer", args: [id, sealed], account: wallet.account, chain: wallet.chain });
     await this.send(h);
     return h;
@@ -429,15 +496,26 @@ export class CloakOtc {
     return h;
   }
 
-  /** The accepted seller fills: approves if needed, then tokens in and HYPE out in one transaction. */
-  async fill(id: bigint, w?: Wallet): Promise<Hex> {
+  /**
+   * The accepted seller fills: approves if needed, then tokens in and HYPE out in one transaction. `expected` is the
+   * terms the seller agreed to (their offer, or the terms they were shown), never the post's terms read at fill time:
+   * if the buyer accepts again with other terms in between, the contract refuses the fill (audit H-03) instead of
+   * selling at the new price. Required, so a caller can't fall back to whatever the post says now.
+   */
+  async fill(id: bigint, expected: { amount: bigint; price: bigint }, w?: Wallet): Promise<Hex> {
+    if (!expected || typeof expected.amount !== "bigint" || typeof expected.price !== "bigint") throw new Error("fill needs the amount and price you agreed to.");
     const wallet = this.wallet(w);
     const wanted = this.need(this.addresses.wantedPost, "Wanted posts");
     const p = await this.getPost(id);
     if (p.state !== "accepted" || p.seller.toLowerCase() !== wallet.account.address.toLowerCase()) throw new Error("This post isn't waiting for you to fill it.");
+    const terms = expected;
+    if (terms.amount !== p.amount || terms.price !== p.price) throw new Error("The buyer changed the terms of this post. Check the new amount and price before filling.");
+    // approve only with time left to fill: an approval left hanging past fillBy is what a re-accept used to exploit
+    const now = (await this.publicClient.getBlock()).timestamp;
+    if (now + 60n > p.fillBy) throw new Error("Too little time is left to fill this post safely. Ask the buyer to accept again.");
     const allowance = await this.publicClient.readContract({ address: p.token, abi: erc20Abi, functionName: "allowance", args: [wallet.account.address, wanted] });
-    if (allowance < p.amount) await this.send(await wallet.writeContract({ address: p.token, abi: erc20Abi, functionName: "approve", args: [wanted, p.amount], account: wallet.account, chain: wallet.chain }));
-    const h = await wallet.writeContract({ address: wanted, abi: wantedPostAbi, functionName: "fill", args: [id], account: wallet.account, chain: wallet.chain });
+    if (allowance < terms.amount) await this.send(await wallet.writeContract({ address: p.token, abi: erc20Abi, functionName: "approve", args: [wanted, terms.amount], account: wallet.account, chain: wallet.chain }));
+    const h = await wallet.writeContract({ address: wanted, abi: wantedPostAbi, functionName: "fill", args: [id, terms.amount, terms.price], account: wallet.account, chain: wallet.chain });
     await this.send(h);
     return h;
   }

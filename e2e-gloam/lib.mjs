@@ -103,6 +103,9 @@ export async function startAnvil({ port = 8547, blockTime, forkUrl, forkBlock, c
   const log = process.env.ANVIL_LOG;
   const args = ["--chain-id", String(chainId), "--port", String(port), "--balance", "1000000", ...(log ? [] : ["--silent"])];
   if (blockTime) args.push("--block-time", String(blockTime));
+  // ANVIL_NO_CODE_LIMIT=1: accept contracts over 24,576 bytes. Elysium mainnet enforces that limit, so a run with this
+  // set proves nothing about whether a contract can be deployed there (Dec 21: the fixed CloakGovernor is 25,343)
+  if (process.env.ANVIL_NO_CODE_LIMIT === "1") args.push("--disable-code-size-limit");
   if (forkUrl) args.push("--fork-url", forkUrl);
   if (forkUrl && forkBlock) args.push("--fork-block-number", String(forkBlock));
   // a fork left running by an earlier run would answer below and be taken for this one, with all its old state

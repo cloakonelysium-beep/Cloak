@@ -71,7 +71,9 @@ contract CloakPremiumV4Test is Test {
         gate = new CloakFundsGate(address(new YesFunds()), address(vault), address(new NoteVault()));
         premium = new CloakPremiumConfig(cloak, address(gate), address(this), 1_500, 1_000_000e18);
         CloakConfig config = new CloakConfig(address(1), address(0));
-        factory = new CloakPremiumFactory(config, new CloakVestingDeployer(address(0)), IMarketSeeder(address(hook)), IFeeLocker(address(0)), premium);
+        CloakVestingDeployer vd_factory = new CloakVestingDeployer(address(0));
+        factory = new CloakPremiumFactory(config, vd_factory, IMarketSeeder(address(hook)), IFeeLocker(address(0)), premium, IMarketSeeder(address(0)));
+        vd_factory.setFactory(address(factory));
         hook.setFactory(ICloakLaunchFactory(address(factory)));
         vm.deal(holder, 10_000 ether);
         vm.deal(pub, 10_000 ether);
@@ -127,6 +129,7 @@ contract CloakPremiumV4Test is Test {
         uint256[2][2] memory b;
         uint256[2] memory c;
         if (err.length > 0) vm.expectRevert(err);
+        vm.prank(wallet); // only the wallet itself may enter (audit H-07)
         gate.enter(id, address(vault), wallet, a, b, c, s);
     }
 
@@ -166,6 +169,12 @@ contract CloakPremiumV4Test is Test {
         (uint256 tp, uint256 rp,) = auction.allocationOf(pid);
         assertEq(th, 600_000e18);
         assertEq(tp, 400_000e18);
+        // pool HYPE the hook didn't use goes back to winning bidders by tokens won (audit H-05), so take each bid's
+        // share of it out of its refund to get the price it paid
+        uint256 left = auction.lpLeftover();
+        uint256 sold = auction.sold();
+        rh -= (left * th) / sold;
+        rp -= (left * tp) / sold;
         uint256 holderPerToken = ((auction.costOf(8, 600_000e18) - rh) * 1e18) / th;
         uint256 publicPerToken = ((auction.costOf(9, 600_000e18) - rp) * 1e18) / tp;
         assertEq(publicPerToken, auction.priceAt(9));

@@ -16,6 +16,7 @@ interface IEcosystemTokens5 {
 
 interface IDepositLimits5 {
     function depositLimit(address asset) external view returns (uint128 perDeposit, uint128 total);
+    function deposited(address asset) external view returns (uint256);
 }
 
 interface IRouterSettings5 {
@@ -73,6 +74,11 @@ contract CloakRouter is CloakSwapV4 {
     /// @notice The approved hooks, V2 factories and hop limit (CloakRouterSettings, timelocked).
     IRouterSettings5 public immutable settings;
 
+    /// @notice Tokens recorded for good as living in Gloam's vault (syncGloamToken).
+    mapping(address => bool) public isGloamToken;
+
+    event GloamTokenRecorded(address indexed asset);
+
     error NotListed(address asset);
     error PairNotApproved(address pair);
 
@@ -98,9 +104,53 @@ contract CloakRouter is CloakSwapV4 {
         if (ecosystemVault2 != address(0) && IEcosystemTokens5(ecosystemVault2).isEcosystemToken(asset)) {
             return IGloamVault(ecosystemVault2);
         }
-        (, uint128 total) = IDepositLimits5(address(gloamVault)).depositLimit(asset);
-        if (total != 0) return gloamVault;
+        if (isGloamToken[asset] || _inGloam(asset)) return gloamVault;
         revert NotListed(asset);
+    }
+
+    /// @dev Audit fix review M-07: someone who has a pending swap's proof can send its spend to the escrow first. If that
+    ///      note was Gloam's last of a token whose limit Gloam has zeroed, the asset lookup no longer finds Gloam's vault
+    ///      and the swap could only wait for its deadline. A note already spent in Gloam's vault came from there, so it
+    ///      is resolved by its nullifier when the lookup fails. Every other case is the plain lookup, unchanged.
+    function _vaultOfSpend(Spend calldata s) internal view override returns (IGloamVault) {
+        try this.vaultFor(s.asset) returns (IGloamVault v) {
+            return v;
+        } catch {
+            if (s.asset != NATIVE && gloamVault.isSpent(s.nullifier)) return gloamVault;
+            revert NotListed(s.asset);
+        }
+    }
+
+    /// @dev Gloam lists `asset` now (a limit above zero) or still holds notes of it (audit M-07: Gloam can zero a
+    ///      limit while notes remain, and those notes must still find their vault).
+    function _inGloam(address asset) private view returns (bool) {
+        (, uint128 total) = IDepositLimits5(address(gloamVault)).depositLimit(asset);
+        return total != 0 || IDepositLimits5(address(gloamVault)).deposited(asset) != 0;
+    }
+
+    /// @notice Record for good that `asset` lives in Gloam's vault, so it keeps finding its home even after Gloam zeroes
+    ///         its limit and its last note leaves (audit M-07). Anyone may call it while Gloam lists or holds it.
+    function syncGloamToken(address asset) external {
+        if (asset == NATIVE || !_inGloam(asset)) revert NotListed(asset);
+        if (!isGloamToken[asset]) {
+            isGloamToken[asset] = true;
+            emit GloamTokenRecorded(asset);
+        }
+    }
+
+    /// @dev The fee check with the input's vault as resolved when its note was spent, so a last note that empties
+    ///      Gloam's balance of the token can't make the lookup fail mid-swap (audit M-07).
+    function _tradeFeeFrom(IGloamVault vIn, address, address assetOut, uint256 amountOut)
+        internal
+        view
+        override
+        returns (uint256 fee, address to)
+    {
+        if (address(tradeFees) == address(0)) return (0, address(0));
+        if (vIn == gloamVault || vaultFor(assetOut) != gloamVault) return (0, address(0));
+        (uint16 bps, address treasury) = tradeFees.current();
+        if (bps == 0) return (0, address(0));
+        return (tradeFees.feeOn(amountOut), treasury);
     }
 
     /// @notice On a sale from any of Cloak's vaults into Gloam's, the fee rate of the whole output on top of the

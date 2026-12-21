@@ -352,6 +352,8 @@ function Wanted() {
   const [offerFor, setOfferFor] = useState<bigint | null>(null);
   const [o, setO] = useState({ amount: "", price: "", note: "" });
   const [mine, setMine] = useState<Record<string, OtcOffer[]>>({});
+  // audit round 3 H-01: what an accepted post asks the seller to deliver, checked against the seller's own offers
+  const [review, setReview] = useState<{ id: bigint; amount: bigint; price: bigint; matches: boolean } | null>(null);
   const load = async () => {
     const list = await otcClient().openPosts(50);
     setPosts(list);
@@ -399,7 +401,31 @@ function Wanted() {
                 </div>
                 {p.state === "open" && <button className="btn btn-ghost btn-sm" onClick={() => setOfferFor(p.id)}>Make an offer</button>}
                 {p.state === "accepted" && wallet && p.seller.toLowerCase() === wallet.account.address.toLowerCase() && (
-                  <button className="btn btn-ink btn-sm" disabled={!!busy} onClick={run("Filling", () => otcClient(wallet).fill(p.id))}>Fill it, get {hype(p.price)} HYPE</button>
+                  <div style={{ display: "grid", gap: 6, justifyItems: "end" }}>
+                    <span className="small">Accepted. You deliver <b>{fmt(p.token, p.amount)}</b> for <b>{hype(p.price)} HYPE</b></span>
+                    {review?.id !== p.id ? (
+                      <button className="btn btn-ink btn-sm" disabled={!!busy} onClick={run("Checking it against your offers", async () => {
+                        const t = await otcClient(wallet).acceptedTerms(p.id);
+                        setReview({ id: p.id, ...t.accepted, matches: t.matches });
+                      })}>Review and fill</button>
+                    ) : (
+                      <>
+                        {review.matches ? (
+                          <span className="small mute">These are the terms of an offer you sent.</span>
+                        ) : (
+                          <span className="small" style={{ color: "var(--warn, #b7791f)" }}>These aren't the terms of any offer this wallet sent. Fill only if you agreed to exactly this.</span>
+                        )}
+                        <span className="small mute">You get {hype(review.price - (review.price * BigInt(p.feeBps)) / 10_000n)} HYPE after the {Number(p.feeBps) / 100}% fee.</span>
+                        <div style={{ display: "flex", gap: 8 }}>
+                          <button className="btn btn-text btn-sm" onClick={() => setReview(null)}>Cancel</button>
+                          <button className="btn btn-ink btn-sm" disabled={!!busy} onClick={run("Filling", async () => {
+                            await otcClient(wallet).fill(p.id, { amount: review.amount, price: review.price });
+                            setReview(null);
+                          })}>{review.matches ? `Deliver ${fmt(p.token, review.amount)}` : `I agreed, deliver ${fmt(p.token, review.amount)}`}</button>
+                        </div>
+                      </>
+                    )}
+                  </div>
                 )}
               </div>
             ))}

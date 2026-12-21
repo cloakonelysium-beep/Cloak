@@ -81,7 +81,11 @@ export function privateConfigFor(d: CloakDeployment, o: { legacyProvers?: GloamC
       // the one launch vault is the router's: its tokens' pools come from the launch hook
       launchVault2: launchVault,
       // the premium hook, and the earlier factory's hook where the network keeps one (mainnet's earlier launches)
-      launchHooks: d.v4Hook && d.v4Hook.toLowerCase() !== B.launchHook.toLowerCase() ? [B.launchHook, d.v4Hook] : [B.launchHook],
+      // and the Ramses factory's backup hook, where a griefed Ramses launch opens instead (audit round 3, M-01)
+      launchHooks: [
+        ...(d.v4Hook && d.v4Hook.toLowerCase() !== B.launchHook.toLowerCase() ? [B.launchHook, d.v4Hook] : [B.launchHook]),
+        ...(B.ramsesBackupHook ? [B.ramsesBackupHook] : []),
+      ],
       premiumBids: g.bids,
       ...(B.ramsesSeeder ? { ramsesSeeders: [B.ramsesSeeder], ramsesQuoter: B.ramsesQuoter, ramsesWhype: B.ramsesWhype } : {}),
       legacyVaults: B.legacyVaults.map((v) => ({ pool: v.pool, poolBlock: v.poolBlock, router: v.moveRouter ?? B.moveRouter, provers: legacyProvers })),
@@ -98,7 +102,7 @@ export function privateConfigFor(d: CloakDeployment, o: { legacyProvers?: GloamC
           routerV5: v5.router,
           launchVault2: { pool: v5.launchVault2, poolBlock: v5.launchVault2Block },
           ecosystemVault2: { pool: v5.ecosystemVault2, poolBlock: v5.ecosystemVault2Block },
-          launchHooks: [v5.premiumHook],
+          launchHooks: [v5.premiumHook, ...(v5.ramsesBackupHook ? [v5.ramsesBackupHook] : [])],
           premiumBids: v5.premiumBids,
           ...(v5.ramsesSeeder ? { ramsesSeeders: [v5.ramsesSeeder], ramsesQuoter: v5.ramsesQuoter, ramsesWhype: v5.ramsesWhype } : {}),
         }

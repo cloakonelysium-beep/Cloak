@@ -581,6 +581,12 @@ contract CloakRouterV5Test is Test {
         vm.stopPrank();
         assertEq(lv2.launchPerDeposit(), 500_000e18);
         vm.warp(block.timestamp + 3 days);
+        // the instant lowering dropped the raise queued before it (final sweep FS-C-2): it has to be queued again
+        vm.expectRevert(CloakDelayed.SettingNotQueued.selector);
+        lv2.applySetting(call);
+        vm.prank(admin);
+        lv2.queueSetting(call);
+        vm.warp(block.timestamp + 3 days);
         lv2.applySetting(call);
         assertEq(lv2.launchPerDeposit(), 2_000_000e18);
         assertEq(lv2.launchTotal(), 100_000_000e18);

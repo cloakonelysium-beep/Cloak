@@ -678,7 +678,11 @@ export class GloamCore implements PrivateCore {
 
   // ── actions ────────────────────────────────────────────────────────────
 
-  async shield(wallet: WalletClient, asset: Address, amount: bigint, onStatus: Status = () => {}): Promise<Hex[]> {
+  /**
+   * `deposit`, when given, makes the deposit itself from the note's commitment and proof (an auction's claimPrivate,
+   * which shields a winner's tokens into this vault in the claim): no approve or shieldBound is sent here.
+   */
+  async shield(wallet: WalletClient, asset: Address, amount: bigint, onStatus: Status = () => {}, deposit?: (commitment: Hex, proof: Hex) => Promise<Hex>): Promise<Hex[]> {
     const pub = this.cfg.publicClient;
     const n = await this.freshOwn(asset, amount);
     this.remember(n); // before the deposit: found on the next sync whatever happens after it lands
@@ -692,13 +696,21 @@ export class GloamCore implements PrivateCore {
       if (r.status !== "success") throw new Error(`deposit step reverted (${h})`);
       hashes.push(h);
     };
-    if (asset !== zeroAddress) {
-      onStatus("Approving the vault");
-      await send(asset, encodeFunctionData({ abi: ERC20_APPROVE, functionName: "approve", args: [this.cfg.pool, amount] }));
+    if (deposit) {
+      onStatus("Depositing");
+      const h = await deposit(h32(n.commitment), proofBytes as Hex);
+      const r = await pub.waitForTransactionReceipt({ hash: h });
+      if (r.status !== "success") throw new Error(`deposit step reverted (${h})`);
+      hashes.push(h);
+    } else {
+      if (asset !== zeroAddress) {
+        onStatus("Approving the vault");
+        await send(asset, encodeFunctionData({ abi: ERC20_APPROVE, functionName: "approve", args: [this.cfg.pool, amount] }));
+      }
+      onStatus("Depositing");
+      // The deposit itself is public (it comes from the wallet); the memo goes through the relayer like everything else.
+      await send(this.cfg.pool, encodeFunctionData({ abi: GLOAM_POOL_ABI, functionName: "shieldBound", args: [asset, amount, h32(n.commitment), proofBytes] }), asset === zeroAddress ? amount : 0n, depositGas(wallet.chain?.id, this.isPq()));
     }
-    onStatus("Depositing");
-    // The deposit itself is public (it comes from the wallet); the memo goes through the relayer like everything else.
-    await send(this.cfg.pool, encodeFunctionData({ abi: GLOAM_POOL_ABI, functionName: "shieldBound", args: [asset, amount, h32(n.commitment), proofBytes] }), asset === zeroAddress ? amount : 0n, depositGas(wallet.chain?.id, this.isPq()));
     const tickets = [await this.selfTicket(n)];
     let memo: Hex | null = null;
     try {
