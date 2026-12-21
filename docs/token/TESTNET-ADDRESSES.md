@@ -32,15 +32,15 @@ since nothing can switch a contract off, but nothing points at them.
 
 | Contract | Address |
 |---|---|
-| CloakFactory (every launch premium), from block 35775431 / CloakConfig / CloakV4Hook | `0x7d8f788cdfeab0180410ce03600526619006314a` / `0x6cb407dc84fe1b9af402fefd8042f6064aeb8098` / `0xee04B45343b7da5212f8e206Fe57A65cDa556a80` |
-| CloakPremiumConfig (15% for 1M tCLOAK) | `0x9bfc63bdff5223ed1f0b60e356c1f01016c7b7fe` |
-| CloakLaunchVault / its guard | `0xbf261e0811f13dd8216fc1e29ecc2de89c266cc1` / `0x154b127f0138e131194fc4009c35c151d4e78ea1` |
-| CloakEcosystemVault / its guard | `0x4a584c5718f98b350075b458d621c49cc92b9ded` / `0x5f9fc26ee7053aab97181094cd1f503c6fbb893d` |
-| CloakRouter / CloakRouterSettings / CloakTradeFee / CloakQuoter | `0xdb273648647d8d42f79d4807ee1751cadb1a9a22` / `0x2409e3adadceffe1e9f52555d43799d62179af72` / `0x4ef34db07a3edeb4d05e819fc74d0e5be439ea9e` / `0x4d7eb44e930be7a570ca5c499534ecd36f94bf80` |
-| CloakBatcher / CloakBids / CloakReceive | `0x649d7ce6a1c2d704c1a05c15cd1429c7b6487e6c` / `0x03a4563a71a2c2c0397e4183211b8424cc719400` / `0x0b18720cd4f0a4a7308ae27bf932d3a9be8f30be` |
-| CloakFundsGate / CloakReceiptCheck | `0xfa6fc879788f4a447a791f8803b958ac929eb924` / `0x5b0c1155d9d9d8574c8dc9038891c6eb67a01eb0` |
-| CloakDropFactory / CloakEscrowDropFactory (premium) | `0x7b8234af92bee858348d92b7a1bf612c61d943d9` / `0x81620fb7b74e711ca9042cb4ff0149442f6d0b48` |
-| Cloak OTC: token list / sale factory / deal links / wanted posts | `0x6c4927ee0fcfcbfb44974888db9a9cbb790d3fbd` / `0xba6b3518ba4a766668b6d65880e2b20e8f19c102` / `0xc021b387fb87f7a4f5fe7ca6867c63b9b758b133` / `0x4143da124c840694c5318b0013147a0ae0d1c106` |
+| CloakFactory (every launch premium), from block 37511398 / CloakConfig / CloakV4Hook | `0x6a2b543b394ca74dac99600c8ebb5684871e4692` / `0xea96c52cb55938d21dc691af0ca78025d43c873d` / `0x71BF061890c32f7bd296f87863c1255e49a1aa80` |
+| CloakPremiumConfig (15% for 1M tCLOAK) | `0xab8af9ac13c209bf52e07d38c97288c42c5c97a7` |
+| CloakLaunchVault / its guard | `0x9feb90560dd448d64dbcc845bde41dbf57213ab0` / `0x8e0f57387c8d64d15dbb82d86f7f2493e1706859` |
+| CloakEcosystemVault / its guard | `0x5f230dd10e00eae0362ce4d60372e9b105b71975` / `0x982a891ca947d6416bbb502525172aeb7ab9e232` |
+| CloakRouter / CloakRouterSettings / CloakTradeFee / CloakQuoter | `0x1172b5f9e18a03f40dca9bca5aea875567ec3198` / `0x3c91db11280ebc267a9ec061efab9edd83722d31` / `0x6123330a8a5484156e1da5013bf548833fbdff6c` / `0x2c71e7f158175511ac140303477fb50d0e052736` |
+| CloakBatcher / CloakBids / CloakReceive | `0xb1cf87cff57136ffe8202a0333dfd557a488a629` / `0xd25b8045782b499d3b1aa9ebe4b953c226ffdc32` / `0x03098af800f15b6b9805fabb6c17fb64fcd4d08f` |
+| CloakFundsGate / CloakReceiptCheck | `0x556a92030fd7b8906e9f351f134fb735e0698423` / `0x6127dad0e60a6bfc8fda71836a1c0705217df899` |
+| CloakDropFactory / CloakEscrowDropFactory (premium) | `0xfd1702818c941b9f3fbaefebb6bba7f414c55b84` / `0xfe2bdf469643ad22765fcc785ca778defdc6a094` |
+| Cloak OTC: token list / sale factory / deal links / wanted posts | `0x6e80bee7387a977cbd8ee09b250c929bd9927205` / `0xeb12715b8ac84e7436b1f32695be002ebf7a2be6` / `0xba256c46a195fd56d259ac3a43956e797b531540` / `0xa7adce23b705edaf5d100d8e5ffa563ad512e09a` |
 
 ## $CLOAK (test)
 
@@ -48,8 +48,8 @@ since nothing can switch a contract off, but nothing points at them.
 |---|---|
 | TestCloak (tCLOAK), kept | `0xf1d464a1588f2ecf0be4e83516f15bbc207b2c3d` |
 | CloakBurner, kept | `0x17d958f94d5cfaf4536d4646c26d12b3b2f3237f` |
-| CloakBuyback | `0x6c5ddaee0e48d6386f8517f701e2c51739b84b57` |
-| CloakGovernor (lockers earn HYPE, D-17) | `0x5043997e59ece60402cb4e176bfb885cf68341a8` |
+| CloakBuyback | `0xa942b26751a004e8ce083b7be7fb25fd8c82c1e2` |
+| CloakGovernor (lockers earn HYPE, D-17) | `0x10e8fa8459ccd4eafc0f935b02d9a9d5d2ac31bd` |
 | HYPE / tCLOAK pool | PoolManager `0x51027076df8416e42ea8438b27a0c433d9662e68`, 0.3%, tick spacing 60, no hook |
 
 The governor from before the baseline (`0xde689841e8f3b17e4a3d08ae8f944a6b1f5ce663`) still holds part C's last

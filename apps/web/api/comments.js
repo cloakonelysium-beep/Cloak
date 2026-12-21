@@ -23,7 +23,7 @@ const SHOWN = 200;
 // governors comments may be left on, per chain (testnet: today's post-quantum governor and the one before it). An empty
 // list takes no comments at all: mainnet's is set in Vercel (GOVERNORS_99901) once its governor is deployed (final sweep)
 const GOVERNORS = {
-  99801: (process.env.GOVERNORS_99801 ?? "0x5043997e59ece60402cb4e176bfb885cf68341a8,0xde689841e8f3b17e4a3d08ae8f944a6b1f5ce663").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean),
+  99801: (process.env.GOVERNORS_99801 ?? "0x10e8fa8459ccd4eafc0f935b02d9a9d5d2ac31bd,0xde689841e8f3b17e4a3d08ae8f944a6b1f5ce663").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean),
   99901: (process.env.GOVERNORS_99901 ?? "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean),
 };
 
