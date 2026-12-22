@@ -4,68 +4,73 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cloak Roadmap</title>
-<meta name="description" content="What Cloak has shipped, what it is building now, and what comes next.">
+<meta name="description" content="Cloak's road: what is live, what we are building now, and what comes next.">
 <link rel="icon" href="/logo.svg">
 <style>
   :root {
-    --ink: #10161a; --paper: #f8f7f4; --card: #ffffff; --line: #e4e3df; --mute: #5b6266;
-    --signal: #2d7388; --live: #2f8a5b; --now: #2d7388; --next: #8a6a1f; --later: #7a7f84;
+    --ink: #10161a; --paper: #f8f7f4; --card: #ffffff; --line: #e4e3df; --mute: #5b6266; --road: #d9d7d1;
+    --signal: #2d7388; --live: #2f8a5b; --now: #2d7388; --next: #a07a1f; --later: #8a9095;
     --live-bg: #e7f3ec; --now-bg: #e5f0f3; --next-bg: #f5eedc; --later-bg: #eeefef;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --ink: #eef1f0; --paper: #0b1013; --card: #11181c; --line: #1f292e; --mute: #9aa3a6;
+      --ink: #eef1f0; --paper: #0b1013; --card: #11181c; --line: #1f292e; --mute: #9aa3a6; --road: #243037;
       --signal: #6cb6cb; --live: #6cc59a; --now: #6cb6cb; --next: #d9b25c; --later: #8e969b;
       --live-bg: #12261c; --now-bg: #10232a; --next-bg: #2a2312; --later-bg: #1a2024;
     }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 "Inter", ui-sans-serif, system-ui, sans-serif; }
-  .wrap { max-width: 820px; margin: 0 auto; padding: 48px 16px 80px; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.55 "Inter", ui-sans-serif, system-ui, sans-serif; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 48px 16px 80px; }
   header { display: flex; align-items: center; gap: 12px; margin-bottom: 40px; }
   header img { width: 36px; height: 36px; }
   header a { color: inherit; text-decoration: none; font-weight: 600; font-size: 18px; }
-  h1 { font-size: 44px; line-height: 1.05; letter-spacing: -0.035em; margin: 0 0 12px; }
-  .lede { color: var(--mute); font-size: 18px; margin: 0 0 28px; max-width: 560px; }
+  h1 { font-size: 44px; line-height: 1.05; letter-spacing: -0.035em; margin: 0 0 10px; }
+  .lede { color: var(--mute); font-size: 18px; margin: 0 0 36px; max-width: 560px; }
+  a { color: var(--signal); }
 
-  /* the four phases at a glance */
-  .phases { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 48px; }
-  .phases a { display: block; text-decoration: none; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
-  .phases a:hover { border-color: var(--signal); }
-  .phases .k { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
-  .phases .n { font-size: 14px; color: var(--mute); }
-  .k.live { color: var(--live); } .k.now { color: var(--now); } .k.next { color: var(--next); } .k.later { color: var(--later); }
+  /* the road: four stations, and where Cloak is on it */
+  .road { position: relative; margin: 0 0 56px; padding: 0 6px; }
+  .road svg { display: block; width: 100%; height: 120px; overflow: visible; }
+  .road .stations { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 6px; }
+  .road .st { text-align: center; text-decoration: none; color: inherit; padding: 0 4px; }
+  .road .st b { display: block; font-size: 15px; }
+  .road .st span { display: block; font-size: 13px; color: var(--mute); }
+  .road .st.live b { color: var(--live); } .road .st.now b { color: var(--now); } .road .st.next b { color: var(--next); } .road .st.later b { color: var(--later); }
+  .here { font: 600 12px/1 "Inter", ui-sans-serif, system-ui, sans-serif; fill: var(--now); }
 
-  /* the timeline */
-  .timeline { position: relative; padding-left: 34px; }
-  .timeline::before { content: ""; position: absolute; left: 11px; top: 6px; bottom: 6px; width: 2px; background: linear-gradient(to bottom, var(--live) 0 26%, var(--now) 26% 46%, var(--next) 46% 70%, var(--line) 70% 100%); border-radius: 2px; }
-  .phase { position: relative; margin-bottom: 44px; scroll-margin-top: 24px; }
-  .phase::before { content: ""; position: absolute; left: -30px; top: 6px; width: 16px; height: 16px; border-radius: 50%; background: var(--paper); border: 3px solid var(--c); }
+  /* each phase: a stretch of road with a milestone per item */
+  .phase { position: relative; margin-bottom: 40px; scroll-margin-top: 24px; }
+  .phase-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .phase-head h2 { font-size: 26px; letter-spacing: -0.02em; margin: 0; }
+  .chip { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--c); background: var(--bg); border-radius: 999px; padding: 3px 10px; }
   .phase.live { --c: var(--live); --bg: var(--live-bg); }
   .phase.now { --c: var(--now); --bg: var(--now-bg); }
   .phase.next { --c: var(--next); --bg: var(--next-bg); }
   .phase.later { --c: var(--later); --bg: var(--later-bg); }
-  .phase-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
-  .phase-head h2 { font-size: 24px; letter-spacing: -0.02em; margin: 0; }
-  .chip { display: inline-block; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--c); background: var(--bg); border-radius: 999px; padding: 2px 10px; }
-  .phase-head p { flex-basis: 100%; margin: 2px 0 0; color: var(--mute); font-size: 15px; }
 
-  .items { display: grid; gap: 10px; }
-  .item { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: start; align-content: start; }
-  .item b { font-weight: 600; }
-  .item p { grid-column: 1 / -1; margin: 0; color: var(--mute); font-size: 15px; }
-  .item .where { font-size: 12px; font-weight: 600; color: var(--c); white-space: nowrap; }
-  .grid2 { grid-template-columns: 1fr 1fr; }
-  a { color: var(--signal); }
+  /* each column is its own stretch of road: every stop draws its piece of the line, so the pieces join up */
+  .stops { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+  .stops li { position: relative; padding: 6px 0 14px 30px; background: linear-gradient(color-mix(in srgb, var(--c) 40%, transparent), color-mix(in srgb, var(--c) 40%, transparent)) no-repeat 7px 0 / 4px 100%; }
+  .phase.next .stops li, .phase.later .stops li { background: repeating-linear-gradient(to bottom, color-mix(in srgb, var(--c) 55%, transparent) 0 8px, transparent 8px 16px) no-repeat 7px 0 / 4px 100%; }
+  .stops li::before { content: ""; position: absolute; left: 1px; top: 9px; width: 16px; height: 16px; border-radius: 50%; box-sizing: border-box; }
+  .phase.live li::before { background: var(--live); box-shadow: 0 0 0 3px var(--paper); }
+  .phase.live li::after { content: ""; position: absolute; left: 6px; top: 12px; width: 5px; height: 8px; border: solid var(--paper); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .phase.now li::before { background: var(--now); box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px color-mix(in srgb, var(--now) 30%, transparent); animation: glow 2.4s ease-in-out infinite; }
+  .phase.next li::before, .phase.later li::before { background: var(--paper); border: 3px solid var(--c); }
+  @keyframes glow { 50% { box-shadow: 0 0 0 3px var(--paper), 0 0 0 9px color-mix(in srgb, var(--now) 12%, transparent); } }
+  @media (prefers-reduced-motion: reduce) { .phase.now li::before { animation: none; } }
+  .stops b { display: block; font-weight: 600; }
+  .stops span { display: block; color: var(--mute); font-size: 14px; }
+  .stops em { font-style: normal; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--c); margin-left: 6px; }
+
   footer { margin-top: 24px; color: var(--mute); font-size: 14px; border-top: 1px solid var(--line); padding-top: 20px; }
 
   @media (max-width: 640px) {
     h1 { font-size: 34px; }
-    .phases { grid-template-columns: repeat(2, 1fr); }
-    .grid2 { grid-template-columns: 1fr; }
-    .timeline { padding-left: 28px; }
-    .timeline::before { left: 8px; }
-    .phase::before { left: -27px; }
+    .road svg { height: 90px; }
+    .road .st span { display: none; }
+    .stops { grid-template-columns: 1fr; }
   }
 </style>
 </head>
@@ -73,77 +78,92 @@
 <div class="wrap">
   <header><img src="/logo.svg" alt=""><a href="/">Cloak</a></header>
   <h1>Roadmap</h1>
-  <p class="lede">Privacy for Elysium. Fair launches nobody can snipe, and trading nobody can trace. Here is what is live, what we are building now, and where Cloak goes next.</p>
+  <p class="lede">Privacy for Elysium. Fair launches nobody can snipe, and trading nobody can trace. This is the road so far, and where it goes next.</p>
 
-  <nav class="phases" aria-label="Phases">
-    <a href="#live"><div class="k live">Live</div><div class="n">On mainnet today</div></a>
-    <a href="#now"><div class="k now">Now</div><div class="n">Being built and tested</div></a>
-    <a href="#next"><div class="k next">Next</div><div class="n">Decided, coming up</div></a>
-    <a href="#later"><div class="k later">Later</div><div class="n">Growing the private layer</div></a>
-  </nav>
-
-  <div class="timeline">
-
-    <section class="phase live" id="live">
-      <div class="phase-head"><h2>Live</h2><span class="chip">On mainnet</span><p>Everything here works on Elysium mainnet today.</p></div>
-      <div class="items grid2">
-        <div class="item"><b>Sealed-bid token launches</b><p>Everyone bids privately and pays one fair price. Liquidity is locked from day one, on Uniswap v4 or Ramses.</p></div>
-        <div class="item"><b>Private balances</b><p>Shield HYPE, USDC and launch tokens, then swap, send and withdraw without linking your wallet.</p></div>
-        <div class="item"><b>Post-quantum sealing</b><p>Every private balance sits in Gloam's post-quantum vaults, proved on your device.</p></div>
-        <div class="item"><b>Batch trading</b><p>Orders grouped and settled at one price, so single trades can't be front-run or traced.</p></div>
-        <div class="item"><b>Payment links</b><p>Send money as a link, split it into shares, or request a payment.</p></div>
-        <div class="item"><b>Receive addresses and bridging</b><p>An address anyone can pay that lands in your private balance, and bridging in from 20 chains through Relay.</p></div>
-        <div class="item"><b>Sealed NFT drops</b><p>Mint without gas wars, and auction NFTs you already own.</p></div>
-        <div class="item"><b>OTC</b><p>Private sales, one to one deals and buy requests for listed tokens.</p></div>
-        <div class="item"><b>$CLOAK, buyback and governance</b><p>60% of what Cloak earns buys $CLOAK and most of it is burned. Vote privately, and locked $CLOAK earns HYPE. Live numbers on <a href="/token">the token page</a>.</p></div>
-        <div class="item"><b>Premium launches</b><p>Holders of 1M $CLOAK rank 15% higher in launches and NFT drops and pay less, proven privately.</p></div>
-        <div class="item"><b>Prove funds</b><p>Show you hold enough of a token without showing your wallet.</p></div>
-        <div class="item"><b>For builders</b><p>A TypeScript SDK and an MCP server so AI agents can use Cloak.</p></div>
-        <div class="item"><b>Pay by card, early</b><p>Card payments from 10 to 500 USDC through Spicenet, sent to your receive address.</p></div>
-        <div class="item"><b>.ely names</b><p>Withdraw to a name instead of an address, and see names across the app.</p></div>
-        <div class="item"><b>Every contract source-verified</b><p>With a public 3-day delay on loosening any rule.</p></div>
-      </div>
-    </section>
-
-    <section class="phase now" id="now">
-      <div class="phase-head"><h2>Now</h2><span class="chip">Building</span><p>Built and being tested on testnet, or underway.</p></div>
-      <div class="items">
-        <div class="item"><b>An independent security review, then the upgraded contracts on mainnet</b><span class="where">Underway</span><p>Fix reviews of Cloak's own contracts are done and a second review is coming. The upgraded contracts go to mainnet after it, then caps go up.</p></div>
-        <div class="item"><b>Sign in with Google or a passkey</b><span class="where">On testnet</span><p>Open a private account without a wallet app. The passkey path is post-quantum and stores nothing.</p></div>
-        <div class="item"><b>Faster private payments</b><span class="where">On testnet</span><p>A private payment in about 10 seconds instead of 17, and money you receive shown at once.</p></div>
-        <div class="item"><b>Payments that move in on their own</b><span class="where">On testnet</span><p>Money sent to your receive addresses lands in your private balance whenever you open Cloak, on any device.</p></div>
-        <div class="item"><b>Pay a name</b><span class="where">On testnet</span><p>Send privately to a Gloam @name or a short address, and see where it goes before you confirm.</p></div>
-      </div>
-    </section>
-
-    <section class="phase next" id="next">
-      <div class="phase-head"><h2>Next</h2><span class="chip">Decided</span><p>Planned and coming up after the upgrade.</p></div>
-      <div class="items grid2">
-        <div class="item"><b>Short addresses</b><p>One 36-character address for every account, easy to share, instead of the long one.</p></div>
-        <div class="item"><b>On-ramps and off-ramps</b><p>Money in and out of your private balance in local currency, starting with naira and dollars.</p></div>
-        <div class="item"><b>Trades in one go</b><p>A trade that spends several notes at once, so a well-used balance trades in one swap instead of several.</p></div>
-        <div class="item"><b>A 2-of-3 Safe for Cloak's settings</b><p>Changing Cloak's rules will need two signers instead of one. It never touches users' funds.</p></div>
-      </div>
-    </section>
-
-    <section class="phase later" id="later">
-      <div class="phase-head"><h2>Later</h2><span class="chip">Growing</span><p>Where the private layer goes from here.</p></div>
-      <div class="items grid2">
-        <div class="item"><b>xStocks</b><p>Tokenized stocks, held and traded privately.</p></div>
-        <div class="item"><b>Graduation</b><p>When Gloam lists a token from Cloak's vaults, its holders move across, privately.</p></div>
-        <div class="item"><b>Partner launchpads</b><p>A shared private vault so other Elysium launchpads get the same privacy.</p></div>
-        <div class="item"><b>Creator dashboard</b><p>And launch pages that keep working after a launch ends.</p></div>
-        <div class="item"><b>Vote with your liquidity</b><p>Lock a $CLOAK and HYPE position, earn its fees and vote with it, once governance has traction.</p></div>
-        <div class="item"><b>A Telegram helper bot</b><p>Answers from Cloak's docs, scam removal and bug reports in t.me/cloakdesk.</p></div>
-        <div class="item"><b>More chains, one site</b><p>Every network at one address with a network picker.</p></div>
-        <div class="item"><b>Run your own keeper and relayer</b><p>So anyone can operate the infrastructure.</p></div>
-        <div class="item"><b>A stricter claim page</b><p>The page that opens a payment link talks only to Cloak and the chain, so no injected script could send a claim code anywhere else.</p></div>
-        <div class="item"><b>A team workspace on Slack</b><p>Shared channels with partners like Gloam, and alerts for the keeper, deploys and tests in one place.</p></div>
-        <div class="item"><b>More names everywhere</b><p>So payment links and agents show who sent and claimed.</p></div>
-      </div>
-    </section>
-
+  <div class="road" aria-hidden="true">
+    <svg viewBox="0 0 800 120" preserveAspectRatio="none">
+      <!-- the road: travelled in colour, ahead dashed -->
+      <path d="M 100 70 C 200 20, 260 110, 300 70 S 420 30, 500 70" fill="none" stroke="var(--road)" stroke-width="18" stroke-linecap="round"/>
+      <path d="M 500 70 C 580 110, 640 30, 700 70" fill="none" stroke="var(--road)" stroke-width="18" stroke-linecap="round" opacity="0.6"/>
+      <path d="M 100 70 C 200 20, 260 110, 300 70" fill="none" stroke="var(--live)" stroke-width="5" stroke-linecap="round"/>
+      <path d="M 300 70 C 340 30, 380 45, 410 55" fill="none" stroke="var(--now)" stroke-width="5" stroke-linecap="round"/>
+      <path d="M 410 55 C 440 65, 470 75, 500 70 C 580 110, 640 30, 700 70" fill="none" stroke="var(--later)" stroke-width="3" stroke-dasharray="2 10" stroke-linecap="round"/>
+      <!-- the four stations -->
+      <circle cx="100" cy="70" r="11" fill="var(--live)"/>
+      <circle cx="300" cy="70" r="11" fill="var(--now)"/>
+      <circle cx="500" cy="70" r="11" fill="var(--paper)" stroke="var(--next)" stroke-width="4"/>
+      <circle cx="700" cy="70" r="11" fill="var(--paper)" stroke="var(--later)" stroke-width="4"/>
+      <!-- where Cloak is -->
+      <circle cx="410" cy="55" r="7" fill="var(--now)"/>
+      <circle cx="410" cy="55" r="13" fill="none" stroke="var(--now)" stroke-width="2" opacity="0.35"/>
+      <text x="410" y="28" text-anchor="middle" class="here">WE ARE HERE</text>
+    </svg>
+    <div class="stations">
+      <a class="st live" href="#live"><b>Live</b><span>On mainnet</span></a>
+      <a class="st now" href="#now"><b>Now</b><span>Building</span></a>
+      <a class="st next" href="#next"><b>Next</b><span>Decided</span></a>
+      <a class="st later" href="#later"><b>Later</b><span>Growing</span></a>
+    </div>
   </div>
+
+  <section class="phase live" id="live">
+    <div class="phase-head"><h2>Live</h2><span class="chip">On mainnet</span></div>
+    <ul class="stops">
+      <li><b>Sealed-bid launches</b><span>One fair price, liquidity locked, Uniswap v4 or Ramses</span></li>
+      <li><b>Private balances</b><span>Shield, swap, send and withdraw unlinked</span></li>
+      <li><b>Post-quantum sealing</b><span>Every balance in Gloam's post-quantum vaults</span></li>
+      <li><b>Batch trading</b><span>Orders settled together at one price</span></li>
+      <li><b>Payment links</b><span>Send, split or request money as a link</span></li>
+      <li><b>Receive and bridge</b><span>An address anyone can pay, 20 chains through Relay</span></li>
+      <li><b>Sealed NFT drops</b><span>No gas wars, and auctions of NFTs you own</span></li>
+      <li><b>OTC</b><span>Private sales, deals and buy requests</span></li>
+      <li><b>$CLOAK, buyback and governance</b><span>Revenue buys and burns, private votes earn HYPE. See <a href="/token">the token page</a></span></li>
+      <li><b>Premium launches</b><span>1M $CLOAK holders rank 15% higher</span></li>
+      <li><b>Prove funds</b><span>Show a balance without the wallet</span></li>
+      <li><b>For builders</b><span>A TypeScript SDK and an MCP server</span></li>
+      <li><b>Pay by card, early</b><span>10 to 500 USDC through Spicenet</span></li>
+      <li><b>.ely names</b><span>Withdraw to a name</span></li>
+      <li><b>Every contract source-verified</b><span>A public 3-day delay on loosening any rule</span></li>
+    </ul>
+  </section>
+
+  <section class="phase now" id="now">
+    <div class="phase-head"><h2>Now</h2><span class="chip">Building</span></div>
+    <ul class="stops">
+      <li><b>Security review, then the upgrade<em>Underway</em></b><span>A second review is coming, then the upgraded contracts and higher caps</span></li>
+      <li><b>Google and passkey sign-in<em>On testnet</em></b><span>No wallet app needed, the passkey path is post-quantum</span></li>
+      <li><b>Faster private payments<em>On testnet</em></b><span>About 10 seconds instead of 17</span></li>
+      <li><b>Payments that move in by themselves<em>On testnet</em></b><span>Money to your receive address lands on any device</span></li>
+      <li><b>Pay a name<em>On testnet</em></b><span>Send to a Gloam @name or a short address</span></li>
+    </ul>
+  </section>
+
+  <section class="phase next" id="next">
+    <div class="phase-head"><h2>Next</h2><span class="chip">Decided</span></div>
+    <ul class="stops">
+      <li><b>Short addresses</b><span>One 36-character address to share</span></li>
+      <li><b>On-ramps and off-ramps</b><span>Local currency in and out, naira and dollars first</span></li>
+      <li><b>Trades in one go</b><span>A well-used balance trades in one swap</span></li>
+      <li><b>A 2-of-3 Safe</b><span>Two signers to change Cloak's rules</span></li>
+    </ul>
+  </section>
+
+  <section class="phase later" id="later">
+    <div class="phase-head"><h2>Later</h2><span class="chip">Growing</span></div>
+    <ul class="stops">
+      <li><b>xStocks</b><span>Tokenized stocks, held privately</span></li>
+      <li><b>Graduation</b><span>Move across privately when Gloam lists a token</span></li>
+      <li><b>Partner launchpads</b><span>The same privacy for other launchpads</span></li>
+      <li><b>Creator dashboard</b><span>Launch pages that keep working</span></li>
+      <li><b>Vote with your liquidity</b><span>Lock a $CLOAK and HYPE position and vote</span></li>
+      <li><b>A Telegram helper bot</b><span>Answers, scam removal and bug reports</span></li>
+      <li><b>More chains, one site</b><span>A network picker at one address</span></li>
+      <li><b>Run your own keeper</b><span>Anyone can run the infrastructure</span></li>
+      <li><b>A stricter claim page</b><span>Claim codes can only go to Cloak and the chain</span></li>
+      <li><b>A team workspace on Slack</b><span>Partners and alerts in one place</span></li>
+      <li><b>More names everywhere</b><span>See who sent and who claimed</span></li>
+    </ul>
+  </section>
 
   <footer>
     Try it at <a href="/">oncloak.xyz</a> · Follow <a href="https://x.com/cloakonelysium">@cloakonelysium</a> · <a href="mailto:team@oncloak.xyz">team@oncloak.xyz</a> · Join <a href="https://t.me/cloakdesk">t.me/cloakdesk</a> · <a href="https://www.linkedin.com/company/oncloak">LinkedIn</a> · Built on <a href="https://github.com/gloamtrade/gloam">Gloam</a>
