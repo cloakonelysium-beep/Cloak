@@ -1,0 +1,210 @@
+# Deploy logbook
+
+What each network runs now, and every deploy of Cloak's contracts since the post-quantum baseline, newest first (with
+the two contracts from before it that are still in use). Written by `scripts/deploy-log.mjs` from
+`deployments/deploy-log.json`: don't edit it by hand. The contracts retired at the baseline are in
+`docs/MAINNET-CONTRACTS.md`.
+
+**After a deploy:** the deploy script updates `deployments/elysium-<net>.json`, then
+`node scripts/deploy-log.mjs --add <net> "what" "why"` adds the entry. The testnet relay reads the record by itself.
+The mainnet relay's values go into `render.yaml` with `node scripts/keeper-env.mjs mainnet --write-render`.
+
+## In use now
+
+| Contract | Testnet (since) | Mainnet (since) |
+|---|---|---|
+| CloakBatcher | `0xb1cf87cff57136ffe8202a0333dfd557a488a629` (Dec 21) | `0x6f648cb063401484df2ada3025358e22a81b1afa` (Dec 12) |
+| CloakBids | `0xd25b8045782b499d3b1aa9ebe4b953c226ffdc32` (Dec 21) | `0x9c72868153a1c1eac8c88f042887cf06325a8596` (Dec 12) |
+| CloakBurner | `0x17d958f94d5cfaf4536d4646c26d12b3b2f3237f` (Dec 3) | `0x93a79e56efe7e185653c22b6e5966bd2778d48f9` (Dec 3) |
+| CloakBuyback | `0xa942b26751a004e8ce083b7be7fb25fd8c82c1e2` (Dec 21) | `0xc860facc4c66b4069d7dc899fb46afd3554f5dcb` (Dec 12) |
+| CloakConfig | `0xea96c52cb55938d21dc691af0ca78025d43c873d` (Dec 21) |  |
+| CloakConfigPremium |  | `0x0334c4fc6749ca90c5cdd85d2f83338d83431376` (Dec 12) |
+| CloakConfigRamses |  | `0x5bd7f0e30bb8a57533a38533bd362d8c74465453` (Dec 12) |
+| CloakDropFactory | `0xfd1702818c941b9f3fbaefebb6bba7f414c55b84` (Dec 21) | `0x2a8e7c5e0b7a580948c52f6418a788a8edeb6a8a` (Dec 12) |
+| CloakEcosystemVault | `0x5f230dd10e00eae0362ce4d60372e9b105b71975` (Dec 21) | `0xab7669eced2876bbbdff906891f73643279e4ada` (Dec 12) |
+| CloakEcosystemVaultGuard | `0x982a891ca947d6416bbb502525172aeb7ab9e232` (Dec 21) | `0x6cc75be38b99053aa60562fe64bfd1f8bf715b0e` (Dec 12) |
+| CloakEscrowDropFactory | `0xfe2bdf469643ad22765fcc785ca778defdc6a094` (Dec 21) | `0x8babb8bafdbfa589ba419bc85d034971f5545601` (Dec 12) |
+| CloakFactory | `0x6a2b543b394ca74dac99600c8ebb5684871e4692` (Dec 21) | `0x01BbBA502E4a9bef60F261Cf04d8D04e48F2fB12` (Nov 13) |
+| CloakFactoryPremium |  | `0xf2cdd24f52ec9332b2444dd88729a9514cb9c398` (Dec 12) |
+| CloakFactoryRamses |  | `0xe91ab0ca58a4eb88520324f36d6be61f9a9d3773` (Dec 12) |
+| CloakFundsGate | `0x556a92030fd7b8906e9f351f134fb735e0698423` (Dec 21) | `0xf4c5064805df42d2df731acd7a948a3873779e36` (Dec 12) |
+| CloakGovernor | `0x10e8fa8459ccd4eafc0f935b02d9a9d5d2ac31bd` (Dec 21) | `0xe1b964433bdbee455df0edec8f129f04b9587016` (Dec 12) |
+| CloakLaunchVault | `0x9feb90560dd448d64dbcc845bde41dbf57213ab0` (Dec 21) | `0xea756fb05bb259c04c9ee596285221f71ac306c2` (Dec 12) |
+| CloakLaunchVaultGuard | `0x8e0f57387c8d64d15dbb82d86f7f2493e1706859` (Dec 21) | `0x1f22d16d653ed8324f7c276e24fdb81cf39b06db` (Dec 12) |
+| CloakPremiumConfig | `0xab8af9ac13c209bf52e07d38c97288c42c5c97a7` (Dec 21) | `0x2d125ee28fff53ceed96c8ed3a3d6dd876aad69b` (Dec 12) |
+| CloakQuoter | `0x2c71e7f158175511ac140303477fb50d0e052736` (Dec 21) | `0x287d4b6374b6550f120843167ea7cfefe3eeeafb` (Dec 12) |
+| CloakRamsesSeeder |  | `0xbe1d846afc3302fb19eff7445ff8bb45b4260690` (Dec 12) |
+| CloakReceiptCheck | `0x6127dad0e60a6bfc8fda71836a1c0705217df899` (Dec 21) | `0xeff658f86f796ed5dfad8c3ecbc8210627a80fe5` (Dec 12) |
+| CloakReceive | `0x03098af800f15b6b9805fabb6c17fb64fcd4d08f` (Dec 21) | `0xeba22344f608c6b645517ef867922d09dd25f0e2` (Dec 12) |
+| CloakRoutePools | `0x2e390e50b6d267ce1c48a52eb6fcec52a52b01cb` (Dec 21) | `0xcaac86c744c54ed779cfa311e4f399c6f5f8964e` (Dec 12) |
+| CloakRouter | `0xcb2636fcb7c9ee2a65174339cfc1f9cee7348a19` (Dec 22) | `0x6d7cae8b84992ac88c60f4e4c416ffdfd4ceb7d7` (Dec 12) |
+| CloakRouterSettings | `0x3c91db11280ebc267a9ec061efab9edd83722d31` (Dec 21) | `0x6395e345ba9ee2a8eeeab3dbc0fb12ef4a8e4ec2` (Dec 12) |
+| CloakTradeFee | `0x6123330a8a5484156e1da5013bf548833fbdff6c` (Dec 21) | `0x3e78f474124119e8963ef74bf0071d2b41667429` (Dec 12) |
+| CloakV4Hook | `0x71BF061890c32f7bd296f87863c1255e49a1aa80` (Dec 21) |  |
+| CloakV4HookPremium |  | `0xEF1a6351886FC97635442AFa271f574c51F72a80` (Dec 12) |
+| CloakVaultMove (ecosystemVault) |  | `0x3052c60b298bbe12bccd3814747f6a0b0a4d50c6` (Dec 12) |
+| CloakVaultMove (launchVault) |  | `0xb7e295d0337cd7c1c82c6ca6972f1c576d37a49d` (Dec 12) |
+| CloakVestingDeployer | `0xf58e97d4b1f9d9ce922316376d28f4efc5d4ccfa` (Dec 21) |  |
+| CloakVestingDeployerPremium |  | `0xb1c6a28e3c8da11ed25c31f4401d7423ffb1650c` (Dec 12) |
+| CloakVestingDeployerRamses |  | `0xc72b6cf94d27e034769a9f311b0dfd117e916fc2` (Dec 12) |
+| GloamFundsVerifierFinal | `0x27670983bef2a1b7265685dfbf3145ef473a1019` (Dec 21) | `0x97702dc376c4479f98a1f48c80b9cc28f45fdce4` (Dec 12) |
+| GloamReceiptVerifierFinal | `0x4cbde09d88ac4d91001ba8d0cf971925971eb0ba` (Dec 21) | `0x7c9381d7472c271a8c0f5186429a41e5cac9a76a` (Dec 12) |
+| OTC deal links | `0xba256c46a195fd56d259ac3a43956e797b531540` (Dec 21) | `0xd9c2068fd6d50b78cce938ff7ef757094fb62bbe` (Dec 12) |
+| OTC token list | `0x6e80bee7387a977cbd8ee09b250c929bd9927205` (Dec 21) | `0xfc23caeb03c30ea47f655f8a678a9e5a40f82b77` (Dec 12) |
+| OTC token sale factory | `0xeb12715b8ac84e7436b1f32695be002ebf7a2be6` (Dec 21) | `0x29f5298695ad46861ea0b032e8368b1440b970c9` (Dec 12) |
+| OTC wanted posts | `0xa7adce23b705edaf5d100d8e5ffa563ad512e09a` (Dec 21) | `0xff8c6ba073df924d105c54145744b2f839529ff3` (Dec 12) |
+
+## Deploys
+
+### Dec 22, 2026, testnet: CloakRouter takes several notes in one trade
+
+A balance in many small notes trades at once. 1 contract. The router before it stays for claims of trades made there.
+
+| Contract | New | Replaced |
+|---|---|---|
+| CloakRouter | `0xcb2636fcb7c9ee2a65174339cfc1f9cee7348a19` | `0x1172b5f9e18a03f40dca9bca5aea875567ec3198` |
+
+### Dec 21, 2026, testnet: everything redeployed with the audit's fixes
+
+Audit rounds 1 to 3, and the governor under the chain's size limit. 29 contracts. Ramses contracts aren't on testnet, because Ramses isn't.
+
+| Contract | New | Replaced |
+|---|---|---|
+| CloakLaunchVault | `0x9feb90560dd448d64dbcc845bde41dbf57213ab0` | `0xbf261e0811f13dd8216fc1e29ecc2de89c266cc1` |
+| CloakLaunchVaultGuard | `0x8e0f57387c8d64d15dbb82d86f7f2493e1706859` | `0x154b127f0138e131194fc4009c35c151d4e78ea1` |
+| CloakEcosystemVault | `0x5f230dd10e00eae0362ce4d60372e9b105b71975` | `0x4a584c5718f98b350075b458d621c49cc92b9ded` |
+| CloakEcosystemVaultGuard | `0x982a891ca947d6416bbb502525172aeb7ab9e232` | `0x5f9fc26ee7053aab97181094cd1f503c6fbb893d` |
+| CloakFactory | `0x6a2b543b394ca74dac99600c8ebb5684871e4692` | `0x7d8f788cdfeab0180410ce03600526619006314a` |
+| CloakConfig | `0xea96c52cb55938d21dc691af0ca78025d43c873d` | `0x6cb407dc84fe1b9af402fefd8042f6064aeb8098` |
+| CloakV4Hook | `0x71BF061890c32f7bd296f87863c1255e49a1aa80` | `0xee04B45343b7da5212f8e206Fe57A65cDa556a80` |
+| CloakVestingDeployer | `0xf58e97d4b1f9d9ce922316376d28f4efc5d4ccfa` | `0x0125c35e9782f7b130bc456b6e14f3084e3a38ec` |
+| CloakPremiumConfig | `0xab8af9ac13c209bf52e07d38c97288c42c5c97a7` | `0x9bfc63bdff5223ed1f0b60e356c1f01016c7b7fe` |
+| CloakDropFactory | `0xfd1702818c941b9f3fbaefebb6bba7f414c55b84` | `0x7b8234af92bee858348d92b7a1bf612c61d943d9` |
+| CloakEscrowDropFactory | `0xfe2bdf469643ad22765fcc785ca778defdc6a094` | `0x81620fb7b74e711ca9042cb4ff0149442f6d0b48` |
+| CloakFundsGate | `0x556a92030fd7b8906e9f351f134fb735e0698423` | `0xfa6fc879788f4a447a791f8803b958ac929eb924` |
+| GloamFundsVerifierFinal | `0x27670983bef2a1b7265685dfbf3145ef473a1019` | `0x1c6ee646b4ac3f8ff2f2b89d4abd7120188903c6` |
+| CloakReceiptCheck | `0x6127dad0e60a6bfc8fda71836a1c0705217df899` | `0x5b0c1155d9d9d8574c8dc9038891c6eb67a01eb0` |
+| GloamReceiptVerifierFinal | `0x4cbde09d88ac4d91001ba8d0cf971925971eb0ba` | `0x45ca8fe24fb83f66c8e561df6630d3296ef6f3ac` |
+| CloakRouter | `0x1172b5f9e18a03f40dca9bca5aea875567ec3198` | `0xdb273648647d8d42f79d4807ee1751cadb1a9a22` |
+| CloakRoutePools | `0x2e390e50b6d267ce1c48a52eb6fcec52a52b01cb` | `0x79c04cc97bbf732c595a70586614149261ad319b` |
+| CloakRouterSettings | `0x3c91db11280ebc267a9ec061efab9edd83722d31` | `0x2409e3adadceffe1e9f52555d43799d62179af72` |
+| CloakQuoter | `0x2c71e7f158175511ac140303477fb50d0e052736` | `0x4d7eb44e930be7a570ca5c499534ecd36f94bf80` |
+| CloakTradeFee | `0x6123330a8a5484156e1da5013bf548833fbdff6c` | `0x4ef34db07a3edeb4d05e819fc74d0e5be439ea9e` |
+| CloakBatcher | `0xb1cf87cff57136ffe8202a0333dfd557a488a629` | `0x649d7ce6a1c2d704c1a05c15cd1429c7b6487e6c` |
+| CloakReceive | `0x03098af800f15b6b9805fabb6c17fb64fcd4d08f` | `0x0b18720cd4f0a4a7308ae27bf932d3a9be8f30be` |
+| CloakBids | `0xd25b8045782b499d3b1aa9ebe4b953c226ffdc32` | `0x03a4563a71a2c2c0397e4183211b8424cc719400` |
+| CloakBuyback | `0xa942b26751a004e8ce083b7be7fb25fd8c82c1e2` | `0x6c5ddaee0e48d6386f8517f701e2c51739b84b57` |
+| CloakGovernor | `0x10e8fa8459ccd4eafc0f935b02d9a9d5d2ac31bd` | `0x5043997e59ece60402cb4e176bfb885cf68341a8` |
+| OTC token list | `0x6e80bee7387a977cbd8ee09b250c929bd9927205` | `0x6c4927ee0fcfcbfb44974888db9a9cbb790d3fbd` |
+| OTC token sale factory | `0xeb12715b8ac84e7436b1f32695be002ebf7a2be6` | `0xba6b3518ba4a766668b6d65880e2b20e8f19c102` |
+| OTC deal links | `0xba256c46a195fd56d259ac3a43956e797b531540` | `0xc021b387fb87f7a4f5fe7ca6867c63b9b758b133` |
+| OTC wanted posts | `0xa7adce23b705edaf5d100d8e5ffa563ad512e09a` | `0x4143da124c840694c5318b0013147a0ae0d1c106` |
+
+### Dec 12, 2026, mainnet: the post-quantum baseline and OTC
+
+The same contracts as testnet, on Gloam's live post-quantum vault. 35 contracts. Kept: $CLOAK and its burner. The contracts before it are in `docs/MAINNET-CONTRACTS.md`.
+
+| Contract | Address |
+|---|---|
+| CloakLaunchVault | `0xea756fb05bb259c04c9ee596285221f71ac306c2` |
+| CloakLaunchVaultGuard | `0x1f22d16d653ed8324f7c276e24fdb81cf39b06db` |
+| CloakEcosystemVault | `0xab7669eced2876bbbdff906891f73643279e4ada` |
+| CloakEcosystemVaultGuard | `0x6cc75be38b99053aa60562fe64bfd1f8bf715b0e` |
+| CloakFactoryPremium | `0xf2cdd24f52ec9332b2444dd88729a9514cb9c398` |
+| CloakConfigPremium | `0x0334c4fc6749ca90c5cdd85d2f83338d83431376` |
+| CloakV4HookPremium | `0xEF1a6351886FC97635442AFa271f574c51F72a80` |
+| CloakFactoryRamses | `0xe91ab0ca58a4eb88520324f36d6be61f9a9d3773` |
+| CloakRamsesSeeder | `0xbe1d846afc3302fb19eff7445ff8bb45b4260690` |
+| CloakConfigRamses | `0x5bd7f0e30bb8a57533a38533bd362d8c74465453` |
+| CloakPremiumConfig | `0x2d125ee28fff53ceed96c8ed3a3d6dd876aad69b` |
+| CloakVestingDeployerPremium | `0xb1c6a28e3c8da11ed25c31f4401d7423ffb1650c` |
+| CloakVestingDeployerRamses | `0xc72b6cf94d27e034769a9f311b0dfd117e916fc2` |
+| CloakDropFactory | `0x2a8e7c5e0b7a580948c52f6418a788a8edeb6a8a` |
+| CloakEscrowDropFactory | `0x8babb8bafdbfa589ba419bc85d034971f5545601` |
+| CloakFundsGate | `0xf4c5064805df42d2df731acd7a948a3873779e36` |
+| GloamFundsVerifierFinal | `0x97702dc376c4479f98a1f48c80b9cc28f45fdce4` |
+| CloakReceiptCheck | `0xeff658f86f796ed5dfad8c3ecbc8210627a80fe5` |
+| GloamReceiptVerifierFinal | `0x7c9381d7472c271a8c0f5186429a41e5cac9a76a` |
+| CloakRouter | `0x6d7cae8b84992ac88c60f4e4c416ffdfd4ceb7d7` |
+| CloakRoutePools | `0xcaac86c744c54ed779cfa311e4f399c6f5f8964e` |
+| CloakRouterSettings | `0x6395e345ba9ee2a8eeeab3dbc0fb12ef4a8e4ec2` |
+| CloakQuoter | `0x287d4b6374b6550f120843167ea7cfefe3eeeafb` |
+| CloakTradeFee | `0x3e78f474124119e8963ef74bf0071d2b41667429` |
+| CloakBatcher | `0x6f648cb063401484df2ada3025358e22a81b1afa` |
+| CloakReceive | `0xeba22344f608c6b645517ef867922d09dd25f0e2` |
+| CloakBids | `0x9c72868153a1c1eac8c88f042887cf06325a8596` |
+| CloakBuyback | `0xc860facc4c66b4069d7dc899fb46afd3554f5dcb` |
+| CloakGovernor | `0xe1b964433bdbee455df0edec8f129f04b9587016` |
+| CloakVaultMove (launchVault) | `0xb7e295d0337cd7c1c82c6ca6972f1c576d37a49d` |
+| CloakVaultMove (ecosystemVault) | `0x3052c60b298bbe12bccd3814747f6a0b0a4d50c6` |
+| OTC token list | `0xfc23caeb03c30ea47f655f8a678a9e5a40f82b77` |
+| OTC token sale factory | `0x29f5298695ad46861ea0b032e8368b1440b970c9` |
+| OTC deal links | `0xd9c2068fd6d50b78cce938ff7ef757094fb62bbe` |
+| OTC wanted posts | `0xff8c6ba073df924d105c54145744b2f839529ff3` |
+
+### Dec 11, 2026, testnet: Cloak OTC
+
+Token sales, deal links and wanted posts. 4 contracts.
+
+| Contract | Address |
+|---|---|
+| OTC token list | `0x6c4927ee0fcfcbfb44974888db9a9cbb790d3fbd` |
+| OTC token sale factory | `0xba6b3518ba4a766668b6d65880e2b20e8f19c102` |
+| OTC deal links | `0xc021b387fb87f7a4f5fe7ca6867c63b9b758b133` |
+| OTC wanted posts | `0x4143da124c840694c5318b0013147a0ae0d1c106` |
+
+### Dec 11, 2026, testnet: the post-quantum baseline
+
+Every Cloak contract new, on Gloam's post-quantum vault. 25 contracts. Kept: the test $CLOAK token and its burner.
+
+| Contract | Address |
+|---|---|
+| CloakLaunchVault | `0xbf261e0811f13dd8216fc1e29ecc2de89c266cc1` |
+| CloakLaunchVaultGuard | `0x154b127f0138e131194fc4009c35c151d4e78ea1` |
+| CloakEcosystemVault | `0x4a584c5718f98b350075b458d621c49cc92b9ded` |
+| CloakEcosystemVaultGuard | `0x5f9fc26ee7053aab97181094cd1f503c6fbb893d` |
+| CloakFactory | `0x7d8f788cdfeab0180410ce03600526619006314a` |
+| CloakConfig | `0x6cb407dc84fe1b9af402fefd8042f6064aeb8098` |
+| CloakV4Hook | `0xee04B45343b7da5212f8e206Fe57A65cDa556a80` |
+| CloakVestingDeployer | `0x0125c35e9782f7b130bc456b6e14f3084e3a38ec` |
+| CloakPremiumConfig | `0x9bfc63bdff5223ed1f0b60e356c1f01016c7b7fe` |
+| CloakDropFactory | `0x7b8234af92bee858348d92b7a1bf612c61d943d9` |
+| CloakEscrowDropFactory | `0x81620fb7b74e711ca9042cb4ff0149442f6d0b48` |
+| CloakFundsGate | `0xfa6fc879788f4a447a791f8803b958ac929eb924` |
+| GloamFundsVerifierFinal | `0x1c6ee646b4ac3f8ff2f2b89d4abd7120188903c6` |
+| CloakReceiptCheck | `0x5b0c1155d9d9d8574c8dc9038891c6eb67a01eb0` |
+| GloamReceiptVerifierFinal | `0x45ca8fe24fb83f66c8e561df6630d3296ef6f3ac` |
+| CloakRouter | `0xdb273648647d8d42f79d4807ee1751cadb1a9a22` |
+| CloakRoutePools | `0x79c04cc97bbf732c595a70586614149261ad319b` |
+| CloakRouterSettings | `0x2409e3adadceffe1e9f52555d43799d62179af72` |
+| CloakQuoter | `0x4d7eb44e930be7a570ca5c499534ecd36f94bf80` |
+| CloakTradeFee | `0x4ef34db07a3edeb4d05e819fc74d0e5be439ea9e` |
+| CloakBatcher | `0x649d7ce6a1c2d704c1a05c15cd1429c7b6487e6c` |
+| CloakReceive | `0x0b18720cd4f0a4a7308ae27bf932d3a9be8f30be` |
+| CloakBids | `0x03a4563a71a2c2c0397e4183211b8424cc719400` |
+| CloakBuyback | `0x6c5ddaee0e48d6386f8517f701e2c51739b84b57` |
+| CloakGovernor | `0x5043997e59ece60402cb4e176bfb885cf68341a8` |
+
+### Dec 3, 2026, mainnet: CloakBurner
+
+Burns $CLOAK. 1 contract.
+
+| Contract | Address |
+|---|---|
+| CloakBurner | `0x93a79e56efe7e185653c22b6e5966bd2778d48f9` |
+
+### Dec 3, 2026, testnet: CloakBurner
+
+Burns $CLOAK. 1 contract.
+
+| Contract | Address |
+|---|---|
+| CloakBurner | `0x17d958f94d5cfaf4536d4646c26d12b3b2f3237f` |
+
+### Nov 13, 2026, mainnet: the first launch factory
+
+Its 4 launches stay listed. New ones use CloakFactoryPremium. 1 contract.
+
+| Contract | Address |
+|---|---|
+| CloakFactory | `0x01BbBA502E4a9bef60F261Cf04d8D04e48F2fB12` |

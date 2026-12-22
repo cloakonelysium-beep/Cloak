@@ -17,6 +17,7 @@ mainnet with beta caps, and Cloak's own contracts aren't externally audited yet.
 | `docs/POSTQUANTUM-MIGRATION.md` | The move to Gloam's post-quantum vaults: baseline names, what redeploys, the order of work |
 | `docs/MAINNET-LAUNCH.md` | Launch day for the post-quantum baseline on mainnet, step by step |
 | `docs/MAINNET-REVERT.md` | The state before the mainnet switch (main at `4d8506b`, a chain snapshot) and how to undo it |
+| `docs/DEPLOY-LOG.md` | The deploy logbook: what each network runs now, and every deploy with what it replaced and why. After a deploy: `node scripts/deploy-log.mjs --add <net> "what" "why"` (CI fails until it's logged) |
 | `docs/MAINNET-CONTRACTS.md` | Every mainnet contract from before the Dec 12 switch: kept, legacy (and why) or retired. Nothing deleted |
 
 Specs for work not built yet are in `docs/specs/`. `docs/token/README.md` indexes $CLOAK, Cloak's token (live on mainnet,

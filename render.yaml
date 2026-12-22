@@ -26,7 +26,8 @@ services:
       paths:
         - services/keeper/**
         - packages/sdk/**
-        - deployments/elysium-testnet-*
+        - deployments/elysium-testnet*
+        - scripts/keeper-env.mjs
         - pnpm-lock.yaml
         - package.json
         - pnpm-workspace.yaml

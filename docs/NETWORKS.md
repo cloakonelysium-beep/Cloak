@@ -56,7 +56,9 @@ Two services with their own wallet, branch, settings and addresses. Changing the
 `continuous-innovation` never reaches the mainnet keeper. Keeper code reaches mainnet only through a pull request into
 `main`. Each keeper answers only its own site (`CORS_ORIGINS`). Two things touch both:
 - a change to `render.yaml` on `main` redeploys both keepers (it's in both build filters);
-- the testnet keeper's settings are changed on the service (dashboard or API), never in `render.yaml`.
+- the testnet keeper reads its contract addresses from its branch's deploy record when it starts
+  (`services/keeper/testnetSettings.mjs`), so a testnet redeploy needs nothing changed on Render. Its secrets and other
+  settings are changed on the service (dashboard or API), never in `render.yaml`.
 
 ## Render
 
