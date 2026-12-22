@@ -4,137 +4,178 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cloak Roadmap</title>
-<meta name="description" content="Cloak's roadmap, from what is live to what comes next.">
+<meta name="description" content="What Cloak has shipped, what it is building now, and what comes next.">
+<meta name="theme-color" content="#070b0d">
+<meta name="color-scheme" content="dark">
 <link rel="icon" href="/logo.svg">
 <link rel="preload" href="/fonts/inter-tight-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-  /* Cloak's own fonts, served from Cloak's domain (the same files the app bundles) */
-  @font-face { font-family: "Inter Tight Variable"; src: url(/fonts/inter-tight-latin-wght-normal.woff2) format("woff2-variations"); font-weight: 100 900; font-display: swap; }
-  @font-face { font-family: "Inter Variable"; src: url(/fonts/inter-latin-wght-normal.woff2) format("woff2-variations"); font-weight: 100 900; font-display: swap; }
-  @font-face { font-family: "Geist Variable"; src: url(/fonts/geist-latin-wght-normal.woff2) format("woff2-variations"); font-weight: 100 900; font-display: swap; }
+  /* Cloak's own fonts, the same files the app bundles. The site's security policy allows only its own domain. */
+  @font-face { font-family: "Inter Tight Variable"; src: url(/fonts/inter-tight-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+  @font-face { font-family: "Inter Variable"; src: url(/fonts/inter-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+  @property --open { syntax: "<length>"; inherits: false; initial-value: 0px; }
+
+  /* the token page's dark stage (src/pages/token/token.css), dark only */
   :root {
-    --font-display: "Inter Tight Variable", "Inter Variable", ui-sans-serif, sans-serif;
-    --font-body: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-    --font-num: "Geist Variable", "Inter Variable", ui-sans-serif, sans-serif;
-    --ink: #10161a; --mute: #586064; --paper: #f4f3ef; --signal: #2d7388;
-    --glass: rgba(255,255,255,0.55); --glass-edge: rgba(255,255,255,0.95); --glass-line: rgba(16,22,26,0.08);
-    --blob1: rgba(45,115,136,0.30); --blob2: rgba(47,138,91,0.22); --blob3: rgba(160,122,31,0.18);
-    --live: #2f8a5b; --now: #2d7388; --next: #a07a1f; --later: #8a9095;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --ink: #eef1f0; --mute: #9aa3a6; --paper: #080c0e; --signal: #6cb6cb;
-      --glass: rgba(255,255,255,0.045); --glass-edge: rgba(255,255,255,0.28); --glass-line: rgba(255,255,255,0.08);
-      --blob1: rgba(108,182,203,0.22); --blob2: rgba(108,197,154,0.14); --blob3: rgba(217,178,92,0.12);
-      --live: #6cc59a; --now: #6cb6cb; --next: #d9b25c; --later: #8e969b;
-    }
+    color-scheme: dark;
+    --bg: #070b0d; --ink: #10161a; --paper: #f8f7f4; --text: #f3f4f1; --soft: rgba(243,244,241,.74); --mute: rgba(243,244,241,.58);
+    --hair: rgba(243,244,241,.1); --signal: #2d7388; --signal-2: #6cb6cb; --signal-3: #a9dbe7;
+    --display: "Inter Tight Variable", "Inter Variable", ui-sans-serif, sans-serif; --body: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+    --ease: cubic-bezier(.22, 1, .36, 1);
   }
   * { box-sizing: border-box; }
-  html { background: var(--paper); }
-  body { margin: 0; color: var(--ink); font: 16px/1.55 var(--font-body); min-height: 100vh; overflow-x: hidden; }
-  /* soft colour behind the glass */
-  .bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; background:
-      radial-gradient(40vmax 40vmax at 12% 18%, var(--blob1), transparent 60%),
-      radial-gradient(36vmax 36vmax at 88% 45%, var(--blob2), transparent 60%),
-      radial-gradient(40vmax 40vmax at 25% 90%, var(--blob3), transparent 60%), var(--paper); }
-  .wrap { max-width: 760px; margin: 0 auto; padding: 48px 16px 72px; }
-  header { display: flex; align-items: center; gap: 12px; margin-bottom: 48px; }
-  header img { width: 34px; height: 34px; }
-  header a { color: inherit; text-decoration: none; font: 600 18px var(--font-display); }
-  h1 { font: 700 52px/1.02 var(--font-display); letter-spacing: -0.04em; margin: 0 0 12px; }
-  .lede { color: var(--mute); font-size: 18px; margin: 0 0 56px; max-width: 480px; }
-  a { color: var(--signal); }
+  html { background: var(--bg); }
+  body { margin: 0; color: var(--text); font: 400 16px/1.55 var(--body); -webkit-font-smoothing: antialiased; overflow-x: clip; }
+  a { color: inherit; text-decoration: none; }
+  :focus-visible { outline: 2px solid var(--signal-2); outline-offset: 3px; border-radius: 8px; }
+  .defs { position: absolute; }
 
-  /* the line: straight, fading from live into the distance */
-  .line { position: relative; padding-left: 56px; }
-  .line::before { content: ""; position: absolute; left: 17px; top: 10px; bottom: 0; width: 3px; border-radius: 3px;
-    background: linear-gradient(to bottom, var(--live) 0%, var(--now) 38%, var(--next) 68%, transparent 100%); }
-  .stage { position: relative; margin-bottom: 34px; }
-  .stage::before { content: ""; position: absolute; left: -50px; top: 22px; width: 22px; height: 22px; border-radius: 50%;
-    background: var(--paper); border: 3px solid var(--c); box-shadow: 0 0 0 5px var(--paper); }
-  .stage.live::before { background: var(--c); }
-  .stage.now::before { background: var(--c); box-shadow: 0 0 0 5px var(--paper), 0 0 0 10px color-mix(in srgb, var(--now) 25%, transparent), 0 0 22px var(--now); animation: pulse 2.6s ease-in-out infinite; }
-  @keyframes pulse { 50% { box-shadow: 0 0 0 5px var(--paper), 0 0 0 15px color-mix(in srgb, var(--now) 8%, transparent), 0 0 30px var(--now); } }
-  @media (prefers-reduced-motion: reduce) { .stage.now::before { animation: none; } }
-  .live { --c: var(--live); } .now { --c: var(--now); } .next { --c: var(--next); } .later { --c: var(--later); }
+  .aura { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+  .aura::before { content: ""; position: absolute; left: 50%; bottom: -46vh; width: 150vw; height: 92vh; transform: translateX(-50%); border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(108,182,203,.55), rgba(45,115,136,.38) 38%, rgba(45,115,136,.1) 66%, transparent); filter: blur(30px); animation: breathe 9s ease-in-out infinite alternate; }
+  .aura::after { content: ""; position: absolute; left: 50%; bottom: -18vh; width: 70vw; height: 36vh; transform: translateX(-50%); border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(169,219,231,.5), rgba(108,182,203,.18) 55%, transparent); filter: blur(24px); opacity: .9; }
+  .flute { position: absolute; inset: 0; z-index: 1; backdrop-filter: blur(5px) saturate(1.25); -webkit-backdrop-filter: blur(5px) saturate(1.25);
+    background: repeating-linear-gradient(90deg, rgba(255,255,255,.06) 0 1px, rgba(255,255,255,.022) 2px 20px, rgba(0,0,0,.2) 28px 34px, rgba(255,255,255,0) 36px); }
+  @keyframes breathe { to { transform: translateX(-50%) scale(1.08, 1.14); opacity: .85; } }
 
-  /* glass cards, with a glint along the top edge and a soft sheen across */
-  .card { position: relative; overflow: hidden; border-radius: 22px; padding: 22px 24px 20px;
-    background: var(--glass); border: 1px solid var(--glass-line);
-    backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%);
-    box-shadow: inset 0 1px 0 var(--glass-edge), inset 1px 0 0 color-mix(in srgb, var(--glass-edge) 40%, transparent), 0 10px 30px rgba(0,0,0,0.06); }
-  .card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 1px;
-    background: linear-gradient(90deg, transparent 5%, var(--glass-edge) 30%, #fff 50%, var(--glass-edge) 70%, transparent 95%); }
-  .card::after { content: ""; position: absolute; top: -40%; left: -30%; width: 60%; height: 180%; transform: rotate(18deg);
-    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.12), transparent); pointer-events: none; }
-  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .when { font: 600 12px var(--font-num); letter-spacing: 0.08em; text-transform: uppercase; color: var(--c); }
-  .num { font: 600 13px var(--font-num); color: var(--mute); }
-  .card h2 { font: 700 26px/1.15 var(--font-display); letter-spacing: -0.025em; margin: 6px 0 14px; }
-  .card ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px; }
-  .card li { font-size: 14px; font-weight: 500; padding: 5px 12px; border-radius: 999px;
-    background: color-mix(in srgb, var(--c) 12%, transparent); border: 1px solid color-mix(in srgb, var(--c) 22%, transparent); }
-  .here { font: 600 11px var(--font-num); letter-spacing: 0.08em; text-transform: uppercase; color: #fff; background: var(--now); border-radius: 999px; padding: 3px 9px; margin-left: 8px; }
+  .page { position: relative; z-index: 2; }
+  .bar { max-width: 1240px; margin: 0 auto; height: 68px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; }
+  .home { display: inline-flex; align-items: center; gap: 10px; font: 600 17px var(--display); letter-spacing: -.01em; }
+  .home svg { height: 24px; width: auto; }
+  .open { display: inline-flex; align-items: center; min-height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid rgba(243,244,241,.18); font: 500 14px/1 var(--body); transition: border-color .2s, background .2s; }
+  .open:hover { border-color: rgba(243,244,241,.4); background: rgba(243,244,241,.04); }
 
-  footer { margin-top: 48px; color: var(--mute); font-size: 14px; }
-  @media (max-width: 560px) {
-    h1 { font-size: 40px; }
-    .line { padding-left: 44px; }
-    .line::before { left: 11px; }
-    .stage::before { left: -44px; }
-    .card { padding: 18px 18px 16px; }
-    .card h2 { font-size: 22px; }
+  .hero { text-align: center; padding: clamp(48px, 11vh, 120px) 20px 0; }
+  .hero p { margin: 0 auto; font: 500 clamp(15px, 1.4vw, 19px)/1.45 var(--body); color: var(--soft); text-wrap: balance; max-width: 44ch; }
+  h1 { margin: 18px 0 0; font: 600 clamp(76px, 18.5vw, 272px)/.86 var(--display); letter-spacing: -.06em; color: #fff; }
+
+  /* the line: lit where the work is done, fading out where it is not. It starts under the headline */
+  .line { --mid: 50%; position: relative; list-style: none; margin: 0 auto; padding: clamp(90px, 15vh, 150px) 24px 60px; max-width: 1160px; }
+  .line::before { content: ""; position: absolute; top: 28px; bottom: 0; left: var(--mid); width: 2px; margin-left: -1px;
+    background: linear-gradient(180deg, transparent, var(--paper) 7%, var(--signal-3) 34%, var(--signal-2) 52%, rgba(108,182,203,.4) 74%, transparent); }
+  /* the light that travels with the scroll */
+  .line::after { content: ""; position: absolute; left: var(--mid); top: 0; --h: clamp(0px, calc(var(--at, 0px) - 40px), 190px); width: 4px; height: var(--h); margin-left: -2px; border-radius: 4px; opacity: 0;
+    transform: translateY(calc(var(--at, 0px) - var(--h))); background: linear-gradient(180deg, transparent, var(--signal-3) 70%, #fff); box-shadow: 0 40px 34px -8px rgba(108,182,203,.55); }
+  .js .line::after { opacity: 1; }
+
+  .stop { position: relative; display: grid; grid-template-columns: 1fr 1fr; column-gap: 144px; align-items: center; margin-bottom: clamp(72px, 11vh, 116px); }
+  .stop.r .card { order: 2; } .stop.r .art { order: 1; }
+  .stop.l .card { order: 1; } .stop.l .art { order: 2; }
+  .dot { position: absolute; z-index: 2; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 7px var(--bg), 0 0 0 8px rgba(243,244,241,.22), 0 0 30px 6px rgba(169,219,231,.35); }
+  .now .dot { background: var(--signal-2); box-shadow: 0 0 0 7px var(--bg), 0 0 0 9px var(--signal-2), 0 0 44px 12px rgba(108,182,203,.55); }
+  .next .dot, .later .dot { background: var(--bg); border: 2px solid var(--signal-2); box-shadow: 0 0 0 7px var(--bg); }
+  .later .dot { border-color: rgba(243,244,241,.4); }
+  /* the lead from the stop to its card */
+  .stop::before { content: ""; position: absolute; top: 50%; width: 54px; height: 1px; }
+  .stop.l::before { right: calc(50% + 18px); background: linear-gradient(270deg, var(--signal-3), rgba(169,219,231,.25)); }
+  .stop.r::before { left: calc(50% + 18px); background: linear-gradient(90deg, var(--signal-3), rgba(169,219,231,.25)); }
+  .here { position: absolute; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -62px); white-space: nowrap; padding: 6px 13px; border-radius: 999px; background: var(--paper); color: var(--ink); font: 600 13px/1.2 var(--body); box-shadow: 0 8px 34px -4px rgba(169,219,231,.6); }
+
+  /* glass. The line is the lamp, so the edge that faces it catches the light (--gx, --gy) */
+  .card { --gx: 100%; --gy: 50%; position: relative; border-radius: 28px; padding: 32px 34px 26px; overflow: hidden; isolation: isolate;
+    background: radial-gradient(340px 260px at var(--gx) var(--gy), rgba(169,219,231,.13), transparent 70%), linear-gradient(180deg, rgba(243,244,241,.075), rgba(243,244,241,.025));
+    backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); box-shadow: 0 40px 80px -40px rgba(0,0,0,.85); }
+  .stop.r .card { --gx: 0%; }
+  .card::before { content: ""; position: absolute; inset: 0; z-index: 3; border-radius: inherit; padding: 1.5px; pointer-events: none;
+    background: radial-gradient(210px 150px at var(--gx) var(--gy), #fff, rgba(169,219,231,.75) 34%, transparent 78%), linear-gradient(180deg, rgba(243,244,241,.34), rgba(243,244,241,.1) 30%, rgba(243,244,241,.07) 75%, rgba(169,219,231,.24));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+  .when { margin: 0; font: 500 14px/1.3 var(--body); color: var(--signal-3); }
+  .next .when, .later .when { color: var(--mute); }
+  h2 { margin: 8px 0 24px; font: 600 clamp(30px, 3.3vw, 44px)/1.02 var(--display); letter-spacing: -.032em; color: #fff; text-wrap: balance; }
+  .card ul { list-style: none; margin: 0; padding: 0; }
+  .card li { padding: 11px 0; border-top: 1px solid var(--hair); color: var(--soft); font-size: 16px; line-height: 1.4; }
+
+  /* ribbed glass over a card not reached yet. Its ribs open like a blind */
+  .veil { --open: 36px; position: absolute; inset: 0; z-index: 2; visibility: hidden; pointer-events: none; backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px);
+    background: repeating-linear-gradient(90deg, rgba(255,255,255,.16) 0 1px, rgba(255,255,255,.04) 2px 20px, rgba(0,0,0,.3) 30px 35px, transparent 36px);
+    -webkit-mask: repeating-linear-gradient(90deg, transparent 0 var(--open), #000 var(--open) 36px); mask: repeating-linear-gradient(90deg, transparent 0 var(--open), #000 var(--open) 36px);
+    transition: --open 1.1s var(--ease) .1s, visibility 0s 1.2s; }
+  .js .stop:not(.in) .veil { --open: 0px; visibility: visible; transition: none; }
+
+  .art { display: grid; place-items: center; }
+  .art svg, .art img { display: block; width: min(320px, 78%); height: auto; overflow: visible; transition: opacity 1.1s var(--ease), transform 1.3s var(--ease); }
+  .art img { width: min(300px, 74%); filter: drop-shadow(0 30px 50px rgba(0,0,0,.6)); }
+  .js .stop:not(.in) .art > * { opacity: 0; transform: translateY(28px) scale(.96); }
+
+  .end { position: relative; text-align: center; padding: 20px 20px 90px; }
+  .end p { margin: 0 0 34px; font: 600 clamp(26px, 3.4vw, 42px)/1.1 var(--display); letter-spacing: -.035em; color: #fff; text-wrap: balance; }
+  .end nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 26px; font-size: 15px; color: var(--soft); }
+  .end nav a { padding: 8px 0; }
+  .end nav a:hover { color: #fff; }
+
+  @media (max-width: 820px) {
+    .bar { height: 60px; padding: 0 16px; }
+    .line { --mid: 29px; padding: 84px 16px 40px; }
+    .stop { display: block; padding-left: 46px; margin-bottom: 64px; }
+    .art { margin: 0 0 -26px; }
+    .art svg { width: 190px; } .art img { width: 184px; }
+    .stop .card { --gx: 0%; padding: 26px 22px 16px; border-radius: 24px; }
+    .dot { left: 13px; top: auto; bottom: 118px; width: 18px; height: 18px; margin: 0 0 0 -9px; }
+    .stop.l::before, .stop.r::before { left: 28px; right: auto; top: auto; bottom: 127px; width: 18px; background: var(--signal-3); }
+    .here { position: relative; display: inline-block; left: 20px; top: auto; margin: 6px 0 -14px; transform: none; }
+    h2 { font-size: 32px; margin-bottom: 18px; }
   }
+  @media (prefers-reduced-motion: reduce) { .aura::before { animation: none; } }
 </style>
 </head>
 <body>
-<div class="bg"></div>
-<div class="wrap">
-  <header><img src="/logo.svg" alt=""><a href="/">Cloak</a></header>
-  <h1>Roadmap</h1>
-  <p class="lede">Privacy for Elysium. Fair launches nobody can snipe, and trading nobody can trace.</p>
-
-  <div class="line">
-    <section class="stage live"><div class="card">
-      <div class="top"><span class="when">Live</span><span class="num">01</span></div>
-      <h2>Private trading</h2>
-      <ul><li>Sealed-bid launches</li><li>NFT drops</li><li>Private swaps and sends</li><li>Payment links</li><li>OTC</li></ul>
-    </div></section>
-
-    <section class="stage live"><div class="card">
-      <div class="top"><span class="when">Live</span><span class="num">02</span></div>
-      <h2>$CLOAK</h2>
-      <ul><li>Buyback and burn</li><li>Private governance</li><li>Premium launches</li></ul>
-    </div></section>
-
-    <section class="stage now"><div class="card">
-      <div class="top"><span class="when">Building now<span class="here">We are here</span></span><span class="num">03</span></div>
-      <h2>Security and upgrade</h2>
-      <ul><li>Second security review</li><li>Upgraded contracts</li><li>Higher caps</li></ul>
-    </div></section>
-
-    <section class="stage now"><div class="card">
-      <div class="top"><span class="when">Building now</span><span class="num">04</span></div>
-      <h2>Easier Cloak</h2>
-      <ul><li>Google and passkey sign-in</li><li>10-second payments</li><li>Pay @names</li></ul>
-    </div></section>
-
-    <section class="stage next"><div class="card">
-      <div class="top"><span class="when">Next</span><span class="num">05</span></div>
-      <h2>Simpler money</h2>
-      <ul><li>Short addresses</li><li>Local currency in and out</li><li>Trades in one go</li></ul>
-    </div></section>
-
-    <section class="stage later"><div class="card">
-      <div class="top"><span class="when">Later</span><span class="num">06</span></div>
-      <h2>A bigger private layer</h2>
-      <ul><li>Private xStocks</li><li>Partner launchpads</li><li>More chains, one site</li></ul>
-    </div></section>
-  </div>
-
-  <footer>
-    Try it at <a href="/">oncloak.xyz</a> · Follow <a href="https://x.com/cloakonelysium">@cloakonelysium</a> · Join <a href="https://t.me/cloakdesk">t.me/cloakdesk</a> · Built on <a href="https://github.com/gloamtrade/gloam">Gloam</a>
+<div class="aura" aria-hidden="true"><span class="flute"></span></div>
+<svg width="0" height="0" class="defs" aria-hidden="true"><defs>
+  <linearGradient id="rib" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#a9dbe7"/><stop offset="1" stop-color="#2d7388" stop-opacity=".25"/></linearGradient>
+  <linearGradient id="plate" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f8f7f4"/><stop offset="1" stop-color="#6cb6cb"/></linearGradient>
+  <linearGradient id="print" gradientUnits="userSpaceOnUse" x1="80" y1="10" x2="220" y2="250"><stop stop-color="#f8f7f4"/><stop offset=".55" stop-color="#6cb6cb"/><stop offset="1" stop-color="#2d7388" stop-opacity=".5"/></linearGradient>
+  <linearGradient id="discA" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#2d7388"/><stop offset="1" stop-color="#10333e"/></linearGradient>
+  <linearGradient id="discB" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f8f7f4"/><stop offset="1" stop-color="#a9dbe7" stop-opacity=".82"/></linearGradient>
+</defs></svg>
+<div class="page">
+  <header class="bar">
+    <a class="home" href="/"><svg viewBox="0 0 258 322" aria-hidden="true"><path d="M149.671 0C119.989 12.7135 73.3456 40.2595 58.5046 74.1622C41.5434 118.659 37.3031 192.822 3.38073 266.984C-2.97971 279.697 -0.859564 288.173 13.9815 294.53C62.7449 317.838 117.869 326.314 160.272 319.957C209.035 315.719 247.198 298.768 279 275.459L232.357 209.773C213.275 230.962 187.834 243.676 160.272 245.795C117.869 250.032 86.0665 226.724 86.0665 186.465C86.0665 137.73 115.749 93.2324 149.671 69.9243C172.993 84.7568 194.194 108.065 206.915 133.492L257.799 103.827C234.477 57.2108 189.954 19.0703 149.671 0Z" fill="#F8F7F4"/></svg>Cloak</a>
+    <a class="open" href="/app">Open app</a>
+  </header>
+  <main>
+    <section class="hero">
+      <p>Fair launches nobody can snipe, and trading nobody can trace</p>
+      <h1>Roadmap</h1>
+    </section>
+    <ol class="line">
+    <li class="stop live l">
+      <div class="art" aria-hidden="true"><svg viewBox="0 0 300 260"><g><rect x="20" y="140" width="13" height="96" rx="3" fill="#f3f4f1" opacity=".13"/><rect x="45" y="86" width="13" height="38" rx="3" fill="#f3f4f1" opacity=".13"/><rect x="45" y="124" width="13" height="112" rx="3" fill="url(#rib)"/><rect x="70" y="166" width="13" height="70" rx="3" fill="#f3f4f1" opacity=".13"/><rect x="95" y="48" width="13" height="76" rx="3" fill="#f3f4f1" opacity=".13"/><rect x="95" y="124" width="13" height="112" rx="3" fill="url(#rib)"/><rect x="120" y="114" width="13" height="10" rx="3" fill="#f3f4f1" opacity=".13"/><rect x="120" y="124" width="13" height="112" rx="3" fill="url(#rib)"/><rect x="145" y="30" width="13" height="94" rx="3" fill="#f3f4f1" opacity=".13"/><rect x="145" y="124" width="13" height="112" rx="3" fill="url(#rib)"/><rect x="170" y="152" width="13" height="84" rx="3" fill="#f3f4f1" opacity=".13"/><rect x="195" y="72" width="13" height="52" rx="3" fill="#f3f4f1" opacity=".13"/><rect x="195" y="124" width="13" height="112" rx="3" fill="url(#rib)"/><rect x="220" y="98" width="13" height="26" rx="3" fill="#f3f4f1" opacity=".13"/><rect x="220" y="124" width="13" height="112" rx="3" fill="url(#rib)"/><rect x="245" y="178" width="13" height="58" rx="3" fill="#f3f4f1" opacity=".13"/><rect x="270" y="60" width="13" height="64" rx="3" fill="#f3f4f1" opacity=".13"/><rect x="270" y="124" width="13" height="112" rx="3" fill="url(#rib)"/></g><path d="M4 124H296" stroke="#f8f7f4" stroke-width="1.5"/></svg></div>
+      <span class="dot" aria-hidden="true"></span>
+      <article class="card"><p class="when">Live</p><h2>Private trading</h2><ul><li>Sealed-bid launches and drops</li><li>Private swaps and sends</li><li>Payment links and OTC</li></ul><span class="veil" aria-hidden="true"></span></article>
+    </li>
+    <li class="stop live r">
+      <div class="art" aria-hidden="true"><img src="/media/cloak-coin.webp" alt="" width="640" height="640" loading="lazy"></div>
+      <span class="dot" aria-hidden="true"></span>
+      <article class="card"><p class="when">Live</p><h2>$CLOAK</h2><ul><li>Buyback and burn</li><li>Private governance</li><li>Premium launches for holders</li></ul><span class="veil" aria-hidden="true"></span></article>
+    </li>
+    <li class="stop now l">
+      <div class="art" aria-hidden="true"><svg viewBox="0 0 300 260"><path d="M150 140 L262 190 Q270 194 262 198 L158 244 Q150 248 142 244 L38 198 Q30 194 38 190 Z" fill="rgba(45,115,136,.16)" stroke="rgba(169,219,231,.22)" stroke-width="1"/><path d="M150 108 L262 158 Q270 162 262 166 L158 212 Q150 216 142 212 L38 166 Q30 162 38 158 Z" fill="rgba(45,115,136,.26)" stroke="rgba(169,219,231,.34)" stroke-width="1"/><path d="M150 76 L262 126 Q270 130 262 134 L158 180 Q150 184 142 180 L38 134 Q30 130 38 126 Z" fill="rgba(45,115,136,.4)" stroke="rgba(169,219,231,.5)" stroke-width="1"/><path d="M150 18 L262 68 Q270 72 262 76 L158 122 Q150 126 142 122 L38 76 Q30 72 38 68 Z" fill="url(#plate)" stroke="#f3f4f1" stroke-width="1.4"/><path d="M150 88V54M132 68l18-15 18 15" fill="none" stroke="#0b1013" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 76v58M262 76v58" stroke="#a9dbe7" stroke-opacity=".4" stroke-dasharray="2 6"/></svg></div>
+      <span class="dot" aria-hidden="true"></span><span class="here">We are here</span>
+      <article class="card"><p class="when">Building now</p><h2>Security and upgrade</h2><ul><li>Second security review</li><li>Upgraded contracts</li><li>Higher caps</li></ul><span class="veil" aria-hidden="true"></span></article>
+    </li>
+    <li class="stop now r">
+      <div class="art" aria-hidden="true"><svg viewBox="0 0 300 260"><defs><clipPath id="tip"><ellipse cx="150" cy="128" rx="100" ry="124"/></clipPath></defs><g clip-path="url(#tip)" fill="none" stroke="url(#print)" stroke-width="5.5" stroke-linecap="round"><path d="M143.0 150V112a7.0 7.6 0 0 1 14.0 0V214"/><path d="M130.5 196V112a19.5 21.1 0 0 1 39.0 0V188" stroke-dasharray="70 9 200"/><path d="M118.0 178V112a32.0 34.6 0 0 1 64.0 0V226"/><path d="M105.5 214V112a44.5 48.1 0 0 1 89.0 0V204" stroke-dasharray="96 10 40 8 300"/><path d="M93.0 188V112a57.0 61.6 0 0 1 114.0 0V222" stroke-dasharray="150 10 400"/><path d="M80.5 226V112a69.5 75.1 0 0 1 139.0 0V150"/><path d="M68.0 204V112a82.0 88.6 0 0 1 164.0 0V196" stroke-dasharray="60 9 170 10 400"/><path d="M55.5 222V112a94.5 102.1 0 0 1 189.0 0V178" stroke-dasharray="210 11 400"/></g></svg></div>
+      <span class="dot" aria-hidden="true"></span>
+      <article class="card"><p class="when">Building now</p><h2>Easier Cloak</h2><ul><li>Google and passkey sign-in</li><li>10-second private payments</li><li>Pay @names</li></ul><span class="veil" aria-hidden="true"></span></article>
+    </li>
+    <li class="stop next l">
+      <div class="art" aria-hidden="true"><svg viewBox="0 0 300 260"><circle cx="112" cy="112" r="78" fill="url(#discA)" stroke="rgba(169,219,231,.55)"/><g stroke="#f8f7f4" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M82 140V82l44 58V82"/><path d="M68 103h72M68 119h72" stroke-width="4.5"/></g><circle cx="198" cy="156" r="78" fill="url(#discB)" stroke="#f3f4f1" stroke-opacity=".75"/><g stroke="#10161a" stroke-width="8" stroke-linecap="round" fill="none"><path d="M218 137c-3-9-11-13-21-13-12 0-21 6-21 16 0 21 44 10 44 32 0 10-9 17-22 17-12 0-21-5-24-15M198 112v88"/></g></svg></div>
+      <span class="dot" aria-hidden="true"></span>
+      <article class="card"><p class="when">Next</p><h2>Simpler money</h2><ul><li>Short addresses</li><li>Local currency in and out</li><li>Trades in one go</li></ul><span class="veil" aria-hidden="true"></span></article>
+    </li>
+    <li class="stop later r">
+      <div class="art" aria-hidden="true"><svg viewBox="0 0 300 260"><g fill="none"><circle cx="150" cy="130" r="112" stroke="#a9dbe7" stroke-opacity=".35"/><circle cx="150" cy="130" r="76" stroke="#a9dbe7" stroke-opacity=".55"/><circle cx="150" cy="130" r="38" fill="url(#rib)"/><g fill="#f3f4f1"><circle cx="71" cy="51" r="9"/><circle cx="262" cy="130" r="12"/><circle cx="112" cy="196" r="10"/><circle cx="188" cy="64" r="7"/><circle cx="150" cy="242" r="7"/><circle cx="74" cy="130" r="6"/></g></g></svg></div>
+      <span class="dot" aria-hidden="true"></span>
+      <article class="card"><p class="when">Later</p><h2>A bigger private layer</h2><ul><li>Private xStocks</li><li>Partner launchpads</li><li>More chains, one site</li></ul><span class="veil" aria-hidden="true"></span></article>
+    </li>
+    </ol>
+  </main>
+  <footer class="end">
+    <p>The rest is still under the cloak</p>
+    <nav aria-label="Cloak links"><a href="https://x.com/cloakonelysium">X</a><a href="https://t.me/cloakdesk">Telegram</a><a href="https://www.linkedin.com/company/oncloak">LinkedIn</a><a href="mailto:team@oncloak.xyz">team@oncloak.xyz</a><a href="https://github.com/gloamtrade/gloam">Built on Gloam</a></nav>
   </footer>
 </div>
+<script src="/roadmap.js" defer></script>
 </body>
 </html>
