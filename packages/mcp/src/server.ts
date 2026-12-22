@@ -40,7 +40,11 @@ import {
   resolveRecipient,
   GloamPrivate,
   checkPayee,
+  elysium,
+  ensureShortAddress,
   isRetiredAddress,
+  resolvePayee,
+  shortAddressOf,
   RETIRED_ADDRESS_WARNING,
   gloamProvers,
   isBaseline,
@@ -237,6 +241,21 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
   }
 
   const priv = gloamPriv;
+
+  /** Gloam @names and short addresses: testnet only for now (Bob, Dec 22), as on the site. */
+  const namesAndShort = settings.chain.id !== elysium.id;
+
+  /**
+   * The address to share: the short one (gloamr3.…) once its public keys are on Base, else the full one. `make` asks
+   * Cloak's relay to write them, once per account; a read never does.
+   */
+  const myAddress = async (p: GloamPrivate, make = true): Promise<string> => {
+    const full = await p.address();
+    if (!namesAndShort) return full;
+    if (make) return (await ensureShortAddress(full, { relayUrl: settings.deployment?.relayerUrl }).catch(() => null)) ?? full;
+    const s = await shortAddressOf(full.replace(/^cloak:/, "")).catch(() => null);
+    return s?.written ? s.short : full;
+  };
   /** Private balance of one asset. */
   async function balanceOf(a: Asset): Promise<bigint> {
     return (await priv()).balance(a.pool);
@@ -881,10 +900,10 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
 
   server.registerTool(
     "unlock",
-    { title: "Unlock the private account", description: "Derive the private account from one local signature (no transaction, nothing sent anywhere) and return its cloak: address, which others use to pay it privately.", inputSchema: {}, annotations: READ },
+    { title: "Unlock the private account", description: "Derive the private account from one local signature (no transaction from the wallet) and return its private address, which others use to pay it privately.", inputSchema: {}, annotations: READ },
     safe(async () => {
       const p = await priv();
-      return { cloakAddress: await p.address(), note: "Share the cloak: address to receive private payments. It doesn't reveal the wallet." };
+      return { cloakAddress: await myAddress(p), note: "Share this address to receive private payments. It doesn't reveal the wallet." };
     }),
   );
 
@@ -908,7 +927,7 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
         if (a.kind === "token") tokens[`${a.symbol} ${a.token.slice(0, 8)}`] = { token: a.token, balance: formatUnits(b, a.decimals) };
         else out[a.symbol] = formatUnits(b, a.decimals);
       }
-      return { cloakAddress: await p.address(), balances: out, launchTokens: tokens, ...(Object.keys(waitingOut).length ? { receivedNotYetSecured: waitingOut, note: "Included above. The next private action secures them first." } : {}) };
+      return { cloakAddress: await myAddress(p, false), balances: out, launchTokens: tokens, ...(Object.keys(waitingOut).length ? { receivedNotYetSecured: waitingOut, note: "Included above. The next private action secures them first." } : {}) };
     }),
   );
 
@@ -1013,32 +1032,38 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
     "private_send",
     {
       title: "Send privately",
-      description: "Pay someone's cloak: address from the private balance. The chain sees that a private transaction happened, but not who sent it, who got it or how much. A retired classic address (cloak:gloamr1.) still receives, and the result carries a warning to ask for the new one. For tokens in the shared launch-token vault it can't even tell which token (the relayer is paid from private HYPE, so keep a little private HYPE).",
-      inputSchema: { asset: z.string().describe('"HYPE", "USDC" or a launch token'), to: z.string().describe("Recipient cloak: address"), amount: amt('Amount, or "max"'), dry_run: dry },
+      description: "Pay someone's private address or Gloam @name from the private balance. The chain sees that a private transaction happened, but not who sent it, who got it or how much. A retired classic address (cloak:gloamr1.) still receives, and the result carries a warning to ask for the new one. For tokens in the shared launch-token vault it can't even tell which token (the relayer is paid from private HYPE, so keep a little private HYPE).",
+      inputSchema: { asset: z.string().describe('"HYPE", "USDC" or a launch token'), to: z.string().describe("Recipient: a private address (gloamr3.… or cloak:gloamr2.…) or a Gloam @name"), amount: amt('Amount, or "max"'), dry_run: dry },
       annotations: WRITE,
     },
     safe(async ({ asset, to, amount, dry_run }: { asset: string; to: string; amount: string; dry_run?: boolean }) => {
       const { spending } = needWallet();
-      if (!to.startsWith("cloak:")) throw new Error("The recipient must be a cloak: address (the receiver gets it from unlock or the Portfolio page).");
+      const name = to.trim().startsWith("@");
+      if (!namesAndShort && (name || /^(cloak:)?gloamr3\./.test(to))) throw new Error("Names and short addresses aren't on mainnet yet. Ask the receiver for their full address.");
+      if (!name && !/^(cloak:|gloamr[123]\.)/.test(to)) throw new Error("The recipient must be a private address or a Gloam @name (the receiver gets their address from unlock or the Portfolio page).");
       try {
-        checkPayee(to); // a made-up or cut-off cloak: address is refused before anything is proved (review O-12)
+        if (!name && checkPayee(to.startsWith("gloamr") ? `cloak:${to}` : to) !== "cloak") throw new Error(); // a made-up or cut-off address is refused before anything is proved (review O-12)
       } catch {
-        throw new Error("That cloak: address isn't valid. Copy it again from the receiver's Portfolio page.");
+        throw new Error("That address isn't valid. Copy it again from the receiver's Portfolio page.");
       }
+      // a short address or a name is looked up once, here, and what it pays now is what gets paid
+      const found = name || /^(cloak:)?gloamr3\./.test(to) ? await resolvePayee(to.replace(/^cloak:/, "")) : null;
+      const payTo = found ? `cloak:${found.tag}` : to;
+      const pays = found ? { pays: `${found.tag.slice(0, 14)}…${found.tag.slice(-6)}`, ...(found.kind === "name" && found.grace ? { warning: "This name has expired and is in its last 30 days. Check with them first." } : {}) } : {};
       const a = await resolve(asset);
       const p = await priv();
       const x = amountOf(amount, a.decimals) ?? (await p.maxSpendable(a.pool));
       if (x <= 0n) throw new Error("Not enough private balance for this, counting the relayer's fee.");
       const c = await cost(a, x);
       spending.check(c.budget, c.value);
-      if (isDry(dry_run)) return { dryRun: true, wouldSend: fmtAmt(a, x), to, ...retired(to) };
+      if (isDry(dry_run)) return { dryRun: true, wouldSend: fmtAmt(a, x), to, ...pays, ...retired(to) };
       return exclusive(async () => {
         // again inside the queue: parallel calls each passed the first check before any recorded (review O-09)
         spending.check(c.budget, c.value);
-        const h = await p.send(a.kind === "hype" ? p.hypeMarket.token : a.token, to, x);
+        const h = await p.send(a.kind === "hype" ? p.hypeMarket.token : a.token, payTo, x);
         await receipt(h);
         spending.record(c.budget, c.value);
-        return { sent: fmtAmt(a, x), to, privateBalance: fmtAmt(a, await p.balance(a.pool)), tx: link(h), visibleOnChain: "a private transaction happened; no sender, recipient or amount", ...retired(to) };
+        return { sent: fmtAmt(a, x), to, ...pays, privateBalance: fmtAmt(a, await p.balance(a.pool)), tx: link(h), visibleOnChain: "a private transaction happened; no sender, recipient or amount", ...retired(to) };
       });
     }),
   );
@@ -1259,8 +1284,8 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
       annotations: READ,
     },
     safe(async ({ asset, amount, note, name, to }: { asset: "HYPE" | "USDC"; amount?: string; note?: string; name?: string; to?: string }) => {
-      const payTo = to ?? (await (await priv()).address());
-      return { link: buildRequestLink({ to: payTo, token: asset, amount, note, name }), payTo, howTheyPay: payTo.startsWith("cloak:") ? "a private transfer: nobody sees who paid whom, or how much" : "from their private balance to this address: their wallet never shows; the amount and this address are public" };
+      const payTo = to ?? (await myAddress(await priv()));
+      return { link: buildRequestLink({ to: payTo, token: asset, amount, note, name }), payTo, howTheyPay: checkPayee(payTo) === "cloak" ? "a private transfer: nobody sees who paid whom, or how much" : "from their private balance to this address: their wallet never shows; the amount and this address are public" };
     }),
   );
 
@@ -1282,7 +1307,7 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
       const units = amountOf(raw, a.decimals);
       if (units === null) throw new Error("Give an exact amount.");
       const p = await priv();
-      const toCloak = r.to.startsWith("cloak:");
+      const toCloak = checkPayee(r.to) === "cloak";
       let gross = units;
       if (!toCloak) {
         const one = 10n ** BigInt(a.decimals);

@@ -56,6 +56,13 @@ export const FACTORY = (D?.factory || undefined) as Address | undefined;
 export const FACTORY_BLOCK = D?.factoryBlock ?? 0n;
 /** The v4 hook new launches open their pools with. */
 export const V4_HOOK = (D?.v4Hook || undefined) as Address | undefined;
+/**
+ * Gloam @names and short addresses (gloamr3.…) live on other chains (Robinhood Chain, Base). Testnet only for now
+ * (Bob, Dec 22): mainnet shows and takes full addresses until this is switched on there, with SHORT_ADDRESSES=1 on
+ * the mainnet keeper.
+ */
+export const NAMES_AND_SHORT = !IS_MAINNET;
+
 /** The Cloak keeper (status, relay, leaves): KEEPER_URL from the host's settings, else the SDK's record. */
 export const KEEPER_URL: string | undefined = setting("KEEPER_URL") || D?.relayerUrl || undefined;
 /** Cloak's relay (POST /gloam/relay, /schedule): submits private actions so the user's wallet never appears. */

@@ -19,7 +19,7 @@
  * Everything sits in the URL fragment (after #), which browsers never send to a server or put in a referrer, so a
  * link stays between the people who share it.
  */
-import { isReceiveTag } from "@gloamtrade/sdk";
+import { isReceiveTag, isShortReceiveTag } from "@gloamtrade/sdk";
 import { randomBytes } from "@noble/hashes/utils";
 import { concat, formatUnits, isAddress, keccak256, toBytes, toHex, type Hex } from "viem";
 
@@ -375,12 +375,17 @@ export function isRetiredAddress(to: string): boolean {
 /** What apps show next to a classic address. Plain words, no colons, semicolons or dashes. */
 export const RETIRED_ADDRESS_WARNING = "This address isn't post-quantum. The payment still arrives, but the note that tells them about it is sealed the classic way only. If they have an address starting gloamr2, use that instead.";
 
-/** Throws unless `to` is a cloak: address or a 0x address. */
+/** Throws unless `to` is a cloak: address, a short gloamr3. one or a 0x address. */
 export function checkPayee(to: string): "cloak" | "wallet" {
   const t = to.trim();
   if (/^cloak:gloamr[12]\./.test(t)) {
     // Cloak v2 on Gloam: the cloak: form of a Gloam receive tag, classic (gloamr1.) or post-quantum (gloamr2.)
     if (!isReceiveTag(t.slice("cloak:".length))) throw new Error("not a cloak: address");
+    return "cloak";
+  }
+  // the short form (36 characters): well formed here, and what it pays is read from Base before anything is proved
+  if (/^(cloak:)?gloamr3\./.test(t)) {
+    if (!isShortReceiveTag(t.replace(/^cloak:/, ""))) throw new Error("not a cloak: address");
     return "cloak";
   }
   // a Cloak v1 address (cloak:<keys>) can't receive on v2

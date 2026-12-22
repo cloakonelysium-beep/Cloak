@@ -146,7 +146,7 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
   - **Audit:** the new contracts join the audit scope before mainnet.
 - [x] **More swap pairs**: covered by router V5 (every pool kind, all three vaults, private swaps between any listed tokens).
 - [x] **Cloak OTC on testnet** (Dec 9): token sales, deal links, wanted posts, gasless sales, page `/app/otc` (`docs/specs/OTC.md`).
-- [ ] **Short addresses only (decided, Bob Dec 19, after the audit):** every account gets a 36-character `gloamr3.`
+- [ ] **Short addresses only (built Dec 22, testnet only until Bob switches mainnet on):** every account gets a 36-character `gloamr3.`
   address, written once on Base by Cloak's keeper (a cent or two each), and long addresses leave the UI completely
   (`docs/specs/SHORT-ADDRESSES.md`). Gloam names stay an extra people buy for themselves; paying `@names` is built
   (`docs/specs/NAMES.md`, including whether a name is worth $GLOAM).

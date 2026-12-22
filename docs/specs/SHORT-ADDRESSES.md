@@ -1,7 +1,26 @@
 # Short addresses: the only address people see
 
-Status (Dec 19): **decided, not built.** Bob, Dec 19: when short addresses come in, long addresses leave the UI
-completely. Waits until after the audit (Bob is saving the remaining build time for the audit results).
+Status (Dec 22): **built, testnet only.** Bob, Dec 22: names and short addresses don't go to mainnet yet. Decided
+Dec 19: short addresses are what people see.
+
+**How it works now**
+- **The user signs nothing and needs nothing on Base.** The first time they press "Copy my address" (or make a request
+  link that pays them), Cloak's relay writes their public keys on Base and pays for it. That takes a few seconds, once.
+- **On the first ask, not on first open** (a change from the plan below). The write is public, and one that always
+  came right after a deposit would tie the private address to the wallet that made it.
+- **Checked, not trusted.** The app reads Base itself before it shows the short address.
+- **When it can't be written** (no ETH on Base in the relay's wallet, the day's budget used, Base down), the app gives
+  the full address and says so. Both pay the same account, so nobody is left unable to get paid.
+- **Limits:** whole `gloamr2` addresses only, each written once, 10 new ones a caller a day, 0.0003 ETH a day
+  (`SHORT_ADDRESS_DAILY_ETH`). One write costs about 0.000003 ETH. The relay's status shows `shortAddresses`.
+- **Paying one** works on Send, request links, the SDK's `send` and the agent tools (which take `@name` too).
+- **Where:** `services/keeper/shortAddress.mjs`, `ensureShortAddress` in the SDK, `useMyAddress` on the site. Tests:
+  `shortAddress.test.mjs`, `gloamnames.test.mjs`, `e2e-gloam/baseline-mcp.mjs`, and a run on a local copy of Base.
+
+**To switch it on for mainnet:** ETH on Base for the mainnet relay's wallet, `SHORT_ADDRESSES=1` on that service,
+`NAMES_AND_SHORT` in `apps/web/src/config.ts`, and `namesAndShort` in `packages/mcp/src/server.ts`.
+
+The rest is the plan as written on Dec 19.
 
 ## 1. What a short address is
 

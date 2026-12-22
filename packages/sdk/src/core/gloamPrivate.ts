@@ -26,6 +26,7 @@ import { SIGNATURE_FORMS, UnstableSignatureError, canonicalSignature, sameSigner
 import { secureRandom, splitAmount, type ScheduledPiece, type Status } from "../private/common.js";
 import { GloamCore, gloamKeysFromSignature, type GloamAccountKeys, type GloamCoreConfig, type OwnedGloamNote } from "./gloam.js";
 import { announce, finishPending, hasPockets, hypeCoreOf, launchRoute, launchRouteV4, launchSwap, type LaunchRecord } from "./launchVault.js";
+import { resolvePayee } from "./gloamNames.js";
 import { notesFor, type HolderProver } from "./gloamProofs.js";
 import { quoteV4ExactOut, routeV5CL, routeV5V4, vaultForV5 } from "./routerV5.js";
 import type { GovChoice, GovRecord } from "./gloamGovern.js";
@@ -642,7 +643,7 @@ export class GloamPrivate {
 
   /** A recipient as GloamCore takes it: the gloamr1. or gloamr2. tag, with or without Cloak's `cloak:` in front. */
   static tagOf(to: string): string {
-    return /^cloak:gloamr[12]\./.test(to) ? to.slice("cloak:".length) : to;
+    return /^cloak:gloamr[123]\./.test(to) ? to.slice("cloak:".length) : to;
   }
 
   /** Reads both vaults; received payments are swept into own notes (GloamCore's autoSweep). */
@@ -852,11 +853,13 @@ export class GloamPrivate {
     return hs[token === zeroAddress ? 0 : 1] ?? hs[0];
   }
 
-  /** Private send to a gloamr1. or gloamr2. address. Returns the first transaction. */
+  /** Private send to a gloamr2. address, a short gloamr3. one (read from Base and checked first), or a retired gloamr1. Returns the first transaction. */
   async send(token: Address, to: string, amount: bigint, onStatus: Status = () => {}): Promise<Hex> {
+    let tag = GloamPrivate.tagOf(to.trim());
+    if (tag.startsWith("gloamr3.")) tag = (await resolvePayee(tag)).tag;
     const asset = this.assetOf(token);
     const c = await this.coreFor(asset, amount);
-    const r = await c.send(asset, GloamPrivate.tagOf(to), amount, onStatus);
+    const r = await c.send(asset, tag, amount, onStatus);
     return r.txHashes[0];
   }
 

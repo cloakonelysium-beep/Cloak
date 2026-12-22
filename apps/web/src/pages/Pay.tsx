@@ -60,7 +60,7 @@ export function Pay() {
   if (!req) return null;
   const t: LinkToken = req.token;
   const dec = TOKEN_DECIMALS[t];
-  const toCloak = req.to.startsWith("cloak:") || /^gloamr[12]\./.test(req.to);
+  const toCloak = req.to.startsWith("cloak:") || /^gloamr[123]\./.test(req.to);
 
   /** Exact amount owed (in units) and what leaves the private balance for it, fees included. */
   async function plan() {
@@ -163,7 +163,7 @@ export function Pay() {
         <p className="mute" style={{ margin: "18px 0 4px" }}>{req.name ? `${req.name} asks you to pay` : "You're asked to pay"}</p>
         <div className="claim-amount"><div>{req.amount ?? "Any amount"} <span>{t}</span></div></div>
         {req.note && <blockquote className="claim-msg">{req.note}</blockquote>}
-        <p className="xs mute mono" style={{ wordBreak: "break-all" }}>to {toCloak ? `${req.to.slice(0, 22)}… (a private cloak address)` : req.to}</p>
+        <p className="xs mute mono" style={{ wordBreak: "break-all" }}>to {toCloak ? `${req.to.length > 60 ? `${req.to.slice(0, 22)}…` : req.to} (a private address)` : req.to}</p>
         <RetiredNote to={req.to} />
 
         {paid ? (

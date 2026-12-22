@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
-import { resolvePayee, shortAddressOf, type Payee } from "@cloakely/sdk";
+import { ensureShortAddress, resolvePayee, shortAddressOf, type Payee } from "@cloakely/sdk";
+import { KEEPER_URL, NAMES_AND_SHORT } from "./config";
 
 /**
  * Gloam names (@duke) and short addresses (gloamr3.…) on Send (docs/specs/NAMES.md). Looked up as the payer types,
  * shown before anything is proved, and looked up again on send. The address a name paid last time is kept in this
  * browser only, so a name that now points somewhere else gets a warning first.
  */
-export const isLookup = (to: string) => to.trim().startsWith("@") || to.trim().startsWith("gloamr3.");
+export const isLookup = (to: string) => NAMES_AND_SHORT && (to.trim().startsWith("@") || to.trim().startsWith("gloamr3."));
 
 const lastKey = (name: string) => `cloak.names.last.${name}`;
 const lastTag = (name: string): string | null => {
@@ -71,17 +72,32 @@ export function PayeePreview({ st }: { st: State }) {
   );
 }
 
-/** This account's short address (gloamr3.…), only once its keys are written on Base so it pays. Else null. */
-export function useShortAddress(privAddress: string): string | null {
-  const [short, setShort] = useState<string | null>(null);
+/**
+ * This account's own address, to share: the short one (gloamr3.…). Its keys are written on Base the first time the
+ * person asks for it, not when they open the account or deposit, so the write doesn't line up with a deposit from their
+ * wallet. If that can't happen now, the full address stands in. Both pay the same account.
+ */
+export function useMyAddress(privAddress: string) {
+  const tag = privAddress.replace(/^cloak:/, "");
+  const [st, setSt] = useState<{ text: string | null; full?: boolean; busy?: boolean }>({ text: null });
   useEffect(() => {
-    const tag = privAddress.replace(/^cloak:/, "");
-    if (!tag.startsWith("gloamr2.")) return setShort(null);
+    setSt({ text: null });
+    if (!NAMES_AND_SHORT || !tag.startsWith("gloamr2.")) return;
     let live = true;
-    shortAddressOf(tag).then((r) => live && setShort(r?.written ? r.short : null), () => live && setShort(null));
+    // already written (another device, or Gloam's app): ready at once
+    shortAddressOf(tag).then((r) => live && r?.written && setSt({ text: r.short }), () => {});
     return () => {
       live = false;
     };
-  }, [privAddress]);
-  return short;
+  }, [tag]);
+  const get = async (): Promise<{ text: string; full: boolean }> => {
+    if (!NAMES_AND_SHORT) return { text: privAddress, full: false };
+    if (st.text && !st.full) return { text: st.text, full: false };
+    setSt((x) => ({ ...x, busy: true }));
+    const short = await ensureShortAddress(tag, { relayUrl: KEEPER_URL }).catch(() => null);
+    const r = { text: short ?? privAddress, full: !short };
+    setSt(r);
+    return r;
+  };
+  return { ...st, get };
 }

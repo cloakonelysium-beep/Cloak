@@ -112,6 +112,20 @@ try {
   const ob2 = await other("private_balance");
   assert(ob2.balances.HYPE === "0.5", `and the 0.1 arrives (${ob2.balances.HYPE})`);
 
+  // the second agent's short address (gloamr3, 36 characters). Its keys go on Base, which a fork of Elysium doesn't have:
+  // the one read of Base is answered here with the bytes that would be there, and the SDK checks them against the address
+  const { resolvePayee, shortAddressWrite } = await import("@cloakely/sdk");
+  const w3 = shortAddressWrite(to);
+  await resolvePayee(w3.short, { short: { client: { getCode: async () => `0x00${Buffer.from(to.split("gloamr2.")[1], "base64url").toString("hex")}` } } });
+  const viaShort = await agent("private_send", { asset: "HYPE", to: w3.short, amount: "0.1" });
+  assert(viaShort.to === w3.short && viaShort.pays.startsWith("gloamr2."), `a send to a short address says what it pays (${viaShort.to} pays ${viaShort.pays})`);
+  const ob3 = await other("private_balance");
+  assert(ob3.balances.HYPE === "0.6", `and the 0.1 arrives (${ob3.balances.HYPE})`);
+  assert(ob3.cloakAddress === w3.short, "and that agent now shares its short address");
+  let cut = "";
+  await agent("private_send", { asset: "HYPE", to: w3.short.slice(0, -2), amount: "0.1" }).catch((e) => (cut = e.message));
+  assert(/isn't valid/.test(cut), "a cut-off short address is refused before anything is proved");
+
   // withdraw to a fresh address
   const dest = "0x000000000000000000000000000000000000c0de";
   const destBefore = await pub.getBalance({ address: dest }); // a fork of testnet: the address may hold something already
@@ -140,7 +154,7 @@ try {
 
   // a payment request: the second agent asks, the first pays it privately
   const req = await other("request_payment_link", { asset: "HYPE", amount: "0.05", note: "coffee" });
-  assert(req.payTo.startsWith("cloak:gloamr2."), "a request link that pays the second agent's cloak: address");
+  assert(req.payTo === w3.short && req.link.length < 140, `a short request link that pays the second agent's short address (${req.link.length} characters)`);
   const b2 = Number((await other("private_balance")).balances.HYPE);
   await agent("pay_payment_request", { link: req.link });
   const a2 = Number((await other("private_balance")).balances.HYPE);

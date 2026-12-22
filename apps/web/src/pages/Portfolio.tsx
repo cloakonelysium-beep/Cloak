@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { every } from "../every";
 import { erc20Abi, formatEther, formatUnits, isAddress, type Address, type Hex } from "viem";
 import { checkPayee } from "@cloakely/sdk";
-import { ASSETS, BASELINE, CHAIN_ID, DEPLOYMENT, GLOAM, txLink } from "../config";
+import { ASSETS, BASELINE, CHAIN_ID, DEPLOYMENT, GLOAM, txLink, NAMES_AND_SHORT } from "../config";
 import { publicClient } from "../wallet";
 import { toUnits, hype, tokens, usd } from "../format";
 import { useApp } from "../state";
@@ -12,7 +12,7 @@ import { Link, navigate, useRoute } from "../router";
 import { Icon, Select, TokenIcon } from "../ui";
 import { recipientNow } from "../names";
 import { RecipientNote, RetiredNote } from "../recipient";
-import { PayeePreview, isLookup, rememberPaid, usePayee, useShortAddress } from "../payee";
+import { PayeePreview, isLookup, rememberPaid, useMyAddress, usePayee } from "../payee";
 import { resolvePayee, type Payee } from "@cloakely/sdk";
 import { TokenPicker, type PickerOption } from "../tokenPicker";
 import { useFeePct, useMarkets, vaultOf, type Market } from "./markets";
@@ -210,7 +210,7 @@ export function Portfolio() {
   const { bals, arriving, refresh, loaded, synced } = usePrivateBalances();
   const px = useHypeUsd();
   const gloak = useGloak();
-  const short = useShortAddress(privAddress ?? "");
+  const mine = useMyAddress(privAddress ?? "");
   const anyHeld = Object.values(bals).some((b) => b > 0n);
   useEffect(() => {
     if (anyHeld) markDone("shield");
@@ -226,13 +226,12 @@ export function Portfolio() {
     .sort((x, y) => (y.v ?? -1) - (x.v ?? -1));
   const total = held.reduce((s, h) => s + (h.v ?? 0), 0);
   const unpriced = held.some((h) => h.v === null);
-  const copy = () => {
-    navigator.clipboard?.writeText(privAddress).catch(() => {});
-    toast("Cloak address copied. Payments to it use post-quantum sealing.");
-  };
-  const copyShort = () => {
-    navigator.clipboard?.writeText(short!).catch(() => {});
-    toast("Short address copied. It pays your post-quantum address.");
+  const copy = async () => {
+    const a = await mine.get();
+    // some browsers refuse a copy that comes seconds after the click: the address is ready by then, one more press away
+    const ok = await (navigator.clipboard?.writeText(a.text) ?? Promise.reject()).then(() => true, () => false);
+    if (!ok) toast("Your address is ready. Press copy again.");
+    else toast(a.full ? "Full address copied. Your short one isn't ready yet. Both pay you." : "Address copied. Share it to get paid privately.");
   };
 
   return (
@@ -250,9 +249,9 @@ export function Portfolio() {
           <Link to="/app/portfolio/withdraw" className="btn btn-ghost"><Icon.arrowDown size={16} />Withdraw</Link>
           {GLOAM?.receive && <Link to="/app/deposit/receive" className="btn btn-ghost"><Icon.wallet size={16} />Receive</Link>}
           {GLOAM?.receive && <Link to="/app/deposit/bridge" className="btn btn-ghost"><Icon.bridge size={16} />Bridge</Link>}
-          <button className="btn btn-ghost" onClick={copy} title="Your cloak address, with post-quantum sealing"><Icon.copy size={16} />Copy cloak address</button>
-          {short && <button className="btn btn-ghost" onClick={copyShort} title={short}><Icon.copy size={16} />Copy short address</button>}
+          <button className="btn btn-ghost" onClick={copy} disabled={mine.busy} title="Your private address, with post-quantum sealing"><Icon.copy size={16} />{mine.busy ? "Setting up your address…" : mine.full ? "Copy full address" : "Copy my address"}</button>
         </div>
+        {mine.text && !mine.full && <p className="xs mute" style={{ margin: "12px 0 0" }}>Your private address <span className="mono" style={{ wordBreak: "break-all" }}>{mine.text}</span></p>}
       </div>
 
       <div className="grid">
@@ -350,7 +349,7 @@ type Option = PickerOption<Key>;
 
 const TITLES: Record<Kind, [string, string]> = {
   shield: ["Shield", "Move HYPE, USDC or any token Cloak trades privately from your wallet into your private balance."],
-  send: ["Send privately", "Pay a cloak address or a Gloam @name from your private balance. Nobody can see who paid whom, or how much."],
+  send: ["Send privately", `Pay a private address${NAMES_AND_SHORT ? " or a Gloam @name" : ""} from your private balance. Nobody can see who paid whom, or how much.`],
   withdraw: ["Withdraw", "Move funds from your private balance to a normal wallet address."],
 };
 
@@ -482,13 +481,13 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
         if (kind === "send") {
           const to = payTo;
           // the address first, before anything is proved (review W-05)
-          if (!to.startsWith("cloak:") && !/^gloamr[12]\./.test(to)) throw new Hint("Paste the recipient's cloak: address. They can copy it from their Portfolio page.");
+          if (!to.startsWith("cloak:") && !/^gloamr[12]\./.test(to)) throw new Hint("Paste the recipient's private address. They can copy it from their Portfolio page.");
           const t = /^gloamr[12]\./.test(to) ? `cloak:${to}` : to;
           if (t.startsWith("cloak:") && !/^cloak:gloamr[12]\./.test(t)) throw new Hint("This is an address from Cloak's first version. Ask them for their new one, which starts with cloak:gloamr.");
           try {
             checkPayee(t);
           } catch {
-            throw new Hint("This cloak: address isn't complete. Copy it again from their Portfolio page.");
+            throw new Hint("This address isn't complete. Copy it again from their Portfolio page.");
           }
         }
         if (kind === "send") {
@@ -567,7 +566,7 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
               {kind !== "shield" && (
                 <div className="field">
                   <label><span>{kind === "send" ? "Recipient" : "To address"}</span><span>{kind === "send" ? "amount stays hidden" : "use a fresh one"}</span></label>
-                  <input className="input" value={to} onChange={(e) => setTo(e.target.value.trim())} placeholder={kind === "send" ? "cloak:…, gloamr3.… or @name" : "0x… or name.ely"} />
+                  <input className="input" value={to} onChange={(e) => setTo(e.target.value.trim())} placeholder={kind === "send" ? NAMES_AND_SHORT ? "gloamr3.… or @name" : "cloak:gloamr2.…" : "0x… or name.ely"} />
                   {kind === "send" && <PayeePreview st={payee} />}
                   {kind === "withdraw" && <RecipientNote input={to} />}
                   {kind === "send" && <RetiredNote to={to} />}
@@ -600,7 +599,7 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
                   : kind === "shield"
                   ? `Shielding is the one public step: your wallet deposits ${cur?.symbol ?? "it"}. It lands on a one-time key, so it can't be linked to anything you do next.${cur && cur.key !== "HYPE" ? ` ${cur.symbol} needs two confirmations the first time: an approval, then the deposit.` : ""} Then swap privately into other tokens on Trade.${caps && cur && caps.perDeposit > 0n ? ` For now the private vault takes up to ${amountOf(cur, caps.perDeposit)} ${cur.symbol} per deposit, so a bigger amount goes in parts, one signature each, and has room for ${amountOf(cur, caps.left)} more in total. These caps rise as Cloak and Gloam grow.` : ""}`
                   : kind === "send"
-                    ? <>A transfer inside the vault. The chain only sees that a private transaction happened. No cloak: address to send to? <Link to="/app/links" className="link">Send it as a link</Link> they can claim to any wallet.</>
+                    ? <>A transfer inside the vault. The chain only sees that a private transaction happened. No private address to send to? <Link to="/app/links" className="link">Send it as a link</Link> they can claim to any wallet.</>
                     : cur && gloak.is(cur.key)
                       ? "GLOAK is meant to stay private: a withdrawal burns 10% on the way out, and every move between wallets after that burns 10% again. Shielding it back in is free. The relayer pays the gas."
                       : `Withdrawing is public on purpose: funds land in a normal wallet. A brand-new address keeps the most privacy. The vault keeps ${feePct} of a withdrawal, and the relayer pays the gas.`}

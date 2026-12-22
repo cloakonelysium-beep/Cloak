@@ -1,14 +1,14 @@
 import { readAmount } from "../format";
 import { useEffect, useRef, useState } from "react";
 import { RetiredNote } from "../recipient";
-import { GloamPrivate, buildClaimLinkV2, buildRequestLink, checkPayee, LINK_SHARES_MAX, LINK_TOKENS, linkV2Base, linkV2Check, linkV2Notes, newLinkSeed, normalizeLinkAmount, parseClaimLink, type LinkToken } from "@cloakely/sdk";
+import { GloamPrivate, buildClaimLinkV2, buildRequestLink, checkPayee, ensureShortAddress, LINK_SHARES_MAX, LINK_TOKENS, linkV2Base, linkV2Check, linkV2Notes, newLinkSeed, normalizeLinkAmount, parseClaimLink, type LinkToken } from "@cloakely/sdk";
 import { formatUnits, parseUnits, type Hex } from "viem";
 import { friendly, Hint, checked } from "../errors";
 import { addLink, coreForVault, linkAsset, linkBalances, linkClaims, linkState, linkV2Claims, linkV2States, linkVault, loadLinks, newId, removeLink, exportLinks, importLinks, openLinkAccount, openLinkV2Account, shareTargets, tokenOf, TOKEN_DECIMALS, linkTokens, updateLink, type LinkRecord, type SentLink } from "../links";
 import { QR } from "../qr";
 import { TokenPicker, type PickerOption } from "../tokenPicker";
 import { publicClient } from "../wallet";
-import { txLink } from "../config";
+import { KEEPER_URL, NAMES_AND_SHORT, txLink } from "../config";
 import { CLOAK_SYMBOL } from "../cloakAsset";
 import { ago } from "./Claim";
 import { useApp } from "../state";
@@ -200,7 +200,12 @@ export function Links() {
       if (rf.payTo === "me") {
         const p = priv ?? (await unlock());
         if (!p) return;
+        // the short address keeps the link and its QR small. The full one stands in when it can't be set up now
         to = await p.address();
+        if (NAMES_AND_SHORT) {
+          setBusy("Setting up your address…");
+          to = (await ensureShortAddress(to, { relayUrl: KEEPER_URL }).catch(() => null)) ?? to;
+        }
       } else checked(() => checkPayee(to));
       const amount = rf.amt.trim() ? checked(() => normalizeLinkAmount(rf.amt, TOKEN_DECIMALS[rf.token])) : undefined;
       const url = buildRequestLink({ to, token: rf.token, amount, note: rf.note, name: rf.name }, location.origin);
@@ -208,6 +213,8 @@ export function Links() {
       setMade({ url, title: amount ? `Request for ${amount} ${rf.token}` : `${rf.token} tip jar`, share: `${rf.name ? rf.name + " requests" : "Pay me"} ${amount ? amount + " " : ""}${rf.token} privately${rf.note ? ` · ${rf.note}` : ""}` });
     } catch (e) {
       setErr(friendly(e));
+    } finally {
+      setBusy("");
     }
   }
 
@@ -296,7 +303,7 @@ export function Links() {
                 </div>
               </div>
               {rf.payTo === "me" ? (
-                <p className="xs mute" style={{ margin: "-4px 0 12px" }}>{privAddress ? `Paid to your cloak address ${privAddress.slice(0, 14)}…, privately.` : "Paid to your cloak address. You'll unlock your private account to get it."}</p>
+                <p className="xs mute" style={{ margin: "-4px 0 12px" }}>{privAddress ? "Paid to your private balance. Nobody sees who paid or how much." : "Paid to your private balance. You'll unlock your private account to get it."}</p>
               ) : (
                 <div className="field">
                   <input className="input mono" value={rf.wallet} onChange={(e) => setR("wallet", e.target.value.trim())} placeholder="0x…" />
@@ -304,8 +311,8 @@ export function Links() {
                   <span className="field-help">They pay from their private balance, so their wallet never shows. The amount and your wallet are public, like any transfer.</span>
                 </div>
               )}
-              <button className="btn btn-ink btn-lg btn-block" disabled={unlocking} onClick={createRequest}>
-                {rf.payTo === "me" && !priv ? (wallet ? "Unlock and create request" : "Sign in") : "Create request link"}
+              <button className="btn btn-ink btn-lg btn-block" disabled={unlocking || !!busy} onClick={createRequest}>
+                {busy ? busy : rf.payTo === "me" && !priv ? (wallet ? "Unlock and create request" : "Sign in") : "Create request link"}
               </button>
               <p className="note">Nothing about a request goes on chain. The payer opens the link, checks the details and pays from their private balance.</p>
             </>

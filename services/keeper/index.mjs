@@ -9,7 +9,8 @@
 //   4. holds split withdrawals until their time (POST/GET /schedule), serves the vaults' public leaf lists (GET /leaves)
 //      and the sealed bids the beacon couldn't open (GET /unopenable);
 //   5. sealed NFT drops too, when DROP_FACTORY is set (or the SDK's record has one);
-//   6. the weekly $CLOAK buyback round (buyback.mjs), when this key is CloakBuyback's keeper: Saturday, at a hidden hour,
+//   6. writes a user's short address on Base when they first ask for it (POST /short-address, shortAddress.mjs);
+//   7. the weekly $CLOAK buyback round (buyback.mjs), when this key is CloakBuyback's keeper: Saturday, at a hidden hour,
 //      only with at least BUYBACK_MIN_BUDGET HYPE in the budget.
 // Anyone can run one; several keepers racing is harmless (reveal, settle and claim are idempotent on chain).
 //
@@ -21,6 +22,7 @@ import { startLeaves } from "./leaves.mjs";
 import { startSchedule } from "./schedule.mjs";
 import { createGloamRelay } from "./gloam.mjs";
 import { createGloamPartner, createPartnerTotal } from "./gloamPartner.mjs";
+import { baseClients, createShortAddresses } from "./shortAddress.mjs";
 import { createOtcGasless } from "./otc.mjs";
 import { createGloamLoop } from "./gloamLoop.mjs";
 import { createBuybackJob } from "./buyback.mjs";
@@ -149,6 +151,10 @@ if (partnerTotal) {
   partnerTotal.refresh();
   setInterval(partnerTotal.refresh, 3_600_000).unref();
 }
+// writes users' short addresses on Base (shortAddress.mjs), from this same wallet's ETH there. On testnet unless
+// SHORT_ADDRESSES=0; on mainnet only with SHORT_ADDRESSES=1 (not there yet: Bob, Dec 22)
+const shortAddresses = (process.env.SHORT_ADDRESSES ?? (CHAIN_ID === elysium.id ? "0" : "1")) !== "1" || (chain === anvilLocal && !process.env.BASE_RPC) ? null
+  : createShortAddresses({ ...baseClients(account, process.env.BASE_RPC ? list(process.env.BASE_RPC) : undefined), dailyWei: parseEther(process.env.SHORT_ADDRESS_DAILY_ETH ?? "0.0003"), log: console.log });
 /** The partner relay's public status: no count of what it sent, which would show each cash out as Cloak's as it lands. */
 function partnerStatus() {
   const p = gloamRelay?.stats().partner;
@@ -665,6 +671,34 @@ createServer((req, res) => {
     });
     return;
   }
+  if (req.method === "POST" && path === "/short-address") {
+    if (!shortAddresses) return send(req, res, 503, { error: "short addresses are off on this keeper" });
+    if (limited(req)) return send(req, res, 429, { error: "too many requests, try again in a minute" });
+    let body = "";
+    req.on("data", (c) => {
+      body += c;
+      if (body.length > 4_096) {
+        if (!res.headersSent) send(req, res, 413, { error: "request too large" });
+        req.destroy();
+      }
+    });
+    req.on("end", async () => {
+      if (res.headersSent) return;
+      let address;
+      try {
+        address = JSON.parse(body)?.address;
+      } catch {
+        return send(req, res, 400, { error: "malformed request" });
+      }
+      try {
+        send(req, res, 200, await shortAddresses.ensure(address, clientIp(req)));
+      } catch (e) {
+        refused("short address", e.status ?? 503, e.status ? e.message : "problem");
+        send(req, res, e.status ?? 503, { error: e.status ? e.message : "try again in a minute" });
+      }
+    });
+    return;
+  }
   if (req.method === "POST" && path === "/otc/sale") {
     if (!otcGasless) return send(req, res, 503, { error: "gasless OTC sales are off on this keeper" });
     if (limited(req)) return send(req, res, 429, { error: "too many requests, try again in a minute" });
@@ -734,7 +768,7 @@ createServer((req, res) => {
   }
   if (req.method === "GET" && (path === "/" || path === "/health")) {
     status.awake.why = pendingWork(); // live, not as of the last self-ping (up to 10 minutes old)
-    keeperGas().then((gas) => send(req, res, 200, { ...status, gas, relay: !!gloamRelay, partner: partnerStatus(), schedule: !!gloamRelay, leaves: leafVaults.map((v) => v.address), claimDelay: CLAIM_DELAY, pushClaims: PUSH_CLAIMS }));
+    keeperGas().then((gas) => send(req, res, 200, { ...status, gas, relay: !!gloamRelay, partner: partnerStatus(), shortAddresses: shortAddresses?.status() ?? null, schedule: !!gloamRelay, leaves: leafVaults.map((v) => v.address), claimDelay: CLAIM_DELAY, pushClaims: PUSH_CLAIMS }));
     return;
   }
   send(req, res, 404, { error: "not found" });

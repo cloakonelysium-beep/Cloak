@@ -7,8 +7,8 @@
 - As the payer types, a line under the field shows the address it pays, the name's expiry, a warning in the 30 days'
   grace, and a warning when the name now points somewhere other than this browser's last payment to it. On send it's
   looked up again and must match what was shown.
-- Portfolio offers "Copy short address" once this account's short address is written on Base (it pays only then).
-  Writing it takes a transaction on Base (Gloam SDK `shortReceiveTagStageCall`); not offered yet, see open questions.
+- Portfolio's "Copy my address" gives the short address, written on Base by Cloak's relay (SHORT-ADDRESSES.md, Dec 22).
+  Names and short addresses are testnet only for now (Bob, Dec 22).
 - Checked live, read only, Dec 19: `@duke` has its post-quantum key set and pays a `gloamr2.` address. `@cloak` is
   unregistered (5 letters: 5 $GLOAM a year).
 - Not built: showing this account's own names (needs the registry's events for its key), buying a name from Elysium

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as g from "@gloamtrade/sdk";
-import { gloamNameOf, pqTagFromKeys, resolveGloamName, resolvePayee } from "../dist/index.js";
+import { GloamPrivate, buildRequestLink, checkPayee, ensureShortAddress, gloamNameOf, parseRequestLink, pqTagFromKeys, resolveGloamName, resolvePayee, shortAddressWrite } from "../dist/index.js";
 
 const hex = (n, b) => "0x" + b.toString(16).padStart(2, "0").repeat(n);
 // a real key pair's shape: a generated post-quantum receive key, taken apart the way the registry stores it
@@ -71,4 +71,34 @@ test("live, read only: @duke pays a post-quantum address (skipped offline)", asy
     throw e;
   }
   assert.ok(g.isPostQuantumReceiveTag(r.tag));
+});
+
+test("ensureShortAddress: ready once Base has the keys, whatever the relay says, else null", async () => {
+  const tag = g.upgradeReceiveKey(await g.generateReceiveKey()).tag;
+  const code = "0x00" + Buffer.from(tag.slice("gloamr2.".length), "base64url").toString("hex");
+  let onBase = false;
+  const client = { getCode: async () => (onBase ? code : "0x") };
+  const asked = [];
+  const relay = (ok, writes) => async (url, init) => (asked.push([url, JSON.parse(init.body)]), (onBase = writes), { ok });
+  const go = (fetchImpl) => ensureShortAddress(`cloak:${tag}`, { relayUrl: "https://relay.test/", short: { client }, fetchImpl, waitMs: 1 });
+  assert.equal(await go(relay(false, false)), null); // refused
+  assert.equal(await go(relay(true, false)), null); // says it wrote it, and Base has nothing
+  assert.equal(await go(async () => { throw new Error("offline"); }), null);
+  assert.equal(await go(relay(true, true)), g.shortReceiveTag(tag));
+  assert.deepEqual(asked.at(-1), ["https://relay.test/short-address", { address: tag }]);
+  const n = asked.length;
+  assert.equal(await go(relay(true, true)), g.shortReceiveTag(tag)); // already there: the relay isn't asked
+  assert.equal(asked.length, n);
+  assert.equal(shortAddressWrite(g.classicReceiveTag(tag)), null);
+});
+
+test("a short address is a payee and goes in a request link, whole or not at all", () => {
+  const short = g.shortReceiveTag(key.tag);
+  assert.equal(checkPayee(short), "cloak");
+  assert.equal(checkPayee(`cloak:${short}`), "cloak");
+  assert.throws(() => checkPayee(short.slice(0, -1)), /not a cloak: address/);
+  assert.equal(GloamPrivate.tagOf(`cloak:${short}`), short);
+  const url = buildRequestLink({ to: short, token: "HYPE", amount: "1" });
+  assert.ok(url.length < 120);
+  assert.equal(parseRequestLink(url).to, short);
 });

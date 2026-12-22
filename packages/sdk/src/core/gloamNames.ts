@@ -118,6 +118,49 @@ export async function resolvePayee(input: string, opts: { names?: { client?: Nam
   throw new Error("Enter a Gloam address (gloamr2 or a short gloamr3) or a Gloam @name.");
 }
 
+/**
+ * What writes this address's keys on Base so its short form pays: one call, from any wallet, holding no funds. `part`
+ * has code once it's written. Null unless `tag` is a whole gloamr2 address (with or without `cloak:`).
+ */
+export function shortAddressWrite(tag: string): { chainId: number; to: Address; data: Hex; part: Address; short: string } | null {
+  const t = tag.trim().replace(/^cloak:/, "");
+  return gloam.isPostQuantumReceiveTag(t) ? gloam.shortReceiveTagStageCall(t) : null;
+}
+
+/**
+ * This account's own short address, ready to be paid: as it is when its keys are already on Base, else after asking a
+ * Cloak relay to write them (seconds, once per account). Base is read again before it's returned, so the relay's word
+ * is never taken for it. Null when it can't be made payable now: share the full address then, it pays the same account.
+ *
+ * Call it when the person asks for their address, not when they deposit: the write is public, and one that always came
+ * right after a deposit would tie the address to the wallet that made it.
+ */
+export async function ensureShortAddress(tag: string, opts: { relayUrl?: string; short?: gloam.ResolveReceiveTagOptions; fetchImpl?: typeof fetch; waitMs?: number } = {}): Promise<string | null> {
+  const t = tag.trim().replace(/^cloak:/, "");
+  const w = shortAddressWrite(t);
+  if (!w) return null;
+  const written = () => gloam.shortReceiveTagWritten(w.short, { ...opts.short, tag: t });
+  if (await written()) return w.short;
+  if (!opts.relayUrl) return null;
+  try {
+    const r = await (opts.fetchImpl ?? fetch)(`${opts.relayUrl.replace(/\/+$/, "")}/short-address`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ address: t }),
+      signal: AbortSignal.timeout(75_000),
+    });
+    if (!r.ok) return null;
+  } catch {
+    return null;
+  }
+  // the Base node read here can be a block or two behind the relay's
+  for (let i = 0; i < 6; i++) {
+    if (await written()) return w.short;
+    await new Promise((x) => setTimeout(x, opts.waitMs ?? 1_500));
+  }
+  return null;
+}
+
 /** The short form of this post-quantum address (36 characters), and whether its keys are written so it pays now. */
 export async function shortAddressOf(tag: string, opts: gloam.ResolveReceiveTagOptions = {}): Promise<{ short: string; written: boolean } | null> {
   const short = gloam.shortReceiveTag(tag);
