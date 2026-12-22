@@ -4,137 +4,132 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cloak Roadmap</title>
-<meta name="description" content="Cloak's road, from what is live to what comes next.">
+<meta name="description" content="Cloak's roadmap, from what is live to what comes next.">
 <link rel="icon" href="/logo.svg">
+<link rel="preload" href="/fonts/inter-tight-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+  /* Cloak's own fonts, served from Cloak's domain (the same files the app bundles) */
+  @font-face { font-family: "Inter Tight Variable"; src: url(/fonts/inter-tight-latin-wght-normal.woff2) format("woff2-variations"); font-weight: 100 900; font-display: swap; }
+  @font-face { font-family: "Inter Variable"; src: url(/fonts/inter-latin-wght-normal.woff2) format("woff2-variations"); font-weight: 100 900; font-display: swap; }
+  @font-face { font-family: "Geist Variable"; src: url(/fonts/geist-latin-wght-normal.woff2) format("woff2-variations"); font-weight: 100 900; font-display: swap; }
   :root {
-    --ink: #10161a; --paper: #f8f7f4; --card: #ffffff; --line: #e4e3df; --mute: #5b6266;
-    --asphalt: #2a2f33; --lines: #f4f2ec; --centre: #e9c25a; --kerb: #c9c6bd; --verge: #cfdcc4; --signal: #2d7388;
+    --font-display: "Inter Tight Variable", "Inter Variable", ui-sans-serif, sans-serif;
+    --font-body: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+    --font-num: "Geist Variable", "Inter Variable", ui-sans-serif, sans-serif;
+    --ink: #10161a; --mute: #586064; --paper: #f4f3ef; --signal: #2d7388;
+    --glass: rgba(255,255,255,0.55); --glass-edge: rgba(255,255,255,0.95); --glass-line: rgba(16,22,26,0.08);
+    --blob1: rgba(45,115,136,0.30); --blob2: rgba(47,138,91,0.22); --blob3: rgba(160,122,31,0.18);
     --live: #2f8a5b; --now: #2d7388; --next: #a07a1f; --later: #8a9095;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --ink: #eef1f0; --paper: #0b1013; --card: #11181c; --line: #1f292e; --mute: #9aa3a6;
-      --asphalt: #262c30; --lines: #d9dcd8; --centre: #d9b25c; --kerb: #3b4449; --verge: #17261d; --signal: #6cb6cb;
+      --ink: #eef1f0; --mute: #9aa3a6; --paper: #080c0e; --signal: #6cb6cb;
+      --glass: rgba(255,255,255,0.045); --glass-edge: rgba(255,255,255,0.28); --glass-line: rgba(255,255,255,0.08);
+      --blob1: rgba(108,182,203,0.22); --blob2: rgba(108,197,154,0.14); --blob3: rgba(217,178,92,0.12);
       --live: #6cc59a; --now: #6cb6cb; --next: #d9b25c; --later: #8e969b;
     }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 "Inter", ui-sans-serif, system-ui, sans-serif; }
-  .wrap { max-width: 900px; margin: 0 auto; padding: 48px 16px 64px; }
-  header { display: flex; align-items: center; gap: 12px; margin-bottom: 36px; }
-  header img { width: 36px; height: 36px; }
-  header a { color: inherit; text-decoration: none; font-weight: 600; font-size: 18px; }
-  .hero { text-align: center; margin-bottom: 28px; }
-  h1 { font-size: 48px; line-height: 1.05; letter-spacing: -0.035em; margin: 0 0 10px; }
-  .lede { color: var(--mute); font-size: 18px; margin: 0 auto; max-width: 480px; }
-  .legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 18px; margin: 18px 0 0; font-size: 13px; color: var(--mute); }
-  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+  html { background: var(--paper); }
+  body { margin: 0; color: var(--ink); font: 16px/1.55 var(--font-body); min-height: 100vh; overflow-x: hidden; }
+  /* soft colour behind the glass */
+  .bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; background:
+      radial-gradient(40vmax 40vmax at 12% 18%, var(--blob1), transparent 60%),
+      radial-gradient(36vmax 36vmax at 88% 45%, var(--blob2), transparent 60%),
+      radial-gradient(40vmax 40vmax at 25% 90%, var(--blob3), transparent 60%), var(--paper); }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 48px 16px 72px; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 48px; }
+  header img { width: 34px; height: 34px; }
+  header a { color: inherit; text-decoration: none; font: 600 18px var(--font-display); }
+  h1 { font: 700 52px/1.02 var(--font-display); letter-spacing: -0.04em; margin: 0 0 12px; }
+  .lede { color: var(--mute); font-size: 18px; margin: 0 0 56px; max-width: 480px; }
   a { color: var(--signal); }
 
-  /* the road: one row per stop, each row a bend of the same road */
-  .road { display: grid; grid-template-columns: 1fr 180px 1fr; }
-  .bend { grid-column: 2; position: relative; height: 230px; }
-  .bend svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-  .bend .straight { display: none; }
-  /* the road, in layers: grass verge, kerb, grainy asphalt, white edge lines, dashed centre line */
-  .verge, .kerb, .asphalt, .edge, .centre { fill: none; }
-  .verge { stroke: var(--verge); }
-  .kerb { stroke: var(--kerb); }
-  .asphalt { stroke: var(--asphalt); }
-  .edge { stroke: var(--lines); }
-  .centre { stroke: var(--centre); stroke-dasharray: 14 12; }
-  .cap { grid-column: 2; display: flex; justify-content: center; }
-  .cap span { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--mute); padding: 8px 0; }
-
-  /* a stop: the numbered marker on the road */
-  .stop { box-shadow: 0 3px 8px rgba(0,0,0,0.25); position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; background: var(--paper); border: 4px solid var(--c); display: grid; place-items: center; font-weight: 700; font-size: 18px; color: var(--c); z-index: 2; }
-  .live .stop { background: var(--c); color: var(--paper); }
-  .now .stop { box-shadow: 0 0 0 8px color-mix(in srgb, var(--now) 22%, transparent); animation: glow 2.4s ease-in-out infinite; }
-  @keyframes glow { 50% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--now) 8%, transparent); } }
-  @media (prefers-reduced-motion: reduce) { .now .stop { animation: none; } }
+  /* the line: straight, fading from live into the distance */
+  .line { position: relative; padding-left: 56px; }
+  .line::before { content: ""; position: absolute; left: 17px; top: 10px; bottom: 0; width: 3px; border-radius: 3px;
+    background: linear-gradient(to bottom, var(--live) 0%, var(--now) 38%, var(--next) 68%, transparent 100%); }
+  .stage { position: relative; margin-bottom: 34px; }
+  .stage::before { content: ""; position: absolute; left: -50px; top: 22px; width: 22px; height: 22px; border-radius: 50%;
+    background: var(--paper); border: 3px solid var(--c); box-shadow: 0 0 0 5px var(--paper); }
+  .stage.live::before { background: var(--c); }
+  .stage.now::before { background: var(--c); box-shadow: 0 0 0 5px var(--paper), 0 0 0 10px color-mix(in srgb, var(--now) 25%, transparent), 0 0 22px var(--now); animation: pulse 2.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 5px var(--paper), 0 0 0 15px color-mix(in srgb, var(--now) 8%, transparent), 0 0 30px var(--now); } }
+  @media (prefers-reduced-motion: reduce) { .stage.now::before { animation: none; } }
   .live { --c: var(--live); } .now { --c: var(--now); } .next { --c: var(--next); } .later { --c: var(--later); }
-  .here { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -64px); white-space: nowrap; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--paper); background: var(--now); border-radius: 999px; padding: 3px 9px; z-index: 3; }
 
-  /* a card beside its stop, joined to it by a dotted lead */
-  .card { align-self: center; position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; max-width: 320px; }
-  .card.left { grid-column: 1; justify-self: end; margin-right: 6px; }
-  .card.right { grid-column: 3; justify-self: start; margin-left: 6px; }
-  .card::after { content: ""; position: absolute; top: 50%; width: 40px; border-top: 2px dashed var(--c); }
-  .card.left::after { right: -42px; } .card.right::after { left: -42px; }
-  .card .when { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--c); }
-  .card h2 { font-size: 20px; letter-spacing: -0.015em; margin: 2px 0 8px; }
-  .card ul { margin: 0; padding: 0; list-style: none; }
-  .card li { position: relative; padding-left: 16px; color: var(--mute); font-size: 15px; margin: 3px 0; }
-  .card li::before { content: ""; position: absolute; left: 0; top: 9px; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
-  .row { display: contents; }
+  /* glass cards, with a glint along the top edge and a soft sheen across */
+  .card { position: relative; overflow: hidden; border-radius: 22px; padding: 22px 24px 20px;
+    background: var(--glass); border: 1px solid var(--glass-line);
+    backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%);
+    box-shadow: inset 0 1px 0 var(--glass-edge), inset 1px 0 0 color-mix(in srgb, var(--glass-edge) 40%, transparent), 0 10px 30px rgba(0,0,0,0.06); }
+  .card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 1px;
+    background: linear-gradient(90deg, transparent 5%, var(--glass-edge) 30%, #fff 50%, var(--glass-edge) 70%, transparent 95%); }
+  .card::after { content: ""; position: absolute; top: -40%; left: -30%; width: 60%; height: 180%; transform: rotate(18deg);
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.12), transparent); pointer-events: none; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .when { font: 600 12px var(--font-num); letter-spacing: 0.08em; text-transform: uppercase; color: var(--c); }
+  .num { font: 600 13px var(--font-num); color: var(--mute); }
+  .card h2 { font: 700 26px/1.15 var(--font-display); letter-spacing: -0.025em; margin: 6px 0 14px; }
+  .card ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px; }
+  .card li { font-size: 14px; font-weight: 500; padding: 5px 12px; border-radius: 999px;
+    background: color-mix(in srgb, var(--c) 12%, transparent); border: 1px solid color-mix(in srgb, var(--c) 22%, transparent); }
+  .here { font: 600 11px var(--font-num); letter-spacing: 0.08em; text-transform: uppercase; color: #fff; background: var(--now); border-radius: 999px; padding: 3px 9px; margin-left: 8px; }
 
-  footer { margin-top: 40px; text-align: center; color: var(--mute); font-size: 14px; border-top: 1px solid var(--line); padding-top: 20px; }
-
-  .here-tag { display: none; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--paper); background: var(--now); border-radius: 999px; padding: 2px 8px; margin-left: 8px; vertical-align: 2px; }
-
-  /* on a phone: a straight road down the left, each card beside its own stretch */
-  @media (max-width: 680px) {
-    h1 { font-size: 36px; }
-    .road { display: block; }
-    .row { display: grid; grid-template-columns: 64px 1fr; }
-    .bend { grid-column: 1; grid-row: 1; height: auto; }
-    .bend .curve { display: none; }
-    .bend .straight { display: block; }
-    .stop { left: 50% !important; width: 44px; height: 44px; margin: -22px 0 0 -22px; font-size: 16px; }
-    .here { display: none; }
-    .here-tag { display: inline-block; }
-    .card.left, .card.right { grid-column: 2; grid-row: 1; justify-self: stretch; margin: 10px 0 10px 14px; max-width: none; }
-    .card.left::after, .card.right::after { left: -26px; right: auto; width: 24px; }
-    .cap { width: 64px; justify-content: center; }
+  footer { margin-top: 48px; color: var(--mute); font-size: 14px; }
+  @media (max-width: 560px) {
+    h1 { font-size: 40px; }
+    .line { padding-left: 44px; }
+    .line::before { left: 11px; }
+    .stage::before { left: -44px; }
+    .card { padding: 18px 18px 16px; }
+    .card h2 { font-size: 22px; }
   }
 </style>
 </head>
 <body>
+<div class="bg"></div>
 <div class="wrap">
   <header><img src="/logo.svg" alt=""><a href="/">Cloak</a></header>
-  <div class="hero">
-    <h1>The road</h1>
-    <p class="lede">Privacy for Elysium. Fair launches nobody can snipe, and trading nobody can trace.</p>
-    <div class="legend"><span><i style="background:var(--live)"></i>Live</span><span><i style="background:var(--now)"></i>Building now</span><span><i style="background:var(--next)"></i>Next</span><span><i style="background:var(--later)"></i>Later</span></div>
-  </div>
+  <h1>Roadmap</h1>
+  <p class="lede">Privacy for Elysium. Fair launches nobody can snipe, and trading nobody can trace.</p>
 
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="grain" filterUnits="userSpaceOnUse" x="-100" y="-100" width="400" height="500"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="7" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.16 -0.02" result="w"/><feComposite in="w" in2="SourceGraphic" operator="in" result="g"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="g"/></feMerge></filter></svg>
-  <div class="road">
-    <div class="cap"><span>Start</span></div>
+  <div class="line">
+    <section class="stage live"><div class="card">
+      <div class="top"><span class="when">Live</span><span class="num">01</span></div>
+      <h2>Private trading</h2>
+      <ul><li>Sealed-bid launches</li><li>NFT drops</li><li>Private swaps and sends</li><li>Payment links</li><li>OTC</li></ul>
+    </div></section>
 
-    <!-- each bend: a curve on wide screens, a straight stretch on a phone -->
-    <div class="row live">
-      <div class="card left"><div class="when">Live</div><h2>Private trading</h2><ul><li>Sealed-bid launches and drops</li><li>Private swaps and sends</li><li>Payment links and OTC</li></ul></div>
-      <div class="bend"><svg class="curve" viewBox="0 0 180 230" preserveAspectRatio="none"><path class="verge" d="M90 0 C 90 70, 40 70, 40 115 S 140 160, 140 230" stroke-width="60"/><path class="kerb" d="M90 0 C 90 70, 40 70, 40 115 S 140 160, 140 230" stroke-width="50"/><path class="asphalt" d="M90 0 C 90 70, 40 70, 40 115 S 140 160, 140 230" stroke-width="46" filter="url(#grain)"/><path class="edge" d="M90 0 C 90 70, 40 70, 40 115 S 140 160, 140 230" stroke-width="39"/><path class="asphalt" d="M90 0 C 90 70, 40 70, 40 115 S 140 160, 140 230" stroke-width="35" filter="url(#grain)"/><path class="centre" d="M90 0 C 90 70, 40 70, 40 115 S 140 160, 140 230" stroke-width="2.6"/></svg><svg class="straight" viewBox="0 0 76 170" preserveAspectRatio="none"><path class="verge" d="M38 0 V 170" stroke-width="60"/><path class="kerb" d="M38 0 V 170" stroke-width="50"/><path class="asphalt" d="M38 0 V 170" stroke-width="46" filter="url(#grain)"/><path class="edge" d="M38 0 V 170" stroke-width="39"/><path class="asphalt" d="M38 0 V 170" stroke-width="35" filter="url(#grain)"/><path class="centre" d="M38 0 V 170" stroke-width="2.6"/></svg><div class="stop" style="left:22%">✓</div></div>
-    </div>
+    <section class="stage live"><div class="card">
+      <div class="top"><span class="when">Live</span><span class="num">02</span></div>
+      <h2>$CLOAK</h2>
+      <ul><li>Buyback and burn</li><li>Private governance</li><li>Premium launches</li></ul>
+    </div></section>
 
-    <div class="row live">
-      <div class="bend"><svg class="curve" viewBox="0 0 180 230" preserveAspectRatio="none"><path class="verge" d="M140 0 C 140 70, 140 70, 140 115 S 40 160, 40 230" stroke-width="60"/><path class="kerb" d="M140 0 C 140 70, 140 70, 140 115 S 40 160, 40 230" stroke-width="50"/><path class="asphalt" d="M140 0 C 140 70, 140 70, 140 115 S 40 160, 40 230" stroke-width="46" filter="url(#grain)"/><path class="edge" d="M140 0 C 140 70, 140 70, 140 115 S 40 160, 40 230" stroke-width="39"/><path class="asphalt" d="M140 0 C 140 70, 140 70, 140 115 S 40 160, 40 230" stroke-width="35" filter="url(#grain)"/><path class="centre" d="M140 0 C 140 70, 140 70, 140 115 S 40 160, 40 230" stroke-width="2.6"/></svg><svg class="straight" viewBox="0 0 76 170" preserveAspectRatio="none"><path class="verge" d="M38 0 V 170" stroke-width="60"/><path class="kerb" d="M38 0 V 170" stroke-width="50"/><path class="asphalt" d="M38 0 V 170" stroke-width="46" filter="url(#grain)"/><path class="edge" d="M38 0 V 170" stroke-width="39"/><path class="asphalt" d="M38 0 V 170" stroke-width="35" filter="url(#grain)"/><path class="centre" d="M38 0 V 170" stroke-width="2.6"/></svg><div class="stop" style="left:78%">✓</div></div>
-      <div class="card right"><div class="when">Live</div><h2>$CLOAK</h2><ul><li>Buyback and burn</li><li>Private governance</li><li>Premium launches for holders</li></ul></div>
-    </div>
+    <section class="stage now"><div class="card">
+      <div class="top"><span class="when">Building now<span class="here">We are here</span></span><span class="num">03</span></div>
+      <h2>Security and upgrade</h2>
+      <ul><li>Second security review</li><li>Upgraded contracts</li><li>Higher caps</li></ul>
+    </div></section>
 
-    <div class="row now">
-      <div class="card left"><div class="when">Building now<span class="here-tag">We are here</span></div><h2>Security and upgrade</h2><ul><li>Second security review</li><li>Upgraded contracts</li><li>Higher caps</li></ul></div>
-      <div class="bend"><svg class="curve" viewBox="0 0 180 230" preserveAspectRatio="none"><path class="verge" d="M40 0 C 40 70, 40 70, 40 115 S 140 160, 140 230" stroke-width="60"/><path class="kerb" d="M40 0 C 40 70, 40 70, 40 115 S 140 160, 140 230" stroke-width="50"/><path class="asphalt" d="M40 0 C 40 70, 40 70, 40 115 S 140 160, 140 230" stroke-width="46" filter="url(#grain)"/><path class="edge" d="M40 0 C 40 70, 40 70, 40 115 S 140 160, 140 230" stroke-width="39"/><path class="asphalt" d="M40 0 C 40 70, 40 70, 40 115 S 140 160, 140 230" stroke-width="35" filter="url(#grain)"/><path class="centre" d="M40 0 C 40 70, 40 70, 40 115 S 140 160, 140 230" stroke-width="2.6"/></svg><svg class="straight" viewBox="0 0 76 170" preserveAspectRatio="none"><path class="verge" d="M38 0 V 170" stroke-width="60"/><path class="kerb" d="M38 0 V 170" stroke-width="50"/><path class="asphalt" d="M38 0 V 170" stroke-width="46" filter="url(#grain)"/><path class="edge" d="M38 0 V 170" stroke-width="39"/><path class="asphalt" d="M38 0 V 170" stroke-width="35" filter="url(#grain)"/><path class="centre" d="M38 0 V 170" stroke-width="2.6"/></svg><span class="here" style="left:22%">We are here</span><div class="stop" style="left:22%">3</div></div>
-    </div>
+    <section class="stage now"><div class="card">
+      <div class="top"><span class="when">Building now</span><span class="num">04</span></div>
+      <h2>Easier Cloak</h2>
+      <ul><li>Google and passkey sign-in</li><li>10-second payments</li><li>Pay @names</li></ul>
+    </div></section>
 
-    <div class="row now">
-      <div class="bend"><svg class="curve" viewBox="0 0 180 230" preserveAspectRatio="none"><path class="verge" d="M140 0 C 140 70, 140 70, 140 115 S 40 160, 40 230" stroke-width="60"/><path class="kerb" d="M140 0 C 140 70, 140 70, 140 115 S 40 160, 40 230" stroke-width="50"/><path class="asphalt" d="M140 0 C 140 70, 140 70, 140 115 S 40 160, 40 230" stroke-width="46" filter="url(#grain)"/><path class="edge" d="M140 0 C 140 70, 140 70, 140 115 S 40 160, 40 230" stroke-width="39"/><path class="asphalt" d="M140 0 C 140 70, 140 70, 140 115 S 40 160, 40 230" stroke-width="35" filter="url(#grain)"/><path class="centre" d="M140 0 C 140 70, 140 70, 140 115 S 40 160, 40 230" stroke-width="2.6"/></svg><svg class="straight" viewBox="0 0 76 170" preserveAspectRatio="none"><path class="verge" d="M38 0 V 170" stroke-width="60"/><path class="kerb" d="M38 0 V 170" stroke-width="50"/><path class="asphalt" d="M38 0 V 170" stroke-width="46" filter="url(#grain)"/><path class="edge" d="M38 0 V 170" stroke-width="39"/><path class="asphalt" d="M38 0 V 170" stroke-width="35" filter="url(#grain)"/><path class="centre" d="M38 0 V 170" stroke-width="2.6"/></svg><div class="stop" style="left:78%">4</div></div>
-      <div class="card right"><div class="when">Building now</div><h2>Easier Cloak</h2><ul><li>Google and passkey sign-in</li><li>10-second private payments</li><li>Pay @names</li></ul></div>
-    </div>
+    <section class="stage next"><div class="card">
+      <div class="top"><span class="when">Next</span><span class="num">05</span></div>
+      <h2>Simpler money</h2>
+      <ul><li>Short addresses</li><li>Local currency in and out</li><li>Trades in one go</li></ul>
+    </div></section>
 
-    <div class="row next">
-      <div class="card left"><div class="when">Next</div><h2>Simpler money</h2><ul><li>Short addresses</li><li>Local currency in and out</li><li>Trades in one go</li></ul></div>
-      <div class="bend"><svg class="curve" viewBox="0 0 180 230" preserveAspectRatio="none"><path class="verge" d="M40 0 C 40 70, 40 70, 40 115 S 140 160, 140 230" stroke-width="60"/><path class="kerb" d="M40 0 C 40 70, 40 70, 40 115 S 140 160, 140 230" stroke-width="50"/><path class="asphalt" d="M40 0 C 40 70, 40 70, 40 115 S 140 160, 140 230" stroke-width="46" filter="url(#grain)"/><path class="edge" d="M40 0 C 40 70, 40 70, 40 115 S 140 160, 140 230" stroke-width="39"/><path class="asphalt" d="M40 0 C 40 70, 40 70, 40 115 S 140 160, 140 230" stroke-width="35" filter="url(#grain)"/><path class="centre" d="M40 0 C 40 70, 40 70, 40 115 S 140 160, 140 230" stroke-width="2.6"/></svg><svg class="straight" viewBox="0 0 76 170" preserveAspectRatio="none"><path class="verge" d="M38 0 V 170" stroke-width="60"/><path class="kerb" d="M38 0 V 170" stroke-width="50"/><path class="asphalt" d="M38 0 V 170" stroke-width="46" filter="url(#grain)"/><path class="edge" d="M38 0 V 170" stroke-width="39"/><path class="asphalt" d="M38 0 V 170" stroke-width="35" filter="url(#grain)"/><path class="centre" d="M38 0 V 170" stroke-width="2.6"/></svg><div class="stop" style="left:22%">5</div></div>
-    </div>
-
-    <div class="row later">
-      <div class="bend"><svg class="curve" viewBox="0 0 180 230" preserveAspectRatio="none"><path class="verge" d="M140 0 C 140 70, 140 70, 140 115 S 90 170, 90 230" stroke-width="60"/><path class="kerb" d="M140 0 C 140 70, 140 70, 140 115 S 90 170, 90 230" stroke-width="50"/><path class="asphalt" d="M140 0 C 140 70, 140 70, 140 115 S 90 170, 90 230" stroke-width="46" filter="url(#grain)"/><path class="edge" d="M140 0 C 140 70, 140 70, 140 115 S 90 170, 90 230" stroke-width="39"/><path class="asphalt" d="M140 0 C 140 70, 140 70, 140 115 S 90 170, 90 230" stroke-width="35" filter="url(#grain)"/><path class="centre" d="M140 0 C 140 70, 140 70, 140 115 S 90 170, 90 230" stroke-width="2.6"/></svg><svg class="straight" viewBox="0 0 76 170" preserveAspectRatio="none"><path class="verge" d="M38 0 V 170" stroke-width="60"/><path class="kerb" d="M38 0 V 170" stroke-width="50"/><path class="asphalt" d="M38 0 V 170" stroke-width="46" filter="url(#grain)"/><path class="edge" d="M38 0 V 170" stroke-width="39"/><path class="asphalt" d="M38 0 V 170" stroke-width="35" filter="url(#grain)"/><path class="centre" d="M38 0 V 170" stroke-width="2.6"/></svg><div class="stop" style="left:78%">6</div></div>
-      <div class="card right"><div class="when">Later</div><h2>A bigger private layer</h2><ul><li>Private xStocks</li><li>Partner launchpads</li><li>More chains, one site</li></ul></div>
-    </div>
-
-    <div class="cap"><span>And beyond</span></div>
+    <section class="stage later"><div class="card">
+      <div class="top"><span class="when">Later</span><span class="num">06</span></div>
+      <h2>A bigger private layer</h2>
+      <ul><li>Private xStocks</li><li>Partner launchpads</li><li>More chains, one site</li></ul>
+    </div></section>
   </div>
 
   <footer>
