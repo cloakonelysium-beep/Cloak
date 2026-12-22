@@ -13,6 +13,7 @@
   /* Cloak's own fonts, the same files the app bundles. The site's security policy allows only its own domain. */
   @font-face { font-family: "Inter Tight Variable"; src: url(/fonts/inter-tight-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
   @font-face { font-family: "Inter Variable"; src: url(/fonts/inter-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+  @property --lit { syntax: "<length>"; inherits: true; initial-value: 0px; }
   @property --open { syntax: "<length>"; inherits: false; initial-value: 0px; }
 
   /* the token page's dark stage (src/pages/token/token.css), dark only */
@@ -96,11 +97,25 @@
   .art img { width: min(300px, 74%); filter: drop-shadow(0 30px 50px rgba(0,0,0,.6)); }
   .js .stop:not(.in) .art > * { opacity: 0; transform: translateY(28px) scale(.96); }
 
-  .end { position: relative; text-align: center; padding: 20px 20px 90px; }
-  .end p { margin: 0 0 34px; font: 600 clamp(26px, 3.4vw, 42px)/1.1 var(--display); letter-spacing: -.035em; color: #fff; text-wrap: balance; }
-  .end nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 26px; font-size: 15px; color: var(--soft); }
-  .end nav a { padding: 8px 0; }
-  .end nav a:hover { color: #fff; }
+  /* the end: the travelling light lands on this edge, runs out along it, and the last line comes out of the dark. The
+     block is tall enough for the light to reach it on any screen */
+  .end { --x: 50%; --lit: 200vmax; position: relative; min-height: 50vh; min-height: 50svh; padding: clamp(56px, 9vh, 88px) 20px 60px; text-align: center; overflow: clip; }
+  .end p { margin: 0; font: 600 clamp(30px, 4.4vw, 58px)/1.08 var(--display); letter-spacing: -.035em; color: #fff; text-wrap: balance;
+    -webkit-mask: radial-gradient(circle at var(--x) -70px, #000 calc(var(--lit) - 220px), transparent var(--lit)); mask: radial-gradient(circle at var(--x) -70px, #000 calc(var(--lit) - 220px), transparent var(--lit)); }
+  /* the edge it lands on, and the light it leaves there */
+  .end::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; opacity: 0; background: radial-gradient(min(560px, 70vw) 2px at var(--x) 50%, #fff, var(--signal-2) 45%, transparent); }
+  .end::after { content: ""; position: absolute; left: var(--x); top: 0; width: min(860px, 130vw); height: 340px; pointer-events: none; opacity: 0; transform: translateX(-50%);
+    background: radial-gradient(50% 100% at 50% 0, rgba(169,219,231,.34), rgba(76,150,172,.15) 34%, rgba(45,115,136,.04) 62%, transparent 82%); }
+  .js .end::before { transform-origin: var(--x) 50%; }
+  .js .end:not(.lit) { --lit: 0px; }
+  .js .end.lit { --lit: 200vmax; }
+  .lit.end::before { opacity: .55; animation: edge 1.3s var(--ease); }
+  .lit.end::after { opacity: .6; animation: spill 1.4s var(--ease); }
+  .js .lit p { animation: uncloak 1.5s cubic-bezier(.4, .3, .3, 1) .08s backwards; }
+  .js .line.hit::after { opacity: 0; transition: opacity .3s .05s; }
+  @keyframes edge { 0% { transform: scaleX(0); opacity: 1; } 45% { opacity: 1; } 100% { transform: none; opacity: .55; } }
+  @keyframes spill { 0% { opacity: 0; } 18% { opacity: 1; } 100% { opacity: .6; } }
+  @keyframes uncloak { from { --lit: 0px; } to { --lit: 1100px; } }
 
   @media (max-width: 820px) {
     .bar { height: 60px; padding: 0 16px; }
@@ -113,6 +128,7 @@
     .stop.l::before, .stop.r::before { left: 28px; right: auto; top: auto; bottom: 127px; width: 18px; background: var(--signal-3); }
     .here { position: relative; display: inline-block; left: 20px; top: auto; margin: 6px 0 -14px; transform: none; }
     h2 { font-size: 32px; margin-bottom: 18px; }
+    .end { --x: 29px; padding-left: 62px; text-align: left; }
   }
   @media (prefers-reduced-motion: reduce) { .aura::before { animation: none; } }
 </style>
@@ -169,7 +185,6 @@
   </main>
   <footer class="end">
     <p>The rest is still under the cloak</p>
-    <nav aria-label="Cloak links"><a href="https://x.com/cloakonelysium">X</a><a href="https://t.me/cloakdesk">Telegram</a><a href="https://www.linkedin.com/company/oncloak">LinkedIn</a><a href="mailto:team@oncloak.xyz">team@oncloak.xyz</a><a href="https://github.com/gloamtrade/gloam">Built on Gloam</a></nav>
   </footer>
 </div>
 <script src="/roadmap.js" defer></script>
