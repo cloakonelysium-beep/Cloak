@@ -4,169 +4,135 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cloak Roadmap</title>
-<meta name="description" content="Cloak's road: what is live, what we are building now, and what comes next.">
+<meta name="description" content="Cloak's road, from what is live to what comes next.">
 <link rel="icon" href="/logo.svg">
 <style>
   :root {
-    --ink: #10161a; --paper: #f8f7f4; --card: #ffffff; --line: #e4e3df; --mute: #5b6266; --road: #d9d7d1;
-    --signal: #2d7388; --live: #2f8a5b; --now: #2d7388; --next: #a07a1f; --later: #8a9095;
-    --live-bg: #e7f3ec; --now-bg: #e5f0f3; --next-bg: #f5eedc; --later-bg: #eeefef;
+    --ink: #10161a; --paper: #f8f7f4; --card: #ffffff; --line: #e4e3df; --mute: #5b6266;
+    --asphalt: #23292d; --paint: #f8f7f4; --signal: #2d7388;
+    --live: #2f8a5b; --now: #2d7388; --next: #a07a1f; --later: #8a9095;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --ink: #eef1f0; --paper: #0b1013; --card: #11181c; --line: #1f292e; --mute: #9aa3a6; --road: #243037;
-      --signal: #6cb6cb; --live: #6cc59a; --now: #6cb6cb; --next: #d9b25c; --later: #8e969b;
-      --live-bg: #12261c; --now-bg: #10232a; --next-bg: #2a2312; --later-bg: #1a2024;
+      --ink: #eef1f0; --paper: #0b1013; --card: #11181c; --line: #1f292e; --mute: #9aa3a6;
+      --asphalt: #2b343a; --paint: #cfd6d8; --signal: #6cb6cb;
+      --live: #6cc59a; --now: #6cb6cb; --next: #d9b25c; --later: #8e969b;
     }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.55 "Inter", ui-sans-serif, system-ui, sans-serif; }
-  .wrap { max-width: 880px; margin: 0 auto; padding: 48px 16px 80px; }
-  header { display: flex; align-items: center; gap: 12px; margin-bottom: 40px; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 "Inter", ui-sans-serif, system-ui, sans-serif; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 48px 16px 64px; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 36px; }
   header img { width: 36px; height: 36px; }
   header a { color: inherit; text-decoration: none; font-weight: 600; font-size: 18px; }
-  h1 { font-size: 44px; line-height: 1.05; letter-spacing: -0.035em; margin: 0 0 10px; }
-  .lede { color: var(--mute); font-size: 18px; margin: 0 0 36px; max-width: 560px; }
+  .hero { text-align: center; margin-bottom: 28px; }
+  h1 { font-size: 48px; line-height: 1.05; letter-spacing: -0.035em; margin: 0 0 10px; }
+  .lede { color: var(--mute); font-size: 18px; margin: 0 auto; max-width: 480px; }
+  .legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 18px; margin: 18px 0 0; font-size: 13px; color: var(--mute); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
   a { color: var(--signal); }
 
-  /* the road: four stations, and where Cloak is on it */
-  .road { position: relative; margin: 0 0 56px; padding: 0 6px; }
-  .road svg { display: block; width: 100%; height: 120px; overflow: visible; }
-  .road .stations { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 6px; }
-  .road .st { text-align: center; text-decoration: none; color: inherit; padding: 0 4px; }
-  .road .st b { display: block; font-size: 15px; }
-  .road .st span { display: block; font-size: 13px; color: var(--mute); }
-  .road .st.live b { color: var(--live); } .road .st.now b { color: var(--now); } .road .st.next b { color: var(--next); } .road .st.later b { color: var(--later); }
-  .here { font: 600 12px/1 "Inter", ui-sans-serif, system-ui, sans-serif; fill: var(--now); }
+  /* the road: one row per stop, each row a bend of the same road */
+  .road { display: grid; grid-template-columns: 1fr 180px 1fr; }
+  .bend { grid-column: 2; position: relative; height: 230px; }
+  .bend svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .bend .straight { display: none; }
+  .tarmac { fill: none; stroke: var(--asphalt); stroke-width: 42; }
+  .paint { fill: none; stroke: var(--paint); stroke-width: 3; stroke-dasharray: 12 12; opacity: 0.8; }
+  .cap { grid-column: 2; display: flex; justify-content: center; }
+  .cap span { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--mute); padding: 8px 0; }
 
-  /* each phase: a stretch of road with a milestone per item */
-  .phase { position: relative; margin-bottom: 40px; scroll-margin-top: 24px; }
-  .phase-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
-  .phase-head h2 { font-size: 26px; letter-spacing: -0.02em; margin: 0; }
-  .chip { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--c); background: var(--bg); border-radius: 999px; padding: 3px 10px; }
-  .phase.live { --c: var(--live); --bg: var(--live-bg); }
-  .phase.now { --c: var(--now); --bg: var(--now-bg); }
-  .phase.next { --c: var(--next); --bg: var(--next-bg); }
-  .phase.later { --c: var(--later); --bg: var(--later-bg); }
+  /* a stop: the numbered marker on the road */
+  .stop { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; background: var(--paper); border: 4px solid var(--c); display: grid; place-items: center; font-weight: 700; font-size: 18px; color: var(--c); z-index: 2; }
+  .live .stop { background: var(--c); color: var(--paper); }
+  .now .stop { box-shadow: 0 0 0 8px color-mix(in srgb, var(--now) 22%, transparent); animation: glow 2.4s ease-in-out infinite; }
+  @keyframes glow { 50% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--now) 8%, transparent); } }
+  @media (prefers-reduced-motion: reduce) { .now .stop { animation: none; } }
+  .live { --c: var(--live); } .now { --c: var(--now); } .next { --c: var(--next); } .later { --c: var(--later); }
+  .here { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -64px); white-space: nowrap; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--paper); background: var(--now); border-radius: 999px; padding: 3px 9px; z-index: 3; }
 
-  /* each column is its own stretch of road: every stop draws its piece of the line, so the pieces join up */
-  .stops { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
-  .stops li { position: relative; padding: 6px 0 14px 30px; background: linear-gradient(color-mix(in srgb, var(--c) 40%, transparent), color-mix(in srgb, var(--c) 40%, transparent)) no-repeat 7px 0 / 4px 100%; }
-  .phase.next .stops li, .phase.later .stops li { background: repeating-linear-gradient(to bottom, color-mix(in srgb, var(--c) 55%, transparent) 0 8px, transparent 8px 16px) no-repeat 7px 0 / 4px 100%; }
-  .stops li::before { content: ""; position: absolute; left: 1px; top: 9px; width: 16px; height: 16px; border-radius: 50%; box-sizing: border-box; }
-  .phase.live li::before { background: var(--live); box-shadow: 0 0 0 3px var(--paper); }
-  .phase.live li::after { content: ""; position: absolute; left: 6px; top: 12px; width: 5px; height: 8px; border: solid var(--paper); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-  .phase.now li::before { background: var(--now); box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px color-mix(in srgb, var(--now) 30%, transparent); animation: glow 2.4s ease-in-out infinite; }
-  .phase.next li::before, .phase.later li::before { background: var(--paper); border: 3px solid var(--c); }
-  @keyframes glow { 50% { box-shadow: 0 0 0 3px var(--paper), 0 0 0 9px color-mix(in srgb, var(--now) 12%, transparent); } }
-  @media (prefers-reduced-motion: reduce) { .phase.now li::before { animation: none; } }
-  .stops b { display: block; font-weight: 600; }
-  .stops span { display: block; color: var(--mute); font-size: 14px; }
-  .stops em { font-style: normal; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--c); margin-left: 6px; }
+  /* a card beside its stop, joined to it by a dotted lead */
+  .card { align-self: center; position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; max-width: 320px; }
+  .card.left { grid-column: 1; justify-self: end; margin-right: 6px; }
+  .card.right { grid-column: 3; justify-self: start; margin-left: 6px; }
+  .card::after { content: ""; position: absolute; top: 50%; width: 40px; border-top: 2px dashed var(--c); }
+  .card.left::after { right: -42px; } .card.right::after { left: -42px; }
+  .card .when { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--c); }
+  .card h2 { font-size: 20px; letter-spacing: -0.015em; margin: 2px 0 8px; }
+  .card ul { margin: 0; padding: 0; list-style: none; }
+  .card li { position: relative; padding-left: 16px; color: var(--mute); font-size: 15px; margin: 3px 0; }
+  .card li::before { content: ""; position: absolute; left: 0; top: 9px; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
+  .row { display: contents; }
 
-  footer { margin-top: 24px; color: var(--mute); font-size: 14px; border-top: 1px solid var(--line); padding-top: 20px; }
+  footer { margin-top: 40px; text-align: center; color: var(--mute); font-size: 14px; border-top: 1px solid var(--line); padding-top: 20px; }
 
-  @media (max-width: 640px) {
-    h1 { font-size: 34px; }
-    .road svg { height: 90px; }
-    .road .st span { display: none; }
-    .stops { grid-template-columns: 1fr; }
+  .here-tag { display: none; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--paper); background: var(--now); border-radius: 999px; padding: 2px 8px; margin-left: 8px; vertical-align: 2px; }
+
+  /* on a phone: a straight road down the left, each card beside its own stretch */
+  @media (max-width: 680px) {
+    h1 { font-size: 36px; }
+    .road { display: block; }
+    .row { display: grid; grid-template-columns: 64px 1fr; }
+    .bend { grid-column: 1; grid-row: 1; height: auto; }
+    .bend .curve { display: none; }
+    .bend .straight { display: block; }
+    .stop { left: 50% !important; width: 44px; height: 44px; margin: -22px 0 0 -22px; font-size: 16px; }
+    .here { display: none; }
+    .here-tag { display: inline-block; }
+    .card.left, .card.right { grid-column: 2; grid-row: 1; justify-self: stretch; margin: 10px 0 10px 14px; max-width: none; }
+    .card.left::after, .card.right::after { left: -26px; right: auto; width: 24px; }
+    .cap { width: 64px; justify-content: center; }
   }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header><img src="/logo.svg" alt=""><a href="/">Cloak</a></header>
-  <h1>Roadmap</h1>
-  <p class="lede">Privacy for Elysium. Fair launches nobody can snipe, and trading nobody can trace. This is the road so far, and where it goes next.</p>
-
-  <div class="road" aria-hidden="true">
-    <svg viewBox="0 0 800 120" preserveAspectRatio="none">
-      <!-- the road: travelled in colour, ahead dashed -->
-      <path d="M 100 70 C 200 20, 260 110, 300 70 S 420 30, 500 70" fill="none" stroke="var(--road)" stroke-width="18" stroke-linecap="round"/>
-      <path d="M 500 70 C 580 110, 640 30, 700 70" fill="none" stroke="var(--road)" stroke-width="18" stroke-linecap="round" opacity="0.6"/>
-      <path d="M 100 70 C 200 20, 260 110, 300 70" fill="none" stroke="var(--live)" stroke-width="5" stroke-linecap="round"/>
-      <path d="M 300 70 C 340 30, 380 45, 410 55" fill="none" stroke="var(--now)" stroke-width="5" stroke-linecap="round"/>
-      <path d="M 410 55 C 440 65, 470 75, 500 70 C 580 110, 640 30, 700 70" fill="none" stroke="var(--later)" stroke-width="3" stroke-dasharray="2 10" stroke-linecap="round"/>
-      <!-- the four stations -->
-      <circle cx="100" cy="70" r="11" fill="var(--live)"/>
-      <circle cx="300" cy="70" r="11" fill="var(--now)"/>
-      <circle cx="500" cy="70" r="11" fill="var(--paper)" stroke="var(--next)" stroke-width="4"/>
-      <circle cx="700" cy="70" r="11" fill="var(--paper)" stroke="var(--later)" stroke-width="4"/>
-      <!-- where Cloak is -->
-      <circle cx="410" cy="55" r="7" fill="var(--now)"/>
-      <circle cx="410" cy="55" r="13" fill="none" stroke="var(--now)" stroke-width="2" opacity="0.35"/>
-      <text x="410" y="28" text-anchor="middle" class="here">WE ARE HERE</text>
-    </svg>
-    <div class="stations">
-      <a class="st live" href="#live"><b>Live</b><span>On mainnet</span></a>
-      <a class="st now" href="#now"><b>Now</b><span>Building</span></a>
-      <a class="st next" href="#next"><b>Next</b><span>Decided</span></a>
-      <a class="st later" href="#later"><b>Later</b><span>Growing</span></a>
-    </div>
+  <div class="hero">
+    <h1>The road</h1>
+    <p class="lede">Privacy for Elysium. Fair launches nobody can snipe, and trading nobody can trace.</p>
+    <div class="legend"><span><i style="background:var(--live)"></i>Live</span><span><i style="background:var(--now)"></i>Building now</span><span><i style="background:var(--next)"></i>Next</span><span><i style="background:var(--later)"></i>Later</span></div>
   </div>
 
-  <section class="phase live" id="live">
-    <div class="phase-head"><h2>Live</h2><span class="chip">On mainnet</span></div>
-    <ul class="stops">
-      <li><b>Sealed-bid launches</b><span>One fair price, liquidity locked, Uniswap v4 or Ramses</span></li>
-      <li><b>Private balances</b><span>Shield, swap, send and withdraw unlinked</span></li>
-      <li><b>Post-quantum sealing</b><span>Every balance in Gloam's post-quantum vaults</span></li>
-      <li><b>Batch trading</b><span>Orders settled together at one price</span></li>
-      <li><b>Payment links</b><span>Send, split or request money as a link</span></li>
-      <li><b>Receive and bridge</b><span>An address anyone can pay, 20 chains through Relay</span></li>
-      <li><b>Sealed NFT drops</b><span>No gas wars, and auctions of NFTs you own</span></li>
-      <li><b>OTC</b><span>Private sales, deals and buy requests</span></li>
-      <li><b>$CLOAK, buyback and governance</b><span>Revenue buys and burns, private votes earn HYPE. See <a href="/token">the token page</a></span></li>
-      <li><b>Premium launches</b><span>1M $CLOAK holders rank 15% higher</span></li>
-      <li><b>Prove funds</b><span>Show a balance without the wallet</span></li>
-      <li><b>For builders</b><span>A TypeScript SDK and an MCP server</span></li>
-      <li><b>Pay by card, early</b><span>10 to 500 USDC through Spicenet</span></li>
-      <li><b>.ely names</b><span>Withdraw to a name</span></li>
-      <li><b>Every contract source-verified</b><span>A public 3-day delay on loosening any rule</span></li>
-    </ul>
-  </section>
+  <div class="road">
+    <div class="cap"><span>Start</span></div>
 
-  <section class="phase now" id="now">
-    <div class="phase-head"><h2>Now</h2><span class="chip">Building</span></div>
-    <ul class="stops">
-      <li><b>Security review, then the upgrade<em>Underway</em></b><span>A second review is coming, then the upgraded contracts and higher caps</span></li>
-      <li><b>Google and passkey sign-in<em>On testnet</em></b><span>No wallet app needed, the passkey path is post-quantum</span></li>
-      <li><b>Faster private payments<em>On testnet</em></b><span>About 10 seconds instead of 17</span></li>
-      <li><b>Payments that move in by themselves<em>On testnet</em></b><span>Money to your receive address lands on any device</span></li>
-      <li><b>Pay a name<em>On testnet</em></b><span>Send to a Gloam @name or a short address</span></li>
-    </ul>
-  </section>
+    <!-- each bend: a curve on wide screens, a straight stretch on a phone -->
+    <div class="row live">
+      <div class="card left"><div class="when">Live</div><h2>Private trading</h2><ul><li>Sealed-bid launches and drops</li><li>Private swaps and sends</li><li>Payment links and OTC</li></ul></div>
+      <div class="bend"><svg class="curve" viewBox="0 0 180 230" preserveAspectRatio="none"><path class="tarmac" d="M90 0 C 90 70, 40 70, 40 115 S 140 160, 140 230"/><path class="paint" d="M90 0 C 90 70, 40 70, 40 115 S 140 160, 140 230"/></svg><svg class="straight" viewBox="0 0 76 170" preserveAspectRatio="none"><path class="tarmac" d="M38 0 V 170" style="stroke-width:34"/><path class="paint" d="M38 0 V 170"/></svg><div class="stop" style="left:22%">✓</div></div>
+    </div>
 
-  <section class="phase next" id="next">
-    <div class="phase-head"><h2>Next</h2><span class="chip">Decided</span></div>
-    <ul class="stops">
-      <li><b>Short addresses</b><span>One 36-character address to share</span></li>
-      <li><b>On-ramps and off-ramps</b><span>Local currency in and out, naira and dollars first</span></li>
-      <li><b>Trades in one go</b><span>A well-used balance trades in one swap</span></li>
-      <li><b>A 2-of-3 Safe</b><span>Two signers to change Cloak's rules</span></li>
-    </ul>
-  </section>
+    <div class="row live">
+      <div class="bend"><svg class="curve" viewBox="0 0 180 230" preserveAspectRatio="none"><path class="tarmac" d="M140 0 C 140 70, 140 70, 140 115 S 40 160, 40 230"/><path class="paint" d="M140 0 C 140 70, 140 70, 140 115 S 40 160, 40 230"/></svg><svg class="straight" viewBox="0 0 76 170" preserveAspectRatio="none"><path class="tarmac" d="M38 0 V 170" style="stroke-width:34"/><path class="paint" d="M38 0 V 170"/></svg><div class="stop" style="left:78%">✓</div></div>
+      <div class="card right"><div class="when">Live</div><h2>$CLOAK</h2><ul><li>Buyback and burn</li><li>Private governance</li><li>Premium launches for holders</li></ul></div>
+    </div>
 
-  <section class="phase later" id="later">
-    <div class="phase-head"><h2>Later</h2><span class="chip">Growing</span></div>
-    <ul class="stops">
-      <li><b>xStocks</b><span>Tokenized stocks, held privately</span></li>
-      <li><b>Graduation</b><span>Move across privately when Gloam lists a token</span></li>
-      <li><b>Partner launchpads</b><span>The same privacy for other launchpads</span></li>
-      <li><b>Creator dashboard</b><span>Launch pages that keep working</span></li>
-      <li><b>Vote with your liquidity</b><span>Lock a $CLOAK and HYPE position and vote</span></li>
-      <li><b>A Telegram helper bot</b><span>Answers, scam removal and bug reports</span></li>
-      <li><b>More chains, one site</b><span>A network picker at one address</span></li>
-      <li><b>Run your own keeper</b><span>Anyone can run the infrastructure</span></li>
-      <li><b>A stricter claim page</b><span>Claim codes can only go to Cloak and the chain</span></li>
-      <li><b>A team workspace on Slack</b><span>Partners and alerts in one place</span></li>
-      <li><b>More names everywhere</b><span>See who sent and who claimed</span></li>
-    </ul>
-  </section>
+    <div class="row now">
+      <div class="card left"><div class="when">Building now<span class="here-tag">We are here</span></div><h2>Security and upgrade</h2><ul><li>Second security review</li><li>Upgraded contracts</li><li>Higher caps</li></ul></div>
+      <div class="bend"><svg class="curve" viewBox="0 0 180 230" preserveAspectRatio="none"><path class="tarmac" d="M40 0 C 40 70, 40 70, 40 115 S 140 160, 140 230"/><path class="paint" d="M40 0 C 40 70, 40 70, 40 115 S 140 160, 140 230"/></svg><svg class="straight" viewBox="0 0 76 170" preserveAspectRatio="none"><path class="tarmac" d="M38 0 V 170" style="stroke-width:34"/><path class="paint" d="M38 0 V 170"/></svg><span class="here" style="left:22%">We are here</span><div class="stop" style="left:22%">3</div></div>
+    </div>
+
+    <div class="row now">
+      <div class="bend"><svg class="curve" viewBox="0 0 180 230" preserveAspectRatio="none"><path class="tarmac" d="M140 0 C 140 70, 140 70, 140 115 S 40 160, 40 230"/><path class="paint" d="M140 0 C 140 70, 140 70, 140 115 S 40 160, 40 230"/></svg><svg class="straight" viewBox="0 0 76 170" preserveAspectRatio="none"><path class="tarmac" d="M38 0 V 170" style="stroke-width:34"/><path class="paint" d="M38 0 V 170"/></svg><div class="stop" style="left:78%">4</div></div>
+      <div class="card right"><div class="when">Building now</div><h2>Easier Cloak</h2><ul><li>Google and passkey sign-in</li><li>10-second private payments</li><li>Pay @names</li></ul></div>
+    </div>
+
+    <div class="row next">
+      <div class="card left"><div class="when">Next</div><h2>Simpler money</h2><ul><li>Short addresses</li><li>Local currency in and out</li><li>Trades in one go</li></ul></div>
+      <div class="bend"><svg class="curve" viewBox="0 0 180 230" preserveAspectRatio="none"><path class="tarmac" d="M40 0 C 40 70, 40 70, 40 115 S 140 160, 140 230"/><path class="paint" d="M40 0 C 40 70, 40 70, 40 115 S 140 160, 140 230"/></svg><svg class="straight" viewBox="0 0 76 170" preserveAspectRatio="none"><path class="tarmac" d="M38 0 V 170" style="stroke-width:34"/><path class="paint" d="M38 0 V 170"/></svg><div class="stop" style="left:22%">5</div></div>
+    </div>
+
+    <div class="row later">
+      <div class="bend"><svg class="curve" viewBox="0 0 180 230" preserveAspectRatio="none"><path class="tarmac" d="M140 0 C 140 70, 140 70, 140 115 S 90 170, 90 230"/><path class="paint" d="M140 0 C 140 70, 140 70, 140 115 S 90 170, 90 230"/></svg><svg class="straight" viewBox="0 0 76 170" preserveAspectRatio="none"><path class="tarmac" d="M38 0 V 170" style="stroke-width:34"/><path class="paint" d="M38 0 V 170"/></svg><div class="stop" style="left:78%">6</div></div>
+      <div class="card right"><div class="when">Later</div><h2>A bigger private layer</h2><ul><li>Private xStocks</li><li>Partner launchpads</li><li>More chains, one site</li></ul></div>
+    </div>
+
+    <div class="cap"><span>And beyond</span></div>
+  </div>
 
   <footer>
-    Try it at <a href="/">oncloak.xyz</a> · Follow <a href="https://x.com/cloakonelysium">@cloakonelysium</a> · <a href="mailto:team@oncloak.xyz">team@oncloak.xyz</a> · Join <a href="https://t.me/cloakdesk">t.me/cloakdesk</a> · <a href="https://www.linkedin.com/company/oncloak">LinkedIn</a> · Built on <a href="https://github.com/gloamtrade/gloam">Gloam</a>
+    Try it at <a href="/">oncloak.xyz</a> · Follow <a href="https://x.com/cloakonelysium">@cloakonelysium</a> · Join <a href="https://t.me/cloakdesk">t.me/cloakdesk</a> · Built on <a href="https://github.com/gloamtrade/gloam">Gloam</a>
   </footer>
 </div>
 </body>
