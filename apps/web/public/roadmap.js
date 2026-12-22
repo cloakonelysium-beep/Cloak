@@ -1,6 +1,11 @@
 /* /roadmap: the light that runs down the line as you scroll, the glint it throws on each card, and the ribbed glass that
    opens when a card is reached. Without this file (or with reduced motion) the page is complete and simply still. */
 (() => {
+  // Back goes where the visitor came from on this site, else home, as on the token page
+  document.querySelector(".back")?.addEventListener("click", (e) => {
+    if (history.length > 1 && document.referrer.startsWith(location.origin)) { e.preventDefault(); history.back(); }
+  });
+
   const line = document.querySelector(".line"), stops = [...document.querySelectorAll(".stop")];
   if (!line || matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) return;
   document.documentElement.classList.add("js");

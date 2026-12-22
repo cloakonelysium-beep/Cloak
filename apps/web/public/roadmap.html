@@ -40,15 +40,13 @@
   @keyframes breathe { to { transform: translateX(-50%) scale(1.08, 1.14); opacity: .85; } }
 
   .page { position: relative; z-index: 2; }
-  .bar { max-width: 1240px; margin: 0 auto; height: 68px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; }
-  .home { display: inline-flex; align-items: center; gap: 10px; font: 600 17px var(--display); letter-spacing: -.01em; }
-  .home svg { height: 24px; width: auto; }
-  .open { display: inline-flex; align-items: center; min-height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid rgba(243,244,241,.18); font: 500 14px/1 var(--body); transition: border-color .2s, background .2s; }
-  .open:hover { border-color: rgba(243,244,241,.4); background: rgba(243,244,241,.04); }
+  .bar { max-width: 1288px; margin: 0 auto; height: 68px; padding: 0 24px; display: flex; align-items: center; }
+  /* the token page's back button (.tk-back) */
+  .back { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 16px 0 12px; border-radius: 999px; border: 1px solid rgba(243,244,241,.18); font: 500 13px/1 var(--body); white-space: nowrap; transition: border-color .2s, background .2s; }
+  .back:hover { border-color: rgba(243,244,241,.4); background: rgba(243,244,241,.04); }
 
-  .hero { text-align: center; padding: clamp(48px, 11vh, 120px) 20px 0; }
-  .hero p { margin: 0 auto; font: 500 clamp(15px, 1.4vw, 19px)/1.45 var(--body); color: var(--soft); text-wrap: balance; max-width: 44ch; }
-  h1 { margin: 18px 0 0; font: 600 clamp(76px, 18.5vw, 272px)/.86 var(--display); letter-spacing: -.06em; color: #fff; }
+  .hero { text-align: center; padding: clamp(12px, 3vh, 32px) 20px 0; }
+  h1 { margin: 0; font: 600 clamp(76px, 18.5vw, 272px)/.86 var(--display); letter-spacing: -.06em; color: #fff; }
 
   /* the line: lit where the work is done, fading out where it is not. It starts under the headline */
   .line { --mid: 50%; position: relative; list-style: none; margin: 0 auto; padding: clamp(90px, 15vh, 150px) 24px 60px; max-width: 1160px; }
@@ -130,12 +128,10 @@
 </defs></svg>
 <div class="page">
   <header class="bar">
-    <a class="home" href="/"><svg viewBox="0 0 258 322" aria-hidden="true"><path d="M149.671 0C119.989 12.7135 73.3456 40.2595 58.5046 74.1622C41.5434 118.659 37.3031 192.822 3.38073 266.984C-2.97971 279.697 -0.859564 288.173 13.9815 294.53C62.7449 317.838 117.869 326.314 160.272 319.957C209.035 315.719 247.198 298.768 279 275.459L232.357 209.773C213.275 230.962 187.834 243.676 160.272 245.795C117.869 250.032 86.0665 226.724 86.0665 186.465C86.0665 137.73 115.749 93.2324 149.671 69.9243C172.993 84.7568 194.194 108.065 206.915 133.492L257.799 103.827C234.477 57.2108 189.954 19.0703 149.671 0Z" fill="#F8F7F4"/></svg>Cloak</a>
-    <a class="open" href="/app">Open app</a>
+    <a class="back" href="/"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Back</a>
   </header>
   <main>
     <section class="hero">
-      <p>Fair launches nobody can snipe, and trading nobody can trace</p>
       <h1>Roadmap</h1>
     </section>
     <ol class="line">
