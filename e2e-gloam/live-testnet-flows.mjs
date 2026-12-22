@@ -7,6 +7,7 @@
 // OTC runs live in otc-live.mjs. Every check reads the chain.
 //
 //   DEPLOYER_PK="$TESTNET_KEEPER_PK" NODE_USE_ENV_PROXY=1 node e2e-gloam/live-testnet-flows.mjs
+// SKIP_BUYBACK=1 leaves out part 3 (since Dec 22 the buyback's keeper is the live relay's wallet, so its Saturday round runs it).
 // DEPLOYER_PK is the testnet main wallet (it funds the throwaway accounts and is the testnet buyback's keeper). Takes
 // about 40 minutes (the buyback's samples need real time); spends about 0.05 test HYPE.
 import { writeFileSync } from "node:fs";
@@ -66,7 +67,7 @@ try {
 
   // ── 2. a batch round ───────────────────────────────────────────────────────────────────────────────────
   {
-    const a = await fresh("0.03");
+    const a = await fresh("0.017");
     let saved = [];
     const A = await GloamPrivate.unlock(a.wallet, cfg({ load: () => saved, save: (x) => (saved = x) }), { checkStable: false, search: false });
     await A.loadMarkets();
@@ -84,7 +85,7 @@ try {
     }
     check("a launch token with a batch market the live keeper registered", !!token, token ?? "none found");
     if (token) {
-      await A.shieldHype(a.wallet, parseEther("0.02"));
+      await A.shieldHype(a.wallet, parseEther("0.012"));
       await A.syncAll();
       const room = await A.batchRoom(token, "buy");
       const amount = room < parseEther("0.01") ? room : parseEther("0.01");
@@ -107,7 +108,7 @@ try {
   }
 
   // ── 3. the buyback ─────────────────────────────────────────────────────────────────────────────────────
-  {
+  if (process.env.SKIP_BUYBACK !== "1") {
     const BB = parseAbi(["function observe() returns (bool)", "function buy() returns (uint256, uint256)", "function split() returns (uint256)", "function nextBuy() view returns (uint256, uint256)", "function keeper() view returns (address)", "function obsGap() view returns (uint256)", "function minObs() view returns (uint256)", "function treasury() view returns (address)"]);
     const bb = D.token.buyback;
     check("the main wallet is the testnet buyback's keeper", (await pub.readContract({ address: bb, abi: BB, functionName: "keeper" })).toLowerCase() === main.account.address.toLowerCase());

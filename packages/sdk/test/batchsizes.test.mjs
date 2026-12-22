@@ -1,7 +1,7 @@
 // Batch orders on Gloam spend one note each: standardSizesFor sizes orders by the notes actually held.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { standardSizesFor } from "../dist/index.js";
+import { standardSizesFor, batchOrdersFor } from "../dist/index.js";
 
 const sum = (xs) => xs.reduce((a, b) => a + b, 0n);
 const std = (x) => {
@@ -41,4 +41,12 @@ test("never an order under the batcher's minimum size", () => {
   const r = standardSizesFor(10n ** 12n + 5n * 10n ** 11n, [10n ** 13n], 6);
   assert.deepEqual(r.sizes, [10n ** 12n]);
   assert.equal(r.rest, 5n * 10n ** 11n);
+});
+
+test("a round with less room than the amount gets one order that fits, and the rest stays", () => {
+  const r = batchOrdersFor(10n ** 15n, 169_170_000_000_000n, [10n ** 16n]);
+  assert.deepEqual(r, { sizes: [10n ** 14n], rest: 9n * 10n ** 14n, capped: true });
+  assert.deepEqual(batchOrdersFor(37n * 10n ** 14n, 10n ** 18n, [10n ** 18n]).sizes, [20n, 10n, 5n, 2n].map((x) => x * 10n ** 14n));
+  assert.deepEqual(batchOrdersFor(10n ** 15n, 0n, [10n ** 16n]), { sizes: [], rest: 10n ** 15n, capped: true });
+  assert.equal(batchOrdersFor(10n ** 15n, null, [10n ** 16n]).capped, false);
 });

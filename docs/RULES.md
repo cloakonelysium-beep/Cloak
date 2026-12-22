@@ -90,7 +90,8 @@ ended at deploy, and the withdrawal fee on Cloak's vaults is 0%. Mainnet's exact
 |---|---|---|
 | Instant swaps | `CloakLaunchSwapV4` swaps on the launch's v4 pool. The proof binds the pool, the minimum out and your output note | Contract (fixed) |
 | Batch rounds | `CloakGloamBatcherV4`: **60 s** rounds, standard sizes (1, 2 or 5 × 10ⁿ), buys and sells crossed at the round's time-weighted price, only the net hits the pool | Contract (fixed) |
-| Batch price guard | A round won't settle if the pool is more than **2%** off the round's average price | Contract (fixed) |
+| Batch price guard | A round won't settle if its average price is more than **2%** off the price from before its first order | Contract (fixed) |
+| Batch reference price | The relay refreshes it when a market has moved more than **1%** away from it, checked once a minute, at most 60 times an hour | Keeper |
 | Batch refunds | A round that can't settle is refundable after **10 minutes** | Contract (fixed) |
 
 ## The ecosystem vault (outside tokens, KNTQ first)

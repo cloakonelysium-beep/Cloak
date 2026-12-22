@@ -75,7 +75,7 @@ const held = async (v, asset) => {
 // fund only what this run will use: gas for Alice (and HYPE to shield if her private balance is short), Bob's bid
 const RESUMING = !!process.env.RESUME;
 const shortHype = (await held(G.gloamVault, zeroAddress)) < parseEther("0.005");
-await topUp(alice, parseEther("0.004") + (shortHype ? parseEther("0.006") : 0n), "Alice");
+await topUp(alice, parseEther("0.004") + (shortHype ? parseEther("0.009") : 0n), "Alice");
 if (!RESUMING) await topUp(bob, parseEther("0.0065"), "Bob"); // a public bid deposits its cost rounded up to a bucket (0.005 here), plus gas
 const HOLD = 1_500_000n * ONE;
 if ((await held(G.gloamVault, TCLOAK)) < HOLD) {

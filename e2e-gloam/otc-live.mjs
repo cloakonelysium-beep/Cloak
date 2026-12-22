@@ -82,7 +82,7 @@ await otc.offer(post.id, { seller: seller.account.address, amount: parseEther("2
 const offers = await bo.offers(post.id, post.offerSecret);
 ok("the buyer opened the sealed offer", offers.length === 1 && offers[0].price === parseEther("0.0004"));
 await bo.acceptOffer(post.id, offers[0]);
-const filled = await otc.fill(post.id);
+const filled = await otc.fill(post.id, { amount: parseEther("20000"), price: parseEther("0.0004") }); // the terms the seller offered
 ok("filled: 20,000 more tCLOAK to the buyer, the unused HYPE back", (await bal(buyer.account.address)) === parseEther("70000") && (await bo.getPost(post.id)).state === "filled", filled);
 
 console.log(`\n${failed ? `${failed} FAILED` : "every check passed"}. Main wallet ${formatEther(await pub.getBalance({ address: seller.account.address }))} HYPE.`);

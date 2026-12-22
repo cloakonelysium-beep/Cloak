@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { encodeFunctionData, parseAbi, parseEther, toHex } from "viem";
 import { createGloamRelay, ESCROW_SELECTORS } from "./gloam.mjs";
+import { inTurn } from "./sendQueue.mjs";
 
 const ESCROW = "0x00000000000000000000000000000000000e5c00";
 const STAGE = "0x2c00706190Ea23f8c56Fe6f8706e83b5F9D177d2";
@@ -329,4 +330,31 @@ test("the gate's plain enter isn't relayed; enterFor only for a plain wallet, a 
   };
   await assert.rejects(relayOf(world("0x6080"))({ to: ESCROW, data: enterFor(ME) }, { sender: "a", dryRun: true }), /contract wallet sends its own/);
   assert.equal(await relayOf(world(undefined))({ to: ESCROW, data: enterFor(ME) }, { sender: "a", dryRun: true }), null);
+});
+
+// live testnet, Dec 22: a drop's settle and a relayed batch order went out together with the same nonce, and the order
+// failed. The relay read its nonce before the wallet's queue reached it
+test("a relayed call and one of the keeper's own jobs, started together, never pick the same nonce", async () => {
+  const c = clients({ orders: [1n, 0n], balance: parseEther("10") });
+  let count = 530;
+  const wait = () => new Promise((r) => setTimeout(r, 5));
+  const wallet = {
+    ...c.walletClient,
+    sendTransaction: async (tx) => {
+      const nonce = tx.nonce ?? count;
+      await wait();
+      if (nonce !== count) throw new Error(`Nonce provided for the transaction (${nonce}) is lower than the current nonce of the account.`);
+      count++;
+      return toHex(nonce, { size: 32 });
+    },
+  };
+  c.publicClient.waitForTransactionReceipt = async () => ({ status: "success", gasUsed: 100_000n, effectiveGasPrice: 100_000_000n });
+  c.publicClient.getTransaction = async () => ({ nonce: 0 });
+  c.publicClient.getTransactionCount = async () => count;
+  const walletClient = inTurn(wallet); // the keeper's one wallet: its jobs and the relay both send from it
+  const r = relayOf({ ...c, walletClient });
+  const job = async () => { for (let i = 0; i < 12; i++) { await walletClient.sendTransaction({ to: ESCROW }); await new Promise((x) => setTimeout(x, 1)); } };
+  const relayed = async () => { for (let i = 0n; i < 6n; i++) await r({ to: ESCROW, data: cancel(i + 1n) }, { sender: "p" + i }); };
+  await Promise.all([job(), job(), relayed()]);
+  assert.equal(count, 530 + 30);
 });

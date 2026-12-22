@@ -1,7 +1,7 @@
 import { markDone } from "../guide";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { formatUnits, parseAbi, parseEventLogs, toHex, type Address, type Hex } from "viem";
-import { impactFromQuotes, standardSizesFor } from "@cloakely/sdk";
+import { batchOrdersFor, impactFromQuotes } from "@cloakely/sdk";
 import { useGloak } from "../gloak";
 import { GLOAM, MAIN_VAULT_SHORT, txLink, ROUTER } from "../config";
 import { amountProblem, readAmount, toUnits, hype, tokens, usd } from "../format";
@@ -239,10 +239,25 @@ export function Trade() {
   useEffect(() => {
     if (!priv || !BATCHER) return;
     if (!round || now > round.endsAt) priv.roundInfo(market?.token as Address | undefined).then(setRound).catch(() => {});
-  }, [priv, market?.token, now > (round?.endsAt ?? 0)]);
+    // once it's over, asked again every 3 s: a node a block behind still answers with the old round
+  }, [priv, market?.token, now > (round?.endsAt ?? 0) ? Math.floor(now / 3) : 0]);
+
+  // what one side of the current round still takes, read again each round. null when it can't be read (the order itself
+  // checks too), undefined until the first answer
+  const [room, setRoom] = useState<bigint | null | undefined>(undefined);
+  useEffect(() => setRoom(undefined), [priv, mode, side, market?.token]);
+  useEffect(() => {
+    if (mode !== "batch" || !priv || !market) return;
+    let on = true;
+    priv.batchRoom(market.token as Address, side).then((x) => on && setRoom(x)).catch(() => on && setRoom((r) => r ?? null));
+    return () => void (on = false);
+  }, [priv, mode, side, market?.token, round?.round]);
 
   // a preview: the account picks the exact sizes from the notes it holds when the orders are placed
-  const split = standardSizesFor(amountIn, [amountIn], 6);
+  // of what this round still takes (one side holds at most 4% of the pool), so the button never promises more
+  const split = batchOrdersFor(amountIn, room ?? null, [amountIn]);
+  // in a batch, only what goes in brings something back
+  const out = mode === "batch" && amountIn > 0n ? (q * (amountIn - split.rest)) / amountIn : q;
   const symOf = (m: Market | null) => (m ? m.symbol : market ? "HYPE" : "…");
   const fromSym = symOf(from);
   const toSym = symOf(to);
@@ -270,7 +285,7 @@ export function Trade() {
         const rc = await publicClient.getTransactionReceipt({ hash: r.orders[0].txHash }).catch(() => null);
         const placed = rc ? parseEventLogs({ abi: GLOAM_BATCHER, logs: rc.logs, eventName: "OrderPlaced" })[0] : undefined;
         if (placed) setTrack({ batcher: placed.address, token: market.token as Address, ids: r.orders.map((o) => toHex(o.id, { size: 32 })), rounds: r.orders.map((o) => o.round), outSym: toSym, inSym: fromSym, at: Date.now() });
-        setRes({ ok: `${r.orders.length} sealed ${side} order${r.orders.length > 1 ? "s" : ""} placed in round ${rounds.join(", ")}. They fill privately when the round settles. What you get back moves into your private balance the next time Cloak is open.${r.rest > 0n ? ` ${fmtIn(r.rest)} ${fromSym} was held back: it pays the relayer fees, and anything left stays in your balance.` : ""}`, tx: r.orders.at(-1)?.txHash });
+        setRes({ ok: `${r.orders.length} sealed ${side} order${r.orders.length > 1 ? "s" : ""} placed in round ${rounds.join(", ")}. They fill privately when the round settles. What you get back moves into your private balance then, or the next time you open Cloak.${r.rest > 0n ? ` ${fmtIn(r.rest)} ${fromSym} stays in your balance.` : ""}`, tx: r.orders.at(-1)?.txHash });
       } else {
         // HYPE is WHYPE's address to the account; through HYPE when neither side is HYPE
         const tokenOf = (m: Market | null) => (m ? m.token : p.hypeMarket.token) as Address;
@@ -286,6 +301,21 @@ export function Trade() {
     }
   }
 
+  // a settled or refunded order's payout needs this account's key, so the app brings it in: here, as soon as it's owed,
+  // not only the next time the account is opened
+  const collecting = useRef(false);
+  useEffect(() => {
+    if (!priv || busy || collecting.current || !orderStatus?.some((o) => !o.done && (o.settled || o.cancelled))) return;
+    collecting.current = true;
+    priv
+      .finishPending()
+      .catch(() => {})
+      .finally(() => {
+        collecting.current = false;
+        refreshBal();
+      });
+  }, [priv, busy, orderStatus]);
+
   const crowd = useRoundCrowd(mode === "batch" ? BATCHER : undefined, market?.token as Address | undefined);
   const tracked = track ? trackText(track, orderStatus, now, round?.roundSecs ?? 30) : null;
 
@@ -295,7 +325,8 @@ export function Trade() {
   else if (amtErr) cta = { label: "Check the amount", disabled: true };
   else if (amountIn <= 0n) cta = { label: "Enter an amount", disabled: true }; // a pasted "-0.01" parses (review W-13)
   else if (short) cta = from?.kind !== "launch" && from?.kind !== "eco" ? { label: `Shield ${fromSym} first`, href: `/app/portfolio/shield${from ? `?token=${from.token}` : ""}` } : { label: `Not enough private ${fromSym}`, disabled: true };
-  else if (mode === "batch" && split.sizes.length === 0) cta = { label: "Amount too small", disabled: true };
+  else if (mode === "batch" && room === undefined) cta = { label: "Checking the round…", disabled: true };
+  else if (mode === "batch" && split.sizes.length === 0) cta = { label: split.capped ? "This round is full, try the next one" : "Amount too small", disabled: true };
   // not measured yet, or not measurable, is never treated as safe (second pass F-22)
   // the impact is shown, never a wall (Bob, Dec 12): only a severe one asks for a tick that the person saw it
   // the price check takes a second: the button waits for it, so a fast click can't skip the impact warning (reviewers)
@@ -368,7 +399,7 @@ export function Trade() {
               <div className="swap-box">
                 <div className="k"><span>You receive</span>{priv && !bal && <Skel w="9ch" />}{bal && <span>Balance {fmtOut(bal.to)}</span>}</div>
                 <div className="amt">
-                  <input value={q ? fmtOut(q).replace(/,/g, "") : ""} readOnly placeholder="0" aria-label="Estimated output" />
+                  <input value={out ? fmtOut(out).replace(/,/g, "") : ""} readOnly placeholder="0" aria-label="Estimated output" />
                   {receiveSel}
                 </div>
               </div>
@@ -379,10 +410,11 @@ export function Trade() {
                   <button className={mode === "batch" ? "on" : ""} onClick={() => setMode("batch")}><b>Batch</b><span>{round ? `Hides size, next round in ${Math.max(0, Math.ceil(round.endsAt - now))}s` : "Hides size, about a minute"}</span></button>
                 </div>
               )}
-              {mode === "batch" && split.sizes.length > 0 && (
+              {mode === "batch" && room !== undefined && split.sizes.length > 0 && (
                 <div className="summary" style={{ margin: "0 0 12px" }}>
                   <div className="row"><span className="mute">Standard orders</span><span className="mono">{split.sizes.map(fmtIn).join(" + ")}</span></div>
                   {split.rest > 0n && <div className="row"><span className="mute">Stays in your balance</span><span className="mono">{fmtIn(split.rest)}</span></div>}
+                  {split.capped && <div className="row"><span className="mute">Why not all of it</span><span style={{ textAlign: "right" }}>One round takes up to 4% of the pool. Send the rest a few minutes later</span></div>}
                   {split.sizes.length > 1 && <div className="row"><span className="mute">Why {split.sizes.length} orders</span><span style={{ textAlign: "right" }}>Standard sizes hide your amount. Pick Instant for one trade</span></div>}
                 </div>
               )}

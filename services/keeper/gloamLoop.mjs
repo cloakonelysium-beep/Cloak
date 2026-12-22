@@ -6,6 +6,8 @@
 //     rounds can open;
 //   - settle each batch round (CloakGloamBatcher and CloakGloamBatcherV4) once it ends, or cancel it once it is past
 //     its refund time;
+//   - keep each batch market's reference price current (CloakGloamBatcherV4.checkpoint, anyone may call it), so a round
+//     on a quiet token isn't refunded for a price move that happened long before it;
 //   - confirm every wallet still eligible in an allocation gate (CloakFundsGate.confirm) once the gate closes, so its
 //     owner is free to spend and the creator has a fixed list.
 //
@@ -39,6 +41,14 @@ const BATCHER_ABI = parseAbi([
   "function batches(address, uint64) view returns (uint128 buyHype, uint128 sellTokens, uint128 tokensForBuyers, uint128 hypeForSellers, uint256 spotStart, uint64 settledAt, bool settled, bool cancelled, uint256 cumStart, uint64 tStart)",
   "function settleOpens(address token, uint64 round) view returns (uint256)",
 ]);
+const REFERENCE_ABI = parseAbi(["function referencePrice(address token) view returns (uint256)", "function cpNew(address) view returns (uint256 cum, uint64 t)", "function checkpoint(address token)"]);
+const MARKET_ABI = parseAbi(["function reserves() view returns (uint256 rHype, uint256 rToken, uint32 last)"]);
+// A round is refunded when its price is over 2% off the reference, which averages from the last checkpoint: past half of
+// that, take a new one. A pass a minute, and never over CHECKPOINTS_PER_HOUR in all, so prices pushed around on many
+// tokens can't spend the wallet
+const REFERENCE_OFF_BPS = 100n;
+const REFERENCE_EVERY_MS = 60_000;
+const CHECKPOINTS_PER_HOUR = 60;
 const GATE_ABI = parseAbi([
   "function gatesCount() view returns (uint256)",
   "function gates(uint256) view returns (address creator, address asset, uint128 threshold, uint64 closesAt, uint32 entered, uint32 confirmed)",
@@ -63,6 +73,9 @@ export function createGloamLoop({ publicClient, account, send, launchVault, laun
   const nextLaunch2 = new Map(); // factory -> first launch not yet admitted to launch vault 2
   const gatesDone = new Set(); // gates whose entries are all confirmed or dropped
   let nextRegister = 0n;
+  const markets = new Map(); // token -> its v4 batch market, filled by registerMarkets
+  let referencesAt = -Infinity;
+  let checkpoints = []; // when the last hour's were sent
   // per batcher: where to read new orders from
   const batchers = [batcher && { address: batcher, from: batcherBlock }, batcherV4 && { address: batcherV4, from: batcherV4Block }].filter(Boolean);
   const open = new Map(); // `${batcher}:${token}:${round}` -> { batcher, token, round }
@@ -139,7 +152,11 @@ export function createGloamLoop({ publicClient, account, send, launchVault, laun
     let firstOpen = null;
     for (let i = nextRegister; i < count; i++) {
       const [auction, token] = await publicClient.readContract({ address: factory, abi: FACTORY_ABI, functionName: "launches", args: [i] });
-      if ((await publicClient.readContract({ address: batcherV4, abi: BATCHER_V4_ABI, functionName: "marketOf", args: [token] })) !== ZERO) continue;
+      const known = await publicClient.readContract({ address: batcherV4, abi: BATCHER_V4_ABI, functionName: "marketOf", args: [token] });
+      if (known !== ZERO) {
+        markets.set(token, known);
+        continue;
+      }
       if (!(await publicClient.readContract({ address: auction, abi: AUCTION_ABI, functionName: "settled" }))) {
         if (firstOpen === null) firstOpen = i;
         continue;
@@ -149,10 +166,40 @@ export function createGloamLoop({ publicClient, account, send, launchVault, laun
       const call = { address: batcherV4, abi: BATCHER_V4_ABI, functionName: "register", args: [i] };
       if (!(await ok(call))) continue;
       registered.push({ index: i, token, market, hash: await send(call) });
+      markets.set(token, market);
       log(`[gloam loop] registered launch ${i} (${token}) for v4 batch rounds`);
     }
     nextRegister = firstOpen ?? count;
     return registered;
+  }
+
+  /**
+   * A checkpoint for every batch market whose price has moved away from its reference. The reference averages from the
+   * newest checkpoint at least a round old, and only an order takes one: on a token with no batch orders for a while it
+   * still holds the old price, and the next round was refunded (live testnet, Dec 22).
+   */
+  async function refreshReferences(nowMs = Date.now()) {
+    if (!batcherV4 || nowMs - referencesAt < REFERENCE_EVERY_MS) return [];
+    referencesAt = nowMs;
+    const { timestamp } = await publicClient.getBlock();
+    const roundSecs = await publicClient.readContract({ address: batcherV4, abi: BATCHER_ABI, functionName: "roundSecs" });
+    const sent = [];
+    for (const [token, market] of markets) {
+      checkpoints = checkpoints.filter((t) => nowMs - t < 3_600_000);
+      if (checkpoints.length >= CHECKPOINTS_PER_HOUR) break;
+      const read = (functionName) => publicClient.readContract({ address: batcherV4, abi: REFERENCE_ABI, functionName, args: [token] });
+      const [ref, [, last], [rHype, rToken]] = await Promise.all([read("referencePrice"), read("cpNew"), publicClient.readContract({ address: market, abi: MARKET_ABI, functionName: "reserves" })]);
+      if (last !== 0n && timestamp < last + roundSecs) continue; // at most one a round: this one is still filling in
+      if (ref === 0n || rHype === 0n) continue; // too new to have a reference, or an empty pool
+      const spot = (rToken * 10n ** 18n) / rHype;
+      if (((spot > ref ? spot - ref : ref - spot) * 10_000n) / ref <= REFERENCE_OFF_BPS) continue;
+      const call = { address: batcherV4, abi: REFERENCE_ABI, functionName: "checkpoint", args: [token] };
+      if (!(await ok(call))) continue;
+      checkpoints.push(nowMs);
+      sent.push({ token, hash: await send(call) });
+      log(`[gloam loop] refreshed the batch reference price of ${token}`);
+    }
+    return sent;
   }
 
   async function settleRounds() {
@@ -247,7 +294,7 @@ export function createGloamLoop({ publicClient, account, send, launchVault, laun
   }
 
   async function tick() {
-    const out = { admitted: [], registered: [], rounds: [], confirmed: [], feesCollected: 0n, errors: [] };
+    const out = { admitted: [], registered: [], rounds: [], references: [], confirmed: [], feesCollected: 0n, errors: [] };
     const step = async (name, fn) => {
       try {
         return await fn();
@@ -259,10 +306,11 @@ export function createGloamLoop({ publicClient, account, send, launchVault, laun
     out.admitted = [...((await step("admit launches", admitLaunches)) ?? []), ...((await step("admit launches to launch vault 2", admitLaunches2)) ?? [])];
     out.registered = (await step("register v4 markets", registerMarkets)) ?? [];
     out.rounds = (await step("settle rounds", settleRounds)) ?? [];
+    out.references = (await step("refresh batch references", () => refreshReferences())) ?? [];
     out.confirmed = (await step("confirm gates", confirmGates)) ?? [];
     if (relay?.collectLaunchFees) out.feesCollected = (await step("collect fees", () => relay.collectLaunchFees())) ?? 0n;
     return out;
   }
 
-  return { tick, admitLaunches, admitLaunches2, registerMarkets, settleRounds, confirmGates, pendingRounds: () => [...open.values()] };
+  return { tick, admitLaunches, admitLaunches2, registerMarkets, settleRounds, refreshReferences, confirmGates, pendingRounds: () => [...open.values()] };
 }

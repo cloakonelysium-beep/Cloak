@@ -181,7 +181,7 @@ export function OtcWant() {
             steps={[
               <><b>You lock the HYPE.</b> Sellers can see you can pay, not what you'd pay per token.</>,
               <><b>Sellers send sealed offers.</b> Only this browser can read them.</>,
-              <><b>You pick one.</b> The seller has an hour to fill it, and you get the tokens.</>,
+              <><b>You pick one.</b> The seller has up to an hour to fill it, and you get the tokens.</>,
               <><b>The rest comes back.</b> Anything you didn't spend returns to you, and you can close the post any time it isn't being filled.</>,
             ]}
             foot={<div className="row"><span className="mute">Cloak's fee</span><span>0.5% of the price</span></div>}
@@ -439,7 +439,7 @@ function Wanted() {
               <div className="field"><label><span>Tokens you'd sell</span></label><input className="input" value={o.amount} onChange={(e) => setO({ ...o, amount: e.target.value })} inputMode="decimal" /></div>
               <div className="field"><label><span>For, in HYPE</span></label><input className="input" value={o.price} onChange={(e) => setO({ ...o, price: e.target.value })} inputMode="decimal" /></div>
               <div className="field"><label><span>A note</span><span>optional</span></label><input className="input" value={o.note} maxLength={280} onChange={(e) => setO({ ...o, note: e.target.value })} /></div>
-              <p className="note">Only the buyer can read your offer. If they accept it, you have an hour to fill it here.</p>
+              <p className="note">Only the buyer can read your offer. If they accept it, you have up to an hour to fill it here.</p>
               <button className="btn btn-ink btn-block" style={{ marginTop: 16 }} disabled={!!busy} onClick={run("Sending your sealed offer", async () => {
                 const w = wallet ?? (await connect());
                 if (!w) throw new Hint("Sign in with the wallet that holds the tokens.");
@@ -466,7 +466,7 @@ function Wanted() {
                     const w = wallet ?? (await connect());
                     if (!w) return;
                     await otcClient(w).acceptOffer(BigInt(id), x);
-                    toast("Accepted. The seller has an hour to fill it.");
+                    toast("Accepted. The seller has up to an hour to fill it.");
                   })}>Accept</button>
                 </div>
               ))}

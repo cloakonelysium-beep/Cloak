@@ -24,13 +24,19 @@ export function makeQueue() {
   };
 }
 
-/** `walletClient` with its sends queued, one at a time. */
+/**
+ * `walletClient` with its sends queued, one at a time. sendTransaction also takes a function that returns the
+ * transaction: it runs once it's that send's turn, so a nonce it reads can't be taken by a send ahead of it. A nonce
+ * read before the turn can: an auction job and a relayed batch order picked the same one (live testnet, Dec 22).
+ * `buildsInTurn` says the client takes one.
+ */
 export function inTurn(walletClient) {
   const turn = makeQueue();
   return {
     ...walletClient,
+    buildsInTurn: true,
     writeContract: (args) => turn(() => walletClient.writeContract(args)),
-    sendTransaction: (args) => turn(() => walletClient.sendTransaction(args)),
+    sendTransaction: (args) => turn(async () => walletClient.sendTransaction(typeof args === "function" ? await args() : args)),
     deployContract: (args) => turn(() => walletClient.deployContract(args)),
   };
 }

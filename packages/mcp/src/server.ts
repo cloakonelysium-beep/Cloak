@@ -1573,7 +1573,7 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
 
   server.registerTool(
     "accept_wanted_offer",
-    { title: "Accept an offer", description: "Accept one offer on your wanted post. That seller gets an hour to fill it.", inputSchema: { post: z.string(), seller: addr, amount: z.string(), price_hype: z.string(), dry_run: dry }, annotations: WRITE },
+    { title: "Accept an offer", description: "Accept one offer on your wanted post. That seller gets up to an hour to fill it, or until the post expires.", inputSchema: { post: z.string(), seller: addr, amount: z.string(), price_hype: z.string(), dry_run: dry }, annotations: WRITE },
     safe(async (a: { post: string; seller: string; amount: string; price_hype: string; dry_run?: boolean }) => {
       const { wallet: w } = needWallet();
       const o = otcFor(w);

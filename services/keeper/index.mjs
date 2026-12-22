@@ -192,7 +192,7 @@ for (const m of ["writeContract", "sendTransaction"]) {
   const send = m === "writeContract" ? broadcast : walletClient[m].bind(walletClient);
   walletClient[m] = (args) =>
     serial(async () => {
-      const hash = await send(args);
+      const hash = await send(typeof args === "function" ? await args() : args); // built in its own turn (sendQueue.mjs)
       // once it's sent, the hash is the answer: a node that stops answering while we wait doesn't unsend it
       await publicClient.waitForTransactionReceipt({ hash, timeout: 120_000 }).catch((e) => console.error(`[tx] ${hash} not confirmed yet: ${e.shortMessage ?? e.message}`));
       return hash;

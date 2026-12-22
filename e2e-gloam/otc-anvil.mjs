@@ -103,7 +103,7 @@ try {
   ok("the buyer opens the sealed offer", offers.length === 1 && offers[0].price === parseEther("4"));
   ok("another key can't read it", (await buyerOtc.offers(postId, `0x${"11".repeat(32)}`)).length === 0);
   await buyerOtc.acceptOffer(postId, offers[0]);
-  await otc.fill(postId);
+  await otc.fill(postId, { amount: parseEther("90000"), price: parseEther("4") }); // the terms the seller offered
   const after = await pub.readContract({ address: token, abi: tok.abi, functionName: "balanceOf", args: [buyer.account.address] });
   ok("filled: 90,000 more TOK to the buyer", after === parseEther("140000"));
   ok("the post is filled", (await buyerOtc.getPost(postId)).state === "filled");

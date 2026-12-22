@@ -488,10 +488,16 @@ export class CloakOtc {
     return out;
   }
 
+  /**
+   * The seller gets `fillWithinSecs` to fill, or until the post expires when that is sooner: the contract refuses a fill
+   * window that runs past the post, and one shorter than 5 minutes.
+   */
   async acceptOffer(id: bigint, o: OtcOffer, fillWithinSecs = 3600, w?: Wallet): Promise<Hex> {
     const wallet = this.wallet(w);
     const now = Number((await this.publicClient.getBlock()).timestamp);
-    const h = await wallet.writeContract({ address: this.need(this.addresses.wantedPost, "Wanted posts"), abi: wantedPostAbi, functionName: "accept", args: [id, o.seller, o.amount, o.price, BigInt(now + fillWithinSecs)], account: wallet.account, chain: wallet.chain });
+    const fillBy = Math.min(now + fillWithinSecs, Number((await this.getPost(id)).expiry));
+    if (fillBy < now + 360) throw new Error("This post closes too soon for a seller to fill it. Take your HYPE back and post again.");
+    const h = await wallet.writeContract({ address: this.need(this.addresses.wantedPost, "Wanted posts"), abi: wantedPostAbi, functionName: "accept", args: [id, o.seller, o.amount, o.price, BigInt(fillBy)], account: wallet.account, chain: wallet.chain });
     await this.send(h);
     return h;
   }

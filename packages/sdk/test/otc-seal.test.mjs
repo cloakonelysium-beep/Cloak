@@ -24,3 +24,24 @@ test("offers sealed the old way (one copy) still open", () => {
   const old = CloakOtc.sealOffer(buyer.pub, offer);
   assert.deepEqual(CloakOtc.openOffer(buyer.secret, old), offer);
 });
+
+test("accepting an offer never asks for a fill window past the post's expiry (live testnet, Dec 22)", async () => {
+  const now = 1_800_000_000n;
+  let args;
+  const otc = (expiry) => {
+    const pub = {
+      getBlock: async () => ({ timestamp: now }),
+      readContract: async () => ({ state: 1, expiry }),
+      waitForTransactionReceipt: async () => ({ status: "success" }),
+    };
+    const wallet = { account: { address: offer.seller }, writeContract: async (c) => ((args = c.args), "0x01") };
+    return new CloakOtc(pub, wallet, { wantedPost: offer.seller });
+  };
+  await otc(now + 86_400n).acceptOffer(0n, offer);
+  assert.equal(args[4], now + 3600n); // a full hour when the post has it
+  await otc(now + 1800n).acceptOffer(0n, offer);
+  assert.equal(args[4], now + 1800n); // until the post expires when that is sooner
+  args = undefined;
+  await assert.rejects(otc(now + 200n).acceptOffer(0n, offer), /closes too soon/);
+  assert.equal(args, undefined);
+});
