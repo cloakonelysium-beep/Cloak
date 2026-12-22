@@ -4,97 +4,146 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cloak Roadmap</title>
-<meta name="description" content="What Cloak has shipped on mainnet, what comes next, and what comes after.">
+<meta name="description" content="What Cloak has shipped, what it is building now, and what comes next.">
 <link rel="icon" href="/logo.svg">
 <style>
-  :root { --ink: #10161a; --paper: #f8f7f4; --signal: #2d7388; --mute: #5b6266; --line: #e4e3df; --card: #ffffff; }
-  @media (prefers-color-scheme: dark) { :root { --ink: #eef1f0; --paper: #0b1013; --signal: #6cb6cb; --mute: #9aa3a6; --line: #1d2529; --card: #11181c; } }
+  :root {
+    --ink: #10161a; --paper: #f8f7f4; --card: #ffffff; --line: #e4e3df; --mute: #5b6266;
+    --signal: #2d7388; --live: #2f8a5b; --now: #2d7388; --next: #8a6a1f; --later: #7a7f84;
+    --live-bg: #e7f3ec; --now-bg: #e5f0f3; --next-bg: #f5eedc; --later-bg: #eeefef;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink: #eef1f0; --paper: #0b1013; --card: #11181c; --line: #1f292e; --mute: #9aa3a6;
+      --signal: #6cb6cb; --live: #6cc59a; --now: #6cb6cb; --next: #d9b25c; --later: #8e969b;
+      --live-bg: #12261c; --now-bg: #10232a; --next-bg: #2a2312; --later-bg: #1a2024;
+    }
+  }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 "Inter", ui-sans-serif, system-ui, sans-serif; }
-  .wrap { max-width: 760px; margin: 0 auto; padding: 48px 16px 80px; }
-  header { display: flex; align-items: center; gap: 12px; margin-bottom: 36px; }
+  .wrap { max-width: 820px; margin: 0 auto; padding: 48px 16px 80px; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 40px; }
   header img { width: 36px; height: 36px; }
   header a { color: inherit; text-decoration: none; font-weight: 600; font-size: 18px; }
-  h1 { font-size: 40px; line-height: 1.1; letter-spacing: -0.03em; margin: 0 0 12px; }
-  .lede { color: var(--mute); font-size: 18px; margin: 0 0 40px; }
-  section { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 24px; margin-bottom: 18px; }
-  h2 { font-size: 20px; margin: 0 0 4px; letter-spacing: -0.01em; }
-  .tag { display: inline-block; font-size: 12px; font-weight: 600; color: var(--signal); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px; }
-  ul { margin: 12px 0 0; padding-left: 20px; }
-  li { margin: 6px 0; }
-  b { font-weight: 600; }
-  footer { margin-top: 36px; color: var(--mute); font-size: 14px; }
-  footer a, section a { color: var(--signal); }
-  @media (max-width: 520px) { h1 { font-size: 32px; } }
+  h1 { font-size: 44px; line-height: 1.05; letter-spacing: -0.035em; margin: 0 0 12px; }
+  .lede { color: var(--mute); font-size: 18px; margin: 0 0 28px; max-width: 560px; }
+
+  /* the four phases at a glance */
+  .phases { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 48px; }
+  .phases a { display: block; text-decoration: none; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+  .phases a:hover { border-color: var(--signal); }
+  .phases .k { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+  .phases .n { font-size: 14px; color: var(--mute); }
+  .k.live { color: var(--live); } .k.now { color: var(--now); } .k.next { color: var(--next); } .k.later { color: var(--later); }
+
+  /* the timeline */
+  .timeline { position: relative; padding-left: 34px; }
+  .timeline::before { content: ""; position: absolute; left: 11px; top: 6px; bottom: 6px; width: 2px; background: linear-gradient(to bottom, var(--live) 0 26%, var(--now) 26% 46%, var(--next) 46% 70%, var(--line) 70% 100%); border-radius: 2px; }
+  .phase { position: relative; margin-bottom: 44px; scroll-margin-top: 24px; }
+  .phase::before { content: ""; position: absolute; left: -30px; top: 6px; width: 16px; height: 16px; border-radius: 50%; background: var(--paper); border: 3px solid var(--c); }
+  .phase.live { --c: var(--live); --bg: var(--live-bg); }
+  .phase.now { --c: var(--now); --bg: var(--now-bg); }
+  .phase.next { --c: var(--next); --bg: var(--next-bg); }
+  .phase.later { --c: var(--later); --bg: var(--later-bg); }
+  .phase-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .phase-head h2 { font-size: 24px; letter-spacing: -0.02em; margin: 0; }
+  .chip { display: inline-block; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--c); background: var(--bg); border-radius: 999px; padding: 2px 10px; }
+  .phase-head p { flex-basis: 100%; margin: 2px 0 0; color: var(--mute); font-size: 15px; }
+
+  .items { display: grid; gap: 10px; }
+  .item { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: start; align-content: start; }
+  .item b { font-weight: 600; }
+  .item p { grid-column: 1 / -1; margin: 0; color: var(--mute); font-size: 15px; }
+  .item .where { font-size: 12px; font-weight: 600; color: var(--c); white-space: nowrap; }
+  .grid2 { grid-template-columns: 1fr 1fr; }
+  a { color: var(--signal); }
+  footer { margin-top: 24px; color: var(--mute); font-size: 14px; border-top: 1px solid var(--line); padding-top: 20px; }
+
+  @media (max-width: 640px) {
+    h1 { font-size: 34px; }
+    .phases { grid-template-columns: repeat(2, 1fr); }
+    .grid2 { grid-template-columns: 1fr; }
+    .timeline { padding-left: 28px; }
+    .timeline::before { left: 8px; }
+    .phase::before { left: -27px; }
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header><img src="/logo.svg" alt=""><a href="/">Cloak</a></header>
   <h1>Roadmap</h1>
-  <p class="lede">Privacy for Elysium. Fair launches nobody can snipe, and trading nobody can trace.</p>
+  <p class="lede">Privacy for Elysium. Fair launches nobody can snipe, and trading nobody can trace. Here is what is live, what we are building now, and where Cloak goes next.</p>
 
-  <section>
-    <span class="tag">Live on mainnet</span>
-    <h2>What Cloak does today</h2>
-    <ul>
-      <li><b>Sealed-bid token launches.</b> Everyone bids privately, everyone pays one fair price, and liquidity is locked from day one.</li>
-      <li><b>Private balances.</b> Shield HYPE, USDC and launch tokens, then swap, send and withdraw without linking your wallet.</li>
-      <li><b>Batch trading.</b> Orders are grouped and settled at one price, so single trades can't be front-run or traced.</li>
-      <li><b>Payment links.</b> Send money as a link, split it into shares, or request a payment.</li>
-      <li><b>Receive addresses.</b> A normal address anyone can pay, from a wallet or an exchange, that lands in your private balance, and bridging in from 20 chains through Relay.</li>
-      <li><b>Pay by card, early.</b> Card payments from 10 to 500 USDC through Spicenet, sent to your receive address. Spicenet runs the card side.</li>
-      <li><b>Private bids.</b> Bid in a launch straight from your private balance.</li>
-      <li><b>Sealed NFT drops.</b> Mint without gas wars, and auction NFTs you already own.</li>
-      <li><b>Uniswap v4 or Ramses launches.</b> Creators choose where their token trades after the sale, with creator fees and the liquidity kept for good.</li>
-      <li><b>Post-quantum sealing.</b> Every private balance sits in Gloam's post-quantum vaults, proved on your device as before, with a one-tap move for anything in the earlier vaults.</li>
-      <li><b>OTC.</b> Private sales, one to one deals and buy requests for listed tokens.</li>
-      <li><b>Prove funds.</b> Show you hold enough of a token without showing your wallet.</li>
-      <li><b>For builders.</b> A TypeScript SDK and an MCP server so AI agents can use Cloak.</li>
-      <li><b>.ely names.</b> Withdraw to a name instead of an address, and see names across the app.</li>
-      <li><b>Built on Gloam's live vault.</b> HYPE, USDC and $CLOAK sit in Gloam's post-quantum vault, run by Gloam. Cloak's launch and ecosystem vaults are Cloak's own.</li>
-      <li><b>Every contract source-verified</b>, with a public 3-day delay on loosening any rule.</li>
-    </ul>
-  </section>
+  <nav class="phases" aria-label="Phases">
+    <a href="#live"><div class="k live">Live</div><div class="n">On mainnet today</div></a>
+    <a href="#now"><div class="k now">Now</div><div class="n">Being built and tested</div></a>
+    <a href="#next"><div class="k next">Next</div><div class="n">Decided, coming up</div></a>
+    <a href="#later"><div class="k later">Later</div><div class="n">Growing the private layer</div></a>
+  </nav>
 
-  <section>
-    <span class="tag">Next</span>
-    <h2>Audit and higher caps</h2>
-    <ul>
-      <li><b>External security audit</b> of Cloak's own contracts, then higher bid caps.</li>
-      <li><b>Deposit caps that grow with Gloam.</b> They start small. Bigger deposits, trades and bids go in parts automatically, so the caps never limit what you can do.</li>
-    </ul>
-  </section>
+  <div class="timeline">
 
-  <section>
-    <span class="tag">$CLOAK</span>
-    <h2>The token</h2>
-    <ul>
-      <li><b>$CLOAK on Montra.</b> 1,000,001,010 at launch, no mint, no team allocation, liquidity locked for good. Held and traded privately in Gloam's vault. Live numbers and every burn on <a href="/token">the token page</a>.</li>
-      <li><b>The buyback, live.</b> 60% of everything Cloak earns buys $CLOAK, and 75% of that is burned, by contracts with no owner.</li>
-      <li><b>Premium sealed-bid launches, live.</b> Holders of 1M $CLOAK rank 15% higher in launches and NFT drops and pay less, proven privately.</li>
-      <li><b>Private governance, live.</b> Vote with $CLOAK from your private balance, and locked $CLOAK earns the HYPE its trading fees pay, paid privately when the lock ends.</li>
-      <li><b>Vote with your liquidity.</b> Later, once governance has traction. Lock a $CLOAK and HYPE pool position, earn its trading fees and vote with it.</li>
-    </ul>
-  </section>
+    <section class="phase live" id="live">
+      <div class="phase-head"><h2>Live</h2><span class="chip">On mainnet</span><p>Everything here works on Elysium mainnet today.</p></div>
+      <div class="items grid2">
+        <div class="item"><b>Sealed-bid token launches</b><p>Everyone bids privately and pays one fair price. Liquidity is locked from day one, on Uniswap v4 or Ramses.</p></div>
+        <div class="item"><b>Private balances</b><p>Shield HYPE, USDC and launch tokens, then swap, send and withdraw without linking your wallet.</p></div>
+        <div class="item"><b>Post-quantum sealing</b><p>Every private balance sits in Gloam's post-quantum vaults, proved on your device.</p></div>
+        <div class="item"><b>Batch trading</b><p>Orders grouped and settled at one price, so single trades can't be front-run or traced.</p></div>
+        <div class="item"><b>Payment links</b><p>Send money as a link, split it into shares, or request a payment.</p></div>
+        <div class="item"><b>Receive addresses and bridging</b><p>An address anyone can pay that lands in your private balance, and bridging in from 20 chains through Relay.</p></div>
+        <div class="item"><b>Sealed NFT drops</b><p>Mint without gas wars, and auction NFTs you already own.</p></div>
+        <div class="item"><b>OTC</b><p>Private sales, one to one deals and buy requests for listed tokens.</p></div>
+        <div class="item"><b>$CLOAK, buyback and governance</b><p>60% of what Cloak earns buys $CLOAK and most of it is burned. Vote privately, and locked $CLOAK earns HYPE. Live numbers on <a href="/token">the token page</a>.</p></div>
+        <div class="item"><b>Premium launches</b><p>Holders of 1M $CLOAK rank 15% higher in launches and NFT drops and pay less, proven privately.</p></div>
+        <div class="item"><b>Prove funds</b><p>Show you hold enough of a token without showing your wallet.</p></div>
+        <div class="item"><b>For builders</b><p>A TypeScript SDK and an MCP server so AI agents can use Cloak.</p></div>
+        <div class="item"><b>Pay by card, early</b><p>Card payments from 10 to 500 USDC through Spicenet, sent to your receive address.</p></div>
+        <div class="item"><b>.ely names</b><p>Withdraw to a name instead of an address, and see names across the app.</p></div>
+        <div class="item"><b>Every contract source-verified</b><p>With a public 3-day delay on loosening any rule.</p></div>
+      </div>
+    </section>
 
-  <section>
-    <span class="tag">After that</span>
-    <h2>Growing the private layer</h2>
-    <ul>
-      <li><b>xStocks.</b> Tokenized stocks, held and traded privately.</li>
-      <li><b>Graduation.</b> When Gloam lists a token from Cloak's vaults, its holders move their private balances across, privately.</li>
-      <li><b>Partner launchpads.</b> A shared private vault for tokens from other Elysium launchpads, so their users get the same privacy.</li>
-      <li><b>Creator dashboard</b> and launch pages that keep working after a launch ends.</li>
-      <li><b>Cloak's own Telegram helper bot.</b> A helper in t.me/cloakdesk that answers questions from Cloak's docs, removes scams and leaked seed phrases, welcomes people, saves bug reports, posts launch activity, and gives the team a daily report. Built as its own service.</li>
-      <li><b>A team workspace on Slack.</b> Shared channels with partners like Gloam, and alerts in one place: the keeper's health and gas, site deploys, test runs, and partner changes such as new vault limits.</li>
-      <li><b>More chains, one site.</b> When Cloak goes beyond Elysium, every network lives at one address with a network picker in the header, instead of a site per chain.</li>
-      <li><b>A stricter security policy on the claim page.</b> The page that opens a payment link will only be allowed to talk to Cloak's own servers and the chain, so even an injected script couldn't send a claim code anywhere else. Tested with every wallet connection before it goes live.</li>
-      <li><b>A 2-of-3 Safe for Cloak's owner wallet.</b> Cloak's rules, the vault guards and the trade fee move to a 2-of-3 Safe, built on Safe 1.3.0, which is live on Elysium. The owner wallet can't move anyone's money even today; the Safe makes changing Cloak's settings need two signers instead of one. Each handover is two steps and never touches users' funds.</li>
-      <li><b>Run-your-own keeper and relayer</b>, so anyone can operate the infrastructure.</li>
-      <li><b>More names everywhere</b>, so payment links and agents show who sent and claimed.</li>
-    </ul>
-  </section>
+    <section class="phase now" id="now">
+      <div class="phase-head"><h2>Now</h2><span class="chip">Building</span><p>Built and being tested on testnet, or underway.</p></div>
+      <div class="items">
+        <div class="item"><b>An independent security review, then the upgraded contracts on mainnet</b><span class="where">Underway</span><p>Fix reviews of Cloak's own contracts are done and a second review is coming. The upgraded contracts go to mainnet after it, then caps go up.</p></div>
+        <div class="item"><b>Sign in with Google or a passkey</b><span class="where">On testnet</span><p>Open a private account without a wallet app. The passkey path is post-quantum and stores nothing.</p></div>
+        <div class="item"><b>Faster private payments</b><span class="where">On testnet</span><p>A private payment in about 10 seconds instead of 17, and money you receive shown at once.</p></div>
+        <div class="item"><b>Payments that move in on their own</b><span class="where">On testnet</span><p>Money sent to your receive addresses lands in your private balance whenever you open Cloak, on any device.</p></div>
+        <div class="item"><b>Pay a name</b><span class="where">On testnet</span><p>Send privately to a Gloam @name or a short address, and see where it goes before you confirm.</p></div>
+      </div>
+    </section>
+
+    <section class="phase next" id="next">
+      <div class="phase-head"><h2>Next</h2><span class="chip">Decided</span><p>Planned and coming up after the upgrade.</p></div>
+      <div class="items grid2">
+        <div class="item"><b>Short addresses</b><p>One 36-character address for every account, easy to share, instead of the long one.</p></div>
+        <div class="item"><b>On-ramps and off-ramps</b><p>Money in and out of your private balance in local currency, starting with naira and dollars.</p></div>
+        <div class="item"><b>Trades in one go</b><p>A trade that spends several notes at once, so a well-used balance trades in one swap instead of several.</p></div>
+        <div class="item"><b>A 2-of-3 Safe for Cloak's settings</b><p>Changing Cloak's rules will need two signers instead of one. It never touches users' funds.</p></div>
+      </div>
+    </section>
+
+    <section class="phase later" id="later">
+      <div class="phase-head"><h2>Later</h2><span class="chip">Growing</span><p>Where the private layer goes from here.</p></div>
+      <div class="items grid2">
+        <div class="item"><b>xStocks</b><p>Tokenized stocks, held and traded privately.</p></div>
+        <div class="item"><b>Graduation</b><p>When Gloam lists a token from Cloak's vaults, its holders move across, privately.</p></div>
+        <div class="item"><b>Partner launchpads</b><p>A shared private vault so other Elysium launchpads get the same privacy.</p></div>
+        <div class="item"><b>Creator dashboard</b><p>And launch pages that keep working after a launch ends.</p></div>
+        <div class="item"><b>Vote with your liquidity</b><p>Lock a $CLOAK and HYPE position, earn its fees and vote with it, once governance has traction.</p></div>
+        <div class="item"><b>A Telegram helper bot</b><p>Answers from Cloak's docs, scam removal and bug reports in t.me/cloakdesk.</p></div>
+        <div class="item"><b>More chains, one site</b><p>Every network at one address with a network picker.</p></div>
+        <div class="item"><b>Run your own keeper and relayer</b><p>So anyone can operate the infrastructure.</p></div>
+        <div class="item"><b>A stricter claim page</b><p>The page that opens a payment link talks only to Cloak and the chain, so no injected script could send a claim code anywhere else.</p></div>
+        <div class="item"><b>A team workspace on Slack</b><p>Shared channels with partners like Gloam, and alerts for the keeper, deploys and tests in one place.</p></div>
+        <div class="item"><b>More names everywhere</b><p>So payment links and agents show who sent and claimed.</p></div>
+      </div>
+    </section>
+
+  </div>
 
   <footer>
     Try it at <a href="/">oncloak.xyz</a> · Follow <a href="https://x.com/cloakonelysium">@cloakonelysium</a> · <a href="mailto:team@oncloak.xyz">team@oncloak.xyz</a> · Join <a href="https://t.me/cloakdesk">t.me/cloakdesk</a> · <a href="https://www.linkedin.com/company/oncloak">LinkedIn</a> · Built on <a href="https://github.com/gloamtrade/gloam">Gloam</a>
