@@ -21,6 +21,7 @@
 //  10. record: deployments/elysium-testnet.json under the baseline names.
 //
 //   node e2e-gloam/deploy-baseline.mjs --rehearse     # a fork of testnet, as the testnet main wallet, writes nothing
+//   FORK_RPC=... REHEARSAL_OUT=<file> ... --rehearse  # into a fork that stays up, with its record in <file>, for flow tests
 //   node e2e-gloam/deploy-baseline.mjs --plan         # what it will deploy, with every argument, sends nothing
 //   NODE_USE_ENV_PROXY=1 DEPLOYER_PK="$TESTNET_KEEPER_PK" node e2e-gloam/deploy-baseline.mjs    # testnet
 //
@@ -98,8 +99,11 @@ let rpcUrl = process.env.RPC_URL ?? ELYSIUM_TESTNET_RPC;
 let anvil;
 let me;
 if (REHEARSE) {
-  anvil = await startAnvil({ port: 8611, forkUrl: rpcUrl, chainId: CHAIN_ID });
-  rpcUrl = anvil.rpcUrl;
+  if (process.env.FORK_RPC) rpcUrl = process.env.FORK_RPC;
+  else {
+    anvil = await startAnvil({ port: 8611, forkUrl: rpcUrl, chainId: CHAIN_ID });
+    rpcUrl = anvil.rpcUrl;
+  }
   await rpc(rpcUrl, "anvil_impersonateAccount", [OWNER]);
   await rpc(rpcUrl, "anvil_setBalance", [OWNER, "0x" + parseEther("1000000000").toString(16)]);
   const base = clients(rpcUrl, "0x" + "11".repeat(32), CHAIN_ID);
@@ -147,12 +151,12 @@ try {
   // ── 3. the funds gate, for the launch vault's address-to-be ─────────────────────────────────────────────
   // between the gate and the launch vault: the premium settings (1), then deployV2Factory: CloakConfig, setFees,
   // (turnOnDepositLimits and setAuctionLimit when v2's config has caps on), the hook's CREATE2, the vesting deployer,
-  // the factory, setFactory, addLaunchFactory, endSetup (8 or 10). The owner is the deploy wallet: no ownership offer.
+  // the factory, setFactory, addLaunchFactory, endSetup (8 or 10), and setLaunchFloors (1). The owner is the deploy wallet: no ownership offer.
   const CFG = parseAbi(["function depositLimitsOn() view returns (bool)"]);
   const capsOn = await read(V2.config, CFG, "depositLimitsOn");
   const gateNonce = await nonceNow();
   // + the vesting deployer's setFactory (audit H-04) and registering the launch vault in the config (audit L-05)
-  const between = 1 + 8 + 2 + (capsOn ? 2 : 0);
+  const between = 1 + 8 + 1 + 2 + (capsOn ? 2 : 0);
   const launchVaultAt = getContractAddress({ from: me.address, nonce: BigInt(gateNonce + 1 + between) });
   const GATE = ourArtifact("CloakFundsGate.sol", "CloakFundsGate");
   const fundsGate = await deploy("CloakFundsGate (post-quantum vault, launch vault to be)", GATE, [fundsVerifier, PQ.pqVault, launchVaultAt]);
@@ -336,7 +340,8 @@ try {
   if (!REHEARSE) {
     writeFileSync(OUT, JSON.stringify(out, null, 1) + "\n");
     console.log("wrote deployments/elysium-testnet.json");
-  } else console.log("rehearsal: nothing written");
+  } else if (process.env.REHEARSAL_OUT) writeFileSync(process.env.REHEARSAL_OUT, JSON.stringify(out, null, 1) + "\n");
+  else console.log("rehearsal: nothing written");
 } finally {
   anvil?.stop();
 }

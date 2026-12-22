@@ -185,6 +185,8 @@ contract CloakGovernor {
     /// @notice Where burned deposits go (CloakBurner: it burns what it holds, and nothing leaves it otherwise).
     address public immutable burner;
     uint256 public constant PARAMS_DELAY = 3 days;
+    /// @notice How long queued rules can be applied once their wait is over. After that they lapse.
+    uint256 public constant PARAMS_GRACE = 14 days;
     uint8 public constant MAX_CONVICTION = 6;
 
     bytes32 private constant PROPOSE = keccak256("cloak.gov.propose.v1");
@@ -493,7 +495,8 @@ contract CloakGovernor {
         if (st == State.Deciding) _freeSlot();
     }
 
-    /// @notice Queue new rules (and cap); they apply after PARAMS_DELAY, to proposals submitted after that.
+    /// @notice Queue new rules (and cap); they apply after PARAMS_DELAY (and lapse PARAMS_GRACE later), to proposals
+    ///         submitted after that.
     function queueParams(Params calldata p, uint256 maxLocked_) external onlyGuardian {
         _check(p);
         queuedParams = p;
@@ -505,6 +508,7 @@ contract CloakGovernor {
     function applyParams() external {
         if (queuedParamsAt == 0) revert BadState();
         if (block.timestamp < queuedParamsAt + PARAMS_DELAY) revert TooEarly();
+        if (block.timestamp > queuedParamsAt + PARAMS_DELAY + PARAMS_GRACE) revert TooLate();
         params = queuedParams;
         maxLocked = queuedMaxLocked;
         queuedParamsAt = 0;

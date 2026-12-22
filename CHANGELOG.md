@@ -3,6 +3,12 @@
 Releases of the SDK (`@cloakely/sdk`) and the MCP server (`@cloakely/mcp`), and the contract baselines they point at.
 Newest first. Published with `pnpm publish` from each package.
 
+## Unreleased
+
+- `createLaunch`: `lpReserve` defaults to what a sold-out sale's pool uses (`poolReserve`) instead of the sale's size, so
+  less supply is made only to be burned. It refuses more than 30 days of bidding (`MAX_COMMIT_SECS`) and a creator share
+  over 20% of the sale, its pool and the share together (`creatorShare`, `MAX_CREATOR_BPS`).
+
 ## 1.0.2 (Dec 13, 2026), SDK only
 
 - Faster unlock: a first unlock checks the four signature forms side by side (22 s to under 4 s on mainnet), and every

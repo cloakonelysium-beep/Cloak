@@ -70,7 +70,7 @@ try {
     treasury,
     poolManager: POOL_MANAGER,
     ...(cfg
-      ? { rules: cfg, hookFees: cfg.hook, owner: cfg.owner, vaultVerifier: isAddr(cfg.vaultVerifier) ? cfg.vaultVerifier : addr /* a rehearsal before Gloam's verifier exists: unused by v2 */ }
+      ? { rules: cfg, hookFees: cfg.hook, owner: cfg.owner, ...(cfg.doorAdmin ? { doorAdmin: cfg.doorAdmin } : {}), vaultVerifier: isAddr(cfg.vaultVerifier) ? cfg.vaultVerifier : addr /* a rehearsal before Gloam's verifier exists: unused by v2 */ }
       : { copyFrom: COPY_FROM, vaultVerifier: t.verifier }),
   });
 

@@ -117,7 +117,10 @@ contract CloakPremiumFactory {
         if (params.creator == address(0)) params.creator = msg.sender;
         require(timedLocks || params.lpLockUntil == 0 || params.lpLockUntil == type(uint64).max, "lock");
         uint256 sale = params.saleSupply + params.lpReserve;
-        require(creatorAlloc * 10_000 <= (sale + creatorAlloc) * MAX_CREATOR_BPS, "creator share");
+        // the cap counts only what a sold-out sale leaves in circulation: the pool can never use more than lpBps of the
+        // sale, and settle burns the rest of the reserve, so a bigger reserve can't raise the creator's share
+        uint256 inUse = params.saleSupply + (params.saleSupply * params.lpBps) / 10_000;
+        require(creatorAlloc * 10_000 <= (inUse + creatorAlloc) * MAX_CREATOR_BPS, "creator share");
         CloakAuction a = _newAuction(params);
         isAuction[address(a)] = true;
 

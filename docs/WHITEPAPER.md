@@ -99,7 +99,7 @@ Nothing expires. A recipient that can't take HYPE can't block anyone else.
   the beacon couldn't open.
 - **Launch floors:** the pool gets at least 50% of the net raise; a creator may set a minimum raise (Cloak requires
   none). A launch under its minimum, or with no revealed bid, fails: every deposit back in full, no fee, no pool.
-- **Creator share:** at most 20% of the supply, always vesting linearly over at least 30 days.
+- **Creator share:** at most 20% of the sale, its pool and the share together, always vesting linearly over at least 30 days.
 - **The token:** fixed supply minted once, 18 decimals, no owner, no mint, no tax, no blacklist. Unsold tokens, and
   any pool reserve the pool didn't use, go to `0x…dEaD`.
 - **Beta caps:** 100 HYPE per bid and 10,000 HYPE per launch until the audit.

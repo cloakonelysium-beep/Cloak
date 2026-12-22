@@ -18,7 +18,7 @@ const parts = process.argv.slice(2).length ? process.argv.slice(2) : ["buy", "se
 const D = deployments[ID];
 const R = JSON.parse(readFileSync(new URL("../deployments/elysium-testnet.json", import.meta.url), "utf8"));
 const CLOAK = R.cloak;
-const anvil = await startAnvil({ port: Number(process.env.PORT ?? 8650), forkUrl: ELYSIUM_TESTNET_RPC, chainId: ID });
+const anvil = await startAnvil({ port: Number(process.env.PORT ?? 8650), forkUrl: process.env.RPC_URL ?? ELYSIUM_TESTNET_RPC, chainId: ID });
 const out = { at: new Date().toISOString(), parts: {} };
 try {
   const dep = clients(anvil.rpcUrl, ANVIL_KEYS[0], ID);

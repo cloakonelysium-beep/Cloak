@@ -46,7 +46,7 @@ const warp = async (to) => {
 try {
   // 1. the factory, as the mainnet deploy makes it
   const rules = JSON.parse(readFileSync(join(REPO, "deployments/elysium-mainnet-v2-factory.input.example.json"), "utf8"));
-  const f = await deployV2Factory({ pub, wallet: dep.wallet, treasury: TREASURY, poolManager: POOL_MANAGER, rules, hookFees: rules.hook, owner: owner.account.address, vaultVerifier: G.verifier });
+  const f = await deployV2Factory({ pub, wallet: dep.wallet, treasury: TREASURY, poolManager: POOL_MANAGER, rules, hookFees: rules.hook, owner: owner.account.address, doorAdmin: owner.account.address, vaultVerifier: G.verifier });
   const factoryRecord = join(tmp, "factory.json");
   writeFileSync(factoryRecord, JSON.stringify({ ...f, treasury: TREASURY, poolManager: POOL_MANAGER, v4Hook: f.hook }, (_, v) => (typeof v === "bigint" ? v.toString() : v)));
   console.log(`1. factory ${f.factory}, hook ${f.hook}, token deployer ${f.vestingDeployer} (door: the owner wallet)`);

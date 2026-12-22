@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Select } from "../ui";
 import { parseEther, type Address } from "viem";
-import { Cloak, type LaunchFloors, type Wallet } from "@cloakely/sdk";
+import { Cloak, creatorShare, poolReserve, type LaunchFloors, type Wallet } from "@cloakely/sdk";
 import { FACTORY, PREMIUM_LAUNCH_FACTORY, RAMSES_LAUNCH_FACTORY, V4_HOOK } from "../config";
 import { Info } from "../info";
 import { hype, tokens } from "../format";
@@ -137,6 +137,7 @@ export function CreateForm({ wallet, onCreated }: { wallet: Wallet | null; onCre
       if (!/^\d+$/.test(f.levels.trim()) || levels < 1 || levels > 256) return "Price levels must be a whole number from 1 to 256.";
       if (levels > 1 && (!pos(f.ceiling) || ceiling <= start)) return "The top price must be above the starting price.";
       if (!pos(f.commitMin) || Number(f.commitMin) < 1) return "Bidding must last at least 1 minute.";
+      if (Number(f.commitMin) > 30 * 24 * 60) return "Bidding can last at most 30 days, since bids can't be taken back before it ends.";
       if (!pos(f.revealMin) || Number(f.revealMin) < 5) return "The reveal window must be at least 5 minutes, so every sealed bid can open in time.";
       if (Number(f.revealMin) > 7 * 24 * 60) return "The reveal window can be at most 7 days, since bidders' money waits through it.";
       if (!num(f.lpPct) || Number(f.lpPct) > 100) return "The pool's share of the raise must be between 0 and 100%.";
@@ -161,14 +162,14 @@ export function CreateForm({ wallet, onCreated }: { wallet: Wallet | null; onCre
       const h = (net * lpBps) / 10_000n;
       return { hype: h, tokens: (h * 10n ** 18n) / price, creator: net - h };
     };
-    // the LP reserve equals the sale, so the pool always has enough tokens; the creator share is a % of everything
-    const sold = sale * 2n;
+    // the reserve is exactly what a sold-out sale's pool uses; the creator share is a % of the sale, the pool and itself
+    const reserve = poolReserve(sale, lpBps);
     const pct = Number(f.creatorPct || "0");
-    const creatorAlloc = pct > 0 ? (sold * BigInt(Math.round(pct * 100))) / BigInt(10_000 - Math.round(pct * 100)) : 0n;
+    const creatorAlloc = pct > 0 && pct < 100 ? creatorShare(sale, lpBps, Math.round(pct * 100)) : 0n;
     // the least the sale must raise to open its pool: the creator's, or Cloak's floor
     const minimum = f.minRaise.trim() && wei(f.minRaise) >= 0n ? wei(f.minRaise) : floors.minRaise;
     const unreachable = minimum > raiseAt(top) ? `A sell-out at the top price raises ${hype(raiseAt(top))} HYPE, under the minimum raise of ${hype(minimum)} HYPE. Raise the top price or the tokens for sale, or lower the minimum.` : "";
-    return { problem: problem || unreachable, ok: true as const, levels, tick, top, start, sale, lpBps, minimum, minRaise: raiseAt(start), maxRaise: raiseAt(top), poolMin: pool(start), poolMax: pool(top), creatorAlloc, supply: sold + creatorAlloc };
+    return { problem: problem || unreachable, ok: true as const, levels, tick, top, start, sale, lpBps, minimum, minRaise: raiseAt(start), maxRaise: raiseAt(top), poolMin: pool(start), poolMax: pool(top), creatorAlloc, reserve, supply: sale + reserve + creatorAlloc };
   }, [f, name, symbol, floors]);
 
   function create(...a: Parameters<typeof create_>) {
@@ -189,7 +190,7 @@ export function CreateForm({ wallet, onCreated }: { wallet: Wallet | null; onCre
         name: name.trim(),
         symbol: symbol.trim().toUpperCase(),
         saleSupply: plan.sale,
-        lpReserve: plan.sale,
+        lpReserve: plan.reserve,
         minPrice: plan.start,
         tickSize: plan.tick,
         numTicks: plan.levels,
@@ -270,7 +271,7 @@ export function CreateForm({ wallet, onCreated }: { wallet: Wallet | null; onCre
                 <Field label="Pool's share of the raise" unit={floors.minLpBps ? `at least ${floors.minLpBps / 100}%` : "%"} help="How much of the HYPE raised goes into the trading pool. More means a deeper pool and steadier price, less means more for you. Cloak sets a floor so every launch opens a real market." value={f.lpPct} onChange={set("lpPct")} mode="decimal" />
                 <Field label="Minimum raise" unit={floors.minRaise > 0n ? `HYPE, at least ${hype(floors.minRaise)}` : "HYPE, optional"} help="Optional. If the bids raise less than this, the launch fails: no pool opens, no fee is taken, and every bidder gets their whole deposit back. Bidders see it before they bid. Leave it empty for none." value={f.minRaise} onChange={set("minRaise")} mode="decimal" />
                 <Field label="Penalty for unrevealed bids" unit="20 to 50%" help="Taken from a bid that never opens, so nobody can place fake bids to make demand look bigger." value={f.penaltyPct} onChange={set("penaltyPct")} mode="decimal" />
-                <Field label="Your own share" unit="0 to 20% of supply" help="Tokens kept for you on top of the sale. Bidders see this before they bid." value={f.creatorPct} onChange={set("creatorPct")} mode="decimal" />
+                <Field label="Your own share" unit="0 to 20% of supply" help="Tokens kept for you on top of the sale and the pool. Bidders see this before they bid. Unsold tokens are burned, so if the sale doesn't sell out your share of what is left is larger." value={f.creatorPct} onChange={set("creatorPct")} mode="decimal" />
                 <Field label="Your share unlocks over" unit="days, at least 30" help="Your tokens unlock a little each day, so you can't dump them all at once." value={f.vestDays} onChange={set("vestDays")} mode="numeric" disabled={!Number(f.creatorPct)} />
               </div>
               <p className="xs mute" style={{ margin: 0 }}>

@@ -6,11 +6,13 @@ pragma solidity ^0.8.24;
 ///         in Cloak's ecosystem vault or Gloam's vault, until the audit). Read by the OTC factories when a sale or deal
 ///         is created; a sale already made isn't touched by a later change.
 ///
-///  ADD     — `queueAdd` then `applyAdd` after 3 days: loosening waits in public (D-16).
+///  ADD     — `queueAdd` then `applyAdd` after 3 days, within 14: loosening waits in public (D-16) and lapses.
 ///  REMOVE  — `remove`, instant: tightening never waits.
 ///  OWNER   — two steps (`offerOwner`, `acceptOwner`).
 contract CloakOtcTokenList {
     uint256 public constant DELAY = 3 days;
+    /// @notice How long a queued token can be added once its wait is over. After that it lapses: queue it again.
+    uint256 public constant GRACE = 14 days;
 
     address public owner;
     address public pendingOwner;
@@ -55,6 +57,7 @@ contract CloakOtcTokenList {
     function applyAdd(address token) external {
         uint256 at = addableAt[token];
         require(at != 0 && block.timestamp >= at, "too early");
+        require(block.timestamp <= at + GRACE, "lapsed");
         addableAt[token] = 0;
         allowed[token] = true;
         emit Added(token);
@@ -81,10 +84,12 @@ contract CloakOtcTokenList {
 }
 
 /// @title CloakOtcFees
-/// @notice One OTC fee, in basis points, for one factory. Raising it waits 3 days in public; lowering is instant. Read
+/// @notice One OTC fee, in basis points, for one factory. Raising it waits 3 days in public (and lapses 14 days later); lowering is instant. Read
 ///         by each sale or deal when it is created, kept for that sale's whole life.
 abstract contract CloakOtcFees {
     uint256 public constant FEE_DELAY = 3 days;
+    /// @notice How long a queued fee can be applied once its wait is over. After that it lapses.
+    uint256 public constant FEE_GRACE = 14 days;
     uint16 public constant MAX_FEE_BPS = 300;
 
     address public feeOwner;
@@ -115,6 +120,7 @@ abstract contract CloakOtcFees {
 
     function applyFee() external {
         require(feeAt != 0 && block.timestamp >= feeAt, "too early");
+        require(block.timestamp <= feeAt + FEE_GRACE, "lapsed");
         feeBps = queuedFeeBps;
         queuedFeeBps = 0;
         feeAt = 0;

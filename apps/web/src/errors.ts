@@ -79,7 +79,7 @@ const RULES: [RegExp, string][] = [
   [/split across tree epochs/, "Your balance is split across two vault trees. Send it in two smaller parts."],
   [/over cap/, "This bid is over the launch's deposit cap. Try a smaller budget."],
   [/auctions closed/, "New launches are paused right now."],
-  [/creator share/, "The creator share can be at most 20% of the supply."],
+  [/creator share/, "The creator share can be at most 20% of the tokens a sold-out launch puts in circulation."],
   [/tlock round/, "Make the reveal window at least a minute long."],
   [/too many notes to combine/, "Your private balance is split into many small pieces. Try a smaller amount."],
   [/nonce too low|nonce has already been used|replacement transaction underpriced|known transaction/, "Your wallet has a pending transaction. Wait for it to confirm, then try again."],

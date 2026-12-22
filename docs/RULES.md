@@ -30,7 +30,7 @@ ended at deploy, and the withdrawal fee on Cloak's vaults is 0%. Mainnet's exact
 | Setup mode | **Ended at deploy** on mainnet, and on testnet since the Nov 12 redeploy. While it was on, the owner (one wallet today) set rules directly and instantly | Config |
 | Ending setup | `endSetup()`, one way, can never be turned back on. Done at deploy on mainnet. Ownership is one wallet today, moving to a multisig later | Config |
 | After setup: tightening a rule | Instant (lower a fee, lower a cap, close deposits, remove a launch factory) | Config |
-| After setup: loosening a rule | Queued on-chain, waits **3 days** in public, then must be executed within the next **14 days** or it lapses. Covers raising fees or caps, a new verifier, a new fee recipient, a new launch factory, approving an asset, registering a router | Config |
+| After setup: loosening a rule | Queued on-chain, waits **3 days** in public, then must be executed within the next **14 days** or it lapses. Covers raising fees or caps, a new verifier, a new fee recipient, a new launch factory, approving an asset, registering a router. The trade fee, premium bid settings, OTC token list and fees, and governance rules follow the same wait and lapse | Config |
 | Fee ceilings | Withdrawal fee at most **1%**, launch fee at most **3%**, whatever the owner sets | Contract (fixed) |
 | Ownership | Moves in two steps (transfer, then accept) | Contract (fixed) |
 | Vaults | Gloam's vault and `CloakLaunchVault` (Gloam's vault code plus `admitLaunch`). Exits never close, even when paused | Contract (fixed) |
@@ -54,7 +54,8 @@ ended at deploy, and the withdrawal fee on Cloak's vaults is 0%. Mainnet's exact
 | A failed launch | When no bid was revealed, or the raise is under the launch's minimum. Every deposit is refunded in full (no penalty) and every token goes back to the creator | Contract (fixed) |
 | Launch fee | **1.5%** of a successful raise, fixed when the launch is created. Nothing if it fails | Config (ceiling 3%) |
 | Bid caps (beta) | **100 HYPE** per bid, **10,000 HYPE** per launch, fixed when the launch is created | Config |
-| Creator share | At most **20%** of the supply, always vesting linearly over at least **30 days** from the end of the reveal window | Contract (fixed) |
+| Creator share | At most **20%** of the sale, the tokens its pool uses when it sells out, and the share itself (a bigger pool reserve doesn't raise it, since what the pool can't use is burned). Always vests linearly over at least **30 days** from the end of the reveal window. If the sale doesn't sell out, unsold tokens are burned and the same share is a larger part of what is left; the launch page tells bidders so | Contract (fixed) |
+| Bidding time | At most **30 days** from creation, since bids can't be taken back before it ends | Contract (fixed) |
 | Token | Fixed supply minted once, 18 decimals, no owner, no mint, no tax, no blacklist | Contract (fixed) |
 | Unsold tokens | Burned to `0x…dEaD`, with any LP reserve the pool didn't use | Contract (fixed) |
 | Getting paid | Pull-based: the creator's proceeds and the fee are withdrawn separately, so a recipient that can't take HYPE can't block anyone. A refund a bidder's address can't take is held for them to withdraw to any address | Contract (fixed) |
@@ -77,7 +78,7 @@ ended at deploy, and the withdrawal fee on Cloak's vaults is 0%. Mainnet's exact
 |---|---|---|
 | Proofs | Gloam's circuits and final keys, made on your device. Cloak never changes them | Contract (fixed) |
 | Withdrawal fee | **0%** on Cloak's launch and ecosystem vaults on mainnet (testnet: 0.5%). Cloak's fee is the trade fee below | Vault owner |
-| Trade fee | Sales out of Cloak's vaults into Gloam's pay **0.25%** of what they bring, in HYPE or USDC, to the treasury, taken by the router and batch rounds. Buys pay none. The owner lowers it at once; raising it or moving the treasury waits **3 days**; never above **1%** (CloakTradeFee) | Contract (owner-changeable) |
+| Trade fee | Sales out of Cloak's vaults into Gloam's pay **0.25%** of what they bring, in HYPE or USDC, to the treasury, taken by the router and batch rounds. Buys pay none. The owner lowers it at once; raising it or moving the treasury waits **3 days** and lapses if not applied within **14 days** after; never above **1%** (CloakTradeFee) | Contract (owner-changeable) |
 | Gloam's vault (mainnet) | Run by Gloam. On Nov 13: HYPE **12** per deposit and **600** in total, USDC **500** and **25,000**, KNTQ **1,400** and **70,000**. The app splits bigger amounts into parts. Testnet uses Cloak's own copy of Gloam's vault | Gloam |
 | Launch vault | Cloak launch tokens only on mainnet (HYPE lives in Gloam's vault). Each launch token is admitted once its launch settles, with fixed caps | Vault owner |
 | Who controls it | Gloam's `VaultOwnerGuard`. The launch pauser can only stop admissions, never touch funds | Contract (fixed) |

@@ -59,12 +59,12 @@ await link.sweep(WHYPE, "0xFreshWallet…");                 // or a cloak: addr
 // FACTORY is the network's launch factory (deploymentFor(chainId).factory), whose launches take $CLOAK holders'
 // premium bids.
 CloakAuction.Params memory p = CloakAuction.Params({
-  creator: project, saleSupply: 1_000_000e18, lpReserve: 1_000_000e18,
+  creator: project, saleSupply: 1_000_000e18, lpReserve: 500_000e18, // the pool's 50% of the sale
   minPrice: 1e12, tickSize: 1e12, numTicks: 100,
   commitEnd: uint64(block.timestamp + 1 days), revealEnd: uint64(block.timestamp + 1 days + 1 hours),
   lpBps: 5000, noRevealPenaltyBps: 2000, lpLockUntil: 0, tlockRound: round
 });
-// creator share: up to 20% of the supply, vesting over at least 30 days (here: none)
+// creator share: up to 20% of the sale, its pool and the share together, vesting over at least 30 days (here: none)
 (address auction, address token) = CloakFactory(FACTORY).createLaunch("Shade", "SHADE", 0, 0, p, uri);`,
 };
 

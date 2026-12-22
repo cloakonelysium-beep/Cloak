@@ -45,7 +45,11 @@ export const DEFAULT_HOOK_FEES = { baseFee: 3000, startFee: 100000, decaySecs: 3
 /** The config entry claimPrivate reads for the launch vault (CloakAuction.LAUNCH_VAULT). */
 export const LAUNCH_VAULT_KIND = stringToHex("launchVault", { size: 32 });
 
-export async function deployV2Factory({ pub, wallet, treasury, copyFrom, rules, hookFees = DEFAULT_HOOK_FEES, owner, poolManager, vaultVerifier, premium, ramses, feeRecipientAfterHook, launchVault }) {
+/** The least share of a launch's raise its pool gets, in bps (docs/RULES.md). Every factory deployed here enforces it. */
+export const MIN_POOL_BPS = 5_000;
+
+export async function deployV2Factory({ pub, wallet, treasury, copyFrom, rules, hookFees = DEFAULT_HOOK_FEES, owner, poolManager, vaultVerifier, premium, ramses, feeRecipientAfterHook, launchVault, doorAdmin = zeroAddress }) {
+  // `doorAdmin`: who gets the token deployer's one-time door (docs/GLOAK-EXPERIMENT.md). Nobody, unless a deploy names one
   // `launchVault`: Cloak's launch vault (or the address it will land at), registered in the config before setup ends so
   // winners can claim straight into it with claimPrivate (audit L-05). One more send when given.
   // `feeRecipientAfterHook(hook)`: where fees go when that needs the hook's address first (mainnet's buyback sells
@@ -68,11 +72,14 @@ export async function deployV2Factory({ pub, wallet, treasury, copyFrom, rules, 
   }
   // 1. v2's CloakConfig: the launch fee and bid caps (given, or copied from another config), the treasury, then setup ends
   let launchFeeBps, perBid, total, capsOn;
+  let given = rules?.launchFloors ?? null; // the launch floors: given, or copied like the rest
   if (rules) ({ launchFeeBps, perBid, total, capsOn } = { launchFeeBps: Number(rules.launchFeeBps), perBid: BigInt(rules.perBid), total: BigInt(rules.total), capsOn: !!rules.capsOn });
   else {
     if (!copyFrom) throw new Error("pass rules, or copyFrom (a CloakConfig to copy them from)");
     const src = { address: copyFrom, abi: cloakConfigAbi };
-    [launchFeeBps, [perBid, total], capsOn] = await Promise.all(["launchFeeBps", "auctionLimit", "depositLimitsOn"].map((functionName) => pub.readContract({ ...src, functionName })));
+    let copied;
+    [launchFeeBps, [perBid, total], capsOn, copied] = await Promise.all(["launchFeeBps", "auctionLimit", "depositLimitsOn", "launchFloors"].map((functionName) => pub.readContract({ ...src, functionName })));
+    given = { minRaise: copied[0], minLpBps: copied[1] };
   }
   if (launchFeeBps > 300) throw new Error("the launch fee can be at most 3% (300 bps)");
   const { baseFee, startFee, decaySecs } = hookFees;
@@ -83,12 +90,13 @@ export async function deployV2Factory({ pub, wallet, treasury, copyFrom, rules, 
   if (capsOn) {
     await write(config, cloakConfigAbi, "turnOnDepositLimits");
     await write(config, cloakConfigAbi, "setAuctionLimit", [perBid, total]);
-  }  // Cloak's launch floors: every launch names a minimum raise of at least this much HYPE (under it, the launch fails and
+  }
+  // Cloak's launch floors: every launch names a minimum raise of at least this much HYPE (under it, the launch fails and
   // every deposit comes back) and gives its pool at least this share of the raise. Raising them later is instant;
-  // lowering waits 3 days in public.
-  const floors = rules?.launchFloors ? { minRaise: BigInt(rules.launchFloors.minRaise), minLpBps: Number(rules.launchFloors.minLpBps) } : null;
-  if (floors) await write(config, cloakConfigAbi, "setLaunchFloors", [floors.minRaise, floors.minLpBps]);
-
+  // lowering waits 3 days in public. Always set, and never under the 50% pool share docs/RULES.md promises, whatever the
+  // rules or the copied config say.
+  const floors = { minRaise: BigInt(given?.minRaise ?? 0), minLpBps: Math.max(Number(given?.minLpBps ?? 0), MIN_POOL_BPS) };
+  await write(config, cloakConfigAbi, "setLaunchFloors", [floors.minRaise, floors.minLpBps]);
 
   // 2. the seeder: the hook at a flagged address, on Uniswap's PoolManager, with its fees fixed for good; or, for
   // Ramses launches, CloakRamsesSeeder on Ramses' factory and position manager
@@ -117,8 +125,7 @@ export async function deployV2Factory({ pub, wallet, treasury, copyFrom, rules, 
   }
 
   // 3. the factory, with its own vesting deployer and no fee locker (the hook pays creators itself)
-  // its one-time door (the GLOAK experiment, docs/GLOAK-EXPERIMENT.md) belongs to the owner wallet
-  const vd = await deploy("CloakVestingDeployer", art("contracts", "CloakVesting.sol", "CloakVestingDeployer"), [owner ?? addr]);
+  const vd = await deploy("CloakVestingDeployer", art("contracts", "CloakVesting.sol", "CloakVestingDeployer"), [doorAdmin]);
   const factory = premium
     ? await deploy("CloakPremiumFactory", art("contracts", "CloakPremiumFactory.sol", "CloakPremiumFactory"), [config, vd, hook, zeroAddress, premium, backup])
     : await deploy("CloakFactory (v2)", art("contracts", "CloakFactory.sol", "CloakFactory"), [config, vd, hook, zeroAddress, backup]);
@@ -154,10 +161,10 @@ export async function deployV2Factory({ pub, wallet, treasury, copyFrom, rules, 
   const c = { address: config, abi: cloakConfigAbi };
   const [fee, rec, setup, lim] = await Promise.all(["launchFeeBps", "feeRecipient", "setupMode", "auctionLimit"].map((functionName) => pub.readContract({ ...c, functionName })));
   if (Number(fee) !== Number(launchFeeBps) || !same(rec, treasury) || setup !== false || lim[0] !== perBid || lim[1] !== total) throw new Error("config misconfigured");
-  if (floors) {
-    const [r, b] = await pub.readContract({ ...c, functionName: "launchFloors" });
-    if (r !== floors.minRaise || Number(b) !== floors.minLpBps) throw new Error("launch floors misread");
-  }
+  const [r, b] = await pub.readContract({ ...c, functionName: "launchFloors" });
+  if (r !== floors.minRaise || Number(b) !== floors.minLpBps || Number(b) < MIN_POOL_BPS) throw new Error("launch floors misread");
+  const door = await pub.readContract({ address: vd, abi: art("contracts", "CloakVesting.sol", "CloakVestingDeployer").abi, functionName: "doorAdmin" });
+  if (!same(door, doorAdmin)) throw new Error(`the token deployer's one-time door belongs to ${door}, not ${doorAdmin}`);
   if (!ramses) {
     const fees = await Promise.all(["baseFee", "startFee", "decaySecs"].map((functionName) => pub.readContract({ ...hk, functionName })));
     if (Number(fees[0]) !== baseFee || Number(fees[1]) !== startFee || Number(fees[2]) !== decaySecs) throw new Error("hook fees misread");
@@ -166,7 +173,7 @@ export async function deployV2Factory({ pub, wallet, treasury, copyFrom, rules, 
     const pending = await pub.readContract({ ...c, functionName: "pendingOwner" });
     if (!same(pending, owner)) throw new Error("config ownership wasn't offered to the owner wallet");
   }
-  console.log((ramses ? "  read back: Ramses seeder (Ramses' factory, position manager, WHYPE, 2%), seeder → factory," : "  read back: hook flags and fees, hook → factory,") + " factory → config and seeder, config fees, caps, setup ended" + (owner && !same(owner, addr) ? ", ownership offered to the owner wallet" : ""));
+  console.log((ramses ? "  read back: Ramses seeder (Ramses' factory, position manager, WHYPE, 2%), seeder → factory," : "  read back: hook flags and fees, hook → factory,") + " factory → config and seeder, config fees, caps, floors, setup ended, " + (doorAdmin === zeroAddress ? "no one-time door" : `one-time door for ${doorAdmin}`) + (owner && !same(owner, addr) ? ", ownership offered to the owner wallet" : ""));
 
-  return { config, factory, factoryBlock, hook, seeder: hook, backupHook: backup === zeroAddress ? null : backup, ramses: ramses ?? null, vestingDeployer: vd, launchFeeBps, perBid, total, capsOn, hookFees: ramses ? null : hookFees, owner: owner ?? addr, launchFloors: floors ? { minRaise: String(floors.minRaise), minLpBps: floors.minLpBps } : null };
+  return { config, factory, factoryBlock, hook, seeder: hook, backupHook: backup === zeroAddress ? null : backup, ramses: ramses ?? null, vestingDeployer: vd, launchFeeBps, perBid, total, capsOn, hookFees: ramses ? null : hookFees, owner: owner ?? addr, doorAdmin, launchFloors: { minRaise: String(floors.minRaise), minLpBps: floors.minLpBps } };
 }

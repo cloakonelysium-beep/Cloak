@@ -232,11 +232,11 @@ try {
 
   // ── 3. the funds gate, for the launch vault's address-to-be ─────────────────────────────────────────────
   // between the gate and the launch vault: the premium settings (1), then two deployV2Factory runs (the premium and the
-  // Ramses factory), each: CloakConfig, setFees, (turnOnDepositLimits, setAuctionLimit if caps are on), the hook or
+  // Ramses factory), each: CloakConfig, setFees, (turnOnDepositLimits, setAuctionLimit if caps are on), setLaunchFloors, the hook or
   // seeder, the vesting deployer, the factory, the vesting deployer's setFactory (audit H-04), the seeder's setFactory,
   // addLaunchFactory, register the launch vault (audit L-05), endSetup, transferOwnership to the owner
   const capsOn = await read(V2.config, parseAbi(["function depositLimitsOn() view returns (bool)"]), "depositLimitsOn");
-  const perFactory = 11 + (capsOn ? 2 : 0);
+  const perFactory = 12 + (capsOn ? 2 : 0);
   // plus 2 inside the premium run: the buyback, then setFees pointing that config's fees at it; plus 2 inside the
   // Ramses run: its v4 backup hook and the backup's setFactory (audit H-04)
   const between = 1 + 2 * perFactory + 2 + 2;
@@ -359,9 +359,9 @@ try {
   const vaultOk = async (v, abi, guard) =>
     same(await read(v, A, "verifier"), pqVerifier) && same(await read(v, A, "shieldVerifier"), pqShield) && (await read(v, abi, "setupMode")) === false &&
     Number(await read(v, abi, "withdrawFeeBps")) === WITHDRAW_FEE_BPS && (await handedOk(v, abi, guard)) && same(await read(guard, A, "controller"), OWNER);
-  const VDA = parseAbi(["function vestingDeployer() view returns (address)"]);
+  const VDA = parseAbi(["function vestingDeployer() view returns (address)", "function doorAdmin() view returns (address)"]);
   const OTCA = parseAbi(["function allowed(address) view returns (bool)", "function owner() view returns (address)", "function config() view returns (address)", "function premium() view returns (address)", "function codeChunks() view returns (address[])", "function feeBps() view returns (uint16)", "function tokens() view returns (address)", "function feeOwner() view returns (address)", "function feeRecipient() view returns (address)"]);
-  const CFG = parseAbi(["function feeRecipient() view returns (address)"]);
+  const CFG = parseAbi(["function feeRecipient() view returns (address)", "function launchFloors() view returns (uint128 minRaise, uint16 minLpBps)"]);
   const A2 = parseAbi(["function sellHookA() view returns (address)", "function sellHookB() view returns (address)"]);
   const gp = await read(governor, GOVA.abi, "params");
   const checks = {
@@ -390,6 +390,8 @@ try {
       same(await read(router, RT.abi, "tradeFees"), tradeFee) && same(await read(router, RT.abi, "settings"), settings),
     "router: HYPE and $CLOAK live in Gloam's post-quantum vault": same(await read(router, RT.abi, "vaultFor", [zeroAddress]), PQ.vault) && same(await read(router, RT.abi, "vaultFor", [CLOAK]), PQ.vault),
     "vesting: each new factory uses its own vesting deployer": same(await read(prem.factory, VDA, "vestingDeployer"), prem.vestingDeployer) && same(await read(ram.factory, VDA, "vestingDeployer"), ram.vestingDeployer) && !same(prem.vestingDeployer, ram.vestingDeployer),
+    "launch floors: at least half of every raise goes into its pool, on both new configs": (await Promise.all([prem.config, ram.config].map((c) => read(c, CFG, "launchFloors")))).every((f) => Number(f[1]) >= 5_000),
+    "vesting: nobody holds a one-time door on the new token deployers": (await Promise.all([prem.vestingDeployer, ram.vestingDeployer].map((v) => read(v, VDA, "doorAdmin")))).every((a) => same(a, zeroAddress)),
     "otc: $CLOAK, USDC and KNTQ listed, the owner wallet owns the list, the sale factory on the premium config": (await Promise.all(otc.listed.map((t) => read(otc.tokenList, OTCA, "allowed", [t])))).every(Boolean) && same(await read(otc.tokenList, OTCA, "owner"), OWNER) && same(await read(otc.saleFactory, OTCA, "config"), prem.config) && same(await read(otc.saleFactory, OTCA, "premium"), premium) && (await read(otc.saleFactory, OTCA, "codeChunks")).length > 0,
     "otc: fees 1%, 0.5% and 0.5%, set by the owner wallet, paid to the buyback": (await Promise.all([[otc.saleFactory, 100], [otc.dealLink, 50], [otc.wantedPost, 50]].map(async ([a, bps]) => Number(await read(a, OTCA, "feeBps")) === bps && same(await read(a, OTCA, "tokens"), otc.tokenList) && same(await read(a, OTCA, "feeOwner"), OWNER) && same(await read(a, OTCA, "feeRecipient"), buyback)))).every(Boolean),
     "batcher: the launch vault, HYPE in Gloam's vault, the premium factory, the trade fee": same(await read(batcherR.contractAddress, A, "vault"), launchVault) && same(await read(batcherR.contractAddress, A, "hypeVault"), PQ.vault) && same(await read(batcherR.contractAddress, A, "launchFactory"), prem.factory) && same(await read(batcherR.contractAddress, A, "tradeFees"), tradeFee),

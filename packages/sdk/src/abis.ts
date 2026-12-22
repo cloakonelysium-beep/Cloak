@@ -1809,6 +1809,19 @@ export const cloakAuctionAbi = [
   },
   {
     "type": "function",
+    "name": "MAX_COMMIT_WINDOW",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "MAX_REVEAL_WINDOW",
     "inputs": [],
     "outputs": [

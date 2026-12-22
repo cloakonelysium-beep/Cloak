@@ -156,6 +156,28 @@ contract CloakOtcTest is Test {
         list.queueAdd(address(other));
     }
 
+    function test_queued_token_and_fee_lapse_after_14_days() public {
+        uint256 t0 = vm.getBlockTimestamp();
+        Tok other = new Tok();
+        vm.startPrank(owner);
+        list.queueAdd(address(other));
+        factory.queueFee(200);
+        vm.stopPrank();
+        uint16 before = factory.feeBps();
+        vm.warp(t0 + 17 days + 1);
+        vm.expectRevert(bytes("lapsed"));
+        list.applyAdd(address(other));
+        vm.expectRevert(bytes("lapsed"));
+        factory.applyFee();
+        assertFalse(list.allowed(address(other)));
+        assertEq(factory.feeBps(), before);
+        vm.warp(t0 + 17 days); // the last second they can run
+        list.applyAdd(address(other));
+        factory.applyFee();
+        assertTrue(list.allowed(address(other)));
+        assertEq(factory.feeBps(), 200);
+    }
+
     function test_fee_raise_waits_lower_is_instant() public {
         vm.prank(owner);
         factory.queueFee(200);

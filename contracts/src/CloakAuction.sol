@@ -75,6 +75,9 @@ contract CloakAuction {
     /// @dev The longest reveal window: bidders' money waits through it, so a launch can't hold it for years (stress
     ///      test W-08, Nov 9: the form used to allow 190 years).
     uint256 public constant MAX_REVEAL_WINDOW = 7 days;
+    /// @dev The longest bidding can stay open: a bid can't be taken back before the end, so without a limit a launch
+    ///      could hold deposits for years. The same as drops and OTC sales.
+    uint256 public constant MAX_COMMIT_WINDOW = 30 days;
 
     struct Params {
         address creator; // receives the raise (minus LP) and, after the lock, the LP shares
@@ -196,7 +199,7 @@ contract CloakAuction {
         require(p.saleSupply > 0 && p.minPrice > 0, "supply/price");
         require(p.numTicks > 0 && p.numTicks <= MAX_TICKS, "ticks");
         require(p.numTicks == 1 || p.tickSize > 0, "tickSize");
-        require(p.commitEnd > block.timestamp && p.revealEnd >= p.commitEnd + MIN_REVEAL_WINDOW && p.revealEnd <= p.commitEnd + MAX_REVEAL_WINDOW, "times");
+        require(p.commitEnd > block.timestamp && p.commitEnd <= block.timestamp + MAX_COMMIT_WINDOW && p.revealEnd >= p.commitEnd + MIN_REVEAL_WINDOW && p.revealEnd <= p.commitEnd + MAX_REVEAL_WINDOW, "times");
         require(p.lpBps <= 10_000 && p.noRevealPenaltyBps <= 5_000, "bps");
         require(p.noRevealPenaltyBps >= MIN_NO_REVEAL_PENALTY_BPS, "penalty");
         require(p.lpLockUntil == 0 || p.lpLockUntil >= p.revealEnd, "lock");

@@ -11,12 +11,15 @@ pragma solidity ^0.8.24;
  *         The rules are public and slow to loosen:
  *         - at most MAX_BPS (1%), whoever holds the owner key;
  *         - the owner lowers the fee at once;
- *         - raising it, or moving the treasury, is queued and waits DELAY (3 days) in public before anyone can apply it;
+ *         - raising it, or moving the treasury, is queued and waits DELAY (3 days) in public before anyone can apply it,
+ *           and lapses GRACE (14 days) after that, as in CloakConfig;
  *         - ownership moves in two steps.
  */
 contract CloakTradeFee {
     uint16 public constant MAX_BPS = 100;
     uint64 public constant DELAY = 3 days;
+    /// @notice How long a queued change can be applied once its wait is over. After that it lapses.
+    uint64 public constant GRACE = 14 days;
 
     address public owner;
     address public pendingOwner;
@@ -44,6 +47,7 @@ contract CloakTradeFee {
     error NotLower();
     error NotQueued();
     error NotYet();
+    error Expired();
 
     modifier onlyOwner() {
         if (msg.sender != owner) revert NotOwner();
@@ -93,11 +97,13 @@ contract CloakTradeFee {
         emit ChangeQueued(feeBps_, treasury_, eta);
     }
 
-    /// @notice Apply the queued change once its wait is over. Anyone.
+    /// @notice Apply the queued change once its wait is over, within GRACE. Anyone. A lapsed one must be queued again,
+    ///         so an old forgotten raise can't come back months later.
     function applyQueued() external {
         Change memory c = queued;
         if (c.eta == 0) revert NotQueued();
         if (block.timestamp < c.eta) revert NotYet();
+        if (block.timestamp > c.eta + GRACE) revert Expired();
         delete queued;
         feeBps = c.feeBps;
         treasury = c.treasury;

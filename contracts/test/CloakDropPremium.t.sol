@@ -368,6 +368,19 @@ contract CloakPremiumConfigTest is Test {
         assertEq(t, 500_000e18);
     }
 
+    function test_queued_numbers_lapse_after_14_days() public {
+        uint256 t0 = vm.getBlockTimestamp();
+        vm.prank(owner);
+        c.queue(2_000, 500_000e18);
+        vm.warp(t0 + 17 days + 1);
+        vm.expectRevert(CloakPremiumConfig.Expired.selector);
+        c.applyQueued();
+        vm.warp(t0 + 17 days); // the last second they can run
+        c.applyQueued();
+        (uint16 b,) = c.current();
+        assertEq(b, 2_000);
+    }
+
     function test_limits() public {
         vm.startPrank(owner);
         vm.expectRevert(CloakPremiumConfig.BadValue.selector);

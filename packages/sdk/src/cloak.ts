@@ -20,6 +20,19 @@ import { cloakAuctionAbi, cloakFactoryAbi, cloakFeeLockerAbi, cloakPairAbi, cloa
 
 /** The shortest reveal window launches and drops take (the contracts' MIN_REVEAL_WINDOW). */
 export const MIN_REVEAL_SECS = 300;
+/** The longest a launch's bidding can stay open (the contract's limit): bids can't be taken back before it ends. */
+export const MAX_COMMIT_SECS = 30 * 86400;
+/** The creator's share at most, in basis points of what a sold-out launch leaves in circulation. */
+export const MAX_CREATOR_BPS = 2_000n;
+
+/** Tokens the pool can use at most: its share of a sold-out sale, at any price. A reserve above it is burned. */
+export const poolReserve = (saleSupply: bigint, lpBps: number | bigint): bigint => (saleSupply * BigInt(lpBps) + 9_999n) / 10_000n;
+
+/** The creator share for `shareBps` of what a sold-out launch leaves in circulation (the sale, its pool and the share). */
+export function creatorShare(saleSupply: bigint, lpBps: number | bigint, shareBps: number | bigint): bigint {
+  const inUse = saleSupply + (saleSupply * BigInt(lpBps)) / 10_000n;
+  return (inUse * BigInt(shareBps)) / (10_000n - BigInt(shareBps));
+}
 /** Seconds the keeper needs between the drand round and the end of reveals (the contracts' REVEAL_MARGIN). */
 export const REVEAL_MARGIN_SECS = 120;
 export const LOCK_FOREVER_FEES = 2n ** 64n - 1n;
@@ -86,9 +99,9 @@ export interface LaunchParams {
   symbol: string;
   /** Tokens sold in the auction (18 decimals). */
   saleSupply: bigint;
-  /** Tokens paired with HYPE at the clearing price. Defaults to `saleSupply`. */
+  /** Tokens paired with HYPE at the clearing price. Defaults to what a sold-out sale's pool uses, `poolReserve`. */
   lpReserve?: bigint;
-  /** Creator share, at most 20% of the supply. It vests linearly from the end of the auction. */
+  /** Creator share, at most 20% of the sale, its pool and this share together (`creatorShare`). It vests linearly from the end of the auction. */
   creatorAlloc?: bigint;
   /** Vesting length for the creator share, in seconds (at least 30 days; default 90 days). */
   creatorVestSecs?: number;
@@ -381,16 +394,20 @@ export class Cloak {
     if (lock !== 0n && lock !== LOCK_FOREVER_FEES && !(await this.timedLocks())) throw new Error("Launches from this factory open a Uniswap v4 pool, whose liquidity stays locked: choose \"burn\" or \"fees\" (locked forever, trading fees to the creator), not a lock date.");
     // the contract refuses a reveal window under five minutes: an honest bidder must have time to be revealed
     if (p.revealEnd - p.commitEnd < MIN_REVEAL_SECS) throw new Error(`The reveal window must be at least ${MIN_REVEAL_SECS / 60} minutes, so every sealed bid can open in time.`);
+    // bids can't be taken back before bidding ends, so it can't stay open for more than 30 days (the clock is the chain's)
+    const now = Number((await this.publicClient.getBlock()).timestamp);
+    if (p.commitEnd > now + MAX_COMMIT_SECS) throw new Error(`Bidding can stay open for at most ${MAX_COMMIT_SECS / 86400} days.`);
     // Cloak's floors: the minimum raise defaults to the floor, and the pool's share must be at least its floor
     const floors = await this.launchFloors();
     const minRaise = p.minRaise ?? floors.minRaise;
     if (minRaise < floors.minRaise) throw new Error(`The minimum raise must be at least ${Number(floors.minRaise) / 1e18} HYPE (Cloak's floor).`);
     const lpBps = p.lpBps ?? Math.max(5000, floors.minLpBps);
     if (lpBps < floors.minLpBps) throw new Error(`The pool's share of the raise must be at least ${floors.minLpBps / 100}% (Cloak's floor).`);
+    if ((p.creatorAlloc ?? 0n) > creatorShare(p.saleSupply, lpBps, MAX_CREATOR_BPS)) throw new Error("The creator share can be at most 20% of the tokens a sold-out launch puts in circulation (the sale, its pool and the share itself).");
     const params = {
       creator: p.creator ?? w.account.address,
       saleSupply: p.saleSupply,
-      lpReserve: p.lpReserve ?? p.saleSupply,
+      lpReserve: p.lpReserve ?? poolReserve(p.saleSupply, lpBps),
       minPrice: p.minPrice,
       tickSize: p.tickSize,
       numTicks: p.numTicks ?? 100,

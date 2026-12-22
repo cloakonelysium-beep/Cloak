@@ -18,13 +18,15 @@ interface IHolderGate {
  * Holding is proved privately: a funds proof (Gloam's circuit, CloakFundsGate) that the bid's own account holds at
  * least the threshold in a vault, made for that account and that sale only. No snapshot, no public wallet.
  *
- * Changes follow one rule: anything that gives holders more (a higher boost, a lower threshold) waits 3 days in public;
- * anything that gives them less applies at once. The owner is Cloak's owner wallet; it can't touch any sale or any
+ * Changes follow one rule: anything that gives holders more (a higher boost, a lower threshold) waits 3 days in public,
+ * then lapses if nobody applies it within 14 days; anything that gives them less applies at once. The owner is Cloak's owner wallet; it can't touch any sale or any
  * money, only these numbers.
  */
 contract CloakPremiumConfig {
     uint16 public constant MAX_BOOST_BPS = 3_000; // 30%, as CloakDrop's
     uint256 public constant DELAY = 3 days;
+    /// @notice How long queued numbers can be applied once their wait is over. After that they lapse.
+    uint256 public constant GRACE = 14 days;
 
     /// @notice $CLOAK.
     address public immutable token;
@@ -49,6 +51,7 @@ contract CloakPremiumConfig {
     error NotOwner();
     error BadValue();
     error TooEarly();
+    error Expired();
     error NothingQueued();
 
     modifier onlyOwner() {
@@ -101,10 +104,11 @@ contract CloakPremiumConfig {
         emit QueueCleared();
     }
 
-    /// @notice Apply the queued numbers once 3 days have passed. Anyone may call it.
+    /// @notice Apply the queued numbers once 3 days have passed, within the 14 days after that. Anyone may call it.
     function applyQueued() external {
         if (queuedAt == 0) revert NothingQueued();
         if (block.timestamp < queuedAt + DELAY) revert TooEarly();
+        if (block.timestamp > queuedAt + DELAY + GRACE) revert Expired();
         boostBps = queuedBoostBps;
         threshold = queuedThreshold;
         queuedAt = 0;

@@ -58,6 +58,27 @@ contract CloakTradeFeeTest is Test {
         f.applyQueued();
     }
 
+    function test_queuedChangeLapsesAfterFourteenDays() public {
+        uint256 t0 = vm.getBlockTimestamp();
+        f.queue(80, address(0xBEEF));
+        vm.warp(t0 + 3 days + 14 days); // the last second it can run
+        uint256 snap = vm.snapshotState();
+        f.applyQueued();
+        assertEq(f.feeBps(), 80);
+        vm.revertToState(snap);
+        vm.warp(t0 + 3 days + 14 days + 1);
+        vm.expectRevert(CloakTradeFee.Expired.selector);
+        f.applyQueued();
+        assertEq(f.feeBps(), 50);
+        // queuing it again starts a new wait
+        f.queue(80, address(0xBEEF));
+        vm.expectRevert(CloakTradeFee.NotYet.selector);
+        f.applyQueued();
+        vm.warp(t0 + 20 days + 1);
+        f.applyQueued();
+        assertEq(f.feeBps(), 80);
+    }
+
     function test_cancelAQueuedChange() public {
         f.queue(80, TREASURY);
         f.cancel();

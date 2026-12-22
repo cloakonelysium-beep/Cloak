@@ -2,6 +2,7 @@
 // posts, over the drops config and the premium settings already on testnet (15% for 1M tCLOAK, the live funds gate).
 //
 //   node e2e-gloam/deploy-otc.mjs --rehearse                          # a fork of testnet, writes nothing
+//   FORK_RPC=... REHEARSAL_OUT=<file> ... --rehearse --baseline       # over deploy-baseline.mjs's rehearsal in <file>
 //   NODE_USE_ENV_PROXY=1 DEPLOYER_PK=... node e2e-gloam/deploy-otc.mjs  # testnet, writes deployments/elysium-testnet-otc.json
 //   add --baseline for the post-quantum baseline (deployments/elysium-testnet.json, recorded there under `otc`)
 //
@@ -19,7 +20,8 @@ const DEPLOYER = "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6";
 // --baseline: over the post-quantum baseline's CloakConfig and premium settings (deployments/elysium-testnet.json), and
 // recorded there under `otc`; without it, over the earlier testnet stack, as first deployed on Dec 9
 const BASELINE = process.argv.includes("--baseline");
-const BASE_FILE = join(REPO, "deployments/elysium-testnet.json");
+const REHEARSAL = REHEARSE ? process.env.REHEARSAL_OUT : undefined;
+const BASE_FILE = REHEARSAL ?? join(REPO, "deployments/elysium-testnet.json");
 const BASE = BASELINE ? JSON.parse(readFileSync(BASE_FILE, "utf8")) : null;
 const DROPS_CONFIG = BASE ? BASE.CloakConfig : JSON.parse(readFileSync(join(REPO, "deployments/elysium-testnet-premium.input.json"), "utf8")).dropsConfig;
 const PREMIUM = BASE ? BASE.CloakPremiumConfig : JSON.parse(readFileSync(join(REPO, "deployments/elysium-testnet-premium.json"), "utf8")).premium;
@@ -34,8 +36,11 @@ let rpcUrl = process.env.RPC_URL ?? ELYSIUM_TESTNET_RPC;
 let anvil;
 let me;
 if (REHEARSE) {
-  anvil = await startAnvil({ port: 8606, forkUrl: rpcUrl, chainId: CHAIN });
-  rpcUrl = anvil.rpcUrl;
+  if (process.env.FORK_RPC) rpcUrl = process.env.FORK_RPC;
+  else {
+    anvil = await startAnvil({ port: 8606, forkUrl: rpcUrl, chainId: CHAIN });
+    rpcUrl = anvil.rpcUrl;
+  }
   await rpc(rpcUrl, "anvil_impersonateAccount", [DEPLOYER]);
   await rpc(rpcUrl, "anvil_setBalance", [DEPLOYER, "0x" + parseEther("100").toString(16)]);
   const base = clients(rpcUrl, "0x" + "11".repeat(32), CHAIN);
@@ -87,7 +92,7 @@ try {
 
   const out = { chainId: CHAIN, note: "Cloak OTC on testnet (docs/specs/OTC.md): token list, token-sale factory, deal links, wanted posts.", tokenList, saleFactory, dealLink, wantedPost, block, listed: LISTED, fees: FEES, dropsConfig: DROPS_CONFIG, premium: PREMIUM, owner: DEPLOYER, costHype: formatEther(start - (await pub.getBalance({ address: me.address }))) };
   console.log(JSON.stringify(out, null, 2));
-  if (!REHEARSE && BASE) writeFileSync(BASE_FILE, JSON.stringify({ ...BASE, otc: out }, null, 1) + "\n");
+  if ((!REHEARSE || REHEARSAL) && BASE) writeFileSync(BASE_FILE, JSON.stringify({ ...BASE, otc: out }, null, 1) + "\n");
   else if (!REHEARSE) writeFileSync(join(REPO, "deployments/elysium-testnet-otc.json"), JSON.stringify(out, null, 2) + "\n");
 } finally {
   anvil?.stop();

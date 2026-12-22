@@ -28,11 +28,14 @@ export function LaunchTerms({ s }: { s: AuctionState }) {
   const top = s.minPrice + BigInt(Math.max(s.numTicks - 1, 0)) * s.tickSize;
   const mid = s.minPrice + BigInt(Math.floor(Math.max(s.numTicks - 1, 0) / 2)) * s.tickSize;
   const creatorShare = supply !== null && supply > s.saleSupply + s.lpReserve ? supply - s.saleSupply - s.lpReserve : 0n;
+  // of what a sold-out launch leaves in circulation: the sale, the pool's part of the reserve and the share itself
+  const creatorOf = s.saleSupply + (s.saleSupply * BigInt(s.lpBps)) / 10_000n + creatorShare;
+  const creatorPct = creatorOf > 0n ? Number((creatorShare * 1_000n) / creatorOf) / 10 : 0;
   const lp = s.lpLockUntil === 0 ? "Burned forever: nobody can ever take it out" : BigInt(s.lpLockUntil) === LOCK_FOREVER_FEES ? "Locked forever; its trading fees go to the creator" : `Locked until ${when(s.lpLockUntil)}, then the creator's`;
   const rows: [string, string][] = [
     ["Tokens for sale", tokens(s.saleSupply)],
     ["Reserved for the pool", tokens(s.lpReserve)],
-    ["Creator's own share", creatorShare > 0n ? `${tokens(creatorShare)}, unlocking over time` : "None"],
+    ["Creator's own share", creatorShare > 0n ? `${tokens(creatorShare)}, unlocking over time. That is ${creatorPct}% if the sale sells out, and more if it doesn't, since unsold tokens are burned` : "None"],
     ["Total supply", supply !== null ? tokens(supply) : "…"],
     ["Price levels", `${s.numTicks}, from ${hype(s.minPrice, 10)} to ${hype(top, 10)} HYPE per token, ${hype(s.tickSize, 10)} apart`],
     ["Minimum raise", s.minRaise > 0n ? `${hype(s.minRaise)} HYPE. Under it the launch fails and every deposit comes back in full` : "None: the launch opens its pool whatever it raises"],

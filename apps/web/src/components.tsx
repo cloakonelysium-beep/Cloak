@@ -693,7 +693,6 @@ export function CreateLaunch({ wallet, onCreated }: { wallet: Wallet | null; onC
         name: f.name.trim(),
         symbol: f.symbol.trim().toUpperCase(),
         saleSupply: supply,
-        lpReserve: supply,
         minPrice: parseEther(f.minPrice),
         tickSize: parseEther(f.tick),
         numTicks: 100,

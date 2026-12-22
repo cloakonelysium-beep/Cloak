@@ -396,6 +396,23 @@ contract CloakGovernorTest is Test {
         assertEq(cloak.balanceOf(address(gov)), gov.totalLocked());
     }
 
+    function test_queued_params_lapse_after_fourteen_days() public {
+        uint256 t0 = vm.getBlockTimestamp();
+        CloakGovernor.Params memory p = _params();
+        p.submissionDeposit = uint128(SUB * 3);
+        vm.prank(guardian);
+        gov.queueParams(p, type(uint256).max);
+        vm.warp(t0 + 17 days + 1);
+        vm.expectRevert(CloakGovernor.TooLate.selector);
+        gov.applyParams();
+        vm.warp(t0 + 17 days); // the last second they can run
+        gov.applyParams();
+        assertEq(gov.queuedParamsAt(), 0);
+        CloakGovernor.Key memory k = _key(SUB * 4, 1, gov.actionPropose(keccak256("later")));
+        uint256 id = gov.propose(_spend(k), k, keccak256("later"), "");
+        assertEq(gov.proposal(id).p.submissionDeposit, SUB * 3);
+    }
+
     function test_params_wait_three_days_and_apply_to_later_proposals() public {
         (uint256 id,) = _propose(1, keccak256("before"));
         CloakGovernor.Params memory p = _params();
