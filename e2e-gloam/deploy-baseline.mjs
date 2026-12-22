@@ -26,13 +26,15 @@
 //   NODE_USE_ENV_PROXY=1 DEPLOYER_PK="$TESTNET_KEEPER_PK" node e2e-gloam/deploy-baseline.mjs    # testnet
 //
 // Build first: forge build in contracts, contracts-v4 and contracts-gloam. The testnet main wallet is the deployer,
-// the owner, the guardian, the treasury and the keeper, as everywhere on testnet.
+// the owner, the guardian and the treasury, as everywhere on testnet. The buyback's keeper is the testnet relay's wallet
+// (BUYBACK_KEEPER), which runs its weekly round.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createWalletClient, formatEther, getContractAddress, http, parseAbi, parseEther, zeroAddress } from "viem";
 import { deployV2Factory } from "./v2factory.mjs";
 import { ELYSIUM_TESTNET_RPC, REPO, chainFor, clients, gloamArtifact, linkLibrary, ourArtifact, rpc, sendAndLog, startAnvil } from "./lib.mjs";
 
+const BUYBACK_KEEPER = "0x04B675C9994e5936Bff2571b8739D41224fCB474"; // the testnet relay (Render), which can run the round
 const REHEARSE = process.argv.includes("--rehearse");
 const PLAN = process.argv.includes("--plan");
 const CHAIN_ID = 99801;
@@ -201,7 +203,7 @@ try {
   const b = TI.buyback;
   const BB = ourArtifact("CloakBuyback.sol", "CloakBuyback");
   const buyback = await deploy("CloakBuyback (tCLOAK's pool)", BB, [{
-    cloak: T.cloak, treasury: OWNER, burner: T.burner, poolManager: G.poolManager, whype: G.whype, keeper: OWNER,
+    cloak: T.cloak, treasury: OWNER, burner: T.burner, poolManager: G.poolManager, whype: G.whype, keeper: BUYBACK_KEEPER,
     poolFee: TI.pool.fee, poolTickSpacing: TI.pool.tickSpacing, poolHooks: zeroAddress, sellHookA: prem.hook, sellHookB: zeroAddress, sellHookC: zeroAddress, ramsesSeeder: zeroAddress,
     maxPerBuy: BigInt(b.maxPerBuy), maxPerDay: BigInt(b.maxPerDay), minGap: b.minGap, maxImpactBps: b.maxImpactBps,
     maxDeviationBps: b.maxDeviationBps, maxSlippageBps: b.maxSlippageBps, obsGap: b.obsGap, window: b.window, minObs: b.minObs,
@@ -258,7 +260,7 @@ try {
       same(await read(ecosystemVault, EV.abi, "launchVault"), launchVault) && same(await read(ecosystemVault, EV.abi, "gloamVault"), PQ.pqVault) &&
       same(await read(ecosystemVault, EV.abi, "launchVault2"), zeroAddress) && same(await read(ecosystemVault, EV.abi, "ecosystemVault1"), zeroAddress) && (await vaultOk(ecosystemVault, EV.abi, ecosystemVaultGuard)),
     "drops: both premium factories on the new config and premium settings": same(await read(dropR.contractAddress, DF.abi, "config"), prem.config) && same(await read(dropR.contractAddress, DF.abi, "premium"), premium) && same(await read(escrowDropFactory, EF.abi, "config"), prem.config) && same(await read(escrowDropFactory, EF.abi, "premium"), premium),
-    "buyback: tCLOAK, the kept burner, the main wallet as treasury and keeper": same(await read(buyback, A, "cloak"), T.cloak) && same(await read(buyback, A, "burner"), T.burner) && same(await read(buyback, A, "treasury"), OWNER) && same(await read(buyback, A, "keeper"), OWNER),
+    "buyback: tCLOAK, the kept burner, the main wallet as treasury, the relay's wallet as keeper": same(await read(buyback, A, "cloak"), T.cloak) && same(await read(buyback, A, "burner"), T.burner) && same(await read(buyback, A, "treasury"), OWNER) && same(await read(buyback, A, "keeper"), BUYBACK_KEEPER),
     "governor: tCLOAK, the post-quantum vault, the kept burner, testnet's rules and cap": same(await read(governor, A, "cloak"), T.cloak) && same(await read(governor, A, "vault"), PQ.pqVault) && same(await read(governor, A, "burner"), T.burner) && same(await read(governor, A, "guardian"), OWNER) && (await read(governor, A, "maxLocked")) === BigInt(g.maxLocked) && gp[1] === govParams.decisionDeposit && Number(gp[3]) === g.votingPeriod && Number(gp[6]) === g.lockPeriod,
     "settings: the premium hook approved, 3 hops, the main wallet as admin": (await read(settings, ST.abi, "hookApproved", [prem.hook])) && Number(await read(settings, ST.abi, "maxHops")) === 3 && same(await read(settings, ST.abi, "admin"), OWNER),
     "trade fee: 0.25% to the buyback": same((await read(tradeFee, TF.abi, "current"))[1], buyback) && Number((await read(tradeFee, TF.abi, "current"))[0]) === 25,
