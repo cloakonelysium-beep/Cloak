@@ -1977,6 +1977,7 @@ export const CONTRACTS: Contract[] = [
   "fns": [
    "deploy",
    "deployToken",
+   "setFactory",
    "useDoor"
   ],
   "by": null,
@@ -2042,6 +2043,7 @@ export const CONTRACTS: Contract[] = [
    "exit",
    "rescue",
    "swap",
+   "syncGloamToken",
    "uniswapV3SwapCallback",
    "unlockCallback"
   ],
@@ -2164,9 +2166,11 @@ export const CONTRACTS: Contract[] = [
   "fns": [
    "exit",
    "exitAfterTimeout",
+   "exitNftsAfterTimeout",
    "finish",
    "ownerCall",
-   "place"
+   "place",
+   "placeHolder"
   ],
   "by": null,
   "note": null,
@@ -2182,7 +2186,8 @@ export const CONTRACTS: Contract[] = [
   "fns": [
    "confirm",
    "createGate",
-   "enter"
+   "enter",
+   "enterFor"
   ],
   "by": null,
   "note": "Checked with Gloam's funds circuit on the ceremony's final keys. It never moves money.",
@@ -2331,6 +2336,7 @@ export const CONTRACTS: Contract[] = [
   "control": "Fees only, by the testnet main wallet.",
   "fns": [
    "applyFee",
+   "cancelFee",
    "createSale",
    "createSaleFor",
    "lowerFee",
@@ -2350,6 +2356,7 @@ export const CONTRACTS: Contract[] = [
   "control": "Fees only, by the testnet main wallet.",
   "fns": [
    "applyFee",
+   "cancelFee",
    "collectFees",
    "create",
    "giveBack",
@@ -2373,6 +2380,7 @@ export const CONTRACTS: Contract[] = [
   "fns": [
    "accept",
    "applyFee",
+   "cancelFee",
    "close",
    "collectFees",
    "fill",
@@ -2386,6 +2394,32 @@ export const CONTRACTS: Contract[] = [
   "by": null,
   "note": null,
   "per": null
+ },
+ {
+  "group": "testnet",
+  "name": "HYPE pool v1",
+  "address": "0x3ACB22829bb422446caaDd8546e65ab530A53031",
+  "what": "The first testnet HYPE pool. Open for withdrawals to a receive address only.",
+  "status": "legacy",
+  "control": "Nothing new goes in.",
+  "fns": [],
+  "by": null,
+  "note": null,
+  "per": null,
+  "replacedBy": "Post-quantum test vault"
+ },
+ {
+  "group": "testnet",
+  "name": "Test vault (v2)",
+  "address": "0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678",
+  "what": "The testnet vault before the post-quantum one. Its HYPE moves into the post-quantum test vault through the move router.",
+  "status": "legacy",
+  "control": "Its VaultOwnerGuard. Nothing new goes in.",
+  "fns": [],
+  "by": null,
+  "note": null,
+  "per": null,
+  "replacedBy": "Post-quantum test vault"
  },
  {
   "group": "testnet",
@@ -2420,31 +2454,5 @@ export const CONTRACTS: Contract[] = [
   "by": null,
   "note": "Tested on a mainnet fork against Ramses' own contracts. Ramses has no testnet yet.",
   "per": "Not deployed yet"
- },
- {
-  "group": "testnet",
-  "name": "HYPE pool v1",
-  "address": "0x3ACB22829bb422446caaDd8546e65ab530A53031",
-  "what": "The first testnet HYPE pool. Open for withdrawals to a receive address only.",
-  "status": "legacy",
-  "control": "Nothing new goes in.",
-  "fns": [],
-  "by": null,
-  "note": null,
-  "per": null,
-  "replacedBy": "Post-quantum test vault"
- },
- {
-  "group": "testnet",
-  "name": "Test vault (v2)",
-  "address": "0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678",
-  "what": "The testnet vault before the post-quantum one. Its HYPE moves into the post-quantum test vault through the move router.",
-  "status": "legacy",
-  "control": "Its VaultOwnerGuard. Nothing new goes in.",
-  "fns": [],
-  "by": null,
-  "note": null,
-  "per": null,
-  "replacedBy": "Post-quantum test vault"
  }
 ];
