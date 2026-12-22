@@ -55,7 +55,9 @@ export function createShortAddresses({ publicClient, walletClient, dailyWei = pa
   async function write({ to, data, part }) {
     try {
       const [gas, fee, balance] = await Promise.all([
-        publicClient.estimateGas({ account: walletClient.account, to, data }),
+        // by address, not as the signing account: viem then adds fees and a nonce, which Base's nodes refuse from a
+        // wallet with no ETH, and the reason shown would be the wrong one
+        publicClient.estimateGas({ account: walletClient.account.address, to, data }),
         fees(),
         publicClient.getBalance({ address: walletClient.account.address }),
       ]);

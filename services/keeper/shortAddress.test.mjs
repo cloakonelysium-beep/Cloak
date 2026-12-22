@@ -14,7 +14,7 @@ function world({ balance = 10n ** 15n, tip = 0n, ...opts } = {}) {
   let clock = Date.UTC(2026, 11, 22, 12);
   const publicClient = {
     getCode: async ({ address }) => (code.has(address.toLowerCase()) ? "0x00aa" : undefined),
-    estimateGas: async () => 335_000n,
+    estimateGas: async ({ account }) => (assert.equal(typeof account, "string"), 335_000n),
     getBlock: async () => ({ baseFeePerGas: 5_000_000n }),
     estimateMaxPriorityFeePerGas: async () => tip,
     getBalance: async () => balance,
