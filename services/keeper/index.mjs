@@ -15,6 +15,7 @@
 //
 //   KEEPER_PK=0x… FACTORY=0x… [START_BLOCK=…] GLOAM_VAULT=… GLOAM_LAUNCH_VAULT=… GLOAM_MEMO=… [RPC_URL=…] [RPC_BACKUP=url,url] [PORT=3001]
 //   node services/keeper/index.mjs        (every setting: render.yaml)
+import "./testnetSettings.mjs"; // first: the modules below read their settings as they load
 import { createServer } from "node:http";
 import { startLeaves } from "./leaves.mjs";
 import { startSchedule } from "./schedule.mjs";

@@ -3,7 +3,8 @@
 #   - cloak-mainnet-keeper runs main, with every value below.
 #   - cloak-testnet-keeper runs continuous-innovation. Its addresses are not kept here: they are "sync: false", set on
 #     the service itself from the continuous-innovation branch, so a testnet change never needs a commit to main.
-#     The keeper also reads its branch's deploy records (the SDK's testnet entry) for anything not set.
+#     The keeper takes them from its branch's deploy record (deployments/elysium-testnet.json) over whatever is set on
+#     the service (services/keeper/testnetSettings.mjs), so a testnet redeploy needs nothing changed on Render.
 # Free plan notes (docs/WHITEPAPER.md, section 11):
 #   - Render stops a free service after 15 minutes with no incoming request. The keeper requests its own address
 #     (RENDER_EXTERNAL_URL, set by Render) every 10 minutes only while it has work pending, so it sleeps when idle and
