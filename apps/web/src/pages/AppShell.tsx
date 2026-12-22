@@ -52,7 +52,7 @@ const GROUPS: [string, Item[]][] = [
     { to: "/app/links", label: "Payment links", I: Icon.link, on: (p) => p === "/app/links" || p === "/claim" || p === "/pay" },
     { to: "/app/portfolio/prove", label: "Prove funds", I: Icon.shield, on: (p) => p === "/app/portfolio/prove" || p === "/proof" },
   ]],
-  ["Launch", [
+  ["Ecosystem", [
     // creating one starts from the Launches page's own button (Bob, Dec 22: a lighter nav)
     { to: "/app/launches", label: "Launches", I: Icon.launch, on: (p) => p.startsWith("/app/launch") || p === "/app/create" },
     { to: "/app/drops", label: "NFT drops", I: Icon.rocket, on: (p) => p.startsWith("/app/drop") },
@@ -60,7 +60,7 @@ const GROUPS: [string, Item[]][] = [
     { to: "/app/govern", label: "Governance", I: Icon.ballot, on: (p) => p.startsWith("/app/govern") },
   ]],
 ];
-// Private is your money, Launch is selling and deciding, Learn is reading and building.
+// Private is your money, Ecosystem is everything happening on Cloak (Bob, Dec 22), Learn is reading and building.
 // Security, Pitch, Roadmap and the brand kit live in the footer (Bob, Dec 9); Volume sits right after Getting started.
 const LEARN: Item[] = [
   { to: "/app/volume", label: "Volume", I: Icon.layers, on: (p) => p.startsWith("/app/volume") },
