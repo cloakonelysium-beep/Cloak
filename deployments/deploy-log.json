@@ -163,5 +163,42 @@
   "contracts": {
    "CloakRouter": "0xcb2636fcb7c9ee2a65174339cfc1f9cee7348a19"
   }
+ },
+ {
+  "date": "2026-12-22",
+  "network": "testnet",
+  "what": "everything redeployed with tighter launch and settings limits",
+  "why": "Every launch gives its pool at least half the raise, the creator share counts only usable tokens, bidding lasts at most 30 days, and queued changes lapse.",
+  "contracts": {
+   "CloakLaunchVault": "0x110a43c550049fe3fb3ea43c9c1559060f307d65",
+   "CloakLaunchVaultGuard": "0x988d108e10efdd5f56eaf2192e25186f27ea3633",
+   "CloakEcosystemVault": "0x17e0435cde5588b010d7f5811800afebab03225c",
+   "CloakEcosystemVaultGuard": "0x3448f1d4c2fdc652b2c8398f720a193c5c484cc2",
+   "CloakFactory": "0x86a19148347b1df97e15240b746f173b3007094f",
+   "CloakConfig": "0xcb6cbf9a7984492a11eedbbdd43eb808c6289595",
+   "CloakV4Hook": "0x70Bd68A2141743c6258B18FDfdB7cE8106aCaA80",
+   "CloakVestingDeployer": "0x4ff5a120ce5251525d7325fb40a55cfaf0b915cf",
+   "CloakPremiumConfig": "0xd90df3968f1777c8310d8d2450bb590140452c4e",
+   "CloakDropFactory": "0x53f48611326542ec52f67d97cecd0aac092d98ba",
+   "CloakEscrowDropFactory": "0xfb6a60a5050f708a7a1625a727d91f9c0d6f933a",
+   "CloakFundsGate": "0x5af01e6200de0ef5e953204409f6859a58b56ecb",
+   "GloamFundsVerifierFinal": "0xbff59d4b920d663726a27effd1a248779a894aa3",
+   "CloakReceiptCheck": "0xb090ce7dcf42e6118d7ae0ef5e104559f732e2bc",
+   "GloamReceiptVerifierFinal": "0x238ea06e32289f280c3046b81d3c16650d43e5a6",
+   "CloakRouter": "0xcf8d463ab990edb1f452d59f03f47da5061e2d39",
+   "CloakRoutePools": "0x0efdcad4e4f2bb58a2042fbd572c06e6057eebb8",
+   "CloakRouterSettings": "0xb777801ad06ca045e06970ef6b24047e4674ae8d",
+   "CloakQuoter": "0x8438e50c019840ccbe3831c59fd7bf49c8dc8c54",
+   "CloakTradeFee": "0xc613bee2e7ba81bc7fbfcb6588627020dec58256",
+   "CloakBatcher": "0x301b2014efb35ee9b4d93209aa17252b0491168c",
+   "CloakReceive": "0x3b1c6cea6efc0df33026297e0bc9d5f5233d5cbc",
+   "CloakBids": "0x5adc2e175cbac0600747ad083161336e78488866",
+   "CloakBuyback": "0x7e12fef3232ec4f86a0624f4c3c73f46666fc8c6",
+   "CloakGovernor": "0xf80e89f6b626b2f29e84e60172c0d1b8e5b6f1d3",
+   "OTC token list": "0xa9222f1808a7e4048d732433c85d5f219cc743c1",
+   "OTC token sale factory": "0xbb603e786812ea2ec8ecec80331dd55855cf37e0",
+   "OTC deal links": "0x906953c61a5066b672dfc6490acc449e4fed229d",
+   "OTC wanted posts": "0xd767ea258a5ede4d2fd4002f5b679d80c41948a9"
+  }
  }
 ]

@@ -13,48 +13,84 @@ The mainnet relay's values go into `render.yaml` with `node scripts/keeper-env.m
 
 | Contract | Testnet (since) | Mainnet (since) |
 |---|---|---|
-| CloakBatcher | `0xb1cf87cff57136ffe8202a0333dfd557a488a629` (Dec 21) | `0x6f648cb063401484df2ada3025358e22a81b1afa` (Dec 12) |
-| CloakBids | `0xd25b8045782b499d3b1aa9ebe4b953c226ffdc32` (Dec 21) | `0x9c72868153a1c1eac8c88f042887cf06325a8596` (Dec 12) |
+| CloakBatcher | `0x301b2014efb35ee9b4d93209aa17252b0491168c` (Dec 22) | `0x6f648cb063401484df2ada3025358e22a81b1afa` (Dec 12) |
+| CloakBids | `0x5adc2e175cbac0600747ad083161336e78488866` (Dec 22) | `0x9c72868153a1c1eac8c88f042887cf06325a8596` (Dec 12) |
 | CloakBurner | `0x17d958f94d5cfaf4536d4646c26d12b3b2f3237f` (Dec 3) | `0x93a79e56efe7e185653c22b6e5966bd2778d48f9` (Dec 3) |
-| CloakBuyback | `0xa942b26751a004e8ce083b7be7fb25fd8c82c1e2` (Dec 21) | `0xc860facc4c66b4069d7dc899fb46afd3554f5dcb` (Dec 12) |
-| CloakConfig | `0xea96c52cb55938d21dc691af0ca78025d43c873d` (Dec 21) |  |
+| CloakBuyback | `0x7e12fef3232ec4f86a0624f4c3c73f46666fc8c6` (Dec 22) | `0xc860facc4c66b4069d7dc899fb46afd3554f5dcb` (Dec 12) |
+| CloakConfig | `0xcb6cbf9a7984492a11eedbbdd43eb808c6289595` (Dec 22) |  |
 | CloakConfigPremium |  | `0x0334c4fc6749ca90c5cdd85d2f83338d83431376` (Dec 12) |
 | CloakConfigRamses |  | `0x5bd7f0e30bb8a57533a38533bd362d8c74465453` (Dec 12) |
-| CloakDropFactory | `0xfd1702818c941b9f3fbaefebb6bba7f414c55b84` (Dec 21) | `0x2a8e7c5e0b7a580948c52f6418a788a8edeb6a8a` (Dec 12) |
-| CloakEcosystemVault | `0x5f230dd10e00eae0362ce4d60372e9b105b71975` (Dec 21) | `0xab7669eced2876bbbdff906891f73643279e4ada` (Dec 12) |
-| CloakEcosystemVaultGuard | `0x982a891ca947d6416bbb502525172aeb7ab9e232` (Dec 21) | `0x6cc75be38b99053aa60562fe64bfd1f8bf715b0e` (Dec 12) |
-| CloakEscrowDropFactory | `0xfe2bdf469643ad22765fcc785ca778defdc6a094` (Dec 21) | `0x8babb8bafdbfa589ba419bc85d034971f5545601` (Dec 12) |
-| CloakFactory | `0x6a2b543b394ca74dac99600c8ebb5684871e4692` (Dec 21) | `0x01BbBA502E4a9bef60F261Cf04d8D04e48F2fB12` (Nov 13) |
+| CloakDropFactory | `0x53f48611326542ec52f67d97cecd0aac092d98ba` (Dec 22) | `0x2a8e7c5e0b7a580948c52f6418a788a8edeb6a8a` (Dec 12) |
+| CloakEcosystemVault | `0x17e0435cde5588b010d7f5811800afebab03225c` (Dec 22) | `0xab7669eced2876bbbdff906891f73643279e4ada` (Dec 12) |
+| CloakEcosystemVaultGuard | `0x3448f1d4c2fdc652b2c8398f720a193c5c484cc2` (Dec 22) | `0x6cc75be38b99053aa60562fe64bfd1f8bf715b0e` (Dec 12) |
+| CloakEscrowDropFactory | `0xfb6a60a5050f708a7a1625a727d91f9c0d6f933a` (Dec 22) | `0x8babb8bafdbfa589ba419bc85d034971f5545601` (Dec 12) |
+| CloakFactory | `0x86a19148347b1df97e15240b746f173b3007094f` (Dec 22) | `0x01BbBA502E4a9bef60F261Cf04d8D04e48F2fB12` (Nov 13) |
 | CloakFactoryPremium |  | `0xf2cdd24f52ec9332b2444dd88729a9514cb9c398` (Dec 12) |
 | CloakFactoryRamses |  | `0xe91ab0ca58a4eb88520324f36d6be61f9a9d3773` (Dec 12) |
-| CloakFundsGate | `0x556a92030fd7b8906e9f351f134fb735e0698423` (Dec 21) | `0xf4c5064805df42d2df731acd7a948a3873779e36` (Dec 12) |
-| CloakGovernor | `0x10e8fa8459ccd4eafc0f935b02d9a9d5d2ac31bd` (Dec 21) | `0xe1b964433bdbee455df0edec8f129f04b9587016` (Dec 12) |
-| CloakLaunchVault | `0x9feb90560dd448d64dbcc845bde41dbf57213ab0` (Dec 21) | `0xea756fb05bb259c04c9ee596285221f71ac306c2` (Dec 12) |
-| CloakLaunchVaultGuard | `0x8e0f57387c8d64d15dbb82d86f7f2493e1706859` (Dec 21) | `0x1f22d16d653ed8324f7c276e24fdb81cf39b06db` (Dec 12) |
-| CloakPremiumConfig | `0xab8af9ac13c209bf52e07d38c97288c42c5c97a7` (Dec 21) | `0x2d125ee28fff53ceed96c8ed3a3d6dd876aad69b` (Dec 12) |
-| CloakQuoter | `0x2c71e7f158175511ac140303477fb50d0e052736` (Dec 21) | `0x287d4b6374b6550f120843167ea7cfefe3eeeafb` (Dec 12) |
+| CloakFundsGate | `0x5af01e6200de0ef5e953204409f6859a58b56ecb` (Dec 22) | `0xf4c5064805df42d2df731acd7a948a3873779e36` (Dec 12) |
+| CloakGovernor | `0xf80e89f6b626b2f29e84e60172c0d1b8e5b6f1d3` (Dec 22) | `0xe1b964433bdbee455df0edec8f129f04b9587016` (Dec 12) |
+| CloakLaunchVault | `0x110a43c550049fe3fb3ea43c9c1559060f307d65` (Dec 22) | `0xea756fb05bb259c04c9ee596285221f71ac306c2` (Dec 12) |
+| CloakLaunchVaultGuard | `0x988d108e10efdd5f56eaf2192e25186f27ea3633` (Dec 22) | `0x1f22d16d653ed8324f7c276e24fdb81cf39b06db` (Dec 12) |
+| CloakPremiumConfig | `0xd90df3968f1777c8310d8d2450bb590140452c4e` (Dec 22) | `0x2d125ee28fff53ceed96c8ed3a3d6dd876aad69b` (Dec 12) |
+| CloakQuoter | `0x8438e50c019840ccbe3831c59fd7bf49c8dc8c54` (Dec 22) | `0x287d4b6374b6550f120843167ea7cfefe3eeeafb` (Dec 12) |
 | CloakRamsesSeeder |  | `0xbe1d846afc3302fb19eff7445ff8bb45b4260690` (Dec 12) |
-| CloakReceiptCheck | `0x6127dad0e60a6bfc8fda71836a1c0705217df899` (Dec 21) | `0xeff658f86f796ed5dfad8c3ecbc8210627a80fe5` (Dec 12) |
-| CloakReceive | `0x03098af800f15b6b9805fabb6c17fb64fcd4d08f` (Dec 21) | `0xeba22344f608c6b645517ef867922d09dd25f0e2` (Dec 12) |
-| CloakRoutePools | `0x2e390e50b6d267ce1c48a52eb6fcec52a52b01cb` (Dec 21) | `0xcaac86c744c54ed779cfa311e4f399c6f5f8964e` (Dec 12) |
-| CloakRouter | `0xcb2636fcb7c9ee2a65174339cfc1f9cee7348a19` (Dec 22) | `0x6d7cae8b84992ac88c60f4e4c416ffdfd4ceb7d7` (Dec 12) |
-| CloakRouterSettings | `0x3c91db11280ebc267a9ec061efab9edd83722d31` (Dec 21) | `0x6395e345ba9ee2a8eeeab3dbc0fb12ef4a8e4ec2` (Dec 12) |
-| CloakTradeFee | `0x6123330a8a5484156e1da5013bf548833fbdff6c` (Dec 21) | `0x3e78f474124119e8963ef74bf0071d2b41667429` (Dec 12) |
-| CloakV4Hook | `0x71BF061890c32f7bd296f87863c1255e49a1aa80` (Dec 21) |  |
+| CloakReceiptCheck | `0xb090ce7dcf42e6118d7ae0ef5e104559f732e2bc` (Dec 22) | `0xeff658f86f796ed5dfad8c3ecbc8210627a80fe5` (Dec 12) |
+| CloakReceive | `0x3b1c6cea6efc0df33026297e0bc9d5f5233d5cbc` (Dec 22) | `0xeba22344f608c6b645517ef867922d09dd25f0e2` (Dec 12) |
+| CloakRoutePools | `0x0efdcad4e4f2bb58a2042fbd572c06e6057eebb8` (Dec 22) | `0xcaac86c744c54ed779cfa311e4f399c6f5f8964e` (Dec 12) |
+| CloakRouter | `0xcf8d463ab990edb1f452d59f03f47da5061e2d39` (Dec 22) | `0x6d7cae8b84992ac88c60f4e4c416ffdfd4ceb7d7` (Dec 12) |
+| CloakRouterSettings | `0xb777801ad06ca045e06970ef6b24047e4674ae8d` (Dec 22) | `0x6395e345ba9ee2a8eeeab3dbc0fb12ef4a8e4ec2` (Dec 12) |
+| CloakTradeFee | `0xc613bee2e7ba81bc7fbfcb6588627020dec58256` (Dec 22) | `0x3e78f474124119e8963ef74bf0071d2b41667429` (Dec 12) |
+| CloakV4Hook | `0x70Bd68A2141743c6258B18FDfdB7cE8106aCaA80` (Dec 22) |  |
 | CloakV4HookPremium |  | `0xEF1a6351886FC97635442AFa271f574c51F72a80` (Dec 12) |
 | CloakVaultMove (ecosystemVault) |  | `0x3052c60b298bbe12bccd3814747f6a0b0a4d50c6` (Dec 12) |
 | CloakVaultMove (launchVault) |  | `0xb7e295d0337cd7c1c82c6ca6972f1c576d37a49d` (Dec 12) |
-| CloakVestingDeployer | `0xf58e97d4b1f9d9ce922316376d28f4efc5d4ccfa` (Dec 21) |  |
+| CloakVestingDeployer | `0x4ff5a120ce5251525d7325fb40a55cfaf0b915cf` (Dec 22) |  |
 | CloakVestingDeployerPremium |  | `0xb1c6a28e3c8da11ed25c31f4401d7423ffb1650c` (Dec 12) |
 | CloakVestingDeployerRamses |  | `0xc72b6cf94d27e034769a9f311b0dfd117e916fc2` (Dec 12) |
-| GloamFundsVerifierFinal | `0x27670983bef2a1b7265685dfbf3145ef473a1019` (Dec 21) | `0x97702dc376c4479f98a1f48c80b9cc28f45fdce4` (Dec 12) |
-| GloamReceiptVerifierFinal | `0x4cbde09d88ac4d91001ba8d0cf971925971eb0ba` (Dec 21) | `0x7c9381d7472c271a8c0f5186429a41e5cac9a76a` (Dec 12) |
-| OTC deal links | `0xba256c46a195fd56d259ac3a43956e797b531540` (Dec 21) | `0xd9c2068fd6d50b78cce938ff7ef757094fb62bbe` (Dec 12) |
-| OTC token list | `0x6e80bee7387a977cbd8ee09b250c929bd9927205` (Dec 21) | `0xfc23caeb03c30ea47f655f8a678a9e5a40f82b77` (Dec 12) |
-| OTC token sale factory | `0xeb12715b8ac84e7436b1f32695be002ebf7a2be6` (Dec 21) | `0x29f5298695ad46861ea0b032e8368b1440b970c9` (Dec 12) |
-| OTC wanted posts | `0xa7adce23b705edaf5d100d8e5ffa563ad512e09a` (Dec 21) | `0xff8c6ba073df924d105c54145744b2f839529ff3` (Dec 12) |
+| GloamFundsVerifierFinal | `0xbff59d4b920d663726a27effd1a248779a894aa3` (Dec 22) | `0x97702dc376c4479f98a1f48c80b9cc28f45fdce4` (Dec 12) |
+| GloamReceiptVerifierFinal | `0x238ea06e32289f280c3046b81d3c16650d43e5a6` (Dec 22) | `0x7c9381d7472c271a8c0f5186429a41e5cac9a76a` (Dec 12) |
+| OTC deal links | `0x906953c61a5066b672dfc6490acc449e4fed229d` (Dec 22) | `0xd9c2068fd6d50b78cce938ff7ef757094fb62bbe` (Dec 12) |
+| OTC token list | `0xa9222f1808a7e4048d732433c85d5f219cc743c1` (Dec 22) | `0xfc23caeb03c30ea47f655f8a678a9e5a40f82b77` (Dec 12) |
+| OTC token sale factory | `0xbb603e786812ea2ec8ecec80331dd55855cf37e0` (Dec 22) | `0x29f5298695ad46861ea0b032e8368b1440b970c9` (Dec 12) |
+| OTC wanted posts | `0xd767ea258a5ede4d2fd4002f5b679d80c41948a9` (Dec 22) | `0xff8c6ba073df924d105c54145744b2f839529ff3` (Dec 12) |
 
 ## Deploys
+
+### Dec 22, 2026, testnet: everything redeployed with tighter launch and settings limits
+
+Every launch gives its pool at least half the raise, the creator share counts only usable tokens, bidding lasts at most 30 days, and queued changes lapse. 29 contracts.
+
+| Contract | New | Replaced |
+|---|---|---|
+| CloakLaunchVault | `0x110a43c550049fe3fb3ea43c9c1559060f307d65` | `0x9feb90560dd448d64dbcc845bde41dbf57213ab0` |
+| CloakLaunchVaultGuard | `0x988d108e10efdd5f56eaf2192e25186f27ea3633` | `0x8e0f57387c8d64d15dbb82d86f7f2493e1706859` |
+| CloakEcosystemVault | `0x17e0435cde5588b010d7f5811800afebab03225c` | `0x5f230dd10e00eae0362ce4d60372e9b105b71975` |
+| CloakEcosystemVaultGuard | `0x3448f1d4c2fdc652b2c8398f720a193c5c484cc2` | `0x982a891ca947d6416bbb502525172aeb7ab9e232` |
+| CloakFactory | `0x86a19148347b1df97e15240b746f173b3007094f` | `0x6a2b543b394ca74dac99600c8ebb5684871e4692` |
+| CloakConfig | `0xcb6cbf9a7984492a11eedbbdd43eb808c6289595` | `0xea96c52cb55938d21dc691af0ca78025d43c873d` |
+| CloakV4Hook | `0x70Bd68A2141743c6258B18FDfdB7cE8106aCaA80` | `0x71BF061890c32f7bd296f87863c1255e49a1aa80` |
+| CloakVestingDeployer | `0x4ff5a120ce5251525d7325fb40a55cfaf0b915cf` | `0xf58e97d4b1f9d9ce922316376d28f4efc5d4ccfa` |
+| CloakPremiumConfig | `0xd90df3968f1777c8310d8d2450bb590140452c4e` | `0xab8af9ac13c209bf52e07d38c97288c42c5c97a7` |
+| CloakDropFactory | `0x53f48611326542ec52f67d97cecd0aac092d98ba` | `0xfd1702818c941b9f3fbaefebb6bba7f414c55b84` |
+| CloakEscrowDropFactory | `0xfb6a60a5050f708a7a1625a727d91f9c0d6f933a` | `0xfe2bdf469643ad22765fcc785ca778defdc6a094` |
+| CloakFundsGate | `0x5af01e6200de0ef5e953204409f6859a58b56ecb` | `0x556a92030fd7b8906e9f351f134fb735e0698423` |
+| GloamFundsVerifierFinal | `0xbff59d4b920d663726a27effd1a248779a894aa3` | `0x27670983bef2a1b7265685dfbf3145ef473a1019` |
+| CloakReceiptCheck | `0xb090ce7dcf42e6118d7ae0ef5e104559f732e2bc` | `0x6127dad0e60a6bfc8fda71836a1c0705217df899` |
+| GloamReceiptVerifierFinal | `0x238ea06e32289f280c3046b81d3c16650d43e5a6` | `0x4cbde09d88ac4d91001ba8d0cf971925971eb0ba` |
+| CloakRouter | `0xcf8d463ab990edb1f452d59f03f47da5061e2d39` | `0xcb2636fcb7c9ee2a65174339cfc1f9cee7348a19` |
+| CloakRoutePools | `0x0efdcad4e4f2bb58a2042fbd572c06e6057eebb8` | `0x2e390e50b6d267ce1c48a52eb6fcec52a52b01cb` |
+| CloakRouterSettings | `0xb777801ad06ca045e06970ef6b24047e4674ae8d` | `0x3c91db11280ebc267a9ec061efab9edd83722d31` |
+| CloakQuoter | `0x8438e50c019840ccbe3831c59fd7bf49c8dc8c54` | `0x2c71e7f158175511ac140303477fb50d0e052736` |
+| CloakTradeFee | `0xc613bee2e7ba81bc7fbfcb6588627020dec58256` | `0x6123330a8a5484156e1da5013bf548833fbdff6c` |
+| CloakBatcher | `0x301b2014efb35ee9b4d93209aa17252b0491168c` | `0xb1cf87cff57136ffe8202a0333dfd557a488a629` |
+| CloakReceive | `0x3b1c6cea6efc0df33026297e0bc9d5f5233d5cbc` | `0x03098af800f15b6b9805fabb6c17fb64fcd4d08f` |
+| CloakBids | `0x5adc2e175cbac0600747ad083161336e78488866` | `0xd25b8045782b499d3b1aa9ebe4b953c226ffdc32` |
+| CloakBuyback | `0x7e12fef3232ec4f86a0624f4c3c73f46666fc8c6` | `0xa942b26751a004e8ce083b7be7fb25fd8c82c1e2` |
+| CloakGovernor | `0xf80e89f6b626b2f29e84e60172c0d1b8e5b6f1d3` | `0x10e8fa8459ccd4eafc0f935b02d9a9d5d2ac31bd` |
+| OTC token list | `0xa9222f1808a7e4048d732433c85d5f219cc743c1` | `0x6e80bee7387a977cbd8ee09b250c929bd9927205` |
+| OTC token sale factory | `0xbb603e786812ea2ec8ecec80331dd55855cf37e0` | `0xeb12715b8ac84e7436b1f32695be002ebf7a2be6` |
+| OTC deal links | `0x906953c61a5066b672dfc6490acc449e4fed229d` | `0xba256c46a195fd56d259ac3a43956e797b531540` |
+| OTC wanted posts | `0xd767ea258a5ede4d2fd4002f5b679d80c41948a9` | `0xa7adce23b705edaf5d100d8e5ffa563ad512e09a` |
 
 ### Dec 22, 2026, testnet: CloakRouter takes several notes in one trade
 

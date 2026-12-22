@@ -1782,7 +1782,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakLaunchVault",
-  "address": "0x9feb90560dd448d64dbcc845bde41dbf57213ab0",
+  "address": "0x110a43c550049fe3fb3ea43c9c1559060f307d65",
   "what": "Holds launch tokens privately from their first trade. Admits each settled launch of CloakFactory.",
   "status": "testing",
   "control": "Its VaultOwnerGuard, held by the testnet main wallet. Limits and fees change through it. It can never swap a proof checker. New factories and higher caps wait 3 days.",
@@ -1824,7 +1824,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "Launch vault owner (VaultOwnerGuard)",
-  "address": "0x8e0f57387c8d64d15dbb82d86f7f2493e1706859",
+  "address": "0x988d108e10efdd5f56eaf2192e25186f27ea3633",
   "what": "Owns CloakLaunchVault and forwards only limit and fee changes.",
   "status": "testing",
   "control": "The testnet main wallet.",
@@ -1846,7 +1846,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakEcosystemVault",
-  "address": "0x5f230dd10e00eae0362ce4d60372e9b105b71975",
+  "address": "0x17e0435cde5588b010d7f5811800afebab03225c",
   "what": "Holds outside tokens Cloak approves, each listed after a public 3 days.",
   "status": "testing",
   "control": "Its VaultOwnerGuard, held by the testnet main wallet. Limits and fees change through it. It can never swap a proof checker.",
@@ -1879,7 +1879,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "Ecosystem vault owner (VaultOwnerGuard)",
-  "address": "0x982a891ca947d6416bbb502525172aeb7ab9e232",
+  "address": "0x3448f1d4c2fdc652b2c8398f720a193c5c484cc2",
   "what": "Owns CloakEcosystemVault and forwards only limit and fee changes.",
   "status": "testing",
   "control": "The testnet main wallet.",
@@ -1901,7 +1901,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakFactory",
-  "address": "0x6a2b543b394ca74dac99600c8ebb5684871e4692",
+  "address": "0x86a19148347b1df97e15240b746f173b3007094f",
   "what": "Makes sealed-bid launches with $CLOAK holders' premium bids built in.",
   "status": "testing",
   "control": "No owner.",
@@ -1915,7 +1915,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakConfig",
-  "address": "0xea96c52cb55938d21dc691af0ca78025d43c873d",
+  "address": "0xcb6cbf9a7984492a11eedbbdd43eb808c6289595",
   "what": "The launch fee, bid caps and treasury for launches and drops.",
   "status": "testing",
   "control": "The testnet main wallet. Loosening a rule waits 3 days, tightening is instant.",
@@ -1951,7 +1951,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakV4Hook",
-  "address": "0x71BF061890c32f7bd296f87863c1255e49a1aa80",
+  "address": "0x70Bd68A2141743c6258B18FDfdB7cE8106aCaA80",
   "what": "Seeds each launch's Uniswap v4 pool and looks after it.",
   "status": "testing",
   "control": "No owner. Its fees are fixed.",
@@ -1970,7 +1970,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakVestingDeployer",
-  "address": "0xf58e97d4b1f9d9ce922316376d28f4efc5d4ccfa",
+  "address": "0x4ff5a120ce5251525d7325fb40a55cfaf0b915cf",
   "what": "Makes each launch creator's vesting contract.",
   "status": "testing",
   "control": "No owner.",
@@ -1987,7 +1987,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakPremiumConfig",
-  "address": "0xab8af9ac13c209bf52e07d38c97288c42c5c97a7",
+  "address": "0xd90df3968f1777c8310d8d2450bb590140452c4e",
   "what": "Premium bids. Holders of 1M tCLOAK bid 15% higher, proved privately.",
   "status": "testing",
   "control": "The testnet main wallet. Loosening waits 3 days.",
@@ -2006,7 +2006,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakDropFactory",
-  "address": "0xfd1702818c941b9f3fbaefebb6bba7f414c55b84",
+  "address": "0x53f48611326542ec52f67d97cecd0aac092d98ba",
   "what": "Makes sealed NFT drops with premium bids.",
   "status": "testing",
   "control": "No owner.",
@@ -2020,7 +2020,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakEscrowDropFactory",
-  "address": "0xfe2bdf469643ad22765fcc785ca778defdc6a094",
+  "address": "0xfb6a60a5050f708a7a1625a727d91f9c0d6f933a",
   "what": "Makes sealed auctions of NFTs that already exist, with premium bids.",
   "status": "testing",
   "control": "No owner.",
@@ -2034,7 +2034,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakRouter",
-  "address": "0xcb2636fcb7c9ee2a65174339cfc1f9cee7348a19",
+  "address": "0xcf8d463ab990edb1f452d59f03f47da5061e2d39",
   "what": "Every private swap, between the post-quantum test vault and Cloak's vaults.",
   "status": "testing",
   "control": "No owner. What it may trade through is in CloakRouterSettings.",
@@ -2055,9 +2055,32 @@ export const CONTRACTS: Contract[] = [
  },
  {
   "group": "testnet",
+  "name": "CloakRouter (before Dec 22)",
+  "address": "0xcb2636fcb7c9ee2a65174339cfc1f9cee7348a19",
+  "what": "An earlier router. Trades made there still claim their leftovers.",
+  "status": "legacy",
+  "control": "No owner.",
+  "fns": [
+   "cancel",
+   "claim",
+   "claimMany",
+   "exit",
+   "rescue",
+   "swap",
+   "syncGloamToken",
+   "uniswapV3SwapCallback",
+   "unlockCallback"
+  ],
+  "by": null,
+  "note": null,
+  "per": null,
+  "replacedBy": "CloakRouter"
+ },
+ {
+  "group": "testnet",
   "name": "CloakRouter (one note per trade)",
   "address": "0x1172b5f9e18a03f40dca9bca5aea875567ec3198",
-  "what": "The router before this one. Trades made there still claim their leftovers.",
+  "what": "An earlier router. Trades made there still claim their leftovers.",
   "status": "legacy",
   "control": "No owner.",
   "fns": [
@@ -2077,7 +2100,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakRoutePools",
-  "address": "0x2e390e50b6d267ce1c48a52eb6fcec52a52b01cb",
+  "address": "0x0efdcad4e4f2bb58a2042fbd572c06e6057eebb8",
   "what": "The router's library for pool swaps.",
   "status": "testing",
   "control": "None.",
@@ -2089,7 +2112,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakRouterSettings",
-  "address": "0x3c91db11280ebc267a9ec061efab9edd83722d31",
+  "address": "0xb777801ad06ca045e06970ef6b24047e4674ae8d",
   "what": "Which hooks and pool kinds the router may use.",
   "status": "testing",
   "control": "The testnet main wallet. Adding one waits 3 days, removing one is instant.",
@@ -2111,7 +2134,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakQuoter",
-  "address": "0x2c71e7f158175511ac140303477fb50d0e052736",
+  "address": "0x8438e50c019840ccbe3831c59fd7bf49c8dc8c54",
   "what": "Quotes the router's routes.",
   "status": "testing",
   "control": "None.",
@@ -2126,7 +2149,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakTradeFee",
-  "address": "0x6123330a8a5484156e1da5013bf548833fbdff6c",
+  "address": "0xc613bee2e7ba81bc7fbfcb6588627020dec58256",
   "what": "Cloak's 0.25% on sales out of Cloak's vaults, paid to CloakBuyback.",
   "status": "testing",
   "control": "The testnet main wallet. It can only lower the fee at once.",
@@ -2145,7 +2168,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakBatcher",
-  "address": "0xb1cf87cff57136ffe8202a0333dfd557a488a629",
+  "address": "0x301b2014efb35ee9b4d93209aa17252b0491168c",
   "what": "Batch orders, filled together each round.",
   "status": "testing",
   "control": "No owner.",
@@ -2167,7 +2190,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakReceive",
-  "address": "0x03098af800f15b6b9805fabb6c17fb64fcd4d08f",
+  "address": "0x3b1c6cea6efc0df33026297e0bc9d5f5233d5cbc",
   "what": "Receive addresses anyone can pay, moved into the private balance.",
   "status": "testing",
   "control": "No owner.",
@@ -2182,7 +2205,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakBids",
-  "address": "0xd25b8045782b499d3b1aa9ebe4b953c226ffdc32",
+  "address": "0x5adc2e175cbac0600747ad083161336e78488866",
   "what": "Sealed bids paid from the private balance.",
   "status": "testing",
   "control": "No owner.",
@@ -2202,7 +2225,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakFundsGate",
-  "address": "0x556a92030fd7b8906e9f351f134fb735e0698423",
+  "address": "0x5af01e6200de0ef5e953204409f6859a58b56ecb",
   "what": "Holder proofs for premium bids and gated launches, without showing the balance.",
   "status": "testing",
   "control": "No owner.",
@@ -2219,7 +2242,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "Funds proof checker (GloamFundsVerifierFinal)",
-  "address": "0x27670983bef2a1b7265685dfbf3145ef473a1019",
+  "address": "0xbff59d4b920d663726a27effd1a248779a894aa3",
   "what": "Checks holder proofs for CloakFundsGate.",
   "status": "testing",
   "control": "None. Fixed at deploy.",
@@ -2231,7 +2254,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakReceiptCheck",
-  "address": "0x6127dad0e60a6bfc8fda71836a1c0705217df899",
+  "address": "0xb090ce7dcf42e6118d7ae0ef5e104559f732e2bc",
   "what": "Checks private payment receipts.",
   "status": "testing",
   "control": "No owner.",
@@ -2243,7 +2266,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "Receipt proof checker (GloamReceiptVerifierFinal)",
-  "address": "0x4cbde09d88ac4d91001ba8d0cf971925971eb0ba",
+  "address": "0x238ea06e32289f280c3046b81d3c16650d43e5a6",
   "what": "Checks receipts for CloakReceiptCheck.",
   "status": "testing",
   "control": "None. Fixed at deploy.",
@@ -2255,7 +2278,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakGovernor",
-  "address": "0x10e8fa8459ccd4eafc0f935b02d9a9d5d2ac31bd",
+  "address": "0xf80e89f6b626b2f29e84e60172c0d1b8e5b6f1d3",
   "what": "Private conviction voting with $CLOAK held privately. Lockers earn the HYPE their locked $CLOAK earns.",
   "status": "testing",
   "control": "A guardian can cancel or kill a proposal with a public reason, and lower the cap on what it holds. Settings change after 3 days.",
@@ -2288,7 +2311,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakBuyback",
-  "address": "0xa942b26751a004e8ce083b7be7fb25fd8c82c1e2",
+  "address": "0x7e12fef3232ec4f86a0624f4c3c73f46666fc8c6",
   "what": "Takes all revenue. 40% to the treasury, 60% buys $CLOAK, 75% of which is burned.",
   "status": "testing",
   "control": "No owner. The treasury names the keeper. The splits are fixed.",
@@ -2334,7 +2357,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakOtcTokenList",
-  "address": "0x6e80bee7387a977cbd8ee09b250c929bd9927205",
+  "address": "0xa9222f1808a7e4048d732433c85d5f219cc743c1",
   "what": "The tokens Cloak OTC takes.",
   "status": "testing",
   "control": "The testnet main wallet.",
@@ -2353,7 +2376,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakOtcTokenSaleFactory",
-  "address": "0xeb12715b8ac84e7436b1f32695be002ebf7a2be6",
+  "address": "0xbb603e786812ea2ec8ecec80331dd55855cf37e0",
   "what": "Sealed auctions of token blocks.",
   "status": "testing",
   "control": "Fees only, by the testnet main wallet.",
@@ -2373,7 +2396,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakDealLink",
-  "address": "0xba256c46a195fd56d259ac3a43956e797b531540",
+  "address": "0x906953c61a5066b672dfc6490acc449e4fed229d",
   "what": "Private deals between two parties by link.",
   "status": "testing",
   "control": "Fees only, by the testnet main wallet.",
@@ -2396,7 +2419,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakWantedPost",
-  "address": "0xa7adce23b705edaf5d100d8e5ffa563ad512e09a",
+  "address": "0xd767ea258a5ede4d2fd4002f5b679d80c41948a9",
   "what": "Wanted posts answered with an offer.",
   "status": "testing",
   "control": "Fees only, by the testnet main wallet.",
