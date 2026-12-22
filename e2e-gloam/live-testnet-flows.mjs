@@ -7,7 +7,7 @@
 // OTC runs live in otc-live.mjs. Every check reads the chain.
 //
 //   DEPLOYER_PK="$TESTNET_KEEPER_PK" NODE_USE_ENV_PROXY=1 node e2e-gloam/live-testnet-flows.mjs
-// SKIP_BUYBACK=1 leaves out part 3 (since Dec 22 the buyback's keeper is the live relay's wallet, so its Saturday round runs it).
+// ONLY_BATCH=1 runs part 2 alone (with SKIP_BUYBACK=1). SKIP_BUYBACK=1 leaves out part 3 (since Dec 22 the buyback's keeper is the live relay's wallet, so its Saturday round runs it).
 // DEPLOYER_PK is the testnet main wallet (it funds the throwaway accounts and is the testnet buyback's keeper). Takes
 // about 40 minutes (the buyback's samples need real time); spends about 0.05 test HYPE.
 import { writeFileSync } from "node:fs";
@@ -51,7 +51,7 @@ try {
   console.log(`Live testnet flows through ${D.relayerUrl}. Main wallet ${formatEther(await pub.getBalance({ address: main.account.address }))} HYPE.`);
 
   // ── 1. a receive address ───────────────────────────────────────────────────────────────────────────────
-  {
+  if (process.env.ONLY_BATCH !== "1") {
     const b = await fresh("0.002");
     const B = await GloamPrivate.unlock(b.wallet, cfg(), { checkStable: false, search: false });
     const rAddr = await B.receiveAddress(0);

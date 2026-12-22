@@ -47,6 +47,9 @@ test("a round with less room than the amount gets one order that fits, and the r
   const r = batchOrdersFor(10n ** 15n, 169_170_000_000_000n, [10n ** 16n]);
   assert.deepEqual(r, { sizes: [10n ** 14n], rest: 9n * 10n ** 14n, capped: true });
   assert.deepEqual(batchOrdersFor(37n * 10n ** 14n, 10n ** 18n, [10n ** 18n]).sizes, [20n, 10n, 5n, 2n].map((x) => x * 10n ** 14n));
+  // over a quarter of the room: still one order, so nothing spills into a round this one moves the price for
+  assert.deepEqual(batchOrdersFor(177n * 10n ** 12n, 177n * 10n ** 12n, [10n ** 18n]), { sizes: [10n ** 14n], rest: 77n * 10n ** 12n, capped: true });
+  assert.deepEqual(batchOrdersFor(2n * 10n ** 14n, 3n * 10n ** 14n, [10n ** 18n]), { sizes: [2n * 10n ** 14n], rest: 0n, capped: true });
   assert.deepEqual(batchOrdersFor(10n ** 15n, 0n, [10n ** 16n]), { sizes: [], rest: 10n ** 15n, capped: true });
   assert.equal(batchOrdersFor(10n ** 15n, null, [10n ** 16n]).capped, false);
 });

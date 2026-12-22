@@ -236,13 +236,14 @@ export function standardSizesFor(amount: bigint, notes: bigint[], max: number, m
 }
 
 /**
- * The batch orders for `amount` when one side of the round still takes `room` (null: not known yet). When the round
- * can't take it all, one order that fits: more of them would spill into the next rounds, which are refunded once this
- * one has moved the pool's price more than 2% (live testnet, Dec 22: 6 orders of a round's last 0.00017, 1 filled).
+ * The batch orders for `amount` when one side of the round still takes `room` (null: not known yet). An amount over a
+ * quarter of it goes as one order that fits: orders take about 25 s each, so several spill into the next rounds, and
+ * those are refunded once this one has moved the pool's price more than 2%, which takes about a quarter of a round's
+ * 4% (live testnet, Dec 22: 6 orders of a round's last 0.00017, 1 filled).
  */
 export function batchOrdersFor(amount: bigint, room: bigint | null, notes: bigint[], maxOrders = 6): { sizes: bigint[]; rest: bigint; capped: boolean } {
-  const capped = room !== null && room < amount;
-  const { sizes } = standardSizesFor(capped ? room : amount, notes, capped ? 1 : maxOrders);
+  const capped = room !== null && room < amount * 4n;
+  const { sizes } = standardSizesFor(capped && room < amount ? room : amount, notes, capped ? 1 : maxOrders);
   return { sizes, rest: amount - sizes.reduce((a, s) => a + s, 0n), capped };
 }
 

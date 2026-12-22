@@ -326,7 +326,7 @@ export function Trade() {
   else if (amountIn <= 0n) cta = { label: "Enter an amount", disabled: true }; // a pasted "-0.01" parses (review W-13)
   else if (short) cta = from?.kind !== "launch" && from?.kind !== "eco" ? { label: `Shield ${fromSym} first`, href: `/app/portfolio/shield${from ? `?token=${from.token}` : ""}` } : { label: `Not enough private ${fromSym}`, disabled: true };
   else if (mode === "batch" && room === undefined) cta = { label: "Checking the round…", disabled: true };
-  else if (mode === "batch" && split.sizes.length === 0) cta = { label: split.capped ? "This round is full, try the next one" : "Amount too small", disabled: true };
+  else if (mode === "batch" && split.sizes.length === 0) cta = { label: room != null && room < amountIn ? "This round is full, try the next one" : "Amount too small", disabled: true };
   // not measured yet, or not measurable, is never treated as safe (second pass F-22)
   // the impact is shown, never a wall (Bob, Dec 12): only a severe one asks for a tick that the person saw it
   // the price check takes a second: the button waits for it, so a fast click can't skip the impact warning (reviewers)
@@ -414,7 +414,7 @@ export function Trade() {
                 <div className="summary" style={{ margin: "0 0 12px" }}>
                   <div className="row"><span className="mute">Standard orders</span><span className="mono">{split.sizes.map(fmtIn).join(" + ")}</span></div>
                   {split.rest > 0n && <div className="row"><span className="mute">Stays in your balance</span><span className="mono">{fmtIn(split.rest)}</span></div>}
-                  {split.capped && <div className="row"><span className="mute">Why not all of it</span><span style={{ textAlign: "right" }}>One round takes up to 4% of the pool. Send the rest a few minutes later</span></div>}
+                  {split.capped && split.rest > 0n && <div className="row"><span className="mute">Why not all of it</span><span style={{ textAlign: "right" }}>More would move the price too far in one round. Send the rest a few minutes later</span></div>}
                   {split.sizes.length > 1 && <div className="row"><span className="mute">Why {split.sizes.length} orders</span><span style={{ textAlign: "right" }}>Standard sizes hide your amount. Pick Instant for one trade</span></div>}
                 </div>
               )}
