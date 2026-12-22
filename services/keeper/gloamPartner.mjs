@@ -19,10 +19,15 @@
 // The key: GLOAM_API_KEY, from Render's secrets only. It is never logged, never in the repository, never in a reply.
 // No partner fee is ever sent (Bob, Dec 9): Cloak charges its users nothing on top.
 
+import { parseAbi, parseEventLogs, zeroAddress } from "viem";
+
 // www.: gloam.trade answers with a redirect to www.gloam.trade, and a redirect to another host drops the Authorization
 // header (fetch's rule), so every cash out reached Gloam without the key and came back 401 missing_key (Dec 13)
 const DEFAULT_URL = "https://www.gloam.trade/api/v1/relay";
 const TIMEOUT_MS = 20_000;
+
+const ACTIVITY_URL = "https://www.gloam.trade/api/v1/activity?limit=200"; // 200 is the most it lists
+const UNSHIELDED = parseAbi(["event Unshielded(bytes32 indexed nullifier, address indexed asset, address indexed to, uint256 amount)"]);
 
 export class GloamNoAnswer extends Error {}
 
@@ -84,4 +89,60 @@ export function createGloamPartner({ apiKey, vault, chainId, url = DEFAULT_URL, 
   }
 
   return { takes, unshield, stats: () => ({ vault: served, sent, refused, noAnswer }) };
+}
+
+/**
+ * How much HYPE Cloak's users cashed out through Gloam's relay, for the Volume page's "via Cloak". Those transactions
+ * come from Gloam's wallet, so nothing on chain says they are Cloak's: Gloam's record of our key does. It gives the
+ * hashes only, and each amount is read from the vault's own event.
+ *
+ * Only a total goes out, and only up to the end of the last UTC day: a live figure would tell anyone watching which
+ * withdrawal had just come through Cloak.
+ *
+ * @param keeper  the keeper's own wallet: what it sent, the page counts by itself
+ * @returns {{ refresh: () => Promise<void>, total: () => { withdrawn: string | null, atLeast: boolean } } | null}
+ *          withdrawn is wei, null until the record has been read once; atLeast when Gloam lists fewer than it counts
+ */
+export function createPartnerTotal({ apiKey, vault, chainId, publicClient, keeper, url = ACTIVITY_URL, fetchImpl = globalThis.fetch, timeoutMs = TIMEOUT_MS, now = () => Date.now(), log = () => {} }) {
+  if (!apiKey || !vault) return null;
+  const found = new Map(); // tx hash -> { amount, at }: a transaction never changes, so each is read once
+  let read = false;
+  let atLeast = false;
+
+  async function refresh() {
+    try {
+      const res = await fetchImpl(url, { headers: { authorization: `Bearer ${apiKey}` }, redirect: "manual", signal: AbortSignal.timeout(timeoutMs) });
+      const json = await res.json().catch(() => null);
+      const data = json?.data ?? json;
+      if (!res.ok || !Array.isArray(data?.recent)) throw new Error(`Gloam's activity answered ${res.status}`);
+      const cashOuts = data.recent.filter((x) => x?.kind === "cash_out");
+      let missed = Number(data.totals?.cashOuts ?? 0) > cashOuts.length;
+      for (const x of cashOuts) {
+        if (Number(x.chainId) !== chainId) continue;
+        const hash = String(x.txHash).toLowerCase();
+        if (!/^0x[0-9a-f]{64}$/.test(hash) || found.has(hash)) continue;
+        try {
+          const r = await publicClient.getTransactionReceipt({ hash });
+          const { timestamp } = await publicClient.getBlock({ blockNumber: r.blockNumber });
+          const paid = r.status !== "success" || r.from.toLowerCase() === keeper.toLowerCase() ? [] : parseEventLogs({ abi: UNSHIELDED, logs: r.logs });
+          const amount = paid.filter((l) => l.address.toLowerCase() === vault.toLowerCase() && l.args.asset === zeroAddress).reduce((a, l) => a + l.args.amount, 0n);
+          found.set(hash, { amount, at: Number(timestamp) });
+        } catch {
+          missed = true; // not mined yet, or the node didn't answer: read again next time
+        }
+      }
+      atLeast = missed;
+      read = true;
+    } catch (e) {
+      log(`[gloam partner] withdrawal total not refreshed: ${e.name === "TimeoutError" ? "timed out" : e.message}`);
+    }
+  }
+
+  function total() {
+    const today = Math.floor(now() / 86_400_000) * 86_400;
+    const sum = [...found.values()].filter((x) => x.at < today).reduce((a, x) => a + x.amount, 0n);
+    return { withdrawn: read ? sum.toString() : null, atLeast };
+  }
+
+  return { refresh, total };
 }

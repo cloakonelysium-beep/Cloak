@@ -1,8 +1,8 @@
 // node --test services/keeper/gloamPartner.test.mjs
 import assert from "node:assert/strict";
 import test from "node:test";
-import { encodeFunctionData, parseAbi } from "viem";
-import { createGloamPartner, GloamNoAnswer } from "./gloamPartner.mjs";
+import { encodeFunctionData, pad, parseAbi, toHex } from "viem";
+import { createGloamPartner, createPartnerTotal, GloamNoAnswer } from "./gloamPartner.mjs";
 import { createGloamRelay } from "./gloam.mjs";
 
 const KEY = "gloam_live_test0000000000000000";
@@ -109,4 +109,68 @@ test("keeper: a cash out on the old vault stays on the keeper", async () => {
   assert.equal(await relay({ to: OLD_VAULT, data }), OWN_HASH);
   assert.equal(asked, 0);
   assert.equal(sentByKeeper.length, 1);
+});
+
+// ── the total for the Volume page ──
+const GLOAM_WALLET = "0x00000000000000000000000000000000000060a0";
+const KEEPER = "0x000000000000000000000000000000000000beef";
+const TOPIC = "0x30b76ac0da56cfe7d189cac50fddb8605587482a710e09bbf79ef47e5ef8c300";
+const h = (n) => toHex(n, { size: 32 });
+const DAY = 86_400;
+/** `txs`: hash number -> { amount, day, from, vault, asset, status }. The clock reads day 10, noon. */
+function totalWorld(txs, { recent, cashOuts, status = 200 } = {}) {
+  let reads = 0;
+  const publicClient = {
+    getTransactionReceipt: async ({ hash }) => {
+      reads++;
+      const t = txs[Number(BigInt(hash))];
+      if (!t) throw new Error("not found");
+      return {
+        status: t.status ?? "success", from: t.from ?? GLOAM_WALLET, blockNumber: BigInt(t.day * DAY + 5),
+        logs: [{ address: t.vault ?? PQ_VAULT, topics: [TOPIC, h(1), pad(t.asset ?? ASSET), pad(TO)], data: toHex(t.amount, { size: 32 }) }],
+      };
+    },
+    getBlock: async ({ blockNumber }) => ({ timestamp: blockNumber }),
+  };
+  const items = recent ?? Object.keys(txs).map((n) => ({ kind: "cash_out", chainId: 99901, txHash: h(Number(n)) }));
+  const seen = [];
+  const fetchImpl = async (url, init) => (seen.push({ url, init }), { ok: status === 200, status, json: async () => ({ totals: { cashOuts: cashOuts ?? items.filter((x) => x.kind === "cash_out").length }, recent: items }) });
+  const p = createPartnerTotal({ apiKey: KEY, vault: PQ_VAULT, chainId: 99901, publicClient, keeper: KEEPER, fetchImpl, now: () => (10 * DAY + DAY / 2) * 1000 });
+  return { p, seen, reads: () => reads };
+}
+
+test("the total adds what the vault paid, up to the end of yesterday", async () => {
+  const w = totalWorld({ 1: { amount: 4n, day: 8 }, 2: { amount: 3n, day: 9 }, 3: { amount: 100n, day: 10 } });
+  assert.deepEqual(w.p.total(), { withdrawn: null, atLeast: false }); // not read yet: never shown as zero
+  await w.p.refresh();
+  assert.deepEqual(w.p.total(), { withdrawn: "7", atLeast: false });
+  assert.match(w.seen[0].url, /^https:\/\/www\.gloam\.trade\//);
+  assert.equal(w.seen[0].init.redirect, "manual"); // the key never follows a redirect
+  await w.p.refresh();
+  assert.equal(w.reads(), 3); // each transaction is read once
+});
+
+test("only HYPE cash outs from this vault on this chain count, and not the keeper's own", async () => {
+  const w = totalWorld(
+    { 1: { amount: 4n, day: 8 }, 2: { amount: 50n, day: 8, status: "reverted" }, 3: { amount: 50n, day: 8, vault: OLD_VAULT }, 4: { amount: 50n, day: 8, asset: TO }, 5: { amount: 50n, day: 8, from: KEEPER }, 6: { amount: 50n, day: 8 }, 7: { amount: 50n, day: 8 } },
+    { recent: [...[1, 2, 3, 4, 5].map((n) => ({ kind: "cash_out", chainId: 99901, txHash: h(n) })), { kind: "cash_out", chainId: 4663, txHash: h(6) }, { kind: "deposit", chainId: 99901, txHash: h(7) }, { kind: "cash_out", chainId: 99901, txHash: "0xnope" }] },
+  );
+  await w.p.refresh();
+  assert.deepEqual(w.p.total(), { withdrawn: "4", atLeast: false });
+});
+
+test("a list shorter than Gloam's count, or a receipt that can't be read, makes it 'at least'", async () => {
+  const short = totalWorld({ 1: { amount: 4n, day: 8 } }, { cashOuts: 300 });
+  await short.p.refresh();
+  assert.deepEqual(short.p.total(), { withdrawn: "4", atLeast: true });
+  const gone = totalWorld({ 1: { amount: 4n, day: 8 } }, { recent: [1, 2].map((n) => ({ kind: "cash_out", chainId: 99901, txHash: h(n) })) });
+  await gone.p.refresh();
+  assert.deepEqual(gone.p.total(), { withdrawn: "4", atLeast: true });
+});
+
+test("no answer from Gloam keeps the total unknown, and no key turns it off", async () => {
+  const w = totalWorld({ 1: { amount: 4n, day: 8 } }, { status: 500 });
+  await w.p.refresh();
+  assert.equal(w.p.total().withdrawn, null);
+  assert.equal(createPartnerTotal({ apiKey: "", vault: PQ_VAULT, chainId: 99901 }), null);
 });

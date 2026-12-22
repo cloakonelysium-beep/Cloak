@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { parseAbi, zeroAddress, type Address, type Hex } from "viem";
-import { BASELINE, CHAIN_ID, GLOAM, IS_MAINNET, txLink } from "../config";
+import { BASELINE, CHAIN_ID, GLOAM, IS_MAINNET, txLink, KEEPER_URL } from "../config";
 import { friendly } from "../errors";
 import { hype, usd } from "../format";
 import { readCloak, publicClient } from "../wallet";
@@ -19,6 +19,8 @@ export interface Stats {
   shielded: bigint;
   /** HYPE withdrawn through Cloak: out of Cloak's own vaults, or out of Gloam's vault by Cloak's keeper or contracts */
   withdrawnViaCloak?: bigint;
+  /** true when the part Gloam's relay sent for Cloak couldn't be read in full, so the figure above is a floor */
+  viaAtLeast?: boolean;
   withdrawn: bigint;
   swapVolume: bigint;
   swaps: number;
@@ -52,6 +54,26 @@ function savedStats(): Stats | null {
 }
 
 type Ev = { args: Record<string, unknown>; blockNumber: bigint; transactionHash: Hex; address: Address };
+
+/**
+ * HYPE that Cloak's users withdrew through Gloam's relay. It goes out from Gloam's wallet, so the chain can't tell it
+ * from anyone else's: Cloak's keeper reads Gloam's record of it and gives the total, up to yesterday (gloamPartner.mjs).
+ */
+async function throughGloam(): Promise<{ amount: bigint; atLeast: boolean }> {
+  const last = saved<string>("viaGloam");
+  try {
+    if (!KEEPER_URL) return { amount: 0n, atLeast: false };
+    const s = await fetch(KEEPER_URL, { cache: "no-store", signal: AbortSignal.timeout(8_000) }).then((r) => r.json());
+    if (s.partner === null) return { amount: 0n, atLeast: false }; // this network's keeper sends everything itself
+    if (typeof s.partner?.withdrawn === "string" && /^\d{1,30}$/.test(s.partner.withdrawn)) {
+      save("viaGloam", s.partner.withdrawn);
+      return { amount: BigInt(s.partner.withdrawn), atLeast: !!s.partner.atLeast };
+    }
+  } catch {
+    /* the keeper didn't answer: the last total this browser saw */
+  }
+  return { amount: typeof last === "string" && /^\d{1,30}$/.test(last) ? BigInt(last) : 0n, atLeast: true };
+}
 
 /** Cloak's keeper wallets (deployments/elysium-mainnet-partner.json): a deposit they sent went through Cloak. */
 const KEEPER_WALLETS = IS_MAINNET ? ["0x4039f9dd5198108e417a6e568d53b4a8fd0f5442"] : [];
@@ -128,6 +150,7 @@ const slot = limiter(4);
 
 export async function loadStats(): Promise<Stats> {
   if (cache && Date.now() - cache.at < 20_000) return cache.data;
+  const gloamPart = throughGloam();
   const g = GLOAM;
   if (!g) throw new Error("Cloak v2 isn't deployed on this network.");
   const v5 = g.v5;
@@ -165,7 +188,7 @@ export async function loadStats(): Promise<Stats> {
   const shielded = sum(hypeShields.map((e) => e.args.amount as bigint));
   const withdrawn = sum(hypeUnshields.map((e) => e.args.amount as bigint));
   // through Cloak: every withdrawal from Cloak's own vaults, and withdrawals from Gloam's vault sent by Cloak's keeper
-  // or made by Cloak's contracts. The same rule as the Gloam partner report. Withdrawals, not deposits: a deposit made
+  // or made by Cloak's contracts, plus what Gloam's relay sent for Cloak. The same rule as the Gloam partner report. Withdrawals, not deposits: a deposit made
   // from a person's own wallet in Cloak's app looks like anyone's on chain, a withdrawal through Cloak never does.
   const lower = (xs: (string | undefined)[]) => new Set(xs.filter(Boolean).map((x) => String(x).toLowerCase()));
   // Gloam's vaults: the post-quantum one and Gloam's old one (a legacy vault since the switch). Cloak's own old vaults stay Cloak's.
@@ -179,7 +202,11 @@ export async function loadStats(): Promise<Stats> {
     const p = parties.get(e.transactionHash);
     return !!p && (keepers.has(p.from) || cloakTo.has(p.to));
   };
-  const withdrawnViaCloak = sum(hypeUnshields.filter(viaCloak).map((e) => e.args.amount as bigint));
+  const seenViaCloak = sum(hypeUnshields.filter(viaCloak).map((e) => e.args.amount as bigint));
+  const gloamSent = await gloamPart;
+  // never more than the withdrawals the rule above left out
+  const others = withdrawn - seenViaCloak;
+  const withdrawnViaCloak = seenViaCloak + (gloamSent.amount < others ? gloamSent.amount : others);
   // the HYPE side of each private swap: amount in for buys, amount out for sells
   const hypeSwaps = swaps.filter((e) => isHype(e.args.assetIn) || isHype(e.args.assetOut));
   const swapHype = hypeSwaps.map((e) => (isHype(e.args.assetIn) ? (e.args.amountIn as bigint) : (e.args.amountOut as bigint)));
@@ -197,6 +224,7 @@ export async function loadStats(): Promise<Stats> {
     legacyHype,
     shielded,
     withdrawnViaCloak,
+    viaAtLeast: gloamSent.atLeast,
     withdrawn,
     swapVolume,
     swaps: swaps.length,
@@ -312,7 +340,7 @@ export function Volume() {
             <Card
               k="Shielded (all time)"
               v={hype(s.shielded, 4)}
-              sub={`${hype(s.withdrawn, 2)} withdrawn${s.withdrawnViaCloak !== undefined ? `, ${hype(s.withdrawnViaCloak, 2)} via Cloak` : ""}`}
+              sub={`${hype(s.withdrawn, 2)} withdrawn${s.withdrawnViaCloak !== undefined ? `, ${s.viaAtLeast ? "at least " : ""}${hype(s.withdrawnViaCloak, 2)} via Cloak` : ""}`}
             />
             <Card k="Private swap volume" v={hype(s.swapVolume, 4)} sub={`${s.swaps.toLocaleString()} private swap${s.swaps === 1 ? "" : "s"}${s.tokenSwaps ? `, ${s.tokenSwaps} of them token to token` : ""}`} />
             <Card k="Sealed-bid deposits" v={hype(s.bidDeposits, 4)} sub={`${s.bids} sealed bid${s.bids === 1 ? "" : "s"} across ${s.launches} launch${s.launches === 1 ? "" : "es"}${s.drops?.count ? ` and ${s.drops.count} drop${s.drops.count === 1 ? "" : "s"}` : ""} · ${hype(s.raised, 4)} HYPE raised`} />

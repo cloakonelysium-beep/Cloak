@@ -129,7 +129,7 @@ export function Pitch() {
   }, []);
 
   // the "via Cloak" share, where this build of the Volume page counts it
-  const via = (stats as (Stats & { withdrawnViaCloak?: bigint }) | null)?.withdrawnViaCloak;
+  const via = stats?.withdrawnViaCloak;
   const burned = token ? whole(token.burned + token.atDead) : null;
   const launches = stats ? stats.launches + (stats.drops?.count ?? 0) : null;
 
@@ -195,7 +195,7 @@ export function Pitch() {
           <h2 className="p-h">Real use, on chain</h2>
           <div className="pk-stats">
             <Stat v={stats ? hype(stats.shielded, 1) : "…"} k="HYPE shielded, all time" />
-            <Stat v={stats ? hype(stats.withdrawn, 1) : "…"} k={via !== undefined ? `HYPE withdrawn, ${hype(via, 1)} via Cloak` : "HYPE withdrawn"} />
+            <Stat v={stats ? hype(stats.withdrawn, 1) : "…"} k={via !== undefined ? `HYPE withdrawn, ${stats?.viaAtLeast ? "at least " : ""}${hype(via, 1)} via Cloak` : "HYPE withdrawn"} />
             <Stat v={stats ? (stats.privateTxs + stats.swaps + stats.bids).toLocaleString() : "…"} k="private transactions" />
             <Stat v={launches ?? "…"} k="launches and NFT drops" />
             <Stat v={days ?? "…"} k="days live on mainnet" />

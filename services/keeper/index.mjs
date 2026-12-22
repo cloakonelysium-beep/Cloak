@@ -20,7 +20,7 @@ import { createServer } from "node:http";
 import { startLeaves } from "./leaves.mjs";
 import { startSchedule } from "./schedule.mjs";
 import { createGloamRelay } from "./gloam.mjs";
-import { createGloamPartner } from "./gloamPartner.mjs";
+import { createGloamPartner, createPartnerTotal } from "./gloamPartner.mjs";
 import { createOtcGasless } from "./otc.mjs";
 import { createGloamLoop } from "./gloamLoop.mjs";
 import { createBuybackJob } from "./buyback.mjs";
@@ -142,6 +142,18 @@ const gloamRelay = process.env.GLOAM_MEMO && (process.env.GLOAM_VAULT || process
       log: console.log,
     })
   : null;
+
+// what Cloak's users cashed out through Gloam's relay, a day behind, for the Volume page (gloamPartner.mjs)
+const partnerTotal = gloamRelay && createPartnerTotal({ apiKey: process.env.GLOAM_API_KEY, vault: process.env.GLOAM_PARTNER_VAULT, chainId: CHAIN_ID, publicClient, keeper: account.address, log: console.log });
+if (partnerTotal) {
+  partnerTotal.refresh();
+  setInterval(partnerTotal.refresh, 3_600_000).unref();
+}
+/** The partner relay's public status: no count of what it sent, which would show each cash out as Cloak's as it lands. */
+function partnerStatus() {
+  const p = gloamRelay?.stats().partner;
+  return p ? { vault: p.vault, refused: p.refused, noAnswer: p.noAnswer, ...partnerTotal?.total() } : null;
+}
 
 /** The chain's clock (pieces are timed by it), kept fresh every 20 s and run forward in between. Review O-15. */
 let chainAt = { chain: Math.floor(Date.now() / 1000), local: Date.now() };
@@ -722,7 +734,7 @@ createServer((req, res) => {
   }
   if (req.method === "GET" && (path === "/" || path === "/health")) {
     status.awake.why = pendingWork(); // live, not as of the last self-ping (up to 10 minutes old)
-    keeperGas().then((gas) => send(req, res, 200, { ...status, gas, relay: !!gloamRelay, partner: gloamRelay?.stats().partner ?? null, schedule: !!gloamRelay, leaves: leafVaults.map((v) => v.address), claimDelay: CLAIM_DELAY, pushClaims: PUSH_CLAIMS }));
+    keeperGas().then((gas) => send(req, res, 200, { ...status, gas, relay: !!gloamRelay, partner: partnerStatus(), schedule: !!gloamRelay, leaves: leafVaults.map((v) => v.address), claimDelay: CLAIM_DELAY, pushClaims: PUSH_CLAIMS }));
     return;
   }
   send(req, res, 404, { error: "not found" });
