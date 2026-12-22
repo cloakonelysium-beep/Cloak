@@ -153,6 +153,8 @@ export interface GloamDeployment {
   baseline?: {
     router: Address;
     routerBlock: bigint;
+    /** Routers this one replaced, newest first: their trades still count and still claim. */
+    previousRouters?: { address: Address; block: bigint }[];
     settings: Address;
     tradeFee: Address;
     quoter: Address;
@@ -358,8 +360,9 @@ export const deployments: Record<number, CloakDeployment> = {
       fundsGate: "0x556a92030fd7b8906e9f351f134fb735e0698423",
       receiptCheck: "0x6127dad0e60a6bfc8fda71836a1c0705217df899",
       baseline: {
-        router: "0x1172b5f9e18a03f40dca9bca5aea875567ec3198",
-        routerBlock: 37511470n,
+        router: "0xcb2636fcb7c9ee2a65174339cfc1f9cee7348a19",
+        routerBlock: 37661860n,
+        previousRouters: [{ address: "0x1172b5f9e18a03f40dca9bca5aea875567ec3198", block: 37511470n }],
         settings: "0x3c91db11280ebc267a9ec061efab9edd83722d31",
         tradeFee: "0x6123330a8a5484156e1da5013bf548833fbdff6c",
         quoter: "0x2c71e7f158175511ac140303477fb50d0e052736",

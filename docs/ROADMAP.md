@@ -180,8 +180,9 @@ Kept open on purpose (Dec 3, 2026); nothing is built for them until Bob decides.
 `docs/specs/TRADE-SPLITS-AND-FEES.md`.
 
 - [ ] **Trades in several parts (the multi-note router).** One trade spends one note and Gloam's circuits never merge
-  notes, so a much-used balance trades in many parts. The fix on the table is a new router that spends several notes
-  in one swap (new contract, testnet first). The app already says why a trade splits (`tradePlanWhy`). **Bob.**
+  notes, so a much-used balance trades in many parts. A new router that spends several notes in one swap is
+  deployed on testnet (Dec 22, `CloakRouter` in `deployments/elysium-testnet.json`). Next: live trades there, then the
+  auditor's review before mainnet. **Bob.**
 - [x] **$CLOAK's holder fees in Gloam's vault.** Closed Dec 11 (D-25): Gloam sends that HYPE to Cloak's buyback
   through its next Elysium vault.
 

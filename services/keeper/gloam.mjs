@@ -67,6 +67,9 @@ const EXIT_SELECTORS = new Set(
     "rescue((bytes32,address,uint256,bytes32,address,uint256,bytes32,address,uint256))",
     "claim(bytes32,(bytes,bytes32,address,uint256),bytes)",
     "exit(bytes32,address,bytes)",
+    // CloakRouter with pockets: the owner ends a swap that didn't run, and takes back what it holds as notes
+    "cancel((bytes32,address,uint256,bytes32,address,uint256,bytes32,address,uint256),bytes)",
+    "claimMany(bytes32,(bytes,bytes32,address,uint256)[],bytes)",
     // CloakGloamBatcher
     "claim((bytes32,address,bool,uint128,address,address),(bytes,bytes32,address,uint256),bytes)",
     "exitAfterTimeout((bytes32,address,bool,uint128,address,address))",
@@ -97,6 +100,9 @@ export const ESCROW_SELECTORS = new Set(
     "claim(bytes32,(bytes,bytes32,address,uint256),bytes)",
     "exit(bytes32,address,bytes)",
     "rescue((bytes32,address,uint256,bytes32,address,uint256,bytes32,address,uint256))",
+    // the router with pockets: both signed by the swap's owner key, and both refused when nothing is owed or waiting
+    "cancel((bytes32,address,uint256,bytes32,address,uint256,bytes32,address,uint256),bytes)",
+    "claimMany(bytes32,(bytes,bytes32,address,uint256)[],bytes)",
     // batchers (CloakBatcher, CloakGloamBatcher). cancel only for a round that holds orders, checked below
     "place((bytes,bytes32,bytes32,address,uint256),(bytes32,address,bool,uint128,address,address))",
     "claim((bytes32,address,bool,uint128,address,address),(bytes,bytes32,address,uint256),bytes)",

@@ -50,6 +50,12 @@ export interface CoreCall {
   kind: "transfer" | "unshield" | "memo" | "escrow";
 }
 
+/**
+ * Whether a submitter's error means the call was certainly never broadcast (refused in a check first). Anything else, a
+ * revert on chain or a lost answer, counts as sent.
+ */
+export const neverSent = (e: unknown): boolean => (e as { neverSent?: boolean } | null)?.neverSent === true;
+
 export type CoreSubmitter = (call: CoreCall) => Promise<Hex>;
 
 /**
@@ -80,7 +86,7 @@ export function walletCoreSubmitter(publicClient: PublicClient, wallet: WalletCl
     try {
       await publicClient.call({ account: from, to: call.to, data: call.data });
     } catch (e) {
-      throw new Error(`This ${call.kind} would fail: ${(e as { shortMessage?: string }).shortMessage ?? (e as Error).message}`);
+      throw Object.assign(new Error(`This ${call.kind} would fail: ${(e as { shortMessage?: string }).shortMessage ?? (e as Error).message}`), { neverSent: true });
     }
     const left = remainingWrites(plan, await writtenParts(publicClient, plan));
     for (let i = 0; i < left.length; i++) {
@@ -97,7 +103,13 @@ export function gloamRelaySubmitter(url: string): CoreSubmitter {
   return async (call) => {
     const r = await fetch(`${url.replace(/\/+$/, "")}/gloam/relay`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: call.kind, to: call.to, data: call.data }) });
     const j = (await r.json().catch(() => ({}))) as { txHash?: Hex; error?: string };
-    if (!r.ok || !j.txHash) throw new Error(j.error ?? `relay answered ${r.status}`);
+    if (!r.ok || !j.txHash) {
+      // certain only when the relay refused in a check of its own before anything went out. A large call goes out in
+      // parts first, and one refused after that (409 "would fail now:") went partly out, so a 409 counts as sent
+      // unless it's the check made just before the send
+      const refused = !!j.error && !/reverted on chain/i.test(j.error) && ([400, 413, 429, 503].includes(r.status) || (r.status === 409 && j.error.startsWith("this call would fail now (")));
+      throw Object.assign(new Error(j.error ?? `relay answered ${r.status}`), { neverSent: refused });
+    }
     return j.txHash;
   };
 }

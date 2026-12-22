@@ -2,7 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {IGloamVault} from "gloam/GloamVaultSwap.sol";
-import {IEscrowPayee, SwapEscrow2} from "gloam/SwapEscrow2.sol";
+import {SwapPocket} from "./SwapPocket.sol";
 
 interface IV2FactoryL {
     function getPair(address a, address b) external view returns (address);
@@ -33,19 +33,25 @@ interface IERC20L {
  *         owed to the swap, and the owner's app takes it back later as one note of exactly that amount (claim), or in
  *         the clear to an address it names (exit).
  *
- * Entering. As Gloam's: the unshield proof names a one-time SwapEscrow2 made from the swap's key (the spend, the new
- * note, the route, the owner key, the deadline), so a copier who changes any of them gets another escrow and the proof
- * fails.
+ * Entering. The unshield proof names a SwapPocket made from the swap's key (the spend, the new note, the route, the
+ * owner key, the deadline), so a copier who changes any of them gets another address and the proof fails.
+ *
+ * Several notes, one swap. The vault pays a spend to any address its proof names, so a trade bigger than the owner's
+ * largest note sends its other notes to the pocket first, each in its own transaction, and swap() last with the note in
+ * the key. The swap uses everything the pocket holds. If that isn't enough for the output it reverts whole and the
+ * notes sent earlier wait in the pocket.
  *
  * Never stuck. The note is still in the vault (the whole swap reverted), or the new note is in the vault and the
- * leftover is owed here, or the spend was sent alone and the money waits at the escrow. In that last case, before the
- * deadline anyone can send the swap again, and after it anyone can call rescue, which owes the whole input back.
+ * leftover is owed here, or money waits at the pocket. A pocket can be collected again and again: by the swap itself,
+ * by the owner key at any time (cancel, which also ends the swap), or by anyone once the swap has run, was cancelled
+ * or is past its deadline (rescue). Each collection is owed to the owner key as an entry of its own with a fixed amount
+ * (owedIdOf), so nothing a stranger sends to the pocket can change an entry the owner is claiming.
  *
  * @dev No owner, no fee, no allowlist: a hop may use only the pair the immutable V2 factory reports. No approval is
  *      given to pairs (they are paid by transfer), and the vault's approval is reset to zero after each deposit.
  *      A bad pair or token can at most cost the swap that uses it.
  */
-abstract contract CloakSwapBase is IEscrowPayee {
+abstract contract CloakSwapBase {
     struct Spend {
         bytes proof;
         bytes32 root;
@@ -82,18 +88,27 @@ abstract contract CloakSwapBase is IEscrowPayee {
     address internal constant NATIVE = address(0);
     uint256 public constant MAX_HOPS = 3;
     bytes32 private constant CLAIM_DOMAIN = keccak256("cloak.launch-swap.claim.v1");
+    bytes32 private constant CLAIM_MANY_DOMAIN = keccak256("cloak.launch-swap.claim-many.v1");
+    bytes32 private constant CANCEL_DOMAIN = keccak256("cloak.launch-swap.cancel.v1");
     bytes32 private constant EXIT_DOMAIN = keccak256("cloak.launch-swap.exit.v1");
 
     IGloamVault public immutable vault;
 
-    /// @notice What each swap (by keccak256 of its SwapKey) is owed: its leftover, or its whole input after a rescue.
+    /// @notice What each swap is owed, by owedIdOf(id, n): its leftover, and whatever was collected from its pocket.
     mapping(bytes32 => Owed) public owed;
+
+    /// @notice A swap (by keccak256 of its SwapKey) that ran or was cancelled. It never runs again.
+    mapping(bytes32 => bool) public closed;
+
+    /// @notice How many entries a swap has had in `owed` (paid ones included).
+    mapping(bytes32 => uint256) public entries;
 
     uint256 private _entered;
     bool private _openingNow;
     bool private _swappingNow;
 
     event LaunchSwap(bytes32 indexed id, address indexed assetIn, address indexed assetOut, uint256 amountIn, uint256 amountOut, uint256 leftover);
+    event Cancelled(bytes32 indexed id);
     event Rescued(bytes32 indexed id, address indexed asset, uint256 amount);
     event OwedPaid(bytes32 indexed id, address indexed asset, uint256 amount, bool toVault);
     /// @notice Cloak's fee on a sale out of its vaults, paid in what the sale brought (CloakRouterV4).
@@ -129,12 +144,12 @@ abstract contract CloakSwapBase is IEscrowPayee {
         vault = IGloamVault(vault_);
     }
 
-    /// @notice HYPE comes in from an escrow as it opens. A venue lets its own contracts pay in during a swap.
+    /// @notice HYPE comes in from a pocket as it is collected. A venue lets its own contracts pay in during a swap.
     receive() external payable virtual {
         if (!_openingNow) revert NativeRefused();
     }
 
-    /// @dev An escrow is opening (paying this contract).
+    /// @dev A pocket is being collected (paying this contract).
     function _opening() internal view returns (bool) {
         return _openingNow;
     }
@@ -188,11 +203,6 @@ abstract contract CloakSwapBase is IEscrowPayee {
         virtual
         returns (uint256 amountIn);
 
-    /// @notice SwapEscrow2 asks where to pay: always here.
-    function escrowPayee() external view returns (address) {
-        return address(this);
-    }
-
     function idOf(SwapKey memory k) public pure returns (bytes32) {
         return keccak256(abi.encode(k));
     }
@@ -205,19 +215,26 @@ abstract contract CloakSwapBase is IEscrowPayee {
         return SwapKey(s.nullifier, s.asset, s.amount, d.commitment, d.asset, d.amount, keccak256(route), ownerKey, deadline);
     }
 
-    /// @notice The address a swap's unshield proof must name.
+    /// @notice The address every spend for a swap must name: its SwapPocket.
     function escrowFor(SwapKey memory k) public view returns (address) {
-        return _escrowAt(idOf(k), k.assetIn);
+        return _pocketAt(idOf(k));
     }
 
-    function _escrowAt(bytes32 salt, address token) private view returns (address) {
-        bytes32 codeHash = keccak256(abi.encodePacked(type(SwapEscrow2).creationCode, abi.encode(token)));
-        return address(uint160(uint256(keccak256(abi.encodePacked(bytes1(0xff), address(this), salt, codeHash)))));
+    function _pocketAt(bytes32 id) private view returns (address) {
+        return address(
+            uint160(uint256(keccak256(abi.encodePacked(bytes1(0xff), address(this), id, keccak256(type(SwapPocket).creationCode)))))
+        );
+    }
+
+    /// @notice Where `owed` keeps a swap's nth entry (from 0): the swap's own id first, then one id per later entry.
+    function owedIdOf(bytes32 id, uint256 n) public pure returns (bytes32) {
+        return n == 0 ? id : keccak256(abi.encode(id, n));
     }
 
     /**
-     * @notice Spend note `s`, buy exactly `d.amount` of `d.asset` through `route`, deposit it as note `d`, and owe the
-     *         leftover to this swap. route = abi.encode(address[] path), WHYPE standing for HYPE.
+     * @notice Spend note `s`, buy exactly `d.amount` of `d.asset` through `route` with everything in the swap's pocket
+     *         (`s` and any notes sent there before), deposit it as note `d`, and owe the leftover to this swap.
+     *         route = abi.encode(address[] path), WHYPE standing for HYPE.
      */
     function swap(Spend calldata s, Deposit calldata d, bytes calldata route, address ownerKey, uint256 deadline)
         external
@@ -229,14 +246,17 @@ abstract contract CloakSwapBase is IEscrowPayee {
         if (block.timestamp > deadline) revert Expired();
         IGloamVault vIn;
         (id, vIn) = _enter(s, keyOf(s, d, route, ownerKey, deadline));
-        uint256 available = _open(id, s.asset);
+        if (closed[id]) revert Used();
+        closed[id] = true;
+        uint256 available = _collect(id, s.asset);
+        if (available == 0) revert Used();
         uint256 amountIn = _buy(id, d, available, s.asset, vIn, route);
         leftover = available - amountIn;
-        if (leftover != 0) owed[id] = Owed(s.asset, ownerKey, leftover);
+        if (leftover != 0) _owe(id, s.asset, ownerKey, leftover);
         emit LaunchSwap(id, s.asset, d.asset, amountIn, d.amount, leftover);
     }
 
-    /// @dev Pays the note to the swap's escrow, unless a spend sent alone already did.
+    /// @dev Pays the note to the swap's pocket, unless a spend sent alone already did.
     function _enter(Spend calldata s, SwapKey memory k) private returns (bytes32 id, IGloamVault v) {
         id = idOf(k);
         v = _vaultOfSpend(s);
@@ -273,14 +293,42 @@ abstract contract CloakSwapBase is IEscrowPayee {
         }
     }
 
-    /// @notice After its deadline, a swap whose spend was sent alone owes its whole input back. Anyone may call it.
+    /// @notice Collect what waits in a swap's pocket and owe it to the owner key. Anyone may call it once the swap has run
+    ///         or was cancelled, or after its deadline, and as often as something lands there.
     function rescue(SwapKey calldata k) external nonReentrant returns (uint256 amount) {
-        if (block.timestamp <= k.deadline) revert NotYet();
-        if (k.ownerKey == address(0)) revert BadKey();
         bytes32 id = idOf(k);
-        amount = _open(id, k.assetIn);
-        owed[id] = Owed(k.assetIn, k.ownerKey, amount);
+        if (block.timestamp <= k.deadline && !closed[id]) revert NotYet();
+        amount = _rescue(id, k);
+    }
+
+    /// @notice End a swap now instead of waiting for its deadline, as its owner key signed: it can't run any more, and
+    ///         what its pocket holds is owed back. Refused while the pocket is empty: there is nothing to end yet.
+    function cancel(SwapKey calldata k, bytes calldata signature) external nonReentrant returns (uint256 amount) {
+        bytes32 id = idOf(k);
+        if (_recover(cancelDigest(id), signature) != k.ownerKey) revert BadSignature();
+        if (!closed[id]) {
+            closed[id] = true;
+            emit Cancelled(id);
+        }
+        amount = _rescue(id, k);
+    }
+
+    function _rescue(bytes32 id, SwapKey calldata k) private returns (uint256 amount) {
+        if (k.ownerKey == address(0)) revert BadKey();
+        amount = _collect(id, k.assetIn);
+        if (amount == 0) revert Used();
+        _owe(id, k.assetIn, k.ownerKey, amount);
         emit Rescued(id, k.assetIn, amount);
+    }
+
+    /// @dev Books `amount` as the swap's next entry. An entry's amount never changes after this, except as its
+    ///      owner claims or exits it.
+    function _owe(bytes32 id, address asset, address ownerKey, uint256 amount) private {
+        owed[owedIdOf(id, entries[id]++)] = Owed(asset, ownerKey, amount);
+    }
+
+    function cancelDigest(bytes32 id) public view returns (bytes32) {
+        return keccak256(abi.encode(CANCEL_DOMAIN, block.chainid, address(this), id));
     }
 
     function claimDigest(bytes32 id, bytes32 commitment) public view returns (bytes32) {
@@ -302,6 +350,31 @@ abstract contract CloakSwapBase is IEscrowPayee {
         emit OwedPaid(id, o.asset, o.amount, true);
     }
 
+    function claimManyDigest(bytes32 id, bytes32[] memory commitments) public view returns (bytes32) {
+        return keccak256(abi.encode(CLAIM_MANY_DOMAIN, block.chainid, address(this), id, keccak256(abi.encode(commitments))));
+    }
+
+    /// @notice Deposit what a swap is owed as several notes, as its owner key signed: for an entry over the vault's
+    ///         per-deposit cap. The notes may add up to less than the entry, and the rest stays owed for a next call.
+    /// @dev The same call can't run twice: the vault refuses a commitment it has seen.
+    function claimMany(bytes32 id, Deposit[] calldata ds, bytes calldata signature) external nonReentrant {
+        Owed memory o = owed[id];
+        if (o.amount == 0) revert NothingOwed();
+        uint256 sum;
+        bytes32[] memory cs = new bytes32[](ds.length);
+        for (uint256 i; i < ds.length; ++i) {
+            if (ds[i].asset != o.asset) revert WrongAmount(o.amount);
+            cs[i] = ds[i].commitment;
+            sum += ds[i].amount;
+        }
+        if (sum == 0 || sum > o.amount) revert WrongAmount(o.amount);
+        if (_recover(claimManyDigest(id, cs), signature) != o.ownerKey) revert BadSignature();
+        if (sum == o.amount) delete owed[id];
+        else owed[id].amount = o.amount - sum;
+        for (uint256 i; i < ds.length; ++i) _deposit(o.asset, ds[i].amount, ds[i].commitment, ds[i].proof);
+        emit OwedPaid(id, o.asset, sum, true);
+    }
+
     /// @notice Pay what a swap is owed to `to` in the clear, as its owner key signed.
     function exit(bytes32 id, address to, bytes calldata signature) external nonReentrant {
         Owed memory o = owed[id];
@@ -320,20 +393,15 @@ abstract contract CloakSwapBase is IEscrowPayee {
 
     // ── internals ──────────────────────────────────────────────────────
 
-    function _open(bytes32 salt, address token) private returns (uint256 arrived) {
-        // an opened escrow keeps one byte of code: refuse it before a second deploy fails there and burns the gas sent
-        if (_escrowAt(salt, token).code.length != 0) revert Used();
+    /// @dev Everything in the swap's pocket, to this contract. The pocket is deployed the first time.
+    function _collect(bytes32 id, address token) private returns (uint256 arrived) {
+        address p = _pocketAt(id);
         uint256 before = _balance(token);
-        bytes memory code = abi.encodePacked(type(SwapEscrow2).creationCode, abi.encode(token));
-        address e;
+        if (p.code.length == 0) new SwapPocket{salt: id}();
         _openingNow = true;
-        assembly {
-            e := create2(0, add(code, 0x20), mload(code), salt)
-        }
+        SwapPocket(payable(p)).collect(token);
         _openingNow = false;
-        if (e == address(0)) revert Used();
         arrived = _balance(token) - before;
-        if (arrived == 0) revert Used();
     }
 
     function _deposit(address asset, uint256 amount, bytes32 commitment, bytes calldata proof) private {

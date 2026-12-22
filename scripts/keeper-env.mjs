@@ -60,6 +60,8 @@ if (baseline) {
       B.CloakRouter, B.CloakBatcher, B.CloakBids, B.CloakReceive, B.CloakFundsGate, B.CloakGovernor,
       // a replaced governor stays for exits: its lockers leave through the relay as their locks end (Dec 16)
       ...(B.previousGovernors ?? []).map((g) => g.address),
+      // a replaced router stays for exits too: leftovers and refunds of swaps made there still claim through the relay
+      ...(B.previousRouters ?? []).map((r) => r.address),
       ...(mainnet ? [GM.launchSwapV4, GM.router, GM.batcherV4, GM.bids, GM.receive, GM.fundsGate] : []),
     ].join(","),
     // the move routers (each old vault to its post-quantum one). GloamProofStage isn't relayed: the relay writes a

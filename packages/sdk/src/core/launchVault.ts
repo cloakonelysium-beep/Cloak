@@ -10,6 +10,7 @@ import { encodeAbiParameters, encodeFunctionData, keccak256, parseAbi, toHex, ze
 import { privateKeyToAccount } from "viem/accounts";
 import type { Status } from "../private/common.js";
 import type { GloamCore } from "./gloam.js";
+import { neverSent } from "./types.js";
 import { gloamBidOwnerCall, gloamFinishBid, type GloamBidRecord } from "./gloamBids.js";
 
 const SPEND_SWAP = "(bytes proof, bytes32 root, bytes32 nullifier, address asset, uint256 amount)";
@@ -23,6 +24,14 @@ export const CLOAK_LAUNCH_SWAP_ABI = parseAbi([
   `function escrowFor(${SWAP_KEY} k) view returns (address)`,
   `function idOf(${SWAP_KEY} k) pure returns (bytes32)`,
   "function owed(bytes32) view returns (address asset, address ownerKey, uint256 amount)",
+  // the router whose swaps have a pocket: it takes several notes, and gives back whatever lands there
+  `function cancel(${SWAP_KEY} k, bytes signature) returns (uint256)`,
+  "function cancelDigest(bytes32 id) view returns (bytes32)",
+  `function claimMany(bytes32 id, ${DEPOSIT_SWAP}[] ds, bytes signature)`,
+  "function claimManyDigest(bytes32 id, bytes32[] commitments) view returns (bytes32)",
+  "function closed(bytes32) view returns (bool)",
+  "function entries(bytes32) view returns (uint256)",
+  "function owedIdOf(bytes32 id, uint256 n) pure returns (bytes32)",
   "function claimDigest(bytes32 id, bytes32 commitment) view returns (bytes32)",
   "function exitDigest(bytes32 id, address to) view returns (bytes32)",
 ]);
@@ -69,7 +78,18 @@ export interface BatchOrderKey {
 
 export type LaunchRecord =
   | { kind: "batchOrder"; batcher: Address; id: Hex; key: BatchOrderKey; round: bigint; txHash: Hex }
-  | { kind: "launchSwap"; router: Address; id: Hex; key: LaunchSwapKey; txHash: Hex; vaultIn?: Address }
+  | {
+      kind: "launchSwap";
+      router: Address;
+      id: Hex;
+      key: LaunchSwapKey;
+      txHash: Hex;
+      vaultIn?: Address;
+      /** The nullifiers sent for this swap so far (one per note), the key's own included once its call goes out. */
+      tried?: Hex[];
+      /** How sending ended: `failed` may have gone out, `refused` never did. Missing while it's going out. */
+      state?: "failed" | "refused";
+    }
   | ({ kind: "bid" } & GloamBidRecord)
   /** A private bid on an NFT drop: won NFTs go to `nftTo` (a vault holds no NFTs), the HYPE refund back as a note. */
   | ({ kind: "dropBid"; nftTo: Address; holder?: boolean } & GloamBidRecord);
@@ -99,11 +119,36 @@ export async function announce(core: GloamCore, commitment: Hex, ticket: string,
 
 const signer = (core: GloamCore, nullifier: Hex) => privateKeyToAccount(core.exitKeyFor(nullifier));
 
+const pocketRouters = new Map<string, boolean>();
+
+/** Whether a router's swaps have a pocket (CloakSwapBase): several notes per swap, cancel, and late notes collected. */
+export async function hasPockets(core: GloamCore, router: Address): Promise<boolean> {
+  const at = `${core.config.chainId}:${router.toLowerCase()}`;
+  const known = pocketRouters.get(at);
+  if (known !== undefined) return known;
+  let has = true;
+  try {
+    await core.config.publicClient.readContract({ address: router, abi: SWAP, functionName: "entries", args: [toHex(0, { size: 32 })] });
+  } catch (e) {
+    // an older router answers with a revert or nothing. Anything else is a read that failed: don't guess
+    const walk = (e as { walk?: (f: (x: unknown) => boolean) => unknown }).walk;
+    const no = walk?.call(e, (x) => ["ContractFunctionRevertedError", "ContractFunctionZeroDataError", "ExecutionRevertedError"].includes((x as Error).name));
+    if (!no) throw e;
+    has = false;
+  }
+  pocketRouters.set(at, has);
+  return has;
+}
+
 /**
  * Spend exactly `amountIn` of `assetIn` from the launch vault for exactly `amountOut` of `assetOut`. The price buffer
  * (what the swap didn't need, less the vault's fee) stays owed to this swap, and finishPending() takes it back as a note.
  * Through CloakRouterV4 the input and output live in different vaults (launch tokens in the launch vault, HYPE in
  * Gloam's): pass `to`, the core of the output's vault. `core` is always the input's.
+ *
+ * On a router with pockets, an amount no single note holds goes in as several notes: all but the last are paid to the
+ * swap's address first, one call each, and the swap runs with the last. If it can't finish, finishPending() cancels it
+ * and brings back everything that got there.
  */
 export async function launchSwap(
   core: GloamCore,
@@ -115,32 +160,57 @@ export async function launchSwap(
   const pub = core.config.publicClient;
   const to = p.to ?? core;
   const vaultIn = p.to ? core.config.pool : undefined;
-  const note = await core.exactNote(p.assetIn, p.amountIn, onStatus);
+  const pockets = await hasPockets(core, p.router);
+  const notes = pockets ? await core.notesFor(p.assetIn, p.amountIn, onStatus) : [await core.exactNote(p.assetIn, p.amountIn, onStatus)];
+  const note = notes[notes.length - 1];
+  const before = notes.slice(0, -1);
+  // each extra note is proved and sent on its own
+  const deadline = p.deadline + 120n * BigInt(before.length);
   onStatus("Proving the new note");
   const out = await to.depositFor(p.assetOut, p.amountOut);
   const nullifier = toHex(note.nullifier, { size: 32 });
   const key: LaunchSwapKey = {
     nullifier,
     assetIn: p.assetIn,
-    amountIn: p.amountIn,
+    amountIn: note.amount,
     outCommitment: out.deposit.commitment,
     assetOut: p.assetOut,
     amountOut: p.amountOut,
     routeHash: keccak256(p.route),
     ownerKey: signer(core, nullifier).address,
-    deadline: p.deadline,
+    deadline,
   };
   const escrow = (await pub.readContract({ address: p.router, abi: SWAP, functionName: "escrowFor", args: [key] })) as Address;
   const id = (await pub.readContract({ address: p.router, abi: SWAP, functionName: "idOf", args: [key] })) as Hex;
-  const s = await core.spendProof(note, escrow, onStatus);
-  onRecord({ kind: "launchSwap", router: p.router, id, key, txHash: "0x", vaultIn });
-  onStatus("Swapping");
+  const rec: Extract<LaunchRecord, { kind: "launchSwap" }> = { kind: "launchSwap", router: p.router, id, key, txHash: "0x", vaultIn, tried: [] };
+  // saved before each send, with the note it spends, so nothing that went out is ever forgotten
+  const sending = (n: Hex) => {
+    rec.tried = [...rec.tried!, n];
+    onRecord({ ...rec });
+  };
   let txHash: Hex = "0x";
   try {
-    txHash = await core.config.submit({ kind: "escrow", to: p.router, data: encodeFunctionData({ abi: SWAP, functionName: "swap", args: [s, out.deposit, p.route, key.ownerKey, p.deadline] }) });
+    for (let i = 0; i < before.length; i++) {
+      const say: Status = (m) => onStatus(`Note ${i + 1} of ${notes.length}: ${m}`);
+      say("Sending");
+      sending(toHex(before[i].nullifier, { size: 32 }));
+      await core.payEscrow(before[i], escrow, say);
+    }
+    const s = await core.spendProof(note, escrow, onStatus);
+    sending(nullifier);
+    onStatus("Swapping");
+    try {
+      txHash = await core.config.submit({ kind: "escrow", to: p.router, data: encodeFunctionData({ abi: SWAP, functionName: "swap", args: [s, out.deposit, p.route, key.ownerKey, deadline] }) });
+    } catch (e) {
+      const landed = await core.landedAnyway(note.nullifier);
+      // on a router with pockets the spend alone isn't the swap: ask the router whether it ran
+      const ran = landed && (!pockets || ((await pub.readContract({ address: p.router, abi: SWAP, functionName: "closed", args: [id] }).catch(() => false)) as boolean));
+      if (!ran) throw e;
+      onStatus("It went through, though the relay's answer was lost");
+    }
   } catch (e) {
-    if (!(await core.landedAnyway(note.nullifier))) throw e;
-    onStatus("It went through, though the relay's answer was lost");
+    if (rec.tried!.length) onRecord({ ...rec, state: neverSent(e) ? "refused" : "failed" });
+    throw e;
   }
   // the memo lets the account's other devices find the note; relays take it only once the note is in the vault
   await announce(to, out.deposit.commitment, out.ticket, onStatus);
@@ -210,6 +280,7 @@ function coreOf(vault: Address, core: GloamCore, cores: GloamCore[] = []): Gloam
 }
 
 async function finishSwap(core: GloamCore, r: Extract<LaunchRecord, { kind: "launchSwap" }>, now: bigint, onStatus: Status) {
+  if (await hasPockets(core, r.router)) return finishPocketSwap(core, r, now, onStatus);
   const pub = core.config.publicClient;
   let [asset, , amount] = (await pub.readContract({ address: r.router, abi: SWAP, functionName: "owed", args: [r.id] })) as [Address, Address, bigint];
   const txHashes: Hex[] = [];
@@ -241,6 +312,82 @@ async function finishSwap(core: GloamCore, r: Extract<LaunchRecord, { kind: "lau
   const memo = await announce(core, m.deposit.commitment, m.ticket, onStatus);
   if (memo) txHashes.push(memo);
   return { outcome: `leftover of ${amount} back as a note`, txHashes };
+}
+
+/** Deposits one claimMany carries: each has its own proof to check, and a transaction has room for about five. */
+const CLAIMS_PER_TX = 4;
+
+/**
+ * finishSwap on a router with pockets. A swap that ran, or that can't finish any more, gives back everything it holds:
+ * whatever is in its pocket is collected (cancelled first if its time isn't up), every entry it is owed comes back as
+ * notes, and a note whose send failed moves to a fresh one.
+ */
+async function finishPocketSwap(core: GloamCore, r: Extract<LaunchRecord, { kind: "launchSwap" }>, now: bigint, onStatus: Status) {
+  const pub = core.config.publicClient;
+  const read = <T>(functionName: string, args: unknown[]) => pub.readContract({ address: r.router, abi: SWAP, functionName, args }) as Promise<T>;
+  const asset = r.key.assetIn;
+  const [closed, pocket] = await Promise.all([read<boolean>("closed", [r.id]), read<Address>("escrowFor", [r.key])]);
+  // still going out
+  if (!closed && !r.state && now <= r.key.deadline) return null;
+  const txHashes: Hex[] = [];
+  const me = signer(core, r.key.nullifier);
+  // amounts too small to pay for their own deposit (dust anyone can send to an address) stay where they are
+  const dust = r.key.amountIn / 10_000n;
+  const inPocket =
+    asset === zeroAddress ? await pub.getBalance({ address: pocket }) : ((await pub.readContract({ address: asset, abi: parseAbi(["function balanceOf(address) view returns (uint256)"]), functionName: "balanceOf", args: [pocket] })) as bigint);
+  if (inPocket > dust) {
+    onStatus("Taking back a trade that didn't finish");
+    const data =
+      closed || now > r.key.deadline
+        ? encodeFunctionData({ abi: SWAP, functionName: "rescue", args: [r.key] })
+        : encodeFunctionData({ abi: SWAP, functionName: "cancel", args: [r.key, await me.sign({ hash: await read<Hex>("cancelDigest", [r.id]) })] });
+    txHashes.push(await core.config.submit({ kind: "escrow", to: r.router, data }));
+  }
+  const n = Number(await read<bigint>("entries", [r.id]));
+  const [per] = (await pub.readContract({ address: core.config.pool, abi: parseAbi(["function depositLimit(address) view returns (uint128 perDeposit, uint128 total)"]), functionName: "depositLimit", args: [asset] }).catch(() => [0n, 0n])) as [bigint, bigint];
+  let back = 0n;
+  let made = 0;
+  for (let i = 0; i < n; i++) {
+    const oid = await read<Hex>("owedIdOf", [r.id, BigInt(i)]);
+    let left = (await read<[Address, Address, bigint]>("owed", [oid]))[2];
+    if (left === 0n || (i > 0 && left <= dust)) continue;
+    const whole = left;
+    onStatus("Taking back the swap's leftover");
+    while (left > 0n) {
+      const parts: bigint[] = [];
+      for (; left > 0n && parts.length < CLAIMS_PER_TX; left -= parts[parts.length - 1]) parts.push(per > 0n && left > per ? per : left);
+      const ds = [];
+      for (const x of parts) ds.push(await core.depositFor(asset, x));
+      const one = ds.length === 1 && left === 0n && whole === parts[0];
+      const digest = one ? await read<Hex>("claimDigest", [oid, ds[0].deposit.commitment]) : await read<Hex>("claimManyDigest", [oid, ds.map((x) => x.deposit.commitment)]);
+      const signature = await me.sign({ hash: digest });
+      const data = one
+        ? encodeFunctionData({ abi: SWAP, functionName: "claim", args: [oid, ds[0].deposit, signature] })
+        : encodeFunctionData({ abi: SWAP, functionName: "claimMany", args: [oid, ds.map((x) => x.deposit), signature] });
+      txHashes.push(await core.config.submit({ kind: "escrow", to: r.router, data }));
+      for (const x of ds) {
+        core.track({ commitment: x.note.commitment, asset, amount: x.note.amount, secret: x.note.secret });
+        const memo = await announce(core, x.deposit.commitment, x.ticket, onStatus);
+        if (memo) txHashes.push(memo);
+        back += x.note.amount;
+        made++;
+      }
+    }
+  }
+  // a note of this swap that is still in the vault goes back to the balance as a fresh one, so the finished record
+  // leaves nothing behind. A send that was refused before it went out needs nothing
+  let moved = 0;
+  if (r.state !== "refused") {
+    for (const t of r.tried ?? [r.key.nullifier]) {
+      const h = await core.renewNote(t, onStatus);
+      if (h) {
+        txHashes.push(...h);
+        moved++;
+      }
+    }
+  }
+  const outcome = [back ? `${closed && r.state === undefined ? "leftover" : "refund"} of ${back} back as ${made === 1 ? "a note" : `${made} notes`}` : "", moved ? "the note that stayed in the vault is a fresh one now" : ""].filter(Boolean).join(", ");
+  return { outcome: outcome || (closed ? "swapped, no leftover" : "expired, the note never left the vault"), txHashes };
 }
 
 /**

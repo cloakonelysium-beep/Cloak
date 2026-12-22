@@ -206,9 +206,9 @@ export function Trade() {
     };
   }, [market, base, side, amountIn]);
 
-  // an instant trade goes in parts when no single note holds it all (Gloam spends one note per trade and never merges
-  // notes) or when its output is over the vault's per-deposit cap: show how many, and the real reason, in few words
-  const [plan, setPlan] = useState<{ parts: number; why: string } | null>(null);
+  // an instant trade goes in parts when it takes more notes than one trade can spend, or when its output is over the
+  // vault's per-deposit cap: show how many, and the real reason, in few words. Several notes in one trade show as notes
+  const [plan, setPlan] = useState<{ parts: number; spends: number; why: string } | null>(null);
   useEffect(() => {
     setPlan(null);
     if (!priv || !market || amountIn <= 0n) return;
@@ -216,10 +216,10 @@ export function Trade() {
     const tok = (m: Market | null) => (m ? m.token : priv.hypeMarket.token) as Address;
     const t = setTimeout(async () => {
       const p = await priv.tradePlanWhy(tok(from), tok(to), amountIn).catch(() => null);
-      if (!alive || !p || p.parts.length < 2) return;
+      if (!alive || !p || (p.parts.length < 2 && p.spends < 2)) return;
       const capTxt = `vault takes ${fmtOf(to, p.perDeposit)} ${to ? to.symbol : "HYPE"} at a time`;
       const notesTxt = `largest note ${fmtOf(from, p.largestNote)} ${from ? from.symbol : "HYPE"}`;
-      setPlan({ parts: p.parts.length, why: p.why === "cap" ? capTxt : p.why === "notes" ? notesTxt : `${notesTxt}, ${capTxt}` });
+      setPlan({ parts: p.parts.length, spends: p.spends, why: p.why === "cap" ? capTxt : p.why === "notes" ? notesTxt : `${notesTxt}, ${capTxt}` });
     }, 400);
     return () => {
       alive = false;
@@ -441,8 +441,9 @@ export function Trade() {
                 )}
               </div>
               <div className="sees" style={{ borderTop: "1px solid var(--line)" }}>
-                {mode === "instant" && plan && <div className="row"><span className="mute">Parts</span><span style={{ textAlign: "right" }}>{plan.parts} trades · {plan.why}</span></div>}
-                <div className="row"><span className="mute">Time</span><span>{mode === "instant" ? (plan ? `About ${plan.parts * 5} seconds` : "A few seconds") : "About 1 to 3 minutes"}</span></div>
+                {mode === "instant" && plan && plan.parts === 1 && <div className="row"><span className="mute">Notes</span><span style={{ textAlign: "right" }}>{plan.spends} notes in one trade</span></div>}
+                {mode === "instant" && plan && plan.parts > 1 && <div className="row"><span className="mute">Parts</span><span style={{ textAlign: "right" }}>{plan.parts} trades · {plan.why}</span></div>}
+                <div className="row"><span className="mute">Time</span><span>{mode === "instant" ? (plan ? `About ${plan.spends * 7} seconds` : "A few seconds") : "About 1 to 3 minutes"}</span></div>
                 <div className="row"><span className="mute">Risk</span><span className="warn-t" style={{ textAlign: "right" }}>{mode === "instant" ? "Price can slip up to 1%" : "Refunded if the price moves over 2%"}</span></div>
                 {mode === "batch" && crowd === 0 && <div className="row"><span className="mute">Cover</span><span className="warn-t" style={{ textAlign: "right" }}>Alone so far, so the round total is your trade</span></div>}
               </div>

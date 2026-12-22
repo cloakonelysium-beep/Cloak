@@ -33,6 +33,12 @@ def row(name, address, what, control, abi=None, status="testing", note=None, rep
     return r
 
 
+def old_router(r):
+    x = row("CloakRouter (one note per trade)", r["address"], "The router before this one. Trades made there still claim their leftovers.", "No owner.", ("g", "CloakRouter.sol", "CloakRouter"), "legacy", replaced="CloakRouter")
+    x["fns"] = [f for f in x["fns"] if f not in ("cancel", "claimMany")]  # added after it
+    return x
+
+
 o = D["otc"]
 rows = [
     row("Post-quantum test vault (ShieldPoolPayments)", PQ["pqVault"], "Cloak's copy of Gloam's post-quantum vault, testnet only. Holds HYPE, test USDC, test KNTQ and tCLOAK. Every spend is checked with a hash-based post-quantum proof.", GUARD, ("gloam", "ShieldPoolPayments.sol", "ShieldPoolPayments"), note="Byte for byte Gloam's mainnet post-quantum vault, except its Poseidon hash address."),
@@ -53,6 +59,7 @@ rows = [
     row("CloakDropFactory", D["CloakDropFactory"], "Makes sealed NFT drops with premium bids.", "No owner.", ("c", "CloakDropPremium.sol", "CloakPremiumDropFactory")),
     row("CloakEscrowDropFactory", D["CloakEscrowDropFactory"], "Makes sealed auctions of NFTs that already exist, with premium bids.", "No owner.", ("c", "CloakEscrowDropPremium.sol", "CloakPremiumEscrowDropFactory")),
     row("CloakRouter", D["CloakRouter"], "Every private swap, between the post-quantum test vault and Cloak's vaults.", "No owner. What it may trade through is in CloakRouterSettings.", ("g", "CloakRouter.sol", "CloakRouter")),
+    *[old_router(r) for r in D.get("previousRouters", [])],
     row("CloakRoutePools", D["CloakRoutePools"], "The router's library for pool swaps.", "None.", ("g", "CloakRoutePools.sol", "CloakRoutePools")),
     row("CloakRouterSettings", D["CloakRouterSettings"], "Which hooks and pool kinds the router may use.", "The testnet main wallet. Adding one waits 3 days, removing one is instant.", ("g", "CloakRouterSettings.sol", "CloakRouterSettings")),
     row("CloakQuoter", D["CloakQuoter"], "Quotes the router's routes.", "None.", ("g", "CloakQuoter.sol", "CloakQuoter")),

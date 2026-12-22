@@ -36,7 +36,7 @@ since nothing can switch a contract off, but nothing points at them.
 | CloakPremiumConfig (15% for 1M tCLOAK) | `0xab8af9ac13c209bf52e07d38c97288c42c5c97a7` |
 | CloakLaunchVault / its guard | `0x9feb90560dd448d64dbcc845bde41dbf57213ab0` / `0x8e0f57387c8d64d15dbb82d86f7f2493e1706859` |
 | CloakEcosystemVault / its guard | `0x5f230dd10e00eae0362ce4d60372e9b105b71975` / `0x982a891ca947d6416bbb502525172aeb7ab9e232` |
-| CloakRouter / CloakRouterSettings / CloakTradeFee / CloakQuoter | `0x1172b5f9e18a03f40dca9bca5aea875567ec3198` / `0x3c91db11280ebc267a9ec061efab9edd83722d31` / `0x6123330a8a5484156e1da5013bf548833fbdff6c` / `0x2c71e7f158175511ac140303477fb50d0e052736` |
+| CloakRouter / CloakRouterSettings / CloakTradeFee / CloakQuoter | `0xcb2636fcb7c9ee2a65174339cfc1f9cee7348a19` (several notes in one trade, Dec 22; before it `0x1172b5f9e18a03f40dca9bca5aea875567ec3198`) / `0x3c91db11280ebc267a9ec061efab9edd83722d31` / `0x6123330a8a5484156e1da5013bf548833fbdff6c` / `0x2c71e7f158175511ac140303477fb50d0e052736` |
 | CloakBatcher / CloakBids / CloakReceive | `0xb1cf87cff57136ffe8202a0333dfd557a488a629` / `0xd25b8045782b499d3b1aa9ebe4b953c226ffdc32` / `0x03098af800f15b6b9805fabb6c17fb64fcd4d08f` |
 | CloakFundsGate / CloakReceiptCheck | `0x556a92030fd7b8906e9f351f134fb735e0698423` / `0x6127dad0e60a6bfc8fda71836a1c0705217df899` |
 | CloakDropFactory / CloakEscrowDropFactory (premium) | `0xfd1702818c941b9f3fbaefebb6bba7f414c55b84` / `0xfe2bdf469643ad22765fcc785ca778defdc6a094` |

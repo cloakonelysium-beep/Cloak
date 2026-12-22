@@ -2034,10 +2034,32 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakRouter",
-  "address": "0x1172b5f9e18a03f40dca9bca5aea875567ec3198",
+  "address": "0xcb2636fcb7c9ee2a65174339cfc1f9cee7348a19",
   "what": "Every private swap, between the post-quantum test vault and Cloak's vaults.",
   "status": "testing",
   "control": "No owner. What it may trade through is in CloakRouterSettings.",
+  "fns": [
+   "cancel",
+   "claim",
+   "claimMany",
+   "exit",
+   "rescue",
+   "swap",
+   "syncGloamToken",
+   "uniswapV3SwapCallback",
+   "unlockCallback"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "testnet",
+  "name": "CloakRouter (one note per trade)",
+  "address": "0x1172b5f9e18a03f40dca9bca5aea875567ec3198",
+  "what": "The router before this one. Trades made there still claim their leftovers.",
+  "status": "legacy",
+  "control": "No owner.",
   "fns": [
    "claim",
    "exit",
@@ -2049,7 +2071,8 @@ export const CONTRACTS: Contract[] = [
   ],
   "by": null,
   "note": null,
-  "per": null
+  "per": null,
+  "replacedBy": "CloakRouter"
  },
  {
   "group": "testnet",

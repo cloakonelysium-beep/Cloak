@@ -863,6 +863,19 @@ export class GloamCore implements PrivateCore {
     throw new Error(`split did not land: the vault shows ${this.tree.leafCount} notes read up to block ${this.tree.scannedTo - 1n}, and none of yours is ${amount}`);
   }
 
+  /**
+   * Own notes that add up to exactly `amount`, the largest first: one when a single note holds it (split first if it's
+   * bigger), else as many whole notes as it takes, the last one split to fit.
+   */
+  async notesFor(asset: Address, amount: bigint, onStatus: Status = () => {}): Promise<OwnedGloamNote[]> {
+    await this.sync(onStatus);
+    const plan = this.plan(asset, amount);
+    const whole = plan.filter((p) => p.take === p.note.amount).map((p) => p.note);
+    const part = plan.find((p) => p.take < p.note.amount);
+    if (!part) return whole;
+    return [...whole, await this.exactNote(asset, part.take, onStatus, new Set(whole.map((n) => n.commitment)))];
+  }
+
   /** The unshield proof that spends `note` (whole) to `to`, without sending it. An escrow call carries it. */
   async spendProof(note: OwnedGloamNote, to: Address, onStatus: Status = () => {}) {
     const path = await this.pathOf(note.commitment);
@@ -878,6 +891,33 @@ export class GloamCore implements PrivateCore {
       pathIndices: path.pathIndices.map(String),
     });
     return { proof: proofBytes, root: h32(path.root), nullifier: h32(note.nullifier), asset: note.asset, amount: note.amount };
+  }
+
+  /** @internal Pays `note` (whole) to an escrow's address in its own transaction: one of several notes for one swap. */
+  async payEscrow(note: OwnedGloamNote, to: Address, onStatus: Status = () => {}): Promise<Hex | null> {
+    const s = await this.spendProof(note, to, onStatus);
+    try {
+      return await this.cfg.submit({ kind: "unshield", to: this.cfg.pool, data: encodeFunctionData({ abi: GLOAM_POOL_ABI, functionName: "unshield", args: [s.proof as Hex, s.root, s.nullifier, note.asset, to, note.amount] }) });
+    } catch (e) {
+      if (!(await this.landedAnyway(note.nullifier, { to }))) throw e;
+      return null;
+    }
+  }
+
+  /**
+   * @internal Moves an unspent note of this account into a fresh one of the same amount (a private send to itself).
+   * Null when the note is spent or not this account's.
+   */
+  async renewNote(nullifier: Hex, onStatus: Status = () => {}): Promise<Hex[] | null> {
+    await this.sync(onStatus);
+    const spent = await this.cfg.publicClient.readContract({ address: this.cfg.pool, abi: GLOAM_POOL_ABI, functionName: "isSpent", args: [nullifier] });
+    if (spent) return null;
+    const note = [...this.notes.values()].find((n) => h32(n.nullifier).toLowerCase() === nullifier.toLowerCase());
+    if (!note) return null;
+    onStatus("Refreshing the note of a trade that didn't finish");
+    const hashes = await this.transferOne(note, note.amount, undefined, onStatus);
+    await this.sync(onStatus);
+    return hashes;
   }
 
   /** A note of exactly `amount` of `asset` for this account, with its shield proof, for an escrow to deposit. */

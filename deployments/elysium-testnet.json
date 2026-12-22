@@ -42,8 +42,8 @@
  "GloamFundsVerifierFinal": "0x27670983bef2a1b7265685dfbf3145ef473a1019",
  "CloakReceiptCheck": "0x6127dad0e60a6bfc8fda71836a1c0705217df899",
  "GloamReceiptVerifierFinal": "0x4cbde09d88ac4d91001ba8d0cf971925971eb0ba",
- "CloakRouter": "0x1172b5f9e18a03f40dca9bca5aea875567ec3198",
- "CloakRouterBlock": 37511470,
+ "CloakRouter": "0xcb2636fcb7c9ee2a65174339cfc1f9cee7348a19",
+ "CloakRouterBlock": 37661860,
  "CloakRoutePools": "0x2e390e50b6d267ce1c48a52eb6fcec52a52b01cb",
  "CloakRouterSettings": "0x3c91db11280ebc267a9ec061efab9edd83722d31",
  "CloakQuoter": "0x2c71e7f158175511ac140303477fb50d0e052736",
@@ -107,5 +107,12 @@
   "premium": "0xab8af9ac13c209bf52e07d38c97288c42c5c97a7",
   "owner": "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
   "costHype": "0.001916427877"
- }
+ },
+ "previousRouters": [
+  {
+   "address": "0x1172b5f9e18a03f40dca9bca5aea875567ec3198",
+   "block": 37511470,
+   "why": "one note per trade"
+  }
+ ]
 }

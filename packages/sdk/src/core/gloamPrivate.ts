@@ -25,7 +25,7 @@ import { ACCOUNT_TYPED_DATA } from "../private/crypto.js";
 import { SIGNATURE_FORMS, UnstableSignatureError, canonicalSignature, sameSigner, signatureForms, signatureInForm, type SignatureForm, type SignatureFormStore } from "./sigForms.js";
 import { secureRandom, splitAmount, type ScheduledPiece, type Status } from "../private/common.js";
 import { GloamCore, gloamKeysFromSignature, type GloamAccountKeys, type GloamCoreConfig, type OwnedGloamNote } from "./gloam.js";
-import { announce, finishPending, hypeCoreOf, launchRoute, launchRouteV4, launchSwap, type LaunchRecord } from "./launchVault.js";
+import { announce, finishPending, hasPockets, hypeCoreOf, launchRoute, launchRouteV4, launchSwap, type LaunchRecord } from "./launchVault.js";
 import { notesFor, type HolderProver } from "./gloamProofs.js";
 import { quoteV4ExactOut, routeV5CL, routeV5V4, vaultForV5 } from "./routerV5.js";
 import type { GovChoice, GovRecord } from "./gloamGovern.js";
@@ -265,6 +265,44 @@ export const DEFAULT_MAX_IMPACT_BPS = 10_000;
 export async function warmPrivateCode(): Promise<void> {
   await Promise.allSettled([import("snarkjs"), import("../cloak.js"), import("./gloamBids.js"), import("../drops.js"), import("./gloamGovern.js")]);
 }
+
+/** The most notes one trade spends on a router with pockets: each is a proof and a transaction of its own. */
+export const MAX_TRADE_NOTES = 8;
+
+/**
+ * The pieces of a trade on a router with pockets: whole notes, the largest first, added up into as few swaps as the
+ * output's cap (`capIn` of input each) and MAX_TRADE_NOTES allow. `spends` counts the notes over all of them.
+ */
+export function joinNotes(notes: readonly bigint[], amountIn: bigint, capIn: bigint, maxNotes = MAX_TRADE_NOTES): { parts: bigint[]; spends: number } {
+  const parts: bigint[] = [];
+  let left = amountIn;
+  let piece = 0n;
+  let used = 0;
+  let spends = 0;
+  const close = () => {
+    if (piece > 0n) parts.push(piece);
+    piece = 0n;
+    used = 0;
+  };
+  if (capIn <= 0n) return { parts: [amountIn], spends: 1 };
+  for (const note of notes) {
+    for (let room = note; room > 0n && left > 0n; ) {
+      const p = [room, capIn - piece, left].reduce((a, b) => (b < a ? b : a));
+      piece += p;
+      room -= p;
+      left -= p;
+      used++;
+      spends++;
+      if (piece === capIn || used === maxNotes) close();
+    }
+    if (left === 0n) break;
+  }
+  close();
+  return { parts, spends };
+}
+
+/** What tells one saved record from another. */
+const recordKey = (r: LaunchRecord) => `${r.kind} ${JSON.stringify("id" in r ? r.id : r, (_k, v) => (typeof v === "bigint" ? `${v}` : v))}`.toLowerCase();
 
 export class GloamPrivate {
   readonly kind = "gloam" as const;
@@ -1041,8 +1079,8 @@ export class GloamPrivate {
 
   /**
    * How a trade of `amountIn` goes in: one piece, or several one after another. Two limits split it:
-   * - the input: one trade spends one note, and a vault's notes are never bigger than its per-deposit cap (notes can't
-   *   be merged), so 30 HYPE held as 12 + 12 + 6 trades as three;
+   * - the input: a router with pockets takes several notes in one trade (up to MAX_TRADE_NOTES). An older one spends one
+   *   note per trade, and notes can't be merged, so there 30 HYPE held as 12 + 12 + 6 trades as three;
    * - the output: it lands as one deposit in its vault, so it must fit that vault's per-deposit cap (Gloam's vault
    *   takes 12 HYPE at a time for now).
    * The app shows the count before a trade ("3 trades"); trade() follows the same plan.
@@ -1052,15 +1090,15 @@ export class GloamPrivate {
   }
 
   /**
-   * tradePlan, and why it splits: `notes` when no single note of the input holds the whole amount (Gloam spends one
-   * note per trade and never merges notes, so a balance built from many trades, change and refunds is many notes),
-   * `cap` when the output would be over the destination vault's per-deposit cap, `both`, or `one` when it doesn't.
+   * tradePlan, and why it splits: `notes` when it takes more notes than one trade can spend (one on an older router,
+   * MAX_TRADE_NOTES on one with pockets), `cap` when the output would be over the destination vault's per-deposit cap,
+   * `both`, or `one` when it doesn't. `spends` is how many notes the whole trade uses.
    */
-  async tradePlanWhy(tokenIn: Address, tokenOut: Address, amountIn: bigint, onStatus?: Status): Promise<{ parts: bigint[]; why: "one" | "notes" | "cap" | "both"; notes: number; largestNote: bigint; perDeposit: bigint }> {
+  async tradePlanWhy(tokenIn: Address, tokenOut: Address, amountIn: bigint, onStatus?: Status): Promise<{ parts: bigint[]; why: "one" | "notes" | "cap" | "both"; notes: number; spends: number; largestNote: bigint; perDeposit: bigint }> {
     const [assetIn, assetOut] = [this.assetOf(tokenIn), this.assetOf(tokenOut)];
     const src = await this.tradeCore(assetIn);
     const dest = await this.tradeCore(assetOut);
-    const none = { parts: [amountIn], why: "one" as const, notes: 0, largestNote: 0n, perDeposit: 0n };
+    const none = { parts: [amountIn], why: "one" as const, notes: 0, spends: 1, largestNote: 0n, perDeposit: 0n };
     if (!src || !dest || amountIn <= 0n) return none;
     await src.sync(onStatus ?? (() => {}));
     const notes = src.ownNotes(assetIn).map((n) => n.amount).sort((a, b) => (a > b ? -1 : a < b ? 1 : 0));
@@ -1068,10 +1106,16 @@ export class GloamPrivate {
     const out = per > 0n ? await this.quoteTrade(assetIn, assetOut, amountIn).catch(() => 0n) : 0n;
     // the most one piece may spend so its output stays under about 95% of the cap
     const capIn = per > 0n && out > 0n ? (amountIn * per * 95n) / (out * 100n) : amountIn;
-    const info = { notes: notes.length, largestNote: notes[0] ?? 0n, perDeposit: per };
+    const info = { notes: notes.length, spends: 1, largestNote: notes[0] ?? 0n, perDeposit: per };
     if (!notes.length || (amountIn <= notes[0] && amountIn <= capIn)) return { ...info, parts: [amountIn], why: "one" };
     const why = amountIn > notes[0] && amountIn > capIn ? "both" : amountIn > notes[0] ? "notes" : "cap";
     if (notes.reduce((a, b) => a + b, 0n) < amountIn) throw new Error("insufficient private balance in the trading vault (deposits made for trading land there)");
+    const router = this.cfg.routerV5 && this.cfg.gloamVault ? this.cfg.routerV5 : undefined;
+    if (router && (await hasPockets(src, router))) {
+      const { parts, spends } = joinNotes(notes, amountIn, capIn);
+      if (parts.length > 50) throw new Error(`This trade would take ${parts.length} pieces (your balance is in ${notes.length} notes). Trade a smaller amount.`);
+      return { ...info, parts, spends, why: parts.length === 1 ? "one" : amountIn > capIn ? (parts.length > Number((amountIn + capIn - 1n) / capIn) ? "both" : "cap") : "notes" };
+    }
     const parts: bigint[] = [];
     let left = amountIn;
     for (const note of notes) {
@@ -1085,7 +1129,7 @@ export class GloamPrivate {
       if (left === 0n) break;
     }
     if (parts.length > 50) throw new Error(`This trade would take ${parts.length} pieces (your balance is in ${notes.length} notes). Trade a smaller amount.`);
-    return { ...info, parts, why };
+    return { ...info, parts, spends: parts.length, why };
   }
 
   /** How many sealed bids a private bid paying `deposit` becomes: one per note it needs (notes are never merged). */
@@ -1189,7 +1233,19 @@ export class GloamPrivate {
     // the chain's clock, not this device's: the contract checks the deadline against block time
     const deadline = (await this.cfg.publicClient.getBlock()).timestamp + 600n;
     // the record is saved before the swap is sent, so its buffer is taken back even if the answer is lost
-    const rec = await launchSwap(from, { router, route, assetIn, amountIn, assetOut, amountOut, deadline, to: viaRouter ? to : undefined }, onStatus, (r) => this.remember(r));
+    let rec: LaunchRecord;
+    let last: LaunchRecord | undefined;
+    try {
+      rec = await launchSwap(from, { router, route, assetIn, amountIn, assetOut, amountOut, deadline, to: viaRouter ? to : undefined }, onStatus, (r) => {
+        last = r;
+        this.remember(r);
+      });
+    } catch (e) {
+      // what already went out comes back now rather than on the next open
+      if (this.cfg.records) await this.finishPending(onStatus).catch(() => {});
+      else if (last && this.launchCore) await finishPending(this.launchCore, [last], { cores: this.cores }, onStatus).catch(() => {});
+      throw e;
+    }
     if ("id" in rec) this.updateRecord(rec.id, { txHash: rec.txHash });
     // take the buffer back at once when it can be; otherwise the next open does
     await this.finishPending(onStatus).catch(() => {});
@@ -1200,7 +1256,9 @@ export class GloamPrivate {
 
   private remember(r: LaunchRecord) {
     if (!this.cfg.records) return;
-    this.cfg.records.save([...this.cfg.records.load(), r]);
+    // a swap is saved again as each of its notes goes out: the newest copy replaces the last
+    const id = "id" in r ? r.id : undefined;
+    this.cfg.records.save([...this.cfg.records.load().filter((x) => !id || !("id" in x) || x.id !== id), r]);
   }
 
   /** Run on every app open: swap leftovers, bids and batch payouts back as notes. */
@@ -1208,7 +1266,9 @@ export class GloamPrivate {
     const core = this.launchCore;
     if (!core || !this.cfg.records) return { waiting: [], done: [], errors: [] };
     const res = await finishPending(core, this.cfg.records.load(), { cores: this.cores }, onStatus);
-    this.cfg.records.save(res.waiting);
+    // only what finished comes off: a record saved while this ran (a trade started meanwhile, another tab) stays
+    const done = new Set(res.done.map((d) => recordKey(d.record)));
+    this.cfg.records.save(this.cfg.records.load().filter((r) => !done.has(recordKey(r))));
     return res;
   }
 

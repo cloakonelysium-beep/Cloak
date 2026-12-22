@@ -144,7 +144,7 @@ export async function loadStats(): Promise<Stats> {
   // legacy vaults: their history still counts, their HYPE is shown apart (it's moving to the post-quantum vault)
   const legacy: [Address, bigint][] = (BASELINE?.legacyVaults ?? []).map((v) => [v.pool, v.poolBlock]);
   const swappers = new Map<string, [Address, bigint]>();
-  for (const [a, b] of [[g.launchSwap, lvFrom], [g.launchSwapV4, lvFrom], [g.router, lvFrom], [v5?.router, v5?.routerBlock ?? lvFrom], [BASELINE?.router, BASELINE?.routerBlock ?? lvFrom]] as [Address | undefined, bigint][]) if (a) swappers.set(a.toLowerCase(), [a, b]);
+  for (const [a, b] of [[g.launchSwap, lvFrom], [g.launchSwapV4, lvFrom], [g.router, lvFrom], [v5?.router, v5?.routerBlock ?? lvFrom], [BASELINE?.router, BASELINE?.routerBlock ?? lvFrom], ...(BASELINE?.previousRouters ?? []).map((r) => [r.address, r.block])] as [Address | undefined, bigint][]) if (a) swappers.set(a.toLowerCase(), [a, b]);
   const all = (name: string) => Promise.all([...vaults, ...legacy].map(([v, b]) => ev(v, b, VAULT_EVENTS, name))).then((x) => x.flat());
   const [shields, unshields, transfers, swaps, launches, vaultHype, tokensLive, drops, legacyHype] = await Promise.all([
     all("Shielded"),

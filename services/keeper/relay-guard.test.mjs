@@ -81,8 +81,8 @@ test("under the reserve the relay sends nothing, and says so", async () => {
   await assert.rejects(relayOf(d, { reserveWei: parseEther("0.05") })({ to: ESCROW, data: cancel(9n) }, { sender: "a" }), /low on gas/);
 });
 
-test("every allowed escrow function is one the relay can tell apart (no duplicates, 30 in all: the gate's plain enter left, audit round 3 M-02)", () => {
-  assert.equal(ESCROW_SELECTORS.size, 30);
+test("every allowed escrow function is one the relay can tell apart (no duplicates, 32 in all: the gate's plain enter left, audit round 3 M-02, and a swap's signed cancel and claimMany came)", () => {
+  assert.equal(ESCROW_SELECTORS.size, 32);
 });
 
 test("a release on the testnet governor from before D-17 still goes through (governor part C)", () => {
