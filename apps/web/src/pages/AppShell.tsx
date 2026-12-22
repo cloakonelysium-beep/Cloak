@@ -53,8 +53,8 @@ const GROUPS: [string, Item[]][] = [
     { to: "/app/portfolio/prove", label: "Prove funds", I: Icon.shield, on: (p) => p === "/app/portfolio/prove" || p === "/proof" },
   ]],
   ["Launch", [
-    { to: "/app/launches", label: "Launches", I: Icon.launch, on: (p) => p.startsWith("/app/launch") },
-    { to: "/app/create", label: "Create a launch", I: Icon.plus, on: (p) => p === "/app/create" },
+    // creating one starts from the Launches page's own button (Bob, Dec 22: a lighter nav)
+    { to: "/app/launches", label: "Launches", I: Icon.launch, on: (p) => p.startsWith("/app/launch") || p === "/app/create" },
     { to: "/app/drops", label: "NFT drops", I: Icon.rocket, on: (p) => p.startsWith("/app/drop") },
     { to: "/app/otc", label: "OTC", I: Icon.swap, on: (p) => p.startsWith("/app/otc") },
     { to: "/app/govern", label: "Governance", I: Icon.ballot, on: (p) => p.startsWith("/app/govern") },
