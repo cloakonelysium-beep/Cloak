@@ -202,7 +202,7 @@ try {
   const BB = ourArtifact("CloakBuyback.sol", "CloakBuyback");
   const buyback = await deploy("CloakBuyback (tCLOAK's pool)", BB, [{
     cloak: T.cloak, treasury: OWNER, burner: T.burner, poolManager: G.poolManager, whype: G.whype, keeper: OWNER,
-    poolFee: TI.pool.fee, poolTickSpacing: TI.pool.tickSpacing, poolHooks: zeroAddress, sellHookA: prem.hook, sellHookB: zeroAddress,
+    poolFee: TI.pool.fee, poolTickSpacing: TI.pool.tickSpacing, poolHooks: zeroAddress, sellHookA: prem.hook, sellHookB: zeroAddress, sellHookC: zeroAddress, ramsesSeeder: zeroAddress,
     maxPerBuy: BigInt(b.maxPerBuy), maxPerDay: BigInt(b.maxPerDay), minGap: b.minGap, maxImpactBps: b.maxImpactBps,
     maxDeviationBps: b.maxDeviationBps, maxSlippageBps: b.maxSlippageBps, obsGap: b.obsGap, window: b.window, minObs: b.minObs,
   }]);

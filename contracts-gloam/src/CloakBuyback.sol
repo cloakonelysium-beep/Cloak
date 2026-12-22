@@ -16,6 +16,18 @@ interface IWHYPEBuyback {
     function withdraw(uint256) external;
 }
 
+/// @notice CloakRamsesSeeder's record of the launches it opened on Ramses (a zero pool: not one of them).
+interface IRamsesLaunches {
+    struct Launch {
+        address pool;
+        uint256 tokenId;
+        address feeTo;
+        uint64 listedAt;
+    }
+
+    function launchOf(address token) external view returns (Launch memory);
+}
+
 interface ICloakBurner {
     function burn() external returns (uint256, uint256);
 }
@@ -38,6 +50,8 @@ interface ICloakBurner {
  *  - Other tokens (USDC, launch tokens' fee share): `sweep(token)` sends 40% to the treasury and keeps 60% to sell.
  *    The keeper sells it for HYPE in a HYPE / token pool (`sellToken`), and the HYPE joins the buy budget. The keeper
  *    can pick the pool and the price floor, but the HYPE can only come back here.
+ *  - A token whose launch opened on Ramses (`ramsesSeeder` says so) goes to the treasury whole: this contract sells in
+ *    Uniswap v4 pools only, so a kept 60% would have nowhere to go.
  *  - $CLOAK that arrives as revenue (the $CLOAK side of its own pool's fees) all goes to the burner (`split()`).
  *  - `buy()`: the keeper calls it (anyone may, once no buy has happened for 2 days). It spends part of the budget on $CLOAK in $CLOAK's pool, then sends 75% of what it
  *    bought to the burner (and burns it there) and 25% to the treasury.
@@ -71,6 +85,8 @@ contract CloakBuyback {
         address poolHooks;
         address sellHookA; // hooks allowed on pools the keeper sells other tokens through (no hook is always allowed)
         address sellHookB;
+        address sellHookC; // the Ramses factory's backup hook, or zero
+        address ramsesSeeder; // CloakRamsesSeeder, or zero where there are no Ramses launches
         uint256 maxPerBuy; // HYPE
         uint256 maxPerDay; // HYPE
         uint32 minGap; // seconds between buys
@@ -103,6 +119,8 @@ contract CloakBuyback {
     address public immutable poolHooks;
     address public immutable sellHookA;
     address public immutable sellHookB;
+    address public immutable sellHookC;
+    address public immutable ramsesSeeder;
     uint256 public immutable maxPerBuy;
     uint256 public immutable maxPerDay;
     uint32 public immutable minGap;
@@ -182,6 +200,7 @@ contract CloakBuyback {
                 || c.maxDeviationBps == 0 || c.maxDeviationBps > 2_000 || c.maxSlippageBps == 0
                 || c.maxSlippageBps > 5_000 || c.obsGap == 0 || c.minObs == 0 || c.minObs > OBS_SLOTS
                 || uint256(c.obsGap) * c.minObs > c.window || c.window > uint256(c.obsGap) * OBS_SLOTS
+                || (c.ramsesSeeder != address(0) && c.ramsesSeeder.code.length == 0)
         ) revert BadConfig();
         cloak = c.cloak;
         treasury = c.treasury;
@@ -194,6 +213,8 @@ contract CloakBuyback {
         poolHooks = c.poolHooks;
         sellHookA = c.sellHookA;
         sellHookB = c.sellHookB;
+        sellHookC = c.sellHookC;
+        ramsesSeeder = c.ramsesSeeder;
         maxPerBuy = c.maxPerBuy;
         maxPerDay = c.maxPerDay;
         minGap = c.minGap;
@@ -233,8 +254,9 @@ contract CloakBuyback {
         if (fresh == 0 && c == 0) revert Nothing();
     }
 
-    /// @notice Split a token that has arrived: 40% to the treasury, 60% kept to sell for HYPE. Wrapped HYPE is
-    ///         unwrapped instead, to be split as HYPE. Anyone may call it.
+    /// @notice Split a token that has arrived: 40% to the treasury, 60% kept to sell for HYPE. All of a token whose
+    ///         launch opened on Ramses goes to the treasury. Wrapped HYPE is unwrapped instead, to be split as HYPE.
+    ///         Anyone may call it.
     function sweep(address token) external nonReentrant returns (uint256 fresh) {
         if (token == cloak || token == address(0)) revert BadPool();
         fresh = IERC20Buyback(token).balanceOf(address(this)) - toSell[token];
@@ -244,10 +266,16 @@ contract CloakBuyback {
             emit Swept(token, fresh, 0, 0);
             return fresh;
         }
-        uint256 t = (fresh * TREASURY_BPS) / 10_000;
+        uint256 t = onRamses(token) ? fresh : (fresh * TREASURY_BPS) / 10_000;
         toSell[token] += fresh - t;
         _transfer(token, treasury, t);
         emit Swept(token, fresh, t, fresh - t);
+    }
+
+    /// @notice Whether `token` is a Cloak launch that opened on Ramses, so it can't be sold here. A Ramses launch that
+    ///         opened on the backup v4 pool isn't: that one sells through `sellHookC`.
+    function onRamses(address token) public view returns (bool) {
+        return ramsesSeeder != address(0) && IRamsesLaunches(ramsesSeeder).launchOf(token).pool != address(0);
     }
 
     /// @notice Sell up to `amountIn` of a token's 60% for HYPE in a native HYPE / token pool; the HYPE joins the
@@ -261,7 +289,7 @@ contract CloakBuyback {
         address token = key.currency1;
         if (
             key.currency0 != address(0) || token == cloak || token == address(0)
-                || (key.hooks != address(0) && key.hooks != sellHookA && key.hooks != sellHookB)
+                || (key.hooks != address(0) && key.hooks != sellHookA && key.hooks != sellHookB && key.hooks != sellHookC)
         ) revert BadPool();
         if (amountIn == 0 || amountIn > toSell[token] || minHypeOut == 0) revert Nothing();
 

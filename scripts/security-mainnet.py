@@ -135,6 +135,27 @@ retired = {
     low(GM["receive"]): "CloakReceive",
 }
 
+# A redeploy of the baseline: everything of the set it replaced (its record is kept in `replaced`) is retired, except the
+# two vaults people move their money out of, and the router and governor that still pay out. The vaults before those are
+# empty by then (the deploy checks).
+def flat(d):
+    moves = {f"CloakVaultMove.{k}": v for k, v in d.get("CloakVaultMove", {}).items()}
+    otc = {f"otc.{k}": v for k, v in d.get("otc", {}).items() if isinstance(v, str)}
+    return {k: v for k, v in {**d, **moves, **otc}.items() if isinstance(v, str) and v.startswith("0x") and len(v) == 42}
+
+
+if D.get("replaced"):
+    was, now = flat(D["replaced"]), flat(D)
+    inuse = {low(x) for x in now.values()}
+    for k, v in was.items():
+        if low(v) in inuse:
+            continue
+        retired.pop(low(v), None)
+        still = k in ("CloakLaunchVault", "CloakEcosystemVault", "CloakRouter", "CloakGovernor")
+        (legacy if still else retired)[low(v)] = k if k in now else None
+    for k, name in (("launchVault", "CloakLaunchVault"), ("ecosystemVault", "CloakEcosystemVault")):
+        retired[low(D["replaced"]["legacy"][k])] = name
+
 s = open(DATA).read()
 a = s.index("export const CONTRACTS: Contract[] = ") + len("export const CONTRACTS: Contract[] = ")
 b = s.rindex("]") + 1

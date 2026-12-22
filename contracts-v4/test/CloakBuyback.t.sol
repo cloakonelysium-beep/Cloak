@@ -65,6 +65,26 @@ contract Desk is IUnlockCallback {
     receive() external payable {}
 }
 
+/// CloakRamsesSeeder's record, as the buyback reads it.
+contract FakeSeeder {
+    struct Launch {
+        address pool;
+        uint256 tokenId;
+        address feeTo;
+        uint64 listedAt;
+    }
+
+    mapping(address => Launch) internal _l;
+
+    function list(address token) external {
+        _l[token] = Launch(address(0xBEEF), 1, address(0xFEE), uint64(block.timestamp));
+    }
+
+    function launchOf(address token) external view returns (Launch memory) {
+        return _l[token];
+    }
+}
+
 /// A treasury that's a contract (a Safe in production): takes HYPE and can name the keeper.
 contract Treasury {
     function setKeeper(CloakBuyback b, address k) external {
@@ -258,6 +278,79 @@ contract CloakBuybackTest is Test {
         vm.prank(keeper);
         vm.expectRevert(CloakBuyback.BadPool.selector);
         bb.sellToken(w, 1, 1);
+    }
+
+    // Mainnet deploy review: a third allowed hook (the Ramses backup pools), and Ramses launches go to the treasury whole
+    function test_each_allowed_hook_passes_the_pool_check_and_no_other() public {
+        CloakBuyback.Config memory c = _config();
+        (c.sellHookA, c.sellHookB, c.sellHookC) = (address(0xA), address(0xB), address(0xC));
+        CloakBuyback b = new CloakBuyback(c);
+        PoolKey memory k = _usdcPool();
+        address[4] memory ok = [address(0), address(0xA), address(0xB), address(0xC)];
+        vm.startPrank(keeper);
+        for (uint256 i = 0; i < 4; i++) {
+            k.hooks = ok[i];
+            vm.expectRevert(CloakBuyback.Nothing.selector); // past the pool check: nothing swept yet
+            b.sellToken(k, 1, 1);
+        }
+        k.hooks = address(0xD);
+        vm.expectRevert(CloakBuyback.BadPool.selector);
+        b.sellToken(k, 1, 1);
+        vm.stopPrank();
+    }
+
+    function test_a_ramses_launch_goes_to_the_treasury_whole() public {
+        FakeSeeder seeder = new FakeSeeder();
+        CloakBuyback.Config memory c = _config();
+        c.ramsesSeeder = address(seeder);
+        CloakBuyback b = new CloakBuyback(c);
+        TestToken dog = new TestToken("Dog", "DOG", 18);
+        dog.mint(address(b), 1_000e18);
+        seeder.list(address(dog));
+        vm.prank(address(desk));
+        usdc.transfer(address(b), 1_000e6);
+
+        assertTrue(b.onRamses(address(dog)));
+        assertFalse(b.onRamses(address(usdc)));
+        vm.startPrank(anyone);
+        b.sweep(address(dog));
+        b.sweep(address(usdc));
+        vm.stopPrank();
+        assertEq(dog.balanceOf(address(treasury)), 1_000e18);
+        assertEq(b.toSell(address(dog)), 0);
+        assertEq(dog.balanceOf(address(b)), 0);
+        // anything else still splits 40 / 60
+        assertEq(usdc.balanceOf(address(treasury)), 400e6);
+        assertEq(b.toSell(address(usdc)), 600e6);
+        vm.expectRevert(CloakBuyback.Nothing.selector);
+        b.sweep(address(dog));
+    }
+
+    /// A share kept before the launch was known stays accounted for, whatever arrives after.
+    function testFuzz_sweep_books_match_with_ramses(uint96 a, uint96 b2) public {
+        FakeSeeder seeder = new FakeSeeder();
+        CloakBuyback.Config memory c = _config();
+        c.ramsesSeeder = address(seeder);
+        CloakBuyback b = new CloakBuyback(c);
+        TestToken dog = new TestToken("Dog", "DOG", 18);
+        (uint256 x, uint256 y) = (bound(a, 1, 1e26), bound(b2, 1, 1e26));
+        dog.mint(address(b), x);
+        b.sweep(address(dog));
+        uint256 kept = b.toSell(address(dog));
+        assertEq(kept, x - (x * 4000) / 10_000);
+        seeder.list(address(dog));
+        dog.mint(address(b), y);
+        assertEq(b.sweep(address(dog)), y);
+        assertEq(b.toSell(address(dog)), kept);
+        assertEq(dog.balanceOf(address(b)), kept);
+        assertEq(dog.balanceOf(address(treasury)), x + y - kept);
+    }
+
+    function test_the_seeder_must_be_a_contract() public {
+        CloakBuyback.Config memory c = _config();
+        c.ramsesSeeder = address(0x1234);
+        vm.expectRevert(CloakBuyback.BadConfig.selector);
+        new CloakBuyback(c);
     }
 
     function test_sweep_refuses_cloak_and_native() public {

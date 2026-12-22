@@ -24,10 +24,11 @@ import { createGloamPartner } from "./gloamPartner.mjs";
 import { createOtcGasless } from "./otc.mjs";
 import { createGloamLoop } from "./gloamLoop.mjs";
 import { createBuybackJob } from "./buyback.mjs";
+import { createSellJob } from "./sellTokens.mjs";
 import { createGovUpkeep } from "./govUpkeep.mjs";
 import { createSaleCheck } from "./sales.mjs";
 import { inTurn, makeQueue } from "./sendQueue.mjs";
-import { createPublicClient, createWalletClient, encodeFunctionData, fallback, formatEther, http, keccak256, parseEther } from "viem";
+import { createPublicClient, createWalletClient, encodeFunctionData, fallback, formatEther, http, keccak256, parseAbi, parseEther } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { Cloak, CloakDrops, anvilLocal, deploymentFor, elysium, elysiumTestnet, drandRoundTime, cloakAuctionAbi, cloakDropFactoryAbi, cloakFactoryAbi } from "@cloakely/sdk";
 
@@ -397,6 +398,18 @@ async function tickDrops() {
 // BUYBACK (default: the SDK's record) and BUYBACK_MIN_BUDGET in HYPE (default: one full buy, the contract's maxPerBuy).
 // BUYBACK=0 turns it off. It runs only when this key is the contract's keeper.
 let buyback = null;
+const LAUNCHES = parseAbi(["function launchesCount() view returns (uint256)", "function launches(uint256) view returns (address auction, address token, address creator, address launchpad, uint256 creatorAlloc, address vesting)"]);
+const launchTokenLists = new Map(); // factory -> its launches' tokens, read once each
+/** The token of every launch on Cloak's factories. */
+async function launchTokens() {
+  const factories = [...new Set([FACTORY, PREMIUM_LAUNCH_FACTORY, RAMSES_LAUNCH_FACTORY].filter(Boolean).map((f) => f.toLowerCase()))];
+  for (const f of factories) {
+    const seen = launchTokenLists.get(f) ?? launchTokenLists.set(f, []).get(f);
+    const n = Number(await publicClient.readContract({ address: f, abi: LAUNCHES, functionName: "launchesCount" }));
+    while (seen.length < n) seen.push((await publicClient.readContract({ address: f, abi: LAUNCHES, functionName: "launches", args: [BigInt(seen.length)] }))[1]);
+  }
+  return [...launchTokenLists.values()].flat();
+}
 const BUYBACK = process.env.BUYBACK === "0" ? undefined : process.env.BUYBACK || knownDeployment?.token?.buyback;
 if (BUYBACK) {
   (async () => {
@@ -406,16 +419,31 @@ if (BUYBACK) {
     const minBudget = process.env.BUYBACK_MIN_BUDGET ? parseEther(process.env.BUYBACK_MIN_BUDGET) : await publicClient.readContract({ address: BUYBACK, abi: A, functionName: "maxPerBuy" });
     // the hour's secret: from the key unless set, so it can't be guessed and stays the same across restarts
     const secret = process.env.BUYBACK_SECRET || keccak256(new TextEncoder().encode(`cloak-buyback:${PK}`));
-    buyback = createBuybackJob({ publicClient, account, send: (call) => walletClient.writeContract(call), buyback: BUYBACK, minBudget, secret, log: (m) => log(BUYBACK, m) });
+    const send = (call) => walletClient.writeContract(call);
+    // the tokens fees arrive in, sold for HYPE at the round's hour: the network's assets and every launch's token
+    const B = knownDeployment?.gloam?.baseline;
+    const assets = knownDeployment?.assets ?? [];
+    const sales = createSellJob({
+      publicClient, account, send, buyback: BUYBACK, log: (m) => log(BUYBACK, m),
+      tokens: async () => [...assets.map((a) => a.token), ...(await launchTokens())],
+      hooks: [B?.launchHook, B?.ramsesBackupHook, knownDeployment?.v4Hook].filter(Boolean),
+      plainPools: Object.fromEntries(assets.filter((a) => a.pool && !a.pool.hooks).map((a) => [a.token, a.pool])),
+    });
+    buyback = createBuybackJob({ publicClient, account, send, buyback: BUYBACK, minBudget, secret, sales, log: (m) => log(BUYBACK, m) });
     status.buyback = { address: BUYBACK, day: "Saturday (UTC), at an hour kept private", ...buyback.status };
     console.log(`buyback: weekly round on for ${BUYBACK}, minimum budget ${formatEther(minBudget)} HYPE`);
+    let ticking = false; // a pass that sells several tokens can outlast the interval
     setInterval(async () => {
+      if (ticking) return;
+      ticking = true;
       try {
         const now = Number((await publicClient.getBlock()).timestamp);
         await buyback.tick(now);
         Object.assign(status.buyback, buyback.status);
       } catch (e) {
         log(BUYBACK, `buyback error: ${e.shortMessage ?? e.message}`);
+      } finally {
+        ticking = false;
       }
     }, Number(process.env.BUYBACK_POLL_MS ?? 60_000)).unref();
   })().catch((e) => console.error("buyback setup failed:", e.shortMessage ?? e.message));

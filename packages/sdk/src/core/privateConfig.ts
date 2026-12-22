@@ -88,7 +88,7 @@ export function privateConfigFor(d: CloakDeployment, o: { legacyProvers?: GloamC
       ],
       premiumBids: g.bids,
       ...(B.ramsesSeeder ? { ramsesSeeders: [B.ramsesSeeder], ramsesQuoter: B.ramsesQuoter, ramsesWhype: B.ramsesWhype } : {}),
-      legacyVaults: B.legacyVaults.map((v) => ({ pool: v.pool, poolBlock: v.poolBlock, router: v.moveRouter ?? B.moveRouter, provers: legacyProvers })),
+      legacyVaults: B.legacyVaults.map((v) => ({ pool: v.pool, poolBlock: v.poolBlock, router: v.moveRouter ?? B.moveRouter, ...(v.pq ? { pq: true } : { provers: legacyProvers }) })),
     };
   }
   const v5 = g.v5;

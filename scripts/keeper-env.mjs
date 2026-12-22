@@ -62,6 +62,8 @@ if (baseline) {
       ...(B.previousGovernors ?? []).map((g) => g.address),
       // a replaced router stays for exits too: leftovers and refunds of swaps made there still claim through the relay
       ...(B.previousRouters ?? []).map((r) => r.address),
+      // and a replaced set's batch rounds, bids, receive addresses and funds gate
+      ...(B.previousEscrows ?? []),
       ...(mainnet ? [GM.launchSwapV4, GM.router, GM.batcherV4, GM.bids, GM.receive, GM.fundsGate] : []),
     ].join(","),
     // the move routers (each old vault to its post-quantum one). GloamProofStage isn't relayed: the relay writes a

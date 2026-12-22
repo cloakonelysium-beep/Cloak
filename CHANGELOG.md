@@ -5,6 +5,10 @@ Newest first. Published with `pnpm publish` from each package.
 
 ## Unreleased
 
+- `legacyVaults` can hold a post-quantum vault (`pq: true`): `legacyBalances` and `moveToPostQuantum` read and spend its
+  notes with post-quantum proofs. Without it, an old vault's notes are Groth16 ones, as before.
+- CloakBuyback (next deploy): a third allowed sell hook, and the fee share of a launch that opened on Ramses goes to the
+  treasury whole. The keeper's weekly round sells the tokens fees arrive in.
 - `createLaunch`: `lpReserve` defaults to what a sold-out sale's pool uses (`poolReserve`) instead of the sale's size, so
   less supply is made only to be burned. It refuses more than 30 days of bidding (`MAX_COMMIT_SECS`) and a creator share
   over 20% of the sale, its pool and the share together (`creatorShare`, `MAX_CREATOR_BPS`).

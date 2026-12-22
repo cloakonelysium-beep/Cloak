@@ -173,8 +173,8 @@ function LegacyMove({ onMoved }: { onMoved: () => void }) {
     try {
       const r = await priv.moveToPostQuantum(setBusy);
       const n = r.moved.length;
-      toast(n ? `Moved ${n} note${n > 1 ? "s" : ""} to the post-quantum vault.` : "Nothing left to move.");
-      if (r.unlisted.length) setErr("Some tokens aren't listed in the post-quantum vault yet, so they stay where they are. You can still withdraw them.");
+      toast(n ? `Moved ${n} note${n > 1 ? "s" : ""} to the new vault.` : "Nothing left to move.");
+      if (r.unlisted.length) setErr("Some tokens aren't listed in the new vault yet, so they stay where they are. You can still withdraw them.");
       await read();
       onMoved();
     } catch (e) {
@@ -187,8 +187,8 @@ function LegacyMove({ onMoved }: { onMoved: () => void }) {
     <div className="card">
       <div className="card-head"><h3>Move from the old vault</h3><span className="pill">Legacy</span></div>
       <p className="small soft" style={{ margin: "0 0 10px" }}>
-        This money sits in the vault Cloak used before post-quantum sealing. Moving it keeps it private, the relay sends it,
-        and the old vault's fee comes off the amount.
+        This money sits in a vault Cloak no longer uses. Moving it keeps it private, the relay sends it, and the old
+        vault's fee, if it has one, comes off the amount.
       </p>
       {rows.filter((r) => r.amount > 0n).map((r) => (
         <div key={r.vault + r.asset} className="row-flex small">
@@ -197,7 +197,7 @@ function LegacyMove({ onMoved }: { onMoved: () => void }) {
         </div>
       ))}
       <div className="wallet-actions" style={{ marginTop: 10 }}>
-        <button className="btn btn-ink" disabled={!!busy} onClick={move}>{busy || "Move to post-quantum"}</button>
+        <button className="btn btn-ink" disabled={!!busy} onClick={move}>{busy || "Move to the new vault"}</button>
       </div>
       {err && <div className="err">{err}</div>}
     </div>

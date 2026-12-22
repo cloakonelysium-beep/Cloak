@@ -8,6 +8,8 @@
 // - From `window` seconds before that hour the job records price samples (observe), so the median is fresh.
 // - At the hour: split() whatever HYPE arrived, then the round starts only if the budget is at least the minimum;
 //   otherwise this Saturday is skipped and the budget waits for next week.
+// - With `sales` (sellTokens.mjs), the tokens earned as fees are sold first, at that hour, so their HYPE is part of the
+//   round's budget; bigger amounts go on in pieces, `minGap` apart, while the round runs.
 // - Once started, it buys whenever the contract allows (minGap apart) until the day's cap or the budget runs out, and
 //   never past Saturday's end.
 import { createHmac } from "node:crypto";
@@ -52,9 +54,10 @@ export function roundHour(secret, day, { maxPerBuy, maxPerDay, minGap }) {
  * @param o.buyback CloakBuyback's address
  * @param o.minBudget the least budget (wei) a round starts with
  * @param o.secret the secret the hour is drawn from
+ * @param o.sales the job that sells fee tokens (createSellJob), optional
  * @param o.log (message) => void
  */
-export function createBuybackJob({ publicClient, account, send, buyback, minBudget, secret, log = () => {} }) {
+export function createBuybackJob({ publicClient, account, send, buyback, minBudget, secret, sales, log = () => {} }) {
   const c = { address: buyback, abi: BUYBACK_ABI };
   const read = (functionName, args = []) => publicClient.readContract({ ...c, functionName, args });
   const sim = (functionName) => publicClient.simulateContract({ ...c, functionName, account });
@@ -68,6 +71,16 @@ export function createBuybackJob({ publicClient, account, send, buyback, minBudg
     await publicClient.waitForTransactionReceipt({ hash });
     return hash;
   }
+
+  /** Selling fee tokens is a help, never a condition: its trouble is logged and the round goes on. */
+  const trySales = async (what, now, otherwise) => {
+    try {
+      return sales ? await sales[what](now) : otherwise;
+    } catch (e) {
+      log(`buyback: fee tokens: ${e.shortMessage ?? e.message}`);
+      return otherwise;
+    }
+  };
 
   /** One pass at chain time `now` (seconds). Returns what it did. */
   async function tick(now) {
@@ -86,7 +99,12 @@ export function createBuybackJob({ publicClient, account, send, buyback, minBudg
     // one sample more than the contract needs, so one aging out of the window doesn't stop a buy
     const enough = async () => Number((await read("median"))[1]) > limits.minObs;
     if (now >= nextDue - Number(limits.window) && !(await enough()) && (await sim("observe").then((r) => r.result, () => false)) === true) did.push(["observed", await call("observe")]);
+    await trySales("sample", now);
     if (now < startAt) return { did: did.length ? "observed" : "nothing", why: "sampling before the round" };
+
+    // a restart loses the price samples: give them one window before deciding the round without their HYPE
+    if (!state && now < startAt + Number(limits.window) && (await trySales("waiting", now, false))) return { did: did.length ? "observed" : "nothing", why: "pricing fee tokens" };
+    did.push(...(await trySales("sell", now, [])));
 
     if (!state) {
       if (await sim("split").then(() => true, () => false)) did.push(["split", await call("split")]);

@@ -58,7 +58,7 @@ try {
   pub = alice.pub;
   const relay = createGloamRelay({ isCloakSale: createSaleCheck({ publicClient: pub, ...saleFactoriesOf(D) }),
     publicClient: pub, walletClient: keeper.wallet, vault: R.gloamVault, launchVault: R.CloakLaunchVault, ecosystemVault: R.CloakEcosystemVault,
-    extraVaults: [M.gloam.gloamVault, R.legacy.launchVault, R.legacy.ecosystemVault], memoBoard: M.gloam.memoBoard,
+    extraVaults: [R.legacy.gloamOldVault, R.legacy.launchVault, R.legacy.ecosystemVault], memoBoard: M.gloam.memoBoard,
     escrows: [R.CloakRouter, R.CloakBatcher, R.CloakBids, R.CloakReceive, R.CloakFundsGate, R.CloakGovernor],
     gloamEscrows: [R.moveRouter, R.CloakVaultMove.launchVault, R.CloakVaultMove.ecosystemVault, R.proofStage], hourlySpendWei: parseEther("50"),
   });
@@ -114,17 +114,19 @@ try {
   assert((await held(B, zeroAddress)) - before === parseEther("0.2"), "Bob's receive address collected 0.2 HYPE into his private balance, sent by the relay");
 
   // ── 4. the move out of Gloam's old vault ───────────────────────────────────────────────────────────────
-  const old = A.legacy.find((l) => l.core.config.pool.toLowerCase() === M.gloam.gloamVault.toLowerCase()).core;
+  const old = A.legacy.find((l) => l.core.config.pool.toLowerCase() === R.legacy.gloamOldVault.toLowerCase()).core;
   await old.shield(alice.wallet, zeroAddress, parseEther("0.3"));
   const lb = await A.legacyBalances();
-  assert(lb.some((x) => x.vault.toLowerCase() === M.gloam.gloamVault.toLowerCase() && x.amount === parseEther("0.3")), "0.3 HYPE in Gloam's old vault (a Groth16 note), shown as a legacy balance");
+  assert(lb.some((x) => x.vault.toLowerCase() === R.legacy.gloamOldVault.toLowerCase() && x.amount === parseEther("0.3")), "0.3 HYPE in Gloam's old vault (a Groth16 note), shown as a legacy balance");
   const h0 = await held(A, zeroAddress);
-  const mv = await A.moveToPostQuantum(() => {}, { vault: M.gloam.gloamVault });
+  const mv = await A.moveToPostQuantum(() => {}, { vault: R.legacy.gloamOldVault });
   await gasOf("move from Gloam's old vault", mv.moved.map((x) => x.txHash));
   assert(mv.moved.length === 1 && (await held(A, zeroAddress)) - h0 === mv.moved[0].amountOut, `moved into Gloam's post-quantum vault through Gloam's move router: ${formatEther(mv.moved[0].amountOut)} HYPE arrived`);
 
-  // ── 4b. the move out of Cloak's old launch vault: ECASH, the one launch token users hold there on mainnet ────
+  // ── 4b. the move out of the launch vault this set replaces (the live one today): ECASH, the one launch token users
+  // hold there on mainnet. Its notes are post-quantum ones, so both proofs of the move are ────
   {
+    assert(R.legacy.launchVault.toLowerCase() === M.gloam.launchVault.toLowerCase() && R.legacy.ecosystemVault.toLowerCase() === M.gloam.ecosystemVault.toLowerCase(), "the old vaults are the ones the site uses today");
     const ECASH = "0x9d86bC3A54D257C3705737E290B9B4854C2C8608";
     const FA = parseAbi(["function launches(uint256) view returns (address auction, address token, address creator, address launchpad, uint256 creatorAlloc, address vesting)", "function launchesCount() view returns (uint256)"]);
     const n = Number(await pub.readContract({ address: M.factory, abi: FA, functionName: "launchesCount" }));
@@ -139,7 +141,7 @@ try {
     const oldLv = A.legacy.find((l) => l.core.config.pool.toLowerCase() === R.legacy.launchVault.toLowerCase()).core;
     await sendAndLog(pub, "approve", alice.wallet.writeContract({ address: ECASH, abi: E, functionName: "approve", args: [R.legacy.launchVault, parseEther("5")] }));
     await oldLv.shield(alice.wallet, ECASH, parseEther("5"));
-    assert((await A.legacyBalances()).some((x) => x.vault.toLowerCase() === R.legacy.launchVault.toLowerCase() && x.amount === parseEther("5")), "5 ECASH in Cloak's old launch vault (a Groth16 note), shown as a legacy balance");
+    assert((await A.legacyBalances()).some((x) => x.vault.toLowerCase() === R.legacy.launchVault.toLowerCase() && x.amount === parseEther("5")), "5 ECASH in Cloak's old launch vault (a post-quantum note), shown as a legacy balance");
     // the new launch vault lists today's factory: anyone admits ECASH (the keeper's loop does it for every settled launch)
     const LVA = parseAbi(["function admitLaunch(address factory, uint256 launchIndex) returns (address)", "function isLaunchToken(address) view returns (bool)"]);
     await sendAndLog(pub, "admitLaunch ECASH", keeper.wallet.writeContract({ address: R.CloakLaunchVault, abi: LVA, functionName: "admitLaunch", args: [M.factory, BigInt(idx)] }));
@@ -149,6 +151,9 @@ try {
     const lvCore = core(A, R.CloakLaunchVault);
     await lvCore.sync();
     const inNew = lvCore.ownNotes(ECASH).reduce((a, x) => a + x.amount, 0n);
+    const mg = (await pub.getTransactionReceipt({ hash: mv2.moved[0].txHash })).gasUsed;
+    assert(mg < 32_000_000n && (await byRelay(mv2.moved[0].txHash)), `the whole move fits in one transaction, sent by the relay (${mg} gas of 32,000,000)`);
+    assert(!(await A.legacyBalances()).some((x) => x.vault.toLowerCase() === R.legacy.launchVault.toLowerCase()), "nothing left in the old launch vault");
     assert(mv2.moved.length === 1 && inNew === parseEther("5"), `moved into the new launch vault through CloakVaultMove: ${formatEther(inNew)} ECASH (the old vault's fee is 0)`);
   }
 
@@ -191,6 +196,9 @@ try {
     await loop.tick();
     const BA = parseAbi(["function marketOf(address) view returns (address)", "function roundSecs() view returns (uint256)", "function currentRound() view returns (uint64)"]);
     assert((await pub.readContract({ address: R.CloakBatcher, abi: BA, functionName: "marketOf", args: [l.token] })) !== zeroAddress, "the keeper's loop registered FPRM's market with CloakBatcher");
+    // no orders until its first price checkpoint (made when it's registered) is a round old (audit M-08)
+    await rpc(rpcUrl, "evm_increaseTime", [Number(await pub.readContract({ address: R.CloakBatcher, abi: BA, functionName: "roundSecs" })) + 5]);
+    await mine();
     const room = await A.batchRoom(l.token, "sell");
     const b = await A.batch(l.token, "sell", room < won / 10n ? room : won / 10n);
     await gasOf("batch order", b.orders.map((x) => x.txHash).filter((h) => h && h !== "0x"));

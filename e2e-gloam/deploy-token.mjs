@@ -82,7 +82,7 @@ try {
   const b = cfg.buyback;
   const bbConfig = {
     cloak, treasury: cfg.treasury, burner, poolManager: cfg.poolManager, whype: cfg.whype, keeper: cfg.keeper,
-    poolFee: cfg.pool.fee, poolTickSpacing: cfg.pool.tickSpacing, poolHooks: zeroAddress, sellHookA: zeroAddress, sellHookB: zeroAddress,
+    poolFee: cfg.pool.fee, poolTickSpacing: cfg.pool.tickSpacing, poolHooks: zeroAddress, sellHookA: zeroAddress, sellHookB: zeroAddress, sellHookC: zeroAddress, ramsesSeeder: zeroAddress,
     maxPerBuy: BigInt(b.maxPerBuy), maxPerDay: BigInt(b.maxPerDay), minGap: b.minGap, maxImpactBps: b.maxImpactBps,
     maxDeviationBps: b.maxDeviationBps, maxSlippageBps: b.maxSlippageBps, obsGap: b.obsGap, window: b.window, minObs: b.minObs,
   };

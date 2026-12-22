@@ -39,11 +39,12 @@ export interface GloamPrivateConfig {
    *  for the old vaults). */
   gloamVault?: { pool: Address; poolBlock: bigint; pq?: boolean; provers?: GloamCoreConfig["provers"] };
   /**
-   * Old (Groth16) vaults whose money moves into the post-quantum vault (docs/POSTQUANTUM-MIGRATION.md section 3), each
+   * Old vaults whose money moves into the post-quantum vault (docs/POSTQUANTUM-MIGRATION.md section 3), each
    * with its move router (Gloam's GloamVaultMigrate, old vault to `gloamVault`). Read only to list and move what's in
-   * them: never deposited into or spent from any other way. Their provers are the base `provers` (Groth16) unless given.
+   * them: never deposited into or spent from any other way. Their provers are the base `provers` unless given. `pq`: the
+   * vault checks post-quantum proofs too (a later set of contracts replaced it); without it, Groth16.
    */
-  legacyVaults?: { pool: Address; poolBlock: bigint; router: Address; provers?: GloamCoreConfig["provers"] }[];
+  legacyVaults?: { pool: Address; poolBlock: bigint; router: Address; pq?: boolean; provers?: GloamCoreConfig["provers"] }[];
   /** Cloak's launch vault (`pq` on the post-quantum baseline, where it checks post-quantum proofs). */
   launchVault?: { pool: Address; poolBlock: bigint; pq?: boolean };
   /** Cloak's ecosystem vault (CloakEcosystemVault): admitted outside tokens such as KNTQ, traded through `router`. */
@@ -329,7 +330,7 @@ export class GloamPrivate {
     const vaults = [cfg.gloamVault, cfg.launchVault, cfg.ecosystemVault, cfg.launchVault2, cfg.ecosystemVault2].filter((v): v is { pool: Address; poolBlock: bigint; pq?: boolean; provers?: GloamCoreConfig["provers"] } => !!v);
     this.cores = vaults.filter((v, i) => vaults.findIndex((w) => lc(w.pool) === lc(v.pool)) === i).map((v) => new GloamCore({ ...base, pool: v.pool, poolBlock: v.poolBlock, pq: v.pq, provers: v.provers ?? base.provers, pendingStore: cfg.pendingStore?.(v.pool) }, keys));
     if (!this.cores.length) throw new Error("No vault configured.");
-    this.legacy = (cfg.legacyVaults ?? []).map((v) => ({ router: v.router, core: new GloamCore({ ...base, pool: v.pool, poolBlock: v.poolBlock, pq: false, provers: v.provers ?? base.provers, pendingStore: cfg.pendingStore?.(v.pool) }, keys) }));
+    this.legacy = (cfg.legacyVaults ?? []).map((v) => ({ router: v.router, core: new GloamCore({ ...base, pool: v.pool, poolBlock: v.poolBlock, pq: v.pq ?? false, provers: v.provers ?? base.provers, pendingStore: cfg.pendingStore?.(v.pool) }, keys) }));
   }
 
   /** What this account still holds in each old vault, per asset (synced now). */
@@ -352,7 +353,7 @@ export class GloamPrivate {
 
   /**
    * Move everything this account holds in the old vaults into the post-quantum vault, one note per transaction, through
-   * each old vault's move router: the old note's unshield (Groth16) and a new note's deposit (post-quantum) in one call,
+   * each old vault's move router: the old note's unshield and a new note's deposit (post-quantum) in one call,
    * so either both happen or neither. The old vault's cash-out fee comes off on the way (Gloam's moveAmount). The new
    * note is one of this account's own (found again from the seed on any device) and its memo is posted. Notes the new
    * vault doesn't list stay where they are (`unlisted`), and can still be cashed out of the old vault.
@@ -406,7 +407,7 @@ export class GloamPrivate {
           newSecret: fresh.secret,
         });
         if (BigInt(mv.newNote.commitment) !== fresh.commitment || mv.newNote.amount !== amountOut) throw new Error("The move's new note isn't the one this account made; nothing was sent.");
-        onStatus("Moving to the post-quantum vault");
+        onStatus("Moving to the new vault");
         const txHash = await this.cfg.submit({ kind: "escrow", to: router, data: mv.call.data });
         target.track({ commitment: fresh.commitment, asset: fresh.asset, amount: fresh.amount, secret: fresh.secret });
         await target.postSafe(fresh.commitment, [await target.selfTicket(fresh)], onStatus);

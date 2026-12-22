@@ -53,7 +53,7 @@ Montra's token streams HYPE from its own trading fees to every holder, in propor
 ## 5. Cloak's revenue and the buyback
 
 The rule (D-06, D-07): Cloak's revenue goes to `CloakBuyback`, which sends 40% to the treasury and buys $CLOAK with
-60%. Of what it buys, 75% is burned through `CloakBurner` and 25% goes to the treasury. So 45% of what reaches the
+60% (the fee share of a launch that opened on Ramses goes to the treasury whole, since the buyback can't sell there). Of what it buys, 75% is burned through `CloakBurner` and 25% goes to the treasury. So 45% of what reaches the
 buyback becomes burned $CLOAK.
 
 | Setting (mainnet, Bob Dec 11) | Value |

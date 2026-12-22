@@ -34,7 +34,7 @@ import { fileURLToPath } from "node:url";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createWalletClient, encodeFunctionData, formatEther, getContractAddress, http, parseAbi, parseEther, zeroAddress } from "viem";
-import { deployV2Factory } from "./v2factory.mjs";
+import { deployRamsesSeeders, deployV2Factory } from "./v2factory.mjs";
 import { REPO, chainFor, clients, gasLog, gloamArtifact, linkLibrary, ourArtifact, rpc, sendAndLog, startAnvil } from "./lib.mjs";
 
 const REHEARSE = process.argv.includes("--rehearse");
@@ -47,6 +47,9 @@ const V2 = rd("deployments/elysium-mainnet-v2-factory.json");
 const BURNER = rd("deployments/elysium-mainnet-burner.json");
 const DROPS_URI = rd("deployments/elysium-mainnet-drops.input.json").defaultBaseURI;
 const PQP = rd("vendor/gloam/contracts/deployments/pq-plan.json").networks["elysium-mainnet"];
+// the set live on mainnet today, which this run replaces: its vaults are the old ones people move out of
+const PREV = rd("deployments/elysium-mainnet.json");
+if (PREV.chainId !== 99901 || !PREV.CloakLaunchVault || /REHEARSAL/.test(PREV.note ?? "")) throw new Error("deployments/elysium-mainnet.json isn't the live set's record");
 const OUT = process.env.REHEARSAL_OUT ?? join(REPO, REHEARSE ? "deployments/elysium-mainnet-baseline.rehearsal.json" : "deployments/elysium-mainnet.json");
 
 const SCRIPT_HASH = createHash("sha256").update(readFileSync(fileURLToPath(import.meta.url))).digest("hex").slice(0, 16);
@@ -83,7 +86,7 @@ const CLOAK_POOL = { fee: 0x800000, tickSpacing: 200 };
 const WHYPE = GM.whype ?? "0x6521f9729d6c65e5e743de144f5546f334ea7d15"; // Cloak's fixed WHYPE
 const RAMSES = { factory: "0x29cd8852FF040CfE74fb20277A121eD1293AFb41", positions: "0x6F17dB548544a19162E82b20c67aBee99960a89a", quoter: "0xAdAe75447D112cfC401C952744de3E6d32456465", whype: "0xbA876237B0F021A6c6D852d6c26E107997cC5E81" };
 const PQ = { vault: PQP.pqVault, block: PQP.pqDeployBlock, moveRouter: PQP.pqRouter, poseidon2: PQP.poseidon2, proofStage: "0x2c00706190Ea23f8c56Fe6f8706e83b5F9D177d2", oldVault: PQP.oldVault };
-const OLD = { launchVault: GM.launchVault, ecosystemVault: GM.ecosystemVault, launchVaultGuard: GM.launchVaultGuard, ecosystemVaultGuard: GM.ecosystemVaultGuard };
+const OLD = { launchVault: PREV.CloakLaunchVault, launchVaultBlock: PREV.CloakLaunchVaultBlock, ecosystemVault: PREV.CloakEcosystemVault, ecosystemVaultBlock: PREV.CloakEcosystemVaultBlock };
 const WITHDRAW_FEE_BPS = 0; // mainnet: Cloak's own vaults charge nothing (docs/RULES.md)
 const ONE = 10n ** 18n;
 const PREMIUM = { boostBps: 1500, threshold: 1_000_000n * ONE };
@@ -124,8 +127,8 @@ const inputs = {
 if (PLAN) {
   console.log(JSON.stringify({
     network: "Elysium mainnet (99901)", deployer: DEPLOYER, owner: OWNER, treasury: TREASURY, keeper: KEEPER, inputs,
-    vaults: { withdrawFeeBps: WITHDRAW_FEE_BPS, launchVaultFactories: ["today's CloakFactory", "CloakFactory (premium)", "CloakFactory (Ramses)"], ecosystemVault: { launchVault2: "the old launch vault", ecosystemVault1: "the old ecosystem vault" } },
-    moves: { CloakVaultMove: ["old launch vault -> new", "old ecosystem vault -> new"], surplusTo: "CloakBuyback" },
+    vaults: { withdrawFeeBps: WITHDRAW_FEE_BPS, launchVaultFactories: ["today's CloakFactory", "CloakFactory (premium)", "CloakFactory (Ramses)"], ecosystemVault: { launchVault2: `the live launch vault (${OLD.launchVault})`, ecosystemVault1: `the live ecosystem vault (${OLD.ecosystemVault})` } },
+    moves: { CloakVaultMove: [`live launch vault ${OLD.launchVault} -> new`, `live ecosystem vault ${OLD.ecosystemVault} -> new`], surplusTo: "CloakBuyback" },
     revenue: "every fee to CloakBuyback: launch, launch pool and drop fees (both new configs), the trade fee, move surplus, vault fees (0%)",
     premium: { ...PREMIUM, threshold: String(PREMIUM.threshold), token: CLOAK, rulesFrom: V2.config },
     governor: { vault: PQ.vault, ...Object.fromEntries(Object.entries(GOV).map(([k, v]) => [k, String(v)])), maxLocked: String(GOV_MAX_LOCKED), status: "confirmed (Bob, Dec 11)" },
@@ -211,6 +214,20 @@ try {
   // the new launch vault copies the old one's caps: if they can't be read, stop rather than guess (review Q-6)
   const per = await read(OLD.launchVault, LC, "launchPerDeposit");
   const total = await read(OLD.launchVault, LC, "launchTotal");
+  // launches made on the factories this run replaces would drop off the site, the relay and the new launch vault
+  const LC2 = parseAbi(["function launchesCount() view returns (uint256)", "function launches(uint256) view returns (address auction, address token, address creator, address launchpad, uint256 creatorAlloc, address vesting)"]);
+  for (const f of [PREV.CloakFactoryPremium, PREV.CloakFactoryRamses]) {
+    const n = await read(f, LC2, "launchesCount");
+    if (n > 0n) throw new Error(`the live factory ${f} has ${n} launch(es): decide how the new set carries them before replacing it`);
+  }
+  // the vaults before the live ones leave the site and the relay with this run: they should be empty
+  const BAL = parseAbi(["function balanceOf(address) view returns (uint256)"]);
+  const nLaunches = Number(await read(V2.factory, LC2, "launchesCount"));
+  const launched = await Promise.all(Array.from({ length: nLaunches }, async (_, i) => (await read(V2.factory, LC2, "launches", [BigInt(i)]))[1]));
+  for (const v of [PREV.legacy.launchVault, PREV.legacy.ecosystemVault]) for (const t of [...launched, CLOAK, ...GM.assets.map((a) => a.token)]) {
+    const left = same(t, zeroAddress) ? await pub.getBalance({ address: v }) : await read(t, BAL, "balanceOf", [v]);
+    if (left > 0n) console.warn(`  WARNING: the earlier vault ${v} still holds ${left} of ${t}, and this run's site and relay no longer list it`);
+  }
   const start = await pub.getBalance({ address: DEPLOYER });
   // enough HYPE for the whole run, from the gas the last rehearsal used (not its cost, which a fork's drifting base fee
   // understates, review Q-4), at today's gas price, with half again as margin
@@ -237,8 +254,9 @@ try {
   // addLaunchFactory, register the launch vault (audit L-05), endSetup, transferOwnership to the owner
   const capsOn = await read(V2.config, parseAbi(["function depositLimitsOn() view returns (bool)"]), "depositLimitsOn");
   const perFactory = 12 + (capsOn ? 2 : 0);
-  // plus 2 inside the premium run: the buyback, then setFees pointing that config's fees at it; plus 2 inside the
-  // Ramses run: its v4 backup hook and the backup's setFactory (audit H-04)
+  // plus 2 inside the premium run: the buyback, then setFees pointing that config's fees at it; plus 2 for the Ramses
+  // factory: its v4 backup hook and the backup's setFactory (audit H-04). The Ramses seeder and its backup are made
+  // inside the premium run, just before the buyback, which names them: the total is the same
   const between = 1 + 2 * perFactory + 2 + 2;
   const gateNonce = await nonceNow();
   const launchVaultAt = getContractAddress({ from: DEPLOYER, nonce: BigInt(gateNonce + 1 + between) });
@@ -249,18 +267,26 @@ try {
   const PC = contractsArt("CloakPremiumConfig.sol", "CloakPremiumConfig");
   const premium = await deploy("CloakPremiumConfig (15%, 1M $CLOAK)", PC, [CLOAK, fundsGate, OWNER, PREMIUM.boostBps, PREMIUM.threshold]);
   // every revenue goes to the buyback (D-06, Bob Dec 12): launch fees, launch pools' fees and drop fees all read their
-  // config's feeRecipient. The buyback sells swept tokens through the premium hook, so it's made inside the premium run,
-  // once the hook exists, and that config's fees point at it before its setup ends. The Ramses config starts with it.
+  // config's feeRecipient. The buyback sells swept tokens through the premium hook, Montra's and the Ramses factory's
+  // backup hook, and sends a launch that opened on Ramses to the treasury whole (it asks the Ramses seeder). So those are
+  // made first, inside the premium run once its hook exists, and that config's fees point at the buyback before its setup
+  // ends. The Ramses config starts with it. Its WHYPE is Ramses' own, the one that could be sent to it by mistake.
   const BB = ourArtifact("CloakBuyback.sol", "CloakBuyback");
   let buyback;
+  let ramsesSeeders;
   const prem = await deployV2Factory({
     pub, wallet: dep, treasury: TREASURY, copyFrom: V2.config, owner: OWNER, poolManager: V2.poolManager, vaultVerifier: pqVerifier, premium, launchVault: launchVaultAt,
-    feeRecipientAfterHook: async (hook) => (buyback = await deploy("CloakBuyback ($CLOAK's Montra pool)", BB, [{
-      cloak: CLOAK, treasury: TREASURY, burner: BURNER.burner, poolManager: V2.poolManager, whype: zeroAddress, keeper: KEEPER,
-      poolFee: CLOAK_POOL.fee, poolTickSpacing: CLOAK_POOL.tickSpacing, poolHooks: MONTRA_HOOK, sellHookA: hook, sellHookB: MONTRA_HOOK, ...BUYBACK,
-    }])),
+    feeRecipientAfterHook: async (hook) => {
+      ramsesSeeders = await deployRamsesSeeders({ pub, wallet: dep, ramses: RAMSES, poolManager: V2.poolManager });
+      buyback = await deploy("CloakBuyback ($CLOAK's Montra pool)", BB, [{
+        cloak: CLOAK, treasury: TREASURY, burner: BURNER.burner, poolManager: V2.poolManager, whype: RAMSES.whype, keeper: KEEPER,
+        poolFee: CLOAK_POOL.fee, poolTickSpacing: CLOAK_POOL.tickSpacing, poolHooks: MONTRA_HOOK,
+        sellHookA: hook, sellHookB: MONTRA_HOOK, sellHookC: ramsesSeeders.backup, ramsesSeeder: ramsesSeeders.seeder, ...BUYBACK,
+      }]);
+      return buyback;
+    },
   });
-  const ram = await deployV2Factory({ pub, wallet: dep, treasury: buyback, copyFrom: V2.config, owner: OWNER, vaultVerifier: pqVerifier, premium, ramses: RAMSES, poolManager: V2.poolManager, launchVault: launchVaultAt });
+  const ram = await deployV2Factory({ pub, wallet: dep, treasury: buyback, copyFrom: V2.config, owner: OWNER, vaultVerifier: pqVerifier, premium, ramses: RAMSES, ramsesSeeders, poolManager: V2.poolManager, launchVault: launchVaultAt });
   pendingForOwner.push({ contract: prem.config, call: "acceptOwnership", what: "CloakConfig (premium)" }, { contract: ram.config, call: "acceptOwnership", what: "CloakConfig (Ramses)" });
 
   // ── 5. the vaults, on Gloam's post-quantum proof checks, each under its guard ───────────────────────────
@@ -362,7 +388,7 @@ try {
   const VDA = parseAbi(["function vestingDeployer() view returns (address)", "function doorAdmin() view returns (address)"]);
   const OTCA = parseAbi(["function allowed(address) view returns (bool)", "function owner() view returns (address)", "function config() view returns (address)", "function premium() view returns (address)", "function codeChunks() view returns (address[])", "function feeBps() view returns (uint16)", "function tokens() view returns (address)", "function feeOwner() view returns (address)", "function feeRecipient() view returns (address)"]);
   const CFG = parseAbi(["function feeRecipient() view returns (address)", "function launchFloors() view returns (uint128 minRaise, uint16 minLpBps)"]);
-  const A2 = parseAbi(["function sellHookA() view returns (address)", "function sellHookB() view returns (address)"]);
+  const A2 = parseAbi(["function sellHookA() view returns (address)", "function sellHookB() view returns (address)", "function sellHookC() view returns (address)", "function ramsesSeeder() view returns (address)", "function whype() view returns (address)"]);
   const gp = await read(governor, GOVA.abi, "params");
   const checks = {
     "holder gate: Gloam's funds verifier, Gloam's post-quantum vault and the new launch vault": same(await read(fundsGate, A, "verifier"), fundsVerifier) && same(await read(fundsGate, A, "vaultA"), PQ.vault) && same(await read(fundsGate, A, "vaultB"), launchVault),
@@ -374,6 +400,8 @@ try {
     "ecosystem vault: the new launch vault, the old launch and ecosystem vaults as neighbours, Gloam's vault, 0% fee, under its guard":
       same(await read(ecosystemVault, EV.abi, "launchVault"), launchVault) && same(await read(ecosystemVault, EV.abi, "launchVault2"), OLD.launchVault) && same(await read(ecosystemVault, EV.abi, "ecosystemVault1"), OLD.ecosystemVault) &&
       same(await read(ecosystemVault, EV.abi, "gloamVault"), PQ.vault) && (await vaultOk(ecosystemVault, EV.abi, ecosystemVaultGuard)),
+    "the old vaults are the live ones people hold money in, not the ones before them": same(OLD.launchVault, PREV.CloakLaunchVault) && !same(OLD.launchVault, GM.launchVault) && !same(OLD.ecosystemVault, GM.ecosystemVault) &&
+      same(await read(OLD.launchVault, A, "verifier"), pqVerifier) && same(await read(OLD.ecosystemVault, A, "verifier"), pqVerifier) && [OLD.launchVaultBlock, OLD.ecosystemVaultBlock].every((b) => b > 0),
     "moves: old launch vault to new, old ecosystem vault to new": same(await read(moveLaunch, A, "from"), OLD.launchVault) && same(await read(moveLaunch, A, "to"), launchVault) && same(await read(moveEco, A, "from"), OLD.ecosystemVault) && same(await read(moveEco, A, "to"), ecosystemVault),
     "drops: both premium factories on the premium config and settings": same(await read(dropR.contractAddress, DF.abi, "config"), prem.config) && same(await read(dropR.contractAddress, DF.abi, "premium"), premium) && same(await read(escrowDropFactory, EF.abi, "premium"), premium),
     "buyback: $CLOAK, the burner, the treasury, the mainnet keeper": same(await read(buyback, A, "cloak"), CLOAK) && same(await read(buyback, A, "burner"), BURNER.burner) && same(await read(buyback, A, "treasury"), TREASURY) && same(await read(buyback, A, "keeper"), KEEPER),
@@ -382,7 +410,9 @@ try {
     "revenue: both new configs, both moves and both vaults pay the buyback": same(await read(prem.config, CFG, "feeRecipient"), buyback) && same(await read(ram.config, CFG, "feeRecipient"), buyback) &&
       same(await read(moveLaunch, A, "treasury"), buyback) && same(await read(moveEco, A, "treasury"), buyback) &&
       same(await read(launchVault, LV.abi, "feeRecipient"), buyback) && same(await read(ecosystemVault, EV.abi, "feeRecipient"), buyback),
-    "buyback: sells through the premium hook and Montra's": same(await read(buyback, A2, "sellHookA"), prem.hook) && same(await read(buyback, A2, "sellHookB"), MONTRA_HOOK),
+    "buyback: sells through the premium hook, Montra's and the Ramses backup hook, knows the Ramses seeder, unwraps Ramses' WHYPE":
+      same(await read(buyback, A2, "sellHookA"), prem.hook) && same(await read(buyback, A2, "sellHookB"), MONTRA_HOOK) && same(await read(buyback, A2, "sellHookC"), ram.backupHook) &&
+      same(await read(buyback, A2, "ramsesSeeder"), ram.hook) && same(await read(buyback, A2, "whype"), RAMSES.whype),
     "trade fee: 0.25% to the buyback": same((await read(tradeFee, TF.abi, "current"))[1], buyback) && Number((await read(tradeFee, TF.abi, "current"))[0]) === 25,
     "router: the new vaults and Gloam's post-quantum vault, no old vaults, the PoolManager, WHYPE, the fee and settings":
       same(await read(router, RT.abi, "vault"), launchVault) && same(await read(router, RT.abi, "ecosystemVault"), ecosystemVault) && same(await read(router, RT.abi, "gloamVault"), PQ.vault) &&
@@ -403,7 +433,7 @@ try {
 
   const out = {
     chainId: CHAIN_ID,
-    note: `Cloak's post-quantum baseline on Elysium mainnet${REHEARSE ? " (REHEARSAL on a fork: not deployed)" : ""}, on Gloam's post-quantum vault. Kept: today's CloakFactory, CloakConfig and hook, the drop contracts, the burner, the memo board, WHYPE, the PoolManager. Legacy: Cloak's old launch and ecosystem vaults (moves through CloakVaultMove) and Gloam's old vault (Gloam's move router).`,
+    note: `Cloak's post-quantum baseline on Elysium mainnet${REHEARSE ? " (REHEARSAL on a fork: not deployed)" : ""}, on Gloam's post-quantum vault. Kept: today's CloakFactory, CloakConfig and hook, the drop contracts, the burner, the memo board, WHYPE, the PoolManager. Legacy: the launch and ecosystem vaults this set replaced (post-quantum too, moves through CloakVaultMove) and Gloam's old vault (Gloam's move router).`,
     deployer: DEPLOYER, owner: OWNER, treasury: TREASURY, keeper: KEEPER, block: Number(block), endBlock: Number(endBlock),
     gloamVault: PQ.vault, gloamVaultBlock: PQ.block, moveRouter: PQ.moveRouter, proofStage: PQ.proofStage, poseidon2: PQ.poseidon2, pqVerifier, pqShieldVerifier: pqShield,
     CloakLaunchVault: launchVault, CloakLaunchVaultBlock: Number(lvR.blockNumber), CloakLaunchVaultGuard: launchVaultGuard,
@@ -421,7 +451,13 @@ try {
     cloak: CLOAK, CloakBurner: BURNER.burner, CloakBuyback: buyback, CloakGovernor: governor, CloakGovernorBlock: Number(govR.blockNumber),
     governorRules: { ...Object.fromEntries(Object.entries(GOV).map(([k, v]) => [k, String(v)])), maxLocked: String(GOV_MAX_LOCKED), status: "confirmed (Bob, Dec 11)" },
     buybackLimits: { ...Object.fromEntries(Object.entries(BUYBACK).map(([k, v]) => [k, String(v)])), status: "confirmed (Bob, Dec 11)" },
-    legacy: { gloamOldVault: PQ.oldVault, launchVault: OLD.launchVault, ecosystemVault: OLD.ecosystemVault },
+    // the vaults this set replaced (`pq`: their notes are post-quantum ones, so they're spent with those proofs)
+    legacy: { gloamOldVault: PQ.oldVault, ...OLD, pq: true },
+    // the replaced set's contracts, for their users' exits (the relay and the site), newest first, and its whole record
+    previousRouters: [{ address: PREV.CloakRouter, block: PREV.CloakRouterBlock }, ...(PREV.previousRouters ?? [])],
+    previousGovernors: [{ address: PREV.CloakGovernor, block: PREV.CloakGovernorBlock }, ...(PREV.previousGovernors ?? [])],
+    previousEscrows: [PREV.CloakBatcher, PREV.CloakBids, PREV.CloakReceive, PREV.CloakFundsGate, ...(PREV.previousEscrows ?? [])],
+    replaced: { ...PREV, replaced: undefined },
     ownerStillToAccept: own ? [] : pendingForOwner,
     costHype: formatEther(start - (await pub.getBalance({ address: DEPLOYER }))),
     // the gas itself, and what it costs at mainnet's 0.5 gwei base fee: a fork's cost drifts with its base fee

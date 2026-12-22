@@ -45,10 +45,31 @@ export const DEFAULT_HOOK_FEES = { baseFee: 3000, startFee: 100000, decaySecs: 3
 /** The config entry claimPrivate reads for the launch vault (CloakAuction.LAUNCH_VAULT). */
 export const LAUNCH_VAULT_KIND = stringToHex("launchVault", { size: 32 });
 
+async function deployHook({ pub, wallet, poolManager, hookFees }, label) {
+  const { baseFee, startFee, decaySecs } = hookFees;
+  const addr = wallet.account.address;
+  const hookArt = art("contracts-v4", "CloakV4Hook.sol", "CloakV4Hook");
+  const initCode = concat([hookArt.bytecode, encodeAbiParameters([{ type: "address" }, { type: "address" }, { type: "uint24" }, { type: "uint24" }, { type: "uint32" }], [poolManager, addr, baseFee, startFee, decaySecs])]);
+  const mined = await mineHookSalt(pub, initCode);
+  await sendAndLog(pub, `deploy ${label} (CREATE2)`, wallet.sendTransaction({ to: CREATE2_DEPLOYER, data: concat([mined.salt, initCode]) }));
+  if (((await pub.getCode({ address: mined.address })) ?? "0x") === "0x") throw new Error(`${label} not deployed`);
+  return mined.address;
+}
+
+/**
+ * A Ramses factory's two seeders, CloakRamsesSeeder and its v4 backup hook, made before the factory (pass them to
+ * deployV2Factory as `ramsesSeeders`): mainnet's buyback names both, and it's made with the premium factory.
+ */
+export async function deployRamsesSeeders({ pub, wallet, ramses, poolManager, hookFees = DEFAULT_HOOK_FEES }) {
+  const { contractAddress: seeder } = await sendAndLog(pub, "deploy CloakRamsesSeeder", wallet.deployContract({ ...art("contracts", "CloakRamsesSeeder.sol", "CloakRamsesSeeder"), args: [ramses.factory, ramses.positions, ramses.whype, wallet.account.address] }));
+  // audit H-04: when someone has set up a launch's Ramses pool in advance, the launch opens on a Cloak v4 pool instead
+  return { seeder, backup: await deployHook({ pub, wallet, poolManager, hookFees }, "CloakV4Hook (Ramses backup)") };
+}
+
 /** The least share of a launch's raise its pool gets, in bps (docs/RULES.md). Every factory deployed here enforces it. */
 export const MIN_POOL_BPS = 5_000;
 
-export async function deployV2Factory({ pub, wallet, treasury, copyFrom, rules, hookFees = DEFAULT_HOOK_FEES, owner, poolManager, vaultVerifier, premium, ramses, feeRecipientAfterHook, launchVault, doorAdmin = zeroAddress }) {
+export async function deployV2Factory({ pub, wallet, treasury, copyFrom, rules, hookFees = DEFAULT_HOOK_FEES, owner, poolManager, vaultVerifier, premium, ramses, ramsesSeeders, feeRecipientAfterHook, launchVault, doorAdmin = zeroAddress }) {
   // `doorAdmin`: who gets the token deployer's one-time door (docs/GLOAK-EXPERIMENT.md). Nobody, unless a deploy names one
   // `launchVault`: Cloak's launch vault (or the address it will land at), registered in the config before setup ends so
   // winners can claim straight into it with claimPrivate (audit L-05). One more send when given.
@@ -103,20 +124,10 @@ export async function deployV2Factory({ pub, wallet, treasury, copyFrom, rules, 
   const seederArt = ramses ? art("contracts", "CloakRamsesSeeder.sol", "CloakRamsesSeeder") : null;
   let hook;
   let backup = zeroAddress;
-  const deployHook = async (label) => {
-    const hookArt = art("contracts-v4", "CloakV4Hook.sol", "CloakV4Hook");
-    const initCode = concat([hookArt.bytecode, encodeAbiParameters([{ type: "address" }, { type: "address" }, { type: "uint24" }, { type: "uint24" }, { type: "uint32" }], [POOL_MANAGER, addr, baseFee, startFee, decaySecs])]);
-    const mined = await mineHookSalt(pub, initCode);
-    await sendAndLog(pub, `deploy ${label} (CREATE2)`, wallet.sendTransaction({ to: CREATE2_DEPLOYER, data: concat([mined.salt, initCode]) }));
-    if (((await pub.getCode({ address: mined.address })) ?? "0x") === "0x") throw new Error(`${label} not deployed`);
-    return mined.address;
-  };
   if (ramses) {
-    hook = await deploy("CloakRamsesSeeder", seederArt, [ramses.factory, ramses.positions, ramses.whype, addr]);
-    // audit H-04: when someone has set up a launch's Ramses pool in advance, the launch opens on a Cloak v4 pool instead
-    backup = await deployHook("CloakV4Hook (Ramses backup)");
+    ({ seeder: hook, backup } = ramsesSeeders ?? (await deployRamsesSeeders({ pub, wallet, ramses, poolManager: POOL_MANAGER, hookFees })));
   } else {
-    hook = await deployHook("CloakV4Hook");
+    hook = await deployHook({ pub, wallet, poolManager: POOL_MANAGER, hookFees }, "CloakV4Hook");
   }
   const seederAbi = ramses ? seederArt.abi : cloakV4HookAbi;
   if (feeRecipientAfterHook) {

@@ -161,8 +161,11 @@ export interface GloamDeployment {
     launchHook: Address;
     proofStage: Address;
     moveRouter: Address;
-    /** Old vaults, for moving out only. `moveRouter`: the move router for this vault (default: `moveRouter`). */
-    legacyVaults: { pool: Address; poolBlock: bigint; label: string; moveRouter?: Address }[];
+    /**
+     * Old vaults, for moving out only. `moveRouter`: the move router for this vault (default: `moveRouter`). `pq`: its
+     * notes are post-quantum ones already (a vault a later set of contracts replaced); without it, they're Groth16.
+     */
+    legacyVaults: { pool: Address; poolBlock: bigint; label: string; moveRouter?: Address; pq?: boolean }[];
     /**
      * Where the baseline keeps an earlier launch factory (mainnet): `factory` is that one (its launches stay listed and
      * admitted), and new launches go to `premiumLaunchFactory` (and `ramsesLaunchFactory`, into 2% Ramses pools). On

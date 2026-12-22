@@ -24,7 +24,7 @@ const result = { buys: [], refusals: [] };
 try {
   const buyback = (await sendAndLog(pub, "deploy CloakBuyback", keeper.wallet.deployContract({ ...BB, args: [{
     cloak: D.cloak.token, treasury: V2.treasury, burner: BURNER, poolManager: D.poolManager, whype: zeroAddress, keeper: keeper.account.address,
-    poolFee: D.cloak.pool.fee, poolTickSpacing: D.cloak.pool.tickSpacing, poolHooks: D.cloak.pool.hooks, sellHookA: D.v4Hook, sellHookB: D.cloak.pool.hooks,
+    poolFee: D.cloak.pool.fee, poolTickSpacing: D.cloak.pool.tickSpacing, poolHooks: D.cloak.pool.hooks, sellHookA: D.v4Hook, sellHookB: D.cloak.pool.hooks, sellHookC: zeroAddress, ramsesSeeder: zeroAddress,
     maxPerBuy: parseEther("0.1"), maxPerDay: parseEther("0.5"), minGap: 3600, maxImpactBps: 50, maxDeviationBps: 100, maxSlippageBps: 300, obsGap: 300, window: 1800, minObs: 4,
   }] }))).contractAddress;
   await sendAndLog(pub, "revenue", payer.wallet.sendTransaction({ to: buyback, value: parseEther("2") }));
