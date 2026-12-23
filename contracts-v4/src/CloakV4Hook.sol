@@ -15,6 +15,7 @@ import {LPFeeLibrary} from "v4-core/libraries/LPFeeLibrary.sol";
 import {TickMath} from "v4-core/libraries/TickMath.sol";
 import {FullMath} from "v4-core/libraries/FullMath.sol";
 import {StateLibrary} from "v4-core/libraries/StateLibrary.sol";
+import {TransientStateLibrary} from "v4-core/libraries/TransientStateLibrary.sol";
 import {LiquidityAmounts} from "v4-periphery/libraries/LiquidityAmounts.sol";
 import {CloakV4Market, IHookView} from "./CloakV4Market.sol";
 
@@ -87,6 +88,7 @@ interface ICloakAuctionParams {
 contract CloakV4Hook is IHooks, IUnlockCallback {
     using PoolIdLibrary for PoolKey;
     using StateLibrary for IPoolManager;
+    using TransientStateLibrary for IPoolManager;
 
     address public constant DEAD = 0x000000000000000000000000000000000000dEaD;
     int24 public constant TICK_SPACING = 60;
@@ -217,7 +219,10 @@ contract CloakV4Hook is IHooks, IUnlockCallback {
             sqrtP, TickMath.getSqrtPriceAtTick(MIN_TICK), TickMath.getSqrtPriceAtTick(MAX_TICK), msg.value, tokenAmount
         );
         require(liquidity > 0, "liquidity");
-        (hypeUsed, tokensUsed) = abi.decode(poolManager.unlock(abi.encode(uint8(0), key, uint256(liquidity), address(0), address(0))), (uint256, uint256));
+        // whoever settles may already hold the PoolManager unlocked: the hook then adds and pays in that same unlock (the
+        // PoolManager keeps each address's balance apart), so the caller's state never decides whether the pool opens
+        if (poolManager.isUnlocked()) (hypeUsed, tokensUsed) = _add(key, liquidity);
+        else (hypeUsed, tokensUsed) = abi.decode(poolManager.unlock(abi.encode(uint8(0), key, uint256(liquidity), address(0), address(0))), (uint256, uint256));
 
         address feeTo = lpTo == DEAD ? DEAD : _creatorOf(msg.sender);
         CloakV4Market m = new CloakV4Market(poolManager, IHookView(address(this)), token);
@@ -308,22 +313,28 @@ contract CloakV4Hook is IHooks, IUnlockCallback {
         } catch {}
     }
 
+    /// @dev Add the launch's position and pay what it needs, with the PoolManager unlocked. Each currency is synced right
+    ///      before it is paid, so one that someone left synced earlier in the transaction makes no difference.
+    function _add(PoolKey memory key, uint256 liquidity) internal returns (uint256 h, uint256 t) {
+        (BalanceDelta delta,) = poolManager.modifyLiquidity(key, ModifyLiquidityParams(MIN_TICK, MAX_TICK, int256(liquidity), 0), "");
+        h = uint256(uint128(-delta.amount0()));
+        t = uint256(uint128(-delta.amount1()));
+        poolManager.sync(key.currency0);
+        poolManager.settle{value: h}();
+        poolManager.sync(key.currency1);
+        require(IERC20V4(Currency.unwrap(key.currency1)).transfer(address(poolManager), t), "t");
+        poolManager.settle();
+    }
+
     function unlockCallback(bytes calldata data) external onlyPoolManager returns (bytes memory) {
         (uint8 action, PoolKey memory key, uint256 liquidity, address to, address treasury) = abi.decode(data, (uint8, PoolKey, uint256, address, address));
-        ModifyLiquidityParams memory mp = ModifyLiquidityParams(MIN_TICK, MAX_TICK, int256(liquidity), 0);
-        (BalanceDelta delta,) = poolManager.modifyLiquidity(key, mp, "");
-        int128 a0 = delta.amount0();
-        int128 a1 = delta.amount1();
         if (action == 0) {
-            // adding: pay what the position needs
-            uint256 h = uint256(uint128(-a0));
-            uint256 t = uint256(uint128(-a1));
-            poolManager.settle{value: h}();
-            poolManager.sync(key.currency1);
-            require(IERC20V4(Currency.unwrap(key.currency1)).transfer(address(poolManager), t), "t");
-            poolManager.settle();
+            (uint256 h, uint256 t) = _add(key, liquidity);
             return abi.encode(h, t);
         }
+        (BalanceDelta delta,) = poolManager.modifyLiquidity(key, ModifyLiquidityParams(MIN_TICK, MAX_TICK, 0, 0), "");
+        int128 a0 = delta.amount0();
+        int128 a1 = delta.amount1();
         // collecting: a zero change pays out the fees the position has earned, Cloak's share first
         uint256 fh = a0 > 0 ? uint256(uint128(a0)) : 0;
         uint256 ft = a1 > 0 ? uint256(uint128(a1)) : 0;

@@ -429,6 +429,8 @@ contract CloakAuctionPremium {
 
     /// @dev Gas the backup seeder always gets, so whoever settles can't starve it to fail the launch (audit H-04).
     uint256 internal constant BACKUP_GAS = 5_000_000;
+    /// @dev How long after the reveals a refusing backup keeps the launch open to settle again, before it can fail.
+    uint256 internal constant BACKUP_GRACE = 3 days;
 
     /// @dev Hand the pool budget (`hype`, `tokens`) to seeder `s`; it sends back what it didn't use.
     function _seedWith(address s, uint256 hype, uint256 tokens, uint256 price, address lpTo)
@@ -443,7 +445,8 @@ contract CloakAuctionPremium {
     /// @dev Audit H-04: when the main seeder (Ramses) couldn't open the market, because someone set up its pool in
     ///      advance, try the factory's backup: a Uniswap v4 pool behind Cloak's hook, which only the hook can create,
     ///      so nobody can set it up in advance. Runs only when the main seeder sent everything back. It gets a fixed gas
-    ///      budget, so the caller can't starve it; if it still fails, it changes nothing and the launch fails.
+    ///      budget, so the caller can't starve it. If it refuses, `settle` reverts and can be called again; from
+    ///      BACKUP_GRACE after the reveals on, the launch fails instead, so no deposit is ever stuck.
     function _seedBackup(uint256 hype, uint256 tokens, uint256 price, address lpTo)
         internal
         returns (address m, address u, uint256 sh, uint256 h, uint256 t)
@@ -460,7 +463,11 @@ contract CloakAuctionPremium {
             address m_, address u_, uint256 sh_, uint256 h_, uint256 t_
         ) {
             (m, u, sh, h, t) = (m_, u_, sh_, h_, t_);
-        } catch {}
+        } catch {
+            // one caller's transaction can't decide that the launch failed: it can be settled again, and only a backup that
+            // still refuses BACKUP_GRACE after the reveals lets the launch fail and refund everyone
+            require(block.timestamp >= uint256(params.revealEnd) + BACKUP_GRACE, "backup");
+        }
         delete seedingBackup;
         require(token.approve(b, 0), "approve");
     }

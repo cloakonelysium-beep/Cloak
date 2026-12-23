@@ -116,7 +116,8 @@ swap fees go to voters (0% to LPs), and the position earns RAM emissions instead
 **Tier.** Every Ramses launch opens in the **2% pool (tick spacing 200)**, the closest to today's launch pools and to
 Montra's. Decided by Bob, Dec 5. If that pool can't be opened (someone made it first and stuffed it with positions so
 moving it runs out of gas, security review R-2), the launch opens in the 1% tier instead. If both are blocked, the
-auction opens a Cloak v4 pool at the clearing price (audit H-04). Only two Ramses tiers, not the four first planned
+auction opens a Cloak v4 pool at the clearing price (audit H-04). If that pool refuses too, `settle` reverts and anyone
+can call it again; only 3 days after the reveals does the launch fail and refund everyone (December 2026). Only two Ramses tiers, not the four first planned
 (audit fix review H-09): four blocked tiers used 28M of a transaction's 32M gas and left too little for that backup. Ramses' admin can change a pool's fee later; the seeder doesn't depend on the number.
 
 **What is lost compared with Cloak's v4 pools:**

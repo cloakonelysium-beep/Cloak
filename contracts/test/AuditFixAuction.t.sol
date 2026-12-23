@@ -102,6 +102,13 @@ contract AuditFixAuctionTest is Test {
     }
 
     function _bidAndSettle() internal returns (uint256 a, uint256 b) {
+        (a, b) = _bid();
+        auction.settle();
+    }
+
+    /// @dev Two revealed bids that fill the sale, with the reveal window over.
+    function _bid() internal returns (uint256 a, uint256 b) {
+        (,,,,,, uint64 commitEnd, uint64 revealEnd,,,,,) = auction.params();
         bytes32 sa = keccak256("a");
         bytes32 sb = keccak256("b");
         bytes32 ha = auction.commitmentOf(alice, 9, 600_000e18, sa);
@@ -110,11 +117,10 @@ contract AuditFixAuctionTest is Test {
         a = auction.commit{value: 1_000 ether}(ha, hex"");
         vm.prank(bob);
         b = auction.commit{value: 1_000 ether}(hb, hex"");
-        vm.warp(block.timestamp + 1 hours);
+        vm.warp(commitEnd);
         auction.reveal(a, 9, 600_000e18, sa);
         auction.reveal(b, 9, 400_000e18, sb);
-        vm.warp(block.timestamp + 1 hours);
-        auction.settle();
+        vm.warp(revealEnd);
     }
 
     /// H-05: before the fix, HYPE the pool didn't use went to the creator's proceeds. Now it goes back to the winners.
@@ -250,11 +256,21 @@ contract AuditFixAuctionTest is Test {
         assertEq(tokens, 600_000e18);
     }
 
-    /// H-04: a backup that fails changes nothing: the launch fails and every bidder gets their deposit back.
+    /// H-04: a backup that refuses leaves the launch open to settle again. If it still refuses 3 days after the reveals,
+    /// the launch fails and every bidder gets their deposit back.
     function test_H04_brokenBackupStillRefundsEveryone() public {
         _withBackup();
+        (uint256 a, uint256 b) = _bid();
         backup.setReverts(true);
-        (uint256 a, uint256 b) = _bidAndSettle();
+        vm.expectRevert(bytes("backup"));
+        auction.settle();
+        assertFalse(auction.settled(), "can be settled again");
+        (,,,,,,, uint64 revealEnd,,,,,) = auction.params();
+        vm.warp(uint256(revealEnd) + 3 days - 1);
+        vm.expectRevert(bytes("backup"));
+        auction.settle();
+        vm.warp(uint256(revealEnd) + 3 days);
+        auction.settle();
         assertTrue(auction.failed());
         (, uint256 ra,) = auction.allocationOf(a);
         (, uint256 rb,) = auction.allocationOf(b);

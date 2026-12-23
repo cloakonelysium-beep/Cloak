@@ -129,7 +129,7 @@ Hidden is not blocked: a page still opens at its own address, so nobody is ever 
 | Governance | `governance` | sitemap |
 | Passkey sign-in | `passkey` | |
 | Google sign-in | `google` | |
-| Ramses launches | `ramsesLaunches` | the follow up from the audit, first |
+| Ramses launches | `ramsesLaunches` | the new set below, first |
 | Names | `names` | MCP `shows.names`; the keeper's `NAME_PRICES`, $GLOAM and a little ETH on Robinhood Chain (`docs/specs/NAMES.md`) |
 
 To announce one: turn its line to `true`, do what the last column says, move its card on `public/roadmap.html` to Live,
@@ -138,6 +138,27 @@ speed together, Ramses launches, the buyback.
 
 Short addresses (`shortAddresses`) are on from the start. The mainnet keeper needs `SHORT_ADDRESSES=1` and a little ETH on
 Base. Without them everyone gets their full address, and nothing breaks.
+
+## Ramses launches, a new set (planned Dec 23, not deployed)
+
+Mainnet's Ramses launch contracts are replaced before Ramses launches open. No launch was ever made on today's set, so
+nobody has anything to move. Everything else on mainnet stays as it is. Rehearsed on a copy of mainnet, Dec 23:
+`node e2e-gloam/deploy-ramses-mainnet.mjs --rehearse`. About 0.013 HYPE of gas.
+
+| # | Step | Who |
+|---|---|---|
+| 1 | The changed contracts are checked from outside: `CloakAuction`, `CloakAuctionPremium`, `CloakV4Hook` | The auditor |
+| 2 | Deploy the five: `CLOAK_MAINNET_GO=1 DEPLOYER_PK=… node e2e-gloam/deploy-ramses-mainnet.mjs` | Claude, on Bob's go |
+| 3 | The owner wallet's six calls (`ownerCalls` in the record): own the new rules, close the old factory, drop the old factory and backup hook from the lists, queue the new ones | Bob |
+| 4 | Records, SDK, security page, explorer and logbook, like steps 3 to 5 above | Claude |
+| 5 | Three days later anyone applies the two queued changes (`afterThreeDays` in the record) | Claude |
+| 6 | Turn `ramsesLaunches` on and announce | Bob |
+
+**What the three days hold up:** only private trading of a Ramses launch's token, and its backup pool on Cloak's router.
+Creating a launch, bidding and opening its pool work from the first minute. A launch made during the wait is listed for
+private trading right after it.
+
+**Fees** from Ramses launches go to the treasury. The buyback can only sell tokens from the set it was made with.
 
 ## Limits to know
 
