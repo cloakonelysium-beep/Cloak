@@ -135,4 +135,4 @@ await drops.claim(drop, bidId);
 | `deployments`, `deploymentFor` | Addresses and start blocks per chain |
 | `elysium`, `elysiumTestnet` | The viem chains |
 
-Docs: [oncloak.xyz/docs](https://oncloak.xyz/docs). [Shieldara](https://shieldara.xyz) audited Cloak's own contracts and [Phage Security](https://phagesecurity.com) reviewed them. The fixes are confirmed. Newer code is still being checked, so the vaults run with deposit caps. MIT licensed.
+Docs: [oncloak.xyz/docs](https://oncloak.xyz/docs). [Shieldara](https://shieldara.xyz) audited Cloak's own contracts and [Phage Security](https://phagesecurity.com) reviewed them. The fixes are confirmed. Code added after the audits hasn't had an outside one, and the vaults run with deposit caps. MIT licensed.

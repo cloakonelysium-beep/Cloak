@@ -16,7 +16,7 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
   old Cloak vaults take no new deposits, and their balances move over with the app's one-tap move. Live checks by Bob
   on Dec 13: shield, cash out, moves, $CLOAK buys and sells, private sends.
 - **Dec 23: the current mainnet set** (37 contracts, source-verified), with both trade fees and trades of several notes.
-  Bob's live checks: shield, a $CLOAK buy, cash out. SDK and MCP 1.1.0 point at it.
+  Bob's live checks: shield, a $CLOAK buy, cash out. SDK and MCP 1.1.1 point at it.
 - **Testnet runs it** too (Dec 11, `deployments/elysium-testnet.json`).
 - **The audit** covers the deployed commit (`docs/AUDIT-SCOPE.md`).
 - **Gloam:** their post-quantum vault and move router are live with $CLOAK listed. Ask them to raise the vault's caps
@@ -68,11 +68,10 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
 
 ## Now: security
 
-- [ ] **The outside audit of Cloak's own contracts.** Phage Security (Dec 15) and Shieldara (December) are done and
-  their fixes are on mainnet since Dec 23. Shieldara confirmed its
-  10 fixes. Open: the new Ramses launch contracts (deployed Dec 23, `docs/MAINNET-LAUNCH.md`; coming soon in the app), CloakRouter's newer code, and the contracts its
-  fix review didn't cover. Higher caps, Ramses,
-  a $CLOAK listing in Gloam's vault and partner launchpads all wait on it.
+- [x] **The outside audit of Cloak's own contracts.** Phage Security (Dec 15) and Shieldara (December) are done, and
+  their fixes are on mainnet since Dec 23. Shieldara confirmed its 10 fixes. **No more audits are planned (Bob, Dec 23).**
+  Not covered by them: CloakRouter's newer code and the new Ramses launch contracts (`docs/MAINNET-LAUNCH.md`), which
+  `/security` says.
   - **Unfrozen (Bob, Dec 9).** No auditor yet, so `3d5d4e2` (the code on mainnet) is no longer frozen. The scope in
     `docs/AUDIT-SCOPE.md` gets rewritten for the post-quantum baseline, and the audit freezes that commit instead.
     `SECURITY.md` is the public picture of where Cloak stands on security, so it lists more.

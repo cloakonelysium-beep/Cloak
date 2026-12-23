@@ -148,7 +148,7 @@ nobody has anything to move. Everything else on mainnet stays as it is. Rehearse
 | # | Step | Who |
 |---|---|---|
 | 1 | Deploy the five: `CLOAK_MAINNET_GO=1 DEPLOYER_PK=… node e2e-gloam/deploy-ramses-mainnet.mjs` (`RESUME=<factory>` finishes a run that stopped). **Done Dec 23** | Claude, on Bob's go |
-| 2 | The changed contracts are checked from outside before launches open: `CloakAuction`, `CloakAuctionPremium`, `CloakV4Hook` | Bob's call |
+| 2 | No further outside audit of the changed contracts (Bob, Dec 23). `/security` keeps them unaudited | Bob |
 | 3 | The owner wallet's six calls (`ownerCalls` in the record): own the new rules, close the old factory, drop the old factory and backup hook from the lists, queue the new ones. **Signed Dec 23** | Bob |
 | 4 | Records, SDK, security page, explorer and logbook, like steps 3 to 5 above. **Done Dec 23** | Claude |
 | 5 | Three days later anyone applies the two queued changes (`afterThreeDays` in the record), from Dec 26, 21:21:52 UTC | Claude |

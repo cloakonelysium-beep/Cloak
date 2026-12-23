@@ -3,6 +3,11 @@
 Releases of the SDK (`@cloakely/sdk`) and the MCP server (`@cloakely/mcp`), and the contract baselines they point at.
 Newest first. Published with `pnpm publish` from each package.
 
+## 1.1.1 (Dec 23, 2026), SDK and MCP
+
+- Mainnet's new Ramses launch contracts: the factory, the seeder and the backup hook. The ones in 1.1.0 take no more
+  launches. Ramses launches aren't open yet. Nothing else changed.
+
 ## 1.1.0 (Dec 23, 2026), SDK and MCP
 
 **Update to this one.** Elysium mainnet runs new contracts since Dec 23 (blocks 29,989,612 to 29,990,223,
