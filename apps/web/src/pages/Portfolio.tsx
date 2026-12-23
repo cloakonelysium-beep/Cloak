@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { every } from "../every";
 import { erc20Abi, formatEther, formatUnits, isAddress, type Address, type Hex } from "viem";
 import { checkPayee } from "@cloakely/sdk";
-import { ASSETS, BASELINE, CHAIN_ID, DEPLOYMENT, GLOAM, txLink, NAMES_AND_SHORT } from "../config";
+import { ASSETS, BASELINE, CHAIN_ID, DEPLOYMENT, GLOAM, txLink } from "../config";
+import { SIGN_INS, shows } from "../features";
 import { publicClient } from "../wallet";
 import { toUnits, hype, tokens, usd } from "../format";
 import { useApp } from "../state";
@@ -125,7 +126,7 @@ function Locked({ title, sub, back }: { title: string; sub?: string; back?: bool
       <div className="card wallet-hero">
         <div className="row-flex"><span className="soft">Private balance</span><span className="pill ok"><Icon.lock size={12} />Only you</span></div>
         <div className="wallet-total mute">$0.00</div>
-        <p className="small mute" style={{ margin: "0 0 18px" }}>{wallet ? "Sign one message (free, no transaction) to unlock your private account on this device." : "Sign in with a passkey, Google or your wallet to see your private balance."}</p>
+        <p className="small mute" style={{ margin: "0 0 18px" }}>{wallet ? "Sign one message (free, no transaction) to unlock your private account on this device." : `Sign in with ${SIGN_INS} to see your private balance.`}</p>
         <button className="btn btn-ink" disabled={unlocking} onClick={() => unlock()}>
           {unlocking ? "Signing in…" : wallet ? "Unlock private account" : "Sign in"}
         </button>
@@ -349,7 +350,7 @@ type Option = PickerOption<Key>;
 
 const TITLES: Record<Kind, [string, string]> = {
   shield: ["Shield", "Move HYPE, USDC or any token Cloak trades privately from your wallet into your private balance."],
-  send: ["Send privately", `Pay a private address${NAMES_AND_SHORT ? " or a Gloam @name" : ""} from your private balance. Nobody can see who paid whom, or how much.`],
+  send: ["Send privately", `Pay a private address${shows("names") ? " or a Gloam @name" : ""} from your private balance. Nobody can see who paid whom, or how much.`],
   withdraw: ["Withdraw", "Move funds from your private balance to a normal wallet address."],
 };
 
@@ -566,7 +567,7 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
               {kind !== "shield" && (
                 <div className="field">
                   <label><span>{kind === "send" ? "Recipient" : "To address"}</span><span>{kind === "send" ? "amount stays hidden" : "use a fresh one"}</span></label>
-                  <input className="input" value={to} onChange={(e) => setTo(e.target.value.trim())} placeholder={kind === "send" ? NAMES_AND_SHORT ? "gloamr3.… or @name" : "cloak:gloamr2.…" : "0x… or name.ely"} />
+                  <input className="input" value={to} onChange={(e) => setTo(e.target.value.trim())} placeholder={kind === "send" ? `${shows("shortAddresses") ? "gloamr3.…" : "cloak:gloamr2.…"}${shows("names") ? " or @name" : ""}` : "0x… or name.ely"} />
                   {kind === "send" && <PayeePreview st={payee} />}
                   {kind === "withdraw" && <RecipientNote input={to} />}
                   {kind === "send" && <RetiredNote to={to} />}

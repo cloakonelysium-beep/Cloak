@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Address, Hex } from "viem";
 import { CLOAK_TOKEN, CHAIN_ID, addrLink, txLink, type CloakTokenConfig } from "../../config";
+import { shows } from "../../features";
 import { useApp } from "../../state";
 import { Footer, Icon } from "../../ui";
 import { publicClient } from "../../wallet";
@@ -303,7 +304,7 @@ export function Token() {
           <div className="tk-head"><div><span className="tk-label">Utility</span><Words as="h2" text="What it powers" /></div></div>
           <div className="tk-list tk-fade">
             {([
-              ["Private governance", "Vote on Cloak's rules without showing who you are.", "Live", "/app/govern"],
+              shows("governance") ? ["Private governance", "Vote on Cloak's rules without showing who you are.", "Live", "/app/govern"] : ["Private governance", "Vote on Cloak's rules without showing who you are.", "Soon", ""],
               ["Buyback and burn", "Cloak's revenue buys it every week and burns 75% of what it buys.", "Live", "#burn"],
               ["Premium sealed bids", "Holders of 1M or more rank 15% higher in launches, proven privately.", "Live", "/app/launches"],
               ["Drop lists", "Guaranteed and whitelist spots in NFT drops.", "Next", "/app/drops"],
@@ -331,11 +332,11 @@ export function Token() {
               ...(cfg.hook ? [["Montra hook", "Holds the pool's base liquidity", cfg.hook] as const] : []),
               ["PoolManager", "Uniswap v4, where the pool lives", cfg.poolManager],
               ["CloakBuyback", "Buys and burns with all revenue", cfg.buyback],
-              ["CloakGovernor", "Private voting", cfg.governor],
+              ["CloakGovernor", "Private voting", shows("governance") ? cfg.governor : undefined],
             ] as [string, string, Address | undefined][]).map(([n, d, a]) => a ? (
               <div key={n}><h3>{n}</h3><p>{d}<span className="tk-addr">{short(a)}</span></p><span className="tk-acts2"><CopyBtn value={a} label={`Copy ${n}'s address`} />{addrLink(a) && <a className="tk-ib" href={addrLink(a)} target="_blank" rel="noreferrer" aria-label={`Open ${n} on the explorer`}><Out /></a>}</span></div>
             ) : (
-              <div key={n} className="tk-soon"><h3>{n}</h3><p>{d}</p><span className="tk-state">Testnet first</span></div>
+              <div key={n} className="tk-soon"><h3>{n}</h3><p>{d}</p><span className="tk-state">Soon</span></div>
             ))}
           </div>
         </div></section>

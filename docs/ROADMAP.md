@@ -154,6 +154,11 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
   currency (naira and dollars first), studied with the research session (`docs/research/21-RAMPS-NGN-USD.md`, not
   yet committed while the audit freeze lasts). Builds on what exists: card payments (Spicenet), Relay deposits from
   exchanges and other chains, and the optional bridge-out off-ramp through Relay. To plan once the research lands.
+- [ ] **Announce one by one after the mainnet deploy (Bob, Dec 23):** OTC, governance, passkey sign-in, Google sign-in and
+  names are hidden on mainnet until he says so (`docs/MAINNET-LAUNCH.md`, "Announcing features one by one").
+- [ ] **Buying a name on Cloak (built Dec 23, off until Bob sets the prices):** a Names page, paid in HYPE from the private
+  balance. Cloak's relay buys it in Gloam's registry (`docs/specs/NAMES.md`). Left: renewing a name from Cloak, needed
+  before the first one runs out in December 2027.
 - [ ] **FAST, auto-shield and names (built Dec 19, on testnet):** payments about 10 s instead of 17, received money
   shown at once, receive addresses found and moved in on any device, `@name` and short addresses on Send
   (`docs/specs/FAST.md`, `AUTO-SHIELD.md`, `NAMES.md`).

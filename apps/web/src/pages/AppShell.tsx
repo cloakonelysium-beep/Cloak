@@ -6,6 +6,7 @@ import { FOMO, GITHUB, Icon, LINKEDIN, Logo, MenuButton, Sheet, SocialIcon, TELE
 import { STEPS, guideShown, hideGuide, markDone, useGuide, type Step } from "../guide";
 import { navigate } from "../router";
 import { CHAIN_ID, IS_MAINNET, KEEPER_URL, SITE, chain } from "../config";
+import { SIGN_INS, shows } from "../features";
 import { MAINNET, SITES, TESTNET } from "../../api/_net.js";
 import { deployments } from "@cloakely/sdk";
 import { Bell } from "../bell";
@@ -23,7 +24,7 @@ function Welcome({ onClose }: { onClose: () => void }) {
         <h2>Welcome to Cloak</h2>
         <p className="mute small">Fair launches and private trading on Elysium. Start with small amounts while the vault caps are low.</p>
         <div className="qs">
-          <div><span className="n">1</span><span>Sign in with a passkey, Google or your wallet. A wallet gets the <b>{chain.name}</b> network added for you.</span></div>
+          <div><span className="n">1</span><span>Sign in with {SIGN_INS}. A wallet gets the <b>{chain.name}</b> network added for you.</span></div>
           {IS_MAINNET ? (
             <div><span className="n">2</span><span>Have some HYPE on Elysium, or <a className="link" href="/app/deposit/bridge">bring HYPE or USDC over</a> from another chain or an exchange.</span></div>
           ) : (
@@ -32,7 +33,7 @@ function Welcome({ onClose }: { onClose: () => void }) {
           <div><span className="n">3</span><span><b>Shield</b> HYPE or USDC and trade launch tokens privately, or <b>bid</b> in a sealed launch.</span></div>
         </div>
         <div className="summary" style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
-          <Icon.lock size={16} /><span className="xs mute">Your private account comes from how you sign in. Cloak stores nothing on a server, and signing in the same way always restores it. A passkey account is quantum-safe and only you hold it.</span>
+          <Icon.lock size={16} /><span className="xs mute">Your private account comes from how you sign in. Cloak stores nothing on a server, and signing in the same way always restores it.{shows("passkey") && " A passkey account is quantum-safe and only you hold it."}</span>
         </div>
         <div className="row-flex" style={{ marginTop: 6 }}>
           <button className="btn btn-ink" style={{ flex: 1 }} onClick={onClose}>Enter the app</button>
@@ -50,14 +51,15 @@ const GROUPS: [string, Item[]][] = [
     { to: "/app/deposit", label: "Deposit", I: Icon.arrowDown, on: (p) => p.startsWith("/app/deposit") || p === "/app/bridge" || p === "/app/portfolio/receive" },
     { to: "/app/trade", label: "Trade", I: Icon.swap, on: (p) => p.startsWith("/app/trade") },
     { to: "/app/links", label: "Payment links", I: Icon.link, on: (p) => p === "/app/links" || p === "/claim" || p === "/pay" },
+    ...(shows("names") ? [{ to: "/app/names", label: "Names", I: Icon.at, on: (p: string) => p === "/app/names" }] : []),
     { to: "/app/portfolio/prove", label: "Prove funds", I: Icon.shield, on: (p) => p === "/app/portfolio/prove" || p === "/proof" },
   ]],
   ["Ecosystem", [
     // creating one starts from the Launches page's own button (Bob, Dec 22: a lighter nav)
     { to: "/app/launches", label: "Launches", I: Icon.launch, on: (p) => p.startsWith("/app/launch") || p === "/app/create" },
     { to: "/app/drops", label: "NFT drops", I: Icon.rocket, on: (p) => p.startsWith("/app/drop") },
-    { to: "/app/otc", label: "OTC", I: Icon.swap, on: (p) => p.startsWith("/app/otc") },
-    { to: "/app/govern", label: "Governance", I: Icon.ballot, on: (p) => p.startsWith("/app/govern") },
+    ...(shows("otc") ? [{ to: "/app/otc", label: "OTC", I: Icon.swap, on: (p: string) => p.startsWith("/app/otc") }] : []),
+    ...(shows("governance") ? [{ to: "/app/govern", label: "Governance", I: Icon.ballot, on: (p: string) => p.startsWith("/app/govern") }] : []),
   ]],
 ];
 // Private is your money, Ecosystem is everything happening on Cloak (Bob, Dec 22), Learn is reading and building.
@@ -71,7 +73,7 @@ const LEARN: Item[] = [
 ];
 
 const GUIDE: Record<Step, { title: string; text: string; go: string }> = {
-  unlock: { title: "Open your private account", text: "Sign in with a passkey, Google or your wallet. Free, no transaction.", go: "/app" },
+  unlock: { title: "Open your private account", text: `Sign in with ${SIGN_INS}. Free, no transaction.`, go: "/app" },
   shield: { title: "Add money privately", text: "Shield HYPE, USDC or CLOAK. It moves into your private balance and stops showing in your wallet.", go: "/app/portfolio/shield" },
   swap: { title: "Swap privately", text: "Trade launch tokens from your private balance. Your wallet never appears on the trade.", go: "/app/trade" },
   bid: { title: "Bid in a sealed launch", text: "Nobody can see your price or size until bidding closes.", go: "/app/launches" },

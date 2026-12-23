@@ -8,7 +8,8 @@ import { addLink, coreForVault, linkAsset, linkBalances, linkClaims, linkState, 
 import { QR } from "../qr";
 import { TokenPicker, type PickerOption } from "../tokenPicker";
 import { publicClient } from "../wallet";
-import { KEEPER_URL, NAMES_AND_SHORT, txLink } from "../config";
+import { KEEPER_URL, txLink } from "../config";
+import { shows } from "../features";
 import { CLOAK_SYMBOL } from "../cloakAsset";
 import { ago } from "./Claim";
 import { useApp } from "../state";
@@ -202,7 +203,7 @@ export function Links() {
         if (!p) return;
         // the short address keeps the link and its QR small. The full one stands in when it can't be set up now
         to = await p.address();
-        if (NAMES_AND_SHORT) {
+        if (shows("shortAddresses")) {
           setBusy("Setting up your address…");
           to = (await ensureShortAddress(to, { relayUrl: KEEPER_URL }).catch(() => null)) ?? to;
         }

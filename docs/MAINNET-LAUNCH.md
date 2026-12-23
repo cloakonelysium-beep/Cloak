@@ -117,6 +117,26 @@ rounds, reveals, pieces) and sleeps when idle. A first request after sleep takes
   vault (about 4.7 HYPE of deposits) and about 10 ECASH in Cloak's old launch vault. The old ecosystem vault is empty.
 - New launches are premium. Earlier launches stay listed and tradeable, and are admitted to the new launch vault by the keeper.
 
+## Announcing features one by one (Bob, Dec 23)
+
+These go live with the deploy but stay out of sight on oncloak.xyz until Bob says so. Testnet always shows everything.
+Hidden is not blocked: a page still opens at its own address, so nobody is ever locked out of something they're in.
+
+| Feature | Switch in `apps/web/src/features.ts` | Also needed |
+|---|---|---|
+| OTC | `otc` | MCP `shows.otc` (`packages/mcp/src/server.ts`), sitemap |
+| Governance | `governance` | sitemap |
+| Passkey sign-in | `passkey` | |
+| Google sign-in | `google` | |
+| Names | `names` | MCP `shows.names`; the keeper's `NAME_PRICES`, $GLOAM and a little ETH on Robinhood Chain (`docs/specs/NAMES.md`) |
+
+To announce one: turn its line to `true`, do what the last column says, move its card on `public/roadmap.html` to Live,
+check the page on oncloak.xyz, then post. Not hidden, and announced in their own posts: multi-note trades, auto-shield and
+speed together, Ramses launches, the buyback.
+
+Short addresses (`shortAddresses`) are on from the start. The mainnet keeper needs `SHORT_ADDRESSES=1` and a little ETH on
+Base. Without them everyone gets their full address, and nothing breaks.
+
 ## Limits to know
 
 Gloam's post-quantum vault caps, Gloam's to raise:

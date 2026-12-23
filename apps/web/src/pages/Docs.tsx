@@ -3,6 +3,7 @@ import { Link } from "../router";
 import { EXPLORER, GITHUB, Icon } from "../ui";
 import { WALKTHROUGH_URL, Walkthrough } from "../walkthrough";
 import { BASELINE, CHAIN_ID, DEPLOYMENT, PREMIUM_LAUNCH_FACTORY, RAMSES_LAUNCH_FACTORY, ROUTER, GLOAM, IS_MAINNET, MAIN_VAULT, MAIN_VAULT_RUN_BY, MAIN_VAULT_SHORT, MEMO_BOARD, chain } from "../config";
+import { SIGN_INS, shows } from "../features";
 
 /** Cloak v2 on Gloam: the contracts and rules this build runs on. */
 const G = GLOAM;
@@ -92,7 +93,7 @@ export function Docs() {
 
           <h2 id="quickstart">Quickstart (2 minutes)</h2>
           <ol>
-            <li>Open the <Link to="/app">app</Link> and sign in with a passkey, Google or a wallet. A wallet gets <b>{chain.name}</b> (chain {CHAIN_ID}) added for you.</li>
+            <li>Open the <Link to="/app">app</Link> and sign in with {SIGN_INS}. A wallet gets <b>{chain.name}</b> (chain {CHAIN_ID}) added for you.</li>
             {IS_MAINNET ? (
               <li>Have some HYPE on Elysium, or <Link to="/app/deposit/bridge">bring HYPE or USDC over</Link> from another chain or an exchange.</li>
             ) : (
@@ -113,8 +114,8 @@ export function Docs() {
             <li>Receive addresses anyone can pay, and bridging in from 20 chains or an exchange (Bridge, on mainnet).</li>
             <li>A hosted keeper that reveals bids, settles launches and batch rounds, and relays private transactions.</li>
             <li>Payment links: send money to anyone with a link, or ask for a payment, privately.</li>
-            <li><a href="/token">$CLOAK</a>, Cloak's token, with live numbers and a burn anyone can trigger on its page{CURRENT?.token?.buyback ? ", a weekly buyback and burn, and private governance" : ""}.</li>
-            {CURRENT?.otc?.saleFactory && <li><Link to="/app/otc">OTC</Link>: private sales, one to one deals and buy requests for listed tokens.</li>}
+            <li><a href="/token">$CLOAK</a>, Cloak's token, with live numbers and a burn anyone can trigger on its page{CURRENT?.token?.buyback ? (shows("governance") ? ", a weekly buyback and burn, and private governance" : ", and a weekly buyback and burn") : ""}.</li>
+            {shows("otc") && CURRENT?.otc?.saleFactory && <li><Link to="/app/otc">OTC</Link>: private sales, one to one deals and buy requests for listed tokens.</li>}
             <li>The <Link to="/sdk">SDK</Link> for launchpads, with all of the above.</li>
           </ul>
 
@@ -176,7 +177,7 @@ export function Docs() {
           </ul>
           <p>A Cloak auction can only vouch for what it holds, not for the collection itself: check the collection's address on the drop page before you bid.</p>
 
-          <p>Selling a partner collection's whitelist spots now goes through <Link to="/app/otc">OTC</Link>. Spot sales made before that still run on their drop pages.</p>
+          {shows("otc") ? <p>Selling a partner collection's whitelist spots now goes through <Link to="/app/otc">OTC</Link>. Spot sales made before that still run on their drop pages.</p> : <p>New sales of a partner collection's whitelist spots are closed for now. Spot sales already made still run on their drop pages.</p>}
 
           <div className="crumb" style={{ marginTop: 60 }}>Privacy</div>
           <h2 id="private-trading">Private trading</h2>
@@ -240,7 +241,7 @@ export function Docs() {
               <tr><td>The token</td><td>18 decimals. No mint, no owner, no pause, no transfer tax, no team share and no presale. Holder rewards are paid in HYPE from the token's own trading fees, not from Cloak's revenue</td></tr>
               <tr><td>Burner</td><td><code>0x93a79e56efe7e185653c22b6e5966bd2778d48f9</code>, live on mainnet with no owner. Anyone can send $CLOAK to it, and anyone can call <code>burn()</code> to burn everything it holds</td></tr>
               <tr><td>Buyback</td><td>{CURRENT?.token?.buyback ? <>Live, <code>{CURRENT.token.buyback}</code>. </> : "On testnet. "}All revenue lands in it first. 40% of the HYPE goes to the treasury and 60% buys $CLOAK in its pool in small pieces, and 75% of each buy is burned</td></tr>
-              <tr><td>Governance</td><td>{CURRENT?.token?.governor ? <>Live, <Link to="/app/govern">on Governance</Link>. </> : "On testnet. "}Private conviction voting from private balances, where proposing burns a deposit</td></tr>
+              <tr><td>Governance</td><td>{CURRENT?.token?.governor && shows("governance") ? <>Live, <Link to="/app/govern">on Governance</Link>. </> : CURRENT?.token?.governor ? "Opening on mainnet soon. " : "On testnet. "}Private conviction voting from private balances, where proposing burns a deposit</td></tr>
               <tr><td>Premium bids</td><td>{PREMIUM_LAUNCH_FACTORY ? "Live. " : "On testnet. "}Holders of 1,000,000 $CLOAK or more rank 15% higher in sealed launches and NFT drops and pay the clearing price ÷ 1.15 if they win, proven privately</td></tr>
               <tr><td>Private trading</td><td>Live. $CLOAK sits in {MAIN_VAULT}, so it's held, traded and sent privately like HYPE</td></tr>
             </tbody>
@@ -308,11 +309,11 @@ await priv.batch(token, "buy", parseEther("0.37"));`}</pre>
                       {DEPLOYMENT?.poolManager && <R n="Uniswap v4 PoolManager" a={DEPLOYMENT.poolManager} />}
                       {CURRENT.premiumDropFactory && <R n="CloakDropFactory, premium (sealed NFT drops, with premium bids)" a={CURRENT.premiumDropFactory} />}
                       {CURRENT.premiumEscrowDropFactory && <R n="CloakEscrowDropFactory, premium (auctions of existing NFTs, with premium bids)" a={CURRENT.premiumEscrowDropFactory} />}
-                      {CURRENT.otc?.saleFactory && <R n="OTC sale factory (private OTC sales)" a={CURRENT.otc.saleFactory} />}
-                      {CURRENT.otc?.dealLink && <R n="OTC deal links (private one to one deals)" a={CURRENT.otc.dealLink} />}
-                      {CURRENT.otc?.wantedPost && <R n="OTC wanted posts (buy requests)" a={CURRENT.otc.wantedPost} />}
-                      {CURRENT.otc?.tokenList && <R n="OTC token list (tokens the OTC desk takes)" a={CURRENT.otc.tokenList} />}
-                      {CURRENT.token?.governor && <R n="CloakGovernor (private governance)" a={CURRENT.token.governor} />}
+                      {shows("otc") && CURRENT.otc?.saleFactory && <R n="OTC sale factory (private OTC sales)" a={CURRENT.otc.saleFactory} />}
+                      {shows("otc") && CURRENT.otc?.dealLink && <R n="OTC deal links (private one to one deals)" a={CURRENT.otc.dealLink} />}
+                      {shows("otc") && CURRENT.otc?.wantedPost && <R n="OTC wanted posts (buy requests)" a={CURRENT.otc.wantedPost} />}
+                      {shows("otc") && CURRENT.otc?.tokenList && <R n="OTC token list (tokens the OTC desk takes)" a={CURRENT.otc.tokenList} />}
+                      {shows("governance") && CURRENT.token?.governor && <R n="CloakGovernor (private governance)" a={CURRENT.token.governor} />}
                       {CURRENT.token?.buyback && <R n="CloakBuyback (weekly buyback and burn)" a={CURRENT.token.buyback} />}
                     </>
                   ) : (
@@ -341,7 +342,7 @@ await priv.batch(token, "buy", parseEther("0.37"));`}</pre>
                   <tr><td>Withdrawals, private buys, batch orders and bids from {MAIN_VAULT_SHORT}</td><td>{IS_MAINNET ? "0.5% of what leaves the vault (Gloam's vault fee, half of which Gloam shares with Cloak every month)" : "0.5% of what leaves the vault (the test vault's fee, the same as Gloam's on mainnet)"}</td></tr>
                   {ROUTER && <tr><td>Private sales out of Cloak's vaults</td><td>0.25% of what the sale brings, in HYPE or USDC, to Cloak (Cloak's own vaults charge nothing on the way out)</td></tr>}
                   <tr><td>Launch fee</td><td>1.5% of a successful raise, taken at settlement. Nothing if the launch doesn't fill (hard cap 3%)</td></tr>
-                  {CURRENT?.otc?.saleFactory && <tr><td>OTC</td><td>1% of what a seller receives in an OTC sale, 0.5% of the price on a deal or a filled buy request</td></tr>}
+                  {shows("otc") && CURRENT?.otc?.saleFactory && <tr><td>OTC</td><td>1% of what a seller receives in an OTC sale, 0.5% of the price on a deal or a filled buy request</td></tr>}
                   <tr><td>Relayer</td><td>Free for you. Cloak pays the gas</td></tr>
                 </tbody>
               </table>

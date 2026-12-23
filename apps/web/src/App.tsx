@@ -15,6 +15,7 @@ const Agents = lazy(() => import("./pages/Agents").then((m) => ({ default: m.Age
 const Pitch = lazy(() => import("./pages/Pitch").then((m) => ({ default: m.Pitch })));
 const Claim = lazy(() => import("./pages/Claim").then((m) => ({ default: m.Claim })));
 const Links = lazy(() => import("./pages/Links").then((m) => ({ default: m.Links })));
+const Names = lazy(() => import("./pages/Names").then((m) => ({ default: m.Names })));
 const Drop = lazy(() => import("./pages/Drop").then((m) => ({ default: m.Drop })));
 const Drops = lazy(() => import("./pages/Drops").then((m) => ({ default: m.Drops })));
 const GovernNew = lazy(() => import("./pages/Govern").then((m) => ({ default: m.GovernNew })));
@@ -100,6 +101,7 @@ function Routes() {
       : path === "/app/volume" ? <Volume />
       : path === "/app/govern" ? <Govern />
       : path === "/app/links" ? <Links />
+      : path === "/app/names" ? <Names />
       : path === "/app" || path === "/app/portfolio" ? <Portfolio />
       : <div className="nf"><b>404</b><h3>Nothing is hidden here</h3><p className="mute">This page doesn't exist. The link may be old or mistyped.</p><div className="row"><a className="btn btn-ink" href="/app">Go to your portfolio</a></div></div>;
     return <AppShell>{page}</AppShell>;

@@ -1451,6 +1451,7 @@ button.asset-row { cursor: pointer; }
 .pk-cover .slide-n, .pk-cover-in { position: relative; z-index: 1; }
 .pk-four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 34px 30px; margin-top: 52px; }
 .pk-shots-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px 22px; margin-top: 40px; }
+.pk-shots-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .pk-shots-6 figcaption { font-size: 16px; margin-top: 10px; display: flex; align-items: center; gap: 8px; }
 .pk-chip { display: inline-block; font: 500 10.5px/1 var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; padding: 4px 7px; border-radius: 99px; border: 1px solid var(--line-strong); color: var(--mute); vertical-align: middle; }
 .pk-model { display: grid; grid-template-columns: 1.05fr 1fr; gap: 56px; margin-top: 44px; align-items: start; }
@@ -1476,7 +1477,7 @@ button.asset-row { cursor: pointer; }
 .pk-sinks p { margin: 0; color: var(--soft); font-size: 14px; line-height: 1.5; }
 @media (max-width: 900px) {
   .pk-four, .pk-model, .pk-streams { grid-template-columns: minmax(0, 1fr); }
-  .pk-shots-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pk-shots-6, .pk-shots-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pk-bar .tre span, .pk-bar .burn span { font-size: 12px; }
 }
 .pk-bars { display: grid; grid-template-columns: 40fr 60fr; gap: 6px; }

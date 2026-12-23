@@ -242,8 +242,9 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
 
   const priv = gloamPriv;
 
-  /** Gloam @names and short addresses: testnet only for now (Bob, Dec 22), as on the site. */
-  const namesAndShort = settings.chain.id !== elysium.id;
+  /** What mainnet shows, the same switches as the site's (apps/web/src/features.ts): each is announced on its own. */
+  const onMainnet = settings.chain.id === elysium.id;
+  const shows = { otc: !onMainnet, names: !onMainnet, shortAddresses: true };
 
   /**
    * The address to share: the short one (gloamr3.…) once its public keys are on Base, else the full one. `make` asks
@@ -251,7 +252,7 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
    */
   const myAddress = async (p: GloamPrivate, make = true): Promise<string> => {
     const full = await p.address();
-    if (!namesAndShort) return full;
+    if (!shows.shortAddresses) return full;
     if (make) return (await ensureShortAddress(full, { relayUrl: settings.deployment?.relayerUrl }).catch(() => null)) ?? full;
     const s = await shortAddressOf(full.replace(/^cloak:/, "")).catch(() => null);
     return s?.written ? s.short : full;
@@ -1032,14 +1033,14 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
     "private_send",
     {
       title: "Send privately",
-      description: "Pay someone's private address or Gloam @name from the private balance. The chain sees that a private transaction happened, but not who sent it, who got it or how much. A retired classic address (cloak:gloamr1.) still receives, and the result carries a warning to ask for the new one. For tokens in the shared launch-token vault it can't even tell which token (the relayer is paid from private HYPE, so keep a little private HYPE).",
+      description: `Pay someone's private address${shows.names ? " or Gloam @name" : ""} from the private balance. The chain sees that a private transaction happened, but not who sent it, who got it or how much. A retired classic address (cloak:gloamr1.) still receives, and the result carries a warning to ask for the new one. For tokens in the shared launch-token vault it can't even tell which token (the relayer is paid from private HYPE, so keep a little private HYPE).`,
       inputSchema: { asset: z.string().describe('"HYPE", "USDC" or a launch token'), to: z.string().describe("Recipient: a private address (gloamr3.… or cloak:gloamr2.…) or a Gloam @name"), amount: amt('Amount, or "max"'), dry_run: dry },
       annotations: WRITE,
     },
     safe(async ({ asset, to, amount, dry_run }: { asset: string; to: string; amount: string; dry_run?: boolean }) => {
       const { spending } = needWallet();
       const name = to.trim().startsWith("@");
-      if (!namesAndShort && (name || /^(cloak:)?gloamr3\./.test(to))) throw new Error("Names and short addresses aren't on mainnet yet. Ask the receiver for their full address.");
+      if (!shows.names && name) throw new Error("Names aren't on mainnet yet. Ask the receiver for their private address.");
       if (!name && !/^(cloak:|gloamr[123]\.)/.test(to)) throw new Error("The recipient must be a private address or a Gloam @name (the receiver gets their address from unlock or the Portfolio page).");
       try {
         if (!name && checkPayee(to.startsWith("gloamr") ? `cloak:${to}` : to) !== "cloak") throw new Error(); // a made-up or cut-off address is refused before anything is proved (review O-12)
@@ -1444,7 +1445,9 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
     }),
   );
 
-  // ───────────── Cloak OTC (docs/specs/OTC.md): token blocks, deal links, wanted posts ─────────────
+  if (!shows.otc) return server;
+
+  // ───────────── Cloak OTC (docs/specs/OTC.md): token blocks, deal links, wanted posts. Last, so hiding them hides nothing else ─────────────
   // A token sale is bid on, watched and claimed with the drop tools (place_drop_bid, my_drop_bids, claim_drop): same
   // sealed auction, `quantity` counts lots.
 

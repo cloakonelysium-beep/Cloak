@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CLOAK_TOKEN, GLOAM } from "../config";
+import { shows } from "../features";
 import { hype } from "../format";
 import { Link } from "../router";
 import { GITHUB, Icon } from "../ui";
@@ -48,11 +49,11 @@ function RevenueFlow() {
     ["NFT drops", "1.5% of every sale", 120],
     ["Private trading", "0.25% on sales out of Cloak's vaults", 200],
     ["Gloam partnership", "Half of Gloam's 0.5% exit fee", 280],
-    ["OTC", "1% block sales · 0.5% deal links", 360],
+    ...(shows("otc") ? [["OTC", "1% block sales · 0.5% deal links", 360] as [string, string, number]] : []),
   ];
   return (
     <div className="pk-flow2">
-      <svg viewBox="0 0 1240 420" role="img" aria-label="Launches, NFT drops, private trading, the Gloam partnership and OTC all pay Cloak. All revenue goes to the buyback. 40 percent runs Cloak. 60 percent buys CLOAK, of which 75 percent is burned and 25 percent goes to the treasury.">
+      <svg viewBox="0 0 1240 420" role="img" aria-label={`Launches, NFT drops, private trading${shows("otc") ? ", the Gloam partnership and OTC" : " and the Gloam partnership"} all pay Cloak. All revenue goes to the buyback. 40 percent runs Cloak. 60 percent buys CLOAK, of which 75 percent is burned and 25 percent goes to the treasury.`}>
         <defs>
           <linearGradient id="pkfs" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#6cb6cb" stopOpacity=".12" /><stop offset="1" stopColor="#6cb6cb" stopOpacity=".55" /></linearGradient>
           <linearGradient id="pkft" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#2d7388" stopOpacity=".25" /><stop offset="1" stopColor="#6cb6cb" /></linearGradient>
@@ -169,23 +170,23 @@ export function Pitch() {
 
         <Slide i={2}>
           <h2 className="p-h">The private layer for Elysium</h2>
-          <p className="p-lede pk-lede">One app to launch, trade, sell in size and decide, without anyone seeing who did what.</p>
+          <p className="p-lede pk-lede">{shows("otc") && shows("governance") ? "One app to launch, trade, sell in size and decide, without anyone seeing who did what." : "One app to launch, trade and get paid, without anyone seeing who did what."}</p>
           <div className="pk-four">
             <div className="pk-item"><Icon.launch /><h3>Launch sealed</h3><p>Tokens and NFT collections sell by sealed bid. Everyone pays one price, so speed buys nothing.</p></div>
             <div className="pk-item"><Icon.shield /><h3>Trade private</h3><p>Swap, hold, send and pay by link from a private balance on Gloam's vault.</p></div>
-            <div className="pk-item"><Icon.layers /><h3>Sell in size</h3><p>OTC block sales and deal links, so a big seller never moves the chart.</p></div>
-            <div className="pk-item"><Icon.ballot /><h3>Decide privately</h3><p>$CLOAK holders propose and vote from private balances. The chain sees the vote, never the voter.</p></div>
+            {shows("otc") ? <div className="pk-item"><Icon.layers /><h3>Sell in size</h3><p>OTC block sales and deal links, so a big seller never moves the chart.</p></div> : <div className="pk-item"><Icon.link /><h3>Pay by link</h3><p>Send money to anyone with a link, or ask to be paid with one. The chain never shows who paid whom.</p></div>}
+            {shows("governance") ? <div className="pk-item"><Icon.ballot /><h3>Decide privately</h3><p>$CLOAK holders propose and vote from private balances. The chain sees the vote, never the voter.</p></div> : <div className="pk-item"><Icon.users /><h3>Rank higher</h3><p>$CLOAK holders rank 15% higher in sealed launches. They prove it without showing a wallet.</p></div>}
           </div>
         </Slide>
 
         <Slide i={3}>
-          <h2 className="p-h">One app, six products</h2>
-          <div className="pk-shots pk-shots-6">
+          <h2 className="p-h">One app, {["four", "five", "six"][+shows("otc") + +shows("governance")]} products</h2>
+          <div className={`pk-shots${shows("otc") || shows("governance") ? " pk-shots-6" : " pk-shots-4"}`}>
             <figure><img src="/pitch/create.webp" alt="Create a token launch" loading="lazy" /><figcaption>Token launches</figcaption></figure>
             <figure><img src="/pitch/dropcreate.webp" alt="Create an NFT drop" loading="lazy" /><figcaption>NFT drops</figcaption></figure>
             <figure><img src="/pitch/trade.webp" alt="Private swap" loading="lazy" /><figcaption>Private trading</figcaption></figure>
-            <figure><img src="/pitch/otc.webp" alt="OTC block sales" loading="lazy" /><figcaption>OTC <span className="pk-chip">Live</span></figcaption></figure>
-            <figure><img src="/pitch/govern.webp" alt="Governance proposals" loading="lazy" /><figcaption>Governance <span className="pk-chip">Live</span></figcaption></figure>
+            {shows("otc") && <figure><img src="/pitch/otc.webp" alt="OTC block sales" loading="lazy" /><figcaption>OTC <span className="pk-chip">Live</span></figcaption></figure>}
+            {shows("governance") && <figure><img src="/pitch/govern.webp" alt="Governance proposals" loading="lazy" /><figcaption>Governance <span className="pk-chip">Live</span></figcaption></figure>}
             <figure><img src="/pitch/token.webp" alt="The $CLOAK token page" loading="lazy" /><figcaption>$CLOAK</figcaption></figure>
           </div>
           <p className="pk-more">Also live · payment links · batch trading · bridging in from other chains · an SDK and an MCP server for AI agents</p>
@@ -217,7 +218,7 @@ export function Pitch() {
           <h2 className="p-h">Every product earns, and the token gets the upside</h2>
           <RevenueFlow />
           <div className="pk-model-foot">
-            <p><b>Burned without revenue</b> Bid penalties on bids never opened · 10,000 $CLOAK on every proposal · decision deposits on rejected proposals</p>
+            <p><b>Burned without revenue</b> {shows("governance") ? "Bid penalties on bids never opened · 10,000 $CLOAK on every proposal · decision deposits on rejected proposals" : "Bid penalties on bids never opened"}</p>
             <p>Every fee is capped in the contracts. Raising one waits a public 3 day delay.</p>
           </div>
         </Slide>
@@ -233,15 +234,15 @@ export function Pitch() {
           </div>
           <div className="pk-three pk-three-tight">
             <div className="pk-item"><h3>Buyback and burn</h3><p>Paid for by revenue</p></div>
-            <div className="pk-item"><h3>Private governance</h3><p>Lockers earn the HYPE their $CLOAK pays</p></div>
-            <div className="pk-item"><h3>Ranked bids</h3><p>Holders bid 15% higher in sealed launches, drops and OTC</p></div>
+            {shows("governance") ? <div className="pk-item"><h3>Private governance</h3><p>Lockers earn the HYPE their $CLOAK pays</p></div> : <div className="pk-item"><h3>Nothing to add</h3><p>No mint, no owner, no transfer tax and no team share</p></div>}
+            <div className="pk-item"><h3>Ranked bids</h3><p>Holders bid 15% higher in sealed launches{shows("otc") ? ", drops and OTC" : " and drops"}</p></div>
           </div>
         </Slide>
 
         <Slide i={8}>
           <h2 className="p-h">What comes next</h2>
           <ol className="pk-road">
-            <li><span>Done</span><h3>Post-quantum, OTC, governance</h3><p>Every vault on Gloam's post-quantum vaults, with OTC and private votes live on mainnet</p></li>
+            <li><span>Done</span>{shows("otc") && shows("governance") ? <><h3>Post-quantum, OTC, governance</h3><p>Every vault on Gloam's post-quantum vaults, with OTC and private votes live on mainnet</p></> : <><h3>Post-quantum, buyback</h3><p>Every private balance on post-quantum vaults, and a weekly buyback and burn, live on mainnet</p></>}</li>
             <li className="on"><span>01 · Now</span><h3>Audit, higher caps</h3><p>An outside audit of Cloak's contracts, then bigger launches and deposits</p></li>
             <li><span>02</span><h3>Holder perks</h3><p>Drop lists for $CLOAK holders, and launch fees paid in $CLOAK</p></li>
             <li><span>03</span><h3>Grow</h3><p>Names, more pools and more chains on one site</p></li>

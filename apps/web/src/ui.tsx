@@ -5,6 +5,7 @@ import { Link, useRoute } from "./router";
 import { useApp, type Theme } from "./state";
 import { addElysium } from "./wallet";
 import { EXPLORER, IS_MAINNET, chain } from "./config";
+import { shows } from "./features";
 
 /** The explorer for this network (from the chain), re-exported for pages that link to it. */
 export { EXPLORER };
@@ -56,6 +57,7 @@ export const Icon = {
   send: P("M4 12l16-8-6 16-2.5-6.5L4 12z"),
   layers: P("M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5"),
   ballot: P("M3 13h18M4 13v7h16v-7M8 13V4h8v9M10 8.5l1.5 1.5L14.5 7"),
+  at: P("M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM16 8v5a2.5 2.5 0 0 0 5 0v-1a9 9 0 1 0-3.5 7.1"),
   users: P("M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18.5 20a6.5 6.5 0 0 0-3-5.5"),
   rocket: P("M5 15c-1.5 1.5-2 5-2 5s3.5-.5 5-2M14 4c3.5 0 6 2.5 6 6l-7.5 7.5-6-6L14 4zM15 9h.01"),
   shield: P("M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"),
@@ -345,8 +347,8 @@ export function Footer() {
               <li><Link to="/app/links">Payment links</Link></li>
               <li><Link to="/app/launches">Launches</Link></li>
               <li><Link to="/app/drops">NFT drops</Link></li>
-              <li><Link to="/app/otc">OTC</Link></li>
-              <li><Link to="/app/govern">Governance</Link></li>
+              {shows("otc") && <li><Link to="/app/otc">OTC</Link></li>}
+              {shows("governance") && <li><Link to="/app/govern">Governance</Link></li>}
               <li><Link to="/token">$CLOAK</Link></li>
               <li><Link to="/app/volume">Volume</Link></li>
             </ul>

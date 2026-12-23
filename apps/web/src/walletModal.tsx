@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { friendly } from "./errors";
+import { shows } from "./features";
 import { useApp, type PasskeyResult } from "./state";
 import { installedWallets, onWalletsChanged, WC_PROJECT_ID, type WalletOption } from "./wallet";
 
@@ -36,7 +37,8 @@ function GoogleIcon() {
   );
 }
 
-export function WalletModal({ onPick, onClose, onPasskey }: { onPick: (o: WalletOption | "walletconnect" | "google") => Promise<void>; onClose: () => void; onPasskey?: (mode: "create" | "signin") => Promise<PasskeyResult> }) {
+export function WalletModal({ onPick, onClose, onPasskey: offered }: { onPick: (o: WalletOption | "walletconnect" | "google") => Promise<void>; onClose: () => void; onPasskey?: (mode: "create" | "signin") => Promise<PasskeyResult> }) {
+  const onPasskey = shows("passkey") ? offered : undefined;
   const [wallets, setWallets] = useState<WalletOption[]>(installedWallets);
   const [busy, setBusy] = useState("");
   // what the passkey sign-in is doing right now (making the passkey, finding the account, reading the balance)
@@ -95,11 +97,13 @@ export function WalletModal({ onPick, onClose, onPasskey }: { onPick: (o: Wallet
               {busy === "passkey" ? <span className="wm-tag">{unlockStep && !/passkey/i.test(unlockStep) ? `${unlockStep}…` : "Check your device…"}</span> : <span className="wm-pq">PQ</span>}
             </button>
           )}
-          <button className="wm-item" disabled={!!busy} onClick={() => choose("google")}>
-            <GoogleIcon />
-            <span className="wm-name">Continue with Google</span>
-            {busy === "Google" && <span className="wm-tag">Opening…</span>}
-          </button>
+          {shows("google") && (
+            <button className="wm-item" disabled={!!busy} onClick={() => choose("google")}>
+              <GoogleIcon />
+              <span className="wm-name">Continue with Google</span>
+              {busy === "Google" && <span className="wm-tag">Opening…</span>}
+            </button>
+          )}
           {wallets.map((w) => (
             <button key={w.id} className="wm-item" disabled={!!busy} onClick={() => choose(w)}>
               {w.icon ? <img src={w.icon} alt="" width={28} height={28} /> : <span className="wm-blank" />}
@@ -115,6 +119,12 @@ export function WalletModal({ onPick, onClose, onPasskey }: { onPick: (o: Wallet
             </button>
           )}
         </div>
+        {/* with the other sign-ins not shown, somebody without a wallet still needs to know what to do */}
+        {!wallets.length && !onPasskey && !shows("google") && (
+          <p className="small mute" style={{ margin: "12px 0 0" }}>
+            No wallet found in this browser. On a computer, install <a className="link" href="https://rabby.io" target="_blank" rel="noreferrer">Rabby</a> or <a className="link" href="https://metamask.io/download" target="_blank" rel="noreferrer">MetaMask</a> and reload. On a phone, open this page in your wallet's own browser.
+          </p>
+        )}
 
         {onPasskey && pkCreate && (
           <button className="btn btn-text btn-sm wm-new" disabled={!!busy} onClick={() => passkey("signin")}>
