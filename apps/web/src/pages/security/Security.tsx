@@ -39,7 +39,7 @@ const NAV: [string, string][] = [
   ["retired", "Retired contracts"],
 ];
 
-const LABEL: Record<Status, string> = { audited: "Audited", pending: "Pending audit", outside: "Third party", testing: "Testnet only", legacy: "Legacy", retired: "Retired" };
+const LABEL: Record<Status, string> = { audited: "Audited", pending: "Not audited", outside: "Third party", testing: "Testnet only", legacy: "Legacy", retired: "Retired" };
 
 function Badge({ s }: { s: Status }) {
   return <span className={`sec-badge sec-${s}`}>{LABEL[s]}</span>;
@@ -205,7 +205,7 @@ export function Security() {
         <dl className="sec-counts">
           <div><dd>{live.length}</dd><dt>Contracts and circuits in use</dt></div>
           <div><dd>{count("audited")}</dd><dt>Audited</dt></div>
-          <div><dd>{count("pending")}</dd><dt>Pending audit</dt></div>
+          <div><dd>{count("pending")}</dd><dt>Not audited</dt></div>
           <div><dd>{count("outside")}</dd><dt>Third party</dt></div>
         </dl>
 
@@ -222,7 +222,7 @@ export function Security() {
         <h2 id="contracts">Contracts</h2>
         <p>
           Everything Cloak uses on Elysium mainnet, whoever wrote it. Addresses open in Elysium's explorer. "Audited"
-          means an outside firm checked it and its fixes. Anything changed later is noted on the contract. "Pending audit" means it's still waiting. Source and tests are on <a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>.
+          means an outside firm checked it and its fixes. Anything changed later is noted on the contract. "Not audited" means no outside firm has. Source and tests are on <a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>.
         </p>
         {GROUPS.filter(([g]) => !(IS_MAINNET && g === "testnet")).map(([g, title, blurb], gi) => {
           const rows = CONTRACTS.filter((c) => c.group === g && c.status !== "retired");

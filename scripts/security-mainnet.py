@@ -190,7 +190,7 @@ for g in ["gloam", "circuits", "private", "launches", "drops", "token", "outside
     olds = [c for c in arr if c["group"] == g]
     out += rows + [c for c in olds if c["status"] not in ("legacy", "retired")] + [c for c in olds if c["status"] == "legacy"] + [c for c in olds if c["status"] == "retired"]
 out += [c for c in arr if c["group"] not in {"gloam", "circuits", "private", "launches", "drops", "token", "outside", "testnet"}]
-# Two labels only, pending or audited (Bob, Dec 23). Audited: an outside firm went through the contract and its fixes.
+# Two labels only, not audited (`pending` here) or audited (Bob, Dec 23). Audited: an outside firm went through the contract and its fixes.
 # Shieldara: audit commit d429222, fix commit fa4b354. Phage Security: d429222, fixes rechecked Dec 21. What changed after
 # that says so in its note. CloakRouter and its libraries stay pending: their newest code came after both.
 AUDITED = ["CloakQuoter", "CloakTradeFee", "CloakBuyFee", "CloakReceive", "CloakFundsGate", "Funds proof checker", "CloakReceiptCheck",
