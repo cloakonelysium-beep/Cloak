@@ -107,7 +107,7 @@ export function Docs() {
           <h2 id="what-works">What works today</h2>
           <ul>
             <li>Sealed-bid launches with auto-reveal, a uniform clearing price, and liquidity locked at that price.</li>
-            <li>Every launch opens a <b>Uniswap v4 pool</b>{RAMSES_LAUNCH_FACTORY ? <>, or a <b>Ramses</b> pool if the creator picks it</> : null}, so the token trades anywhere, while private trades use the same pool.</li>
+            <li>Every launch opens a <b>Uniswap v4 pool</b>{RAMSES_LAUNCH_FACTORY && shows("ramsesLaunches") ? <>, or a <b>Ramses</b> pool if the creator picks it</> : null}, so the token trades anywhere, while private trades use the same pool.</li>
             {PREMIUM_LAUNCH_FACTORY && <li>Premium bids: $CLOAK holders rank higher in sealed launches and NFT drops, proven privately.</li>}
             <li>Private balances for HYPE, USDC and every settled launch token.</li>
             <li>Private instant swaps (between any two markets, through HYPE), private batch swaps (hidden size), private sends, sealed bids from a private balance, and withdrawals.</li>
@@ -153,7 +153,7 @@ export function Docs() {
             <li><b>Keeps a time-weighted price</b> for batch rounds, updated before every swap.</li>
           </ul>
           <p>The pool lives in Uniswap's own PoolManager, so the token trades on the Universal Router, aggregators and wallets like any v4 token, and private trades use the same pool through <code>CloakV4Market</code>. On testnet Cloak deploys Uniswap's PoolManager itself, built from Uniswap's source byte for byte like the one on Elysium mainnet; on mainnet it uses Uniswap's own. v4 liquidity is a position, not a token, so a v4 launch's LP is either locked forever (fees to the creator) or burned, never locked until a date.</p>
-          {RAMSES_LAUNCH_FACTORY && <p><b>Or a Ramses pool.</b> A creator can pick Ramses instead when making a launch. The sale works the same way, and at settlement Cloak's seeder opens a Ramses pool at the clearing price (the 2% tier, or 1% if that one is taken, or a Cloak pool if both are) and keeps its liquidity for good. Trading fees split the same way, 80% to the creator and 20% to Cloak, and private trades go through that pool.</p>}
+          {RAMSES_LAUNCH_FACTORY && shows("ramsesLaunches") && <p><b>Or a Ramses pool.</b> A creator can pick Ramses instead when making a launch. The sale works the same way, and at settlement Cloak's seeder opens a Ramses pool at the clearing price (the 2% tier, or 1% if that one is taken, or a Cloak pool if both are) and keeps its liquidity for good. Trading fees split the same way, 80% to the creator and 20% to Cloak, and private trades go through that pool.</p>}
           <h2 id="nft-drops">NFT drops</h2>
           <p>A drop sells an NFT collection the same way a launch sells a token: sealed, with one price for every winner. There is no race, so bots and gas wars gain nothing. <Link to="/app/drops" className="link">See the drops</Link> or <Link to="/app/drops/create" className="link">create one</Link>.</p>
           <ol>
@@ -362,7 +362,7 @@ await priv.batch(token, "buy", parseEther("0.37"));`}</pre>
               <tr><td>When a launch fails</td><td>Only if no bid was revealed: full refunds, tokens back to the creator</td><td>Contract</td></tr>
               <tr><td>Creator's own share</td><td>At most 20% of supply, vesting over at least 30 days</td><td>Contract</td></tr>
               <tr><td>Launch token</td><td>Fixed supply, no owner, no mint, no tax, no blacklist</td><td>Contract</td></tr>
-              <tr><td>Pool opening price</td><td>Exactly the clearing price, in a Uniswap v4 pool behind Cloak's hook{RAMSES_LAUNCH_FACTORY ? ", or a Ramses pool if the creator picks it" : ""}</td><td>Contract</td></tr>
+              <tr><td>Pool opening price</td><td>Exactly the clearing price, in a Uniswap v4 pool behind Cloak's hook{RAMSES_LAUNCH_FACTORY && shows("ramsesLaunches") ? ", or a Ramses pool if the creator picks it" : ""}</td><td>Contract</td></tr>
               <tr><td>LP</td><td>Locked forever with trading fees to the creator, or burned</td><td>Contract</td></tr>
               <tr><td>Creator fees</td><td>80% of the pool's 0.3% on every trade (20% to Cloak); the locked liquidity can never be taken</td><td>Contract</td></tr>
               <tr><td>Claiming</td><td>Bidders claim tokens and refunds, and creators withdraw their raise, whenever they like. Nothing expires, and the bell in the app shows what's waiting</td><td>App</td></tr>

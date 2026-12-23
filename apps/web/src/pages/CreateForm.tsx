@@ -1,3 +1,4 @@
+import { shows } from "../features";
 import { useEffect, useMemo, useState } from "react";
 import { Select } from "../ui";
 import { parseEther, type Address } from "viem";
@@ -86,7 +87,8 @@ export function CreateForm({ wallet, onCreated }: { wallet: Wallet | null; onCre
   const [timed, setTimed] = useState(true);
   // where the launch's pool opens: Cloak's Uniswap v4 pool (the default) or a 2% Ramses pool
   const [venue, setVenue] = useState<"v4" | "ramses">("v4");
-  const onRamses = venue === "ramses" && !!RAMSES_LAUNCH_FACTORY;
+  const ramsesOpen = !!RAMSES_LAUNCH_FACTORY && shows("ramsesLaunches");
+  const onRamses = venue === "ramses" && ramsesOpen;
   useEffect(() => {
     readCloak.timedLocks().then(setTimed).catch(() => {});
   }, []);
@@ -287,7 +289,7 @@ export function CreateForm({ wallet, onCreated }: { wallet: Wallet | null; onCre
             <label><span>Pool <Info tip={VENUE_TIP[onRamses ? "ramses" : "v4"]} /></span></label>
             <Select value={onRamses ? "ramses" : "v4"} onChange={(e) => setVenue(e.target.value as "v4" | "ramses")}>
               <option value="v4" data-icon="/partners/uniswap.svg">Uniswap v4</option>
-              <option value="ramses" data-icon={RAMSES_LOGO} disabled={!RAMSES_LAUNCH_FACTORY}>{RAMSES_LAUNCH_FACTORY ? "Ramses" : "Ramses (coming soon)"}</option>
+              <option value="ramses" data-icon={RAMSES_LOGO} disabled={!ramsesOpen}>{ramsesOpen ? "Ramses" : "Ramses (coming soon)"}</option>
             </Select>
           </div>
           <div className="choice-list">
