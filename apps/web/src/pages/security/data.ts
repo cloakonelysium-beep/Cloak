@@ -627,7 +627,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakBatcher",
   "address": "0xa0e2346a5b54bb02e1e6d5c1b9b1d3ad1c198a8f",
   "what": "Batch orders, filled together each round at a time-weighted price.",
-  "status": "pending",
+  "status": "audited",
   "control": "No owner.",
   "fns": [
    "cancel",
@@ -1990,7 +1990,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakOtcTokenList (OTC)",
   "address": "0x0ac80f5423d50c8d7377bd186c5f466bb123dab1",
   "what": "Which tokens OTC may sell. $CLOAK, USDC and KNTQ at launch.",
-  "status": "pending",
+  "status": "audited",
   "control": "The owner wallet. Adding a token waits a delay.",
   "fns": [
    "acceptOwner",
@@ -2001,7 +2001,7 @@ export const CONTRACTS: Contract[] = [
    "remove"
   ],
   "by": null,
-  "note": null,
+  "note": "Changed after the audit. A queued change now lapses after 14 days.",
   "per": null
  },
  {
@@ -2009,7 +2009,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakOtcTokenSaleFactory (OTC)",
   "address": "0xe4cf6d5c0b7e730be1c622d586b918a1e5370207",
   "what": "Makes sealed-bid sales of token blocks, with premium bids. 1% fee to the buyback.",
-  "status": "pending",
+  "status": "audited",
   "control": "The owner wallet sets the fee. Raising it waits a delay, cutting it is instant.",
   "fns": [
    "applyFee",
@@ -2021,7 +2021,7 @@ export const CONTRACTS: Contract[] = [
    "setFeeRecipient"
   ],
   "by": null,
-  "note": null,
+  "note": "Changed after the audit. A queued change now lapses after 14 days.",
   "per": null
  },
  {
@@ -2029,7 +2029,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakDealLink (OTC)",
   "address": "0x2d3e96a0353a9b698a0bbb49049bd285999cc8dd",
   "what": "Private deals at a set price, by link. 0.5% fee to the buyback.",
-  "status": "pending",
+  "status": "audited",
   "control": "The owner wallet sets the fee, as above.",
   "fns": [
    "applyFee",
@@ -2044,7 +2044,7 @@ export const CONTRACTS: Contract[] = [
    "withdraw"
   ],
   "by": null,
-  "note": null,
+  "note": "Changed after the audit. A queued change now lapses after 14 days.",
   "per": null
  },
  {
@@ -2052,7 +2052,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakWantedPost (OTC)",
   "address": "0xe81d8ac128d2e87823d0917f4c95ca006b46ad3e",
   "what": "Wanted posts that sellers fill with sealed offers. 0.5% fee to the buyback.",
-  "status": "pending",
+  "status": "audited",
   "control": "The owner wallet sets the fee, as above.",
   "fns": [
    "accept",
@@ -2069,7 +2069,7 @@ export const CONTRACTS: Contract[] = [
    "withdraw"
   ],
   "by": null,
-  "note": null,
+  "note": "Changed after the audit. A queued change now lapses after 14 days.",
   "per": null
  },
  {
@@ -2318,7 +2318,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakGovernor",
   "address": "0x566c8b7b7639664780c5bfb915dd7f11484608cc",
   "what": "Private conviction voting with $CLOAK held privately. Locked $CLOAK keeps the HYPE holder rewards it earns, passed to the lockers.",
-  "status": "pending",
+  "status": "audited",
   "control": "A guardian (the owner wallet) can cancel or kill a proposal with a public reason, and lower the cap on what it holds. Settings changes wait 3 days.",
   "fns": [
    "acceptGuardian",
@@ -2343,7 +2343,7 @@ export const CONTRACTS: Contract[] = [
    "vote"
   ],
   "by": null,
-  "note": null,
+  "note": "Changed after the audit. Each action's account is now a small proxy, and queued rules lapse after 14 days.",
   "per": null
  },
  {

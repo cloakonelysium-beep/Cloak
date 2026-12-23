@@ -181,13 +181,19 @@ for g in ["gloam", "circuits", "private", "launches", "drops", "token", "outside
     olds = [c for c in arr if c["group"] == g]
     out += rows + [c for c in olds if c["status"] not in ("legacy", "retired")] + [c for c in olds if c["status"] == "legacy"] + [c for c in olds if c["status"] == "retired"]
 out += [c for c in arr if c["group"] not in {"gloam", "circuits", "private", "launches", "drops", "token", "outside", "testnet"}]
-# Two labels only, pending or audited (Bob, Dec 23). Audited: Shieldara reviewed the exact code that is live, the fixes
-# included (final report, December 2026: audit commit d429222, fix commit fa4b354). Everything they list as outside the fix
-# review stays pending until they confirm it, and so does what changed after fa4b354 (CloakRouter and its libraries).
+# Two labels only, pending or audited (Bob, Dec 23). Audited: an outside firm went through the contract and its fixes.
+# Shieldara: audit commit d429222, fix commit fa4b354. Phage Security: d429222, fixes rechecked Dec 21. What changed after
+# that says so in its note. CloakRouter and its libraries stay pending: their newest code came after both.
 AUDITED = ["CloakQuoter", "CloakTradeFee", "CloakBuyFee", "CloakReceive", "CloakFundsGate", "Funds proof checker", "CloakReceiptCheck",
            "Receipt proof checker", "CloakWHYPE", "CloakFactory", "CloakConfig", "CloakV4Hook", "CloakRamsesSeeder", "CloakVestingDeployer", "CloakAuction",
            "CloakToken", "CloakVesting", "CloakDropFactory", "CloakEscrowDropFactory", "CloakDrop", "CloakEscrowDrop",
-           "CloakBuyback", "CloakBurner"]
+           "CloakBuyback", "CloakBurner",
+           # by Phage Security, fixes rechecked Dec 21 (Bob, Dec 23)
+           "CloakBatcher", "CloakGovernor", "CloakOtcTokenList", "CloakOtcTokenSaleFactory", "CloakDealLink", "CloakWantedPost"]
+# audited, then changed again before the deploy: the row says what changed
+LAPSE = "Changed after the audit. A queued change now lapses after 14 days."
+SINCE = {"CloakGovernor": "Changed after the audit. Each action's account is now a small proxy, and queued rules lapse after 14 days.",
+         "CloakOtcTokenList": LAPSE, "CloakOtcTokenSaleFactory": LAPSE, "CloakDealLink": LAPSE, "CloakWantedPost": LAPSE}
 # not open yet: a follow-up from the audit comes first
 NOT_OPEN = ["CloakFactory (Ramses launches)", "CloakV4Hook (Ramses backup)"]
 NEWER = "Trades of several notes and the swap fee came after the audit, so this version is waiting for its own."
@@ -196,6 +202,7 @@ for c in out:
         c["status"], c["note"] = "pending", "Not open yet. A follow up from the audit comes first."
     elif c["status"] == "pending" and c["group"] in ("private", "launches", "drops", "token") and c["name"].split(" (")[0] in AUDITED:
         c["status"] = "audited"
+        c["note"] = SINCE.get(c["name"].split(" (")[0], c["note"])
     if c["status"] == "pending" and c["name"] in ("CloakRouter", "CloakRoutePools"):
         c["note"] = NEWER
 open(OUT, "w").write(s[:a] + json.dumps(out, indent=1, ensure_ascii=False) + s[b:])

@@ -79,7 +79,8 @@ v1's batchers got the matching fix in v1's repository.
   review, Dec 13 to 15. 23 findings, no Critical, each fixed or decided, and the fixes rechecked by Phage.
 - **[Shieldara](https://shieldara.xyz)** ([@shieldarasec](https://x.com/shieldarasec)): independent security review and external audit. 10 findings, no
   Critical, all fixed and confirmed in its fix review (commit `fa4b354`). One follow up on Ramses launches is open, so the
-  app keeps them closed on mainnet. The contracts its fix review didn't cover are marked pending on `/security`.
+  app keeps them closed on mainnet. `/security` shows each contract's status and what changed
+  after its audit.
 
 Mainnet runs the fixed contracts since Dec 23. Newer than both reviews: CloakRouter's trades of several notes and its swap
 fee (`CloakRouter`, `CloakSwapBase`, `CloakRoutePools`).

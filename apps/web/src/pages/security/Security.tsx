@@ -222,7 +222,7 @@ export function Security() {
         <h2 id="contracts">Contracts</h2>
         <p>
           Everything Cloak uses on Elysium mainnet, whoever wrote it. Addresses open in Elysium's explorer. "Audited"
-          means an outside firm checked the code that is live. "Pending audit" means this version is still waiting for that. Source and tests are on <a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>.
+          means an outside firm checked it and its fixes. Anything changed later is noted on the contract. "Pending audit" means it's still waiting. Source and tests are on <a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>.
         </p>
         {GROUPS.filter(([g]) => !(IS_MAINNET && g === "testnet")).map(([g, title, blurb], gi) => {
           const rows = CONTRACTS.filter((c) => c.group === g && c.status !== "retired");
