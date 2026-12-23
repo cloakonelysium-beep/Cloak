@@ -158,6 +158,13 @@ if D.get("replaced"):
     for k, name in (("launchVault", "CloakLaunchVault"), ("ecosystemVault", "CloakEcosystemVault")):
         retired[low(D["replaced"]["legacy"][k])] = name
 
+# a Ramses launch set replaced on its own (deploy-ramses-mainnet.mjs): no launch was ever made on it
+RAMSES = {"CloakFactoryRamses": "CloakFactory (Ramses launches)", "CloakRamsesSeeder": "CloakRamsesSeeder", "CloakV4HookRamsesBackup": "CloakV4Hook (Ramses backup)",
+          "CloakConfigRamses": "CloakConfig (Ramses launches)", "CloakVestingDeployerRamses": "CloakVestingDeployer (Ramses launches)"}
+for old in D.get("previousRamses", []):
+    for k, v in old.items():
+        retired[low(v)] = RAMSES[k]
+
 s = open(DATA).read()
 a = s.index("export const CONTRACTS: Contract[] = ") + len("export const CONTRACTS: Contract[] = ")
 b = s.rindex("]") + 1
@@ -175,6 +182,8 @@ for c in arr:
     elif k in retired:
         c["status"], c["replacedBy"] = "retired", retired[k]
         marked += 1
+        if (c.get("note") or "").startswith("Not open yet"):
+            c.pop("note")
 out = []
 for g in ["gloam", "circuits", "private", "launches", "drops", "token", "outside", "testnet"]:
     rows = new.get(g, [])
@@ -197,12 +206,12 @@ VAULT = "The audit covers Cloak's code. The vault code underneath is Gloam's."
 SINCE = {"CloakGovernor": "Changed after the audit. Each action's account is now a small proxy, and queued rules lapse after 14 days.",
          "CloakOtcTokenList": LAPSE, "CloakOtcTokenSaleFactory": LAPSE, "CloakDealLink": LAPSE, "CloakWantedPost": LAPSE, "CloakPremiumConfig": LAPSE,
          "CloakLaunchVault": VAULT, "CloakEcosystemVault": VAULT}
-# not open yet: a follow-up from the audit comes first
+# not open yet, and their newest code came after the audits
 NOT_OPEN = ["CloakFactory (Ramses launches)", "CloakV4Hook (Ramses backup)"]
 NEWER = "Trades of several notes and the swap fee came after the audit, so this version is waiting for its own."
 for c in out:
     if c["name"] in NOT_OPEN and c["status"] in ("pending", "audited"):
-        c["status"], c["note"] = "pending", "Not open yet. A follow up from the audit comes first."
+        c["status"], c["note"] = "pending", "Not open yet. Changed after the audit, so this version is waiting for its own."
     elif c["status"] == "pending" and c["group"] in ("private", "launches", "drops", "token") and c["name"].split(" (")[0] in AUDITED:
         c["status"] = "audited"
         c["note"] = SINCE.get(c["name"].split(" (")[0], c["note"])

@@ -61,7 +61,7 @@ Every address with its status and controls: [oncloak.xyz/security](https://onclo
 | CloakBatcher / CloakBids / CloakReceive | `0xa0e2346a5b54bb02e1e6d5c1b9b1d3ad1c198a8f` / `0x2d81166dc3da14b181cd37bdab91406c3f0dce99` / `0xb65c7d71a079a7f85696e40c7dc6f4a509023ee6` |
 | CloakFundsGate / CloakReceiptCheck | `0x866f8c90262159e597eb442fba02a36f4da996c9` / `0xc8c5fad5b7962bfc2f877a34914cdb3b1a1e11e2` |
 | CloakFactory (premium) / CloakConfig / CloakV4Hook, from block 29989910 | `0x22859119b5cd2b40b4d82de5002739a96800a2b9` / `0xb720b921ce846cbffc10163f1eb55a83654fa0e9` / `0x7E763b81C51fdA6F68FF0AF18151404a451EAA80` |
-| CloakFactory (Ramses) / CloakConfig / CloakRamsesSeeder | `0xd7b65c1fa664322f9dcc933f686df1a85b6ae159` / `0xf44cff9c3c1e01835b297930a6c93dbfecf70057` / `0x2751fb07f1ce0778cbe00ea4f7f4286552037f85` |
+| CloakFactory (Ramses) / CloakConfig / CloakRamsesSeeder | `0xa281E0E615A54e56cF433BBdFAf068F67E7780f6` / `0xd019bb1543db84C7Bc7fD53a93242EE24A3E0e86` / `0x98f5808eC091097946200E0EdBF612f037104C2E` |
 | CloakPremiumConfig (15% for 1M $CLOAK) | `0xacbe841b66cc5deef1b0dff8777b57782cc6fe8c` |
 | CloakDropFactory / CloakEscrowDropFactory (premium) | `0x428d88a8e9e5f4585302af00a401018731c436d0` / `0xab66ffc629abed69ae767d2048a84b0b499d3119` |
 | $CLOAK / CloakBurner / CloakBuyback / CloakGovernor | `0x5ded55d1b995088658fd9cd7c4df7d7005a8d877` / `0x93a79e56efe7e185653c22b6e5966bd2778d48f9` / `0xd4ad21a5d1e6bb5ec6f9da1d461bef1d2011461d` / `0x566c8b7b7639664780c5bfb915dd7f11484608cc` |

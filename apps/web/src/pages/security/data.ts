@@ -1474,7 +1474,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "launches",
   "name": "CloakV4Hook (Ramses backup)",
-  "address": "0x1d5F1970f93A59A30a39D7B13aA8B30630E7AA80",
+  "address": "0x3f98bc9a9E2E01DedB315ec01550a876f7EbeA80",
   "what": "Holds the Uniswap v4 pool of a Ramses launch whose Ramses pools couldn't be used.",
   "status": "pending",
   "control": "No owner. Its fees are fixed.",
@@ -1487,7 +1487,7 @@ export const CONTRACTS: Contract[] = [
    "unlockCallback"
   ],
   "by": null,
-  "note": "Not open yet. A follow up from the audit comes first.",
+  "note": "Not open yet. Changed after the audit, so this version is waiting for its own.",
   "per": null
  },
  {
@@ -1512,7 +1512,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "launches",
   "name": "CloakFactory (Ramses launches)",
-  "address": "0xd7b65c1fa664322f9dcc933f686df1a85b6ae159",
+  "address": "0xa281E0E615A54e56cF433BBdFAf068F67E7780f6",
   "what": "Makes premium launches whose market is a Ramses pool.",
   "status": "pending",
   "control": "No owner.",
@@ -1520,13 +1520,13 @@ export const CONTRACTS: Contract[] = [
    "createLaunch"
   ],
   "by": null,
-  "note": "Not open yet. A follow up from the audit comes first.",
+  "note": "Not open yet. Changed after the audit, so this version is waiting for its own.",
   "per": null
  },
  {
   "group": "launches",
   "name": "CloakConfig (Ramses launches)",
-  "address": "0xf44cff9c3c1e01835b297930a6c93dbfecf70057",
+  "address": "0xd019bb1543db84C7Bc7fD53a93242EE24A3E0e86",
   "what": "The launch fee, bid caps and treasury for Ramses launches.",
   "status": "audited",
   "control": "The owner wallet. Loosening a rule waits 3 days, tightening is instant.",
@@ -1562,7 +1562,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "launches",
   "name": "CloakRamsesSeeder",
-  "address": "0x2751fb07f1ce0778cbe00ea4f7f4286552037f85",
+  "address": "0x98f5808eC091097946200E0EdBF612f037104C2E",
   "what": "Opens each Ramses launch's pool and holds its position.",
   "status": "audited",
   "control": "No owner.",
@@ -1599,7 +1599,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "launches",
   "name": "CloakVestingDeployer (Ramses launches)",
-  "address": "0xe9366d461f305c7d9efb7e76c295ce9fa84b1d92",
+  "address": "0x3D18e9F3A966DCccb141A21EddC634F2B184eDD6",
   "what": "Makes the vesting contract that holds a launch creator's tokens on a schedule.",
   "status": "audited",
   "control": "The owner wallet, for the one-time GLOAK door only.",
@@ -1740,6 +1740,115 @@ export const CONTRACTS: Contract[] = [
   "note": null,
   "per": null,
   "replacedBy": "CloakV4Hook (premium launches)"
+ },
+ {
+  "group": "launches",
+  "name": "CloakV4Hook (Ramses backup)",
+  "address": "0x1d5F1970f93A59A30a39D7B13aA8B30630E7AA80",
+  "what": "Holds the Uniswap v4 pool of a Ramses launch whose Ramses pools couldn't be used.",
+  "status": "retired",
+  "control": "No owner. Its fees are fixed.",
+  "fns": [
+   "beforeSwap",
+   "claimHeldFees",
+   "collectFees",
+   "seed",
+   "setFactory",
+   "unlockCallback"
+  ],
+  "by": null,
+  "per": null,
+  "replacedBy": "CloakV4Hook (Ramses backup)"
+ },
+ {
+  "group": "launches",
+  "name": "CloakFactory (Ramses launches)",
+  "address": "0xd7b65c1fa664322f9dcc933f686df1a85b6ae159",
+  "what": "Makes premium launches whose market is a Ramses pool.",
+  "status": "retired",
+  "control": "No owner.",
+  "fns": [
+   "createLaunch"
+  ],
+  "by": null,
+  "per": null,
+  "replacedBy": "CloakFactory (Ramses launches)"
+ },
+ {
+  "group": "launches",
+  "name": "CloakConfig (Ramses launches)",
+  "address": "0xf44cff9c3c1e01835b297930a6c93dbfecf70057",
+  "what": "The launch fee, bid caps and treasury for Ramses launches.",
+  "status": "retired",
+  "control": "The owner wallet. Loosening a rule waits 3 days, tightening is instant.",
+  "fns": [
+   "acceptOwnership",
+   "addLaunchFactory",
+   "approveAsset",
+   "cancelChange",
+   "endSetup",
+   "executeChange",
+   "lowerAuctionLimit",
+   "lowerDefaultLimit",
+   "lowerFees",
+   "lowerLimit",
+   "queueChange",
+   "raiseLaunchFloors",
+   "register",
+   "removeLaunchFactory",
+   "setAuctionLimit",
+   "setCapExempt",
+   "setDefaultLimit",
+   "setFees",
+   "setLaunchFloors",
+   "setLimit",
+   "setVerifier",
+   "transferOwnership",
+   "turnOnDepositLimits"
+  ],
+  "by": null,
+  "note": null,
+  "per": null,
+  "replacedBy": "CloakConfig (Ramses launches)"
+ },
+ {
+  "group": "launches",
+  "name": "CloakRamsesSeeder",
+  "address": "0x2751fb07f1ce0778cbe00ea4f7f4286552037f85",
+  "what": "Opens each Ramses launch's pool and holds its position.",
+  "status": "retired",
+  "control": "No owner.",
+  "fns": [
+   "claimHeldFees",
+   "collectFees",
+   "collectRewards",
+   "open",
+   "seed",
+   "setFactory",
+   "uniswapV3SwapCallback"
+  ],
+  "by": null,
+  "note": null,
+  "per": null,
+  "replacedBy": "CloakRamsesSeeder"
+ },
+ {
+  "group": "launches",
+  "name": "CloakVestingDeployer (Ramses launches)",
+  "address": "0xe9366d461f305c7d9efb7e76c295ce9fa84b1d92",
+  "what": "Makes the vesting contract that holds a launch creator's tokens on a schedule.",
+  "status": "retired",
+  "control": "The owner wallet, for the one-time GLOAK door only.",
+  "fns": [
+   "deploy",
+   "deployToken",
+   "setFactory",
+   "useDoor"
+  ],
+  "by": null,
+  "note": null,
+  "per": null,
+  "replacedBy": "CloakVestingDeployer (Ramses launches)"
  },
  {
   "group": "launches",

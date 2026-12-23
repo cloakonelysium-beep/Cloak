@@ -265,5 +265,18 @@
    "OTC deal links": "0x2d3e96a0353a9b698a0bbb49049bd285999cc8dd",
    "OTC wanted posts": "0xe81d8ac128d2e87823d0917f4c95ca006b46ad3e"
   }
+ },
+ {
+  "date": "2026-12-23",
+  "network": "mainnet",
+  "what": "A new set of Ramses launch contracts",
+  "why": "Settling a launch can be retried when the backup pool refuses. No launch was made on the set it replaces. Ramses launches stay coming soon in the app.",
+  "contracts": {
+   "CloakFactoryRamses": "0xa281E0E615A54e56cF433BBdFAf068F67E7780f6",
+   "CloakRamsesSeeder": "0x98f5808eC091097946200E0EdBF612f037104C2E",
+   "CloakV4HookRamsesBackup": "0x3f98bc9a9E2E01DedB315ec01550a876f7EbeA80",
+   "CloakConfigRamses": "0xd019bb1543db84C7Bc7fD53a93242EE24A3E0e86",
+   "CloakVestingDeployerRamses": "0x3D18e9F3A966DCccb141A21EddC634F2B184eDD6"
+  }
  }
 ]

@@ -1,7 +1,7 @@
 # Mainnet contracts: what stays, what's legacy, what's retired
 
-Every Cloak contract on Elysium mainnet (chain 99901) that a deploy replaced, and what each became: first the set of
-Dec 12, replaced on Dec 23, then everything from before the post-quantum switch (Dec 12).
+Every Cloak contract on Elysium mainnet (chain 99901) that a deploy replaced, and what each became: first a Ramses
+launch set replaced on Dec 23, then the set of Dec 12, replaced the same day, then everything from before the post-quantum switch (Dec 12).
 **Nothing is deleted**: not from the chain (contracts can't be), and not from this repo's records
 (`deployments/elysium-mainnet-*.json`), so the switch can be undone (Bob, Dec 12). The new contracts' addresses are in
 `deployments/elysium-mainnet.json`.
@@ -20,6 +20,18 @@ balances), not from the records alone. What's on mainnet today: 4 launches (ECAS
 10.02 ECASH in the old launch vault, and users' balances in Gloam's old vault. No drops, nothing in the old ecosystem
 vault, no vesting, nothing waiting at the old receive addresses, the one private bid through the old bids contract
 claimed, and no order ever in the old batcher. So 5 legacy, 17 retired.
+
+## The first Ramses launch set of Dec 23, replaced the same day
+
+No launch was ever made on it.
+
+| Contract | Address | Label | Note | Replaced by |
+|---|---|---|---|---|
+| CloakFactoryRamses | `0xd7b65c1fa664322f9dcc933f686df1a85b6ae159` | retired |  | `0xa281E0E615A54e56cF433BBdFAf068F67E7780f6` |
+| CloakRamsesSeeder | `0x2751fb07f1ce0778cbe00ea4f7f4286552037f85` | retired |  | `0x98f5808eC091097946200E0EdBF612f037104C2E` |
+| CloakV4HookRamsesBackup | `0x1d5F1970f93A59A30a39D7B13aA8B30630E7AA80` | retired |  | `0x3f98bc9a9E2E01DedB315ec01550a876f7EbeA80` |
+| CloakConfigRamses | `0xf44cff9c3c1e01835b297930a6c93dbfecf70057` | retired |  | `0xd019bb1543db84C7Bc7fD53a93242EE24A3E0e86` |
+| CloakVestingDeployerRamses | `0xe9366d461f305c7d9efb7e76c295ce9fa84b1d92` | retired |  | `0x3D18e9F3A966DCccb141A21EddC634F2B184eDD6` |
 
 ## The set of Dec 12, replaced on Dec 23
 

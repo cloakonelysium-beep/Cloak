@@ -2,9 +2,8 @@
 
 **Repository:** https://github.com/cloakonelysium-beep/Cloak, branch `main`
 **Commit:** `d429222038f0877ce35d5e641175359e3903d69e`, the commit Elysium mainnet was deployed from on Dec 12, 2026
-(blocks 23,463,847 to 23,464,628). Every file in scope is byte for byte the same at the tip of `main` (the
-contract folders and `vendor/gloam` have no change since): later commits touch only the site, the keeper, the SDK and
-the docs, which are out of scope.
+(blocks 23,463,847 to 23,464,628). Mainnet's contracts were replaced on Dec 23 from later commits, listed under "Deployed
+on Elysium mainnet" below: `git diff d429222 -- contracts/src contracts-gloam/src contracts-v4/src` shows what changed.
 
 Written Dec 12, 2026 from what `e2e-gloam/deploy-baseline-mainnet.mjs` deploys (with `e2e-gloam/v2factory.mjs`), plus
 every file those contracts import and the contracts their factories create. It replaces the Nov 13 scope, which covered
@@ -118,7 +117,8 @@ right keys are embedded rather than line by line.
 ## Deployed on Elysium mainnet (chain 99901)
 
 Deployed Dec 23, 2026 from commit `d3a398e`, by `0xBCB87773362387812532a1403d8F75D4E13F259d`. Every contract is
-source-verified on the Elysium explorer. The full record, with blocks and settings: `deployments/elysium-mainnet.json`.
+source-verified on the Elysium explorer. The five Ramses launch contracts were replaced later that day, from commit
+`55d1b6e`. The full record, with blocks and settings: `deployments/elysium-mainnet.json`.
 
 | Contract | Address |
 |---|---|
@@ -131,12 +131,12 @@ source-verified on the Elysium explorer. The full record, with blocks and settin
 | CloakFactory (premium) | `0x22859119b5cd2b40b4d82de5002739a96800a2b9` |
 | CloakConfig (premium) | `0xb720b921ce846cbffc10163f1eb55a83654fa0e9` |
 | CloakV4Hook (premium) | `0x7E763b81C51fdA6F68FF0AF18151404a451EAA80` |
-| CloakFactory (Ramses) | `0xd7b65c1fa664322f9dcc933f686df1a85b6ae159` |
-| CloakConfig (Ramses) | `0xf44cff9c3c1e01835b297930a6c93dbfecf70057` |
-| CloakRamsesSeeder | `0x2751fb07f1ce0778cbe00ea4f7f4286552037f85` |
-| CloakV4Hook (Ramses backup) | `0x1d5F1970f93A59A30a39D7B13aA8B30630E7AA80` |
+| CloakFactory (Ramses) | `0xa281E0E615A54e56cF433BBdFAf068F67E7780f6` |
+| CloakConfig (Ramses) | `0xd019bb1543db84C7Bc7fD53a93242EE24A3E0e86` |
+| CloakRamsesSeeder | `0x98f5808eC091097946200E0EdBF612f037104C2E` |
+| CloakV4Hook (Ramses backup) | `0x3f98bc9a9E2E01DedB315ec01550a876f7EbeA80` |
 | CloakVestingDeployer (premium) | `0x17c2e8c6e0f5fd21f7649dd8c68d8499c7afe0bb` |
-| CloakVestingDeployer (Ramses) | `0xe9366d461f305c7d9efb7e76c295ce9fa84b1d92` |
+| CloakVestingDeployer (Ramses) | `0x3D18e9F3A966DCccb141A21EddC634F2B184eDD6` |
 | CloakPremiumConfig | `0xacbe841b66cc5deef1b0dff8777b57782cc6fe8c` |
 | CloakFundsGate | `0x866f8c90262159e597eb442fba02a36f4da996c9` |
 | CloakReceiptCheck | `0xc8c5fad5b7962bfc2f877a34914cdb3b1a1e11e2` |

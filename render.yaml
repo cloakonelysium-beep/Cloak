@@ -144,7 +144,7 @@ services:
       - key: PREMIUM_LAUNCH_FACTORY
         value: "0x22859119b5cd2b40b4d82de5002739a96800a2b9"
       - key: RAMSES_LAUNCH_FACTORY
-        value: "0xd7b65c1fa664322f9dcc933f686df1a85b6ae159"
+        value: "0xa281E0E615A54e56cF433BBdFAf068F67E7780f6"
       - key: GLOAM_VAULT
         value: "0x10c4b04c78c9d4713877f36f0ded13ac61f487e1"
       - key: GLOAM_VAULT_BLOCK

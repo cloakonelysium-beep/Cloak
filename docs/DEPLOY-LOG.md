@@ -20,21 +20,21 @@ The mainnet relay's values go into `render.yaml` with `node scripts/keeper-env.m
 | CloakBuyback | `0x7e12fef3232ec4f86a0624f4c3c73f46666fc8c6` (Dec 22) | `0xd4ad21a5d1e6bb5ec6f9da1d461bef1d2011461d` (Dec 23) |
 | CloakConfig | `0xcb6cbf9a7984492a11eedbbdd43eb808c6289595` (Dec 22) |  |
 | CloakConfigPremium |  | `0xb720b921ce846cbffc10163f1eb55a83654fa0e9` (Dec 23) |
-| CloakConfigRamses |  | `0xf44cff9c3c1e01835b297930a6c93dbfecf70057` (Dec 23) |
+| CloakConfigRamses |  | `0xd019bb1543db84C7Bc7fD53a93242EE24A3E0e86` (Dec 23) |
 | CloakDropFactory | `0x53f48611326542ec52f67d97cecd0aac092d98ba` (Dec 22) | `0x428d88a8e9e5f4585302af00a401018731c436d0` (Dec 23) |
 | CloakEcosystemVault | `0x17e0435cde5588b010d7f5811800afebab03225c` (Dec 22) | `0x0d5e6b06d1faa0c078b4322563662856e6358261` (Dec 23) |
 | CloakEcosystemVaultGuard | `0x3448f1d4c2fdc652b2c8398f720a193c5c484cc2` (Dec 22) | `0xf4fdbe90e9b5a40073ddbe255f86a69350378ca6` (Dec 23) |
 | CloakEscrowDropFactory | `0xfb6a60a5050f708a7a1625a727d91f9c0d6f933a` (Dec 22) | `0xab66ffc629abed69ae767d2048a84b0b499d3119` (Dec 23) |
 | CloakFactory | `0x86a19148347b1df97e15240b746f173b3007094f` (Dec 22) | `0x01BbBA502E4a9bef60F261Cf04d8D04e48F2fB12` (Nov 13) |
 | CloakFactoryPremium |  | `0x22859119b5cd2b40b4d82de5002739a96800a2b9` (Dec 23) |
-| CloakFactoryRamses |  | `0xd7b65c1fa664322f9dcc933f686df1a85b6ae159` (Dec 23) |
+| CloakFactoryRamses |  | `0xa281E0E615A54e56cF433BBdFAf068F67E7780f6` (Dec 23) |
 | CloakFundsGate | `0x5af01e6200de0ef5e953204409f6859a58b56ecb` (Dec 22) | `0x866f8c90262159e597eb442fba02a36f4da996c9` (Dec 23) |
 | CloakGovernor | `0xf80e89f6b626b2f29e84e60172c0d1b8e5b6f1d3` (Dec 22) | `0x566c8b7b7639664780c5bfb915dd7f11484608cc` (Dec 23) |
 | CloakLaunchVault | `0x110a43c550049fe3fb3ea43c9c1559060f307d65` (Dec 22) | `0xb26a10ed04513038f5164f7e6079411bfc7cef30` (Dec 23) |
 | CloakLaunchVaultGuard | `0x988d108e10efdd5f56eaf2192e25186f27ea3633` (Dec 22) | `0x053dababd59dcd88841e4ab6c944a46bbb97281a` (Dec 23) |
 | CloakPremiumConfig | `0xd90df3968f1777c8310d8d2450bb590140452c4e` (Dec 22) | `0xacbe841b66cc5deef1b0dff8777b57782cc6fe8c` (Dec 23) |
 | CloakQuoter | `0x8438e50c019840ccbe3831c59fd7bf49c8dc8c54` (Dec 22) | `0x3e13fca28871ac48ea2ec98f93ca9d0cb916432c` (Dec 23) |
-| CloakRamsesSeeder |  | `0x2751fb07f1ce0778cbe00ea4f7f4286552037f85` (Dec 23) |
+| CloakRamsesSeeder |  | `0x98f5808eC091097946200E0EdBF612f037104C2E` (Dec 23) |
 | CloakReceiptCheck | `0xb090ce7dcf42e6118d7ae0ef5e104559f732e2bc` (Dec 22) | `0xc8c5fad5b7962bfc2f877a34914cdb3b1a1e11e2` (Dec 23) |
 | CloakReceive | `0x3b1c6cea6efc0df33026297e0bc9d5f5233d5cbc` (Dec 22) | `0xb65c7d71a079a7f85696e40c7dc6f4a509023ee6` (Dec 23) |
 | CloakRoutePools | `0xe9b6c8760419a0ce6178dcd9b73efee237cfebcb` (Dec 23) | `0x6423cf5ce19899bc54203c063314b53362cff20d` (Dec 23) |
@@ -43,12 +43,12 @@ The mainnet relay's values go into `render.yaml` with `node scripts/keeper-env.m
 | CloakTradeFee | `0xc613bee2e7ba81bc7fbfcb6588627020dec58256` (Dec 22) | `0xba1ce78df29d74448456a0fe593a64307cece020` (Dec 23) |
 | CloakV4Hook | `0x70Bd68A2141743c6258B18FDfdB7cE8106aCaA80` (Dec 22) |  |
 | CloakV4HookPremium |  | `0x7E763b81C51fdA6F68FF0AF18151404a451EAA80` (Dec 23) |
-| CloakV4HookRamsesBackup |  | `0x1d5F1970f93A59A30a39D7B13aA8B30630E7AA80` (Dec 23) |
+| CloakV4HookRamsesBackup |  | `0x3f98bc9a9E2E01DedB315ec01550a876f7EbeA80` (Dec 23) |
 | CloakVaultMove (ecosystemVault) |  | `0x9004dd00eabc1db805823d08ed1bfe638493324e` (Dec 23) |
 | CloakVaultMove (launchVault) |  | `0xeb4b6b632eaf9be9324d530b363a124c6d3ab97e` (Dec 23) |
 | CloakVestingDeployer | `0x4ff5a120ce5251525d7325fb40a55cfaf0b915cf` (Dec 22) |  |
 | CloakVestingDeployerPremium |  | `0x17c2e8c6e0f5fd21f7649dd8c68d8499c7afe0bb` (Dec 23) |
-| CloakVestingDeployerRamses |  | `0xe9366d461f305c7d9efb7e76c295ce9fa84b1d92` (Dec 23) |
+| CloakVestingDeployerRamses |  | `0x3D18e9F3A966DCccb141A21EddC634F2B184eDD6` (Dec 23) |
 | GloamFundsVerifierFinal | `0xbff59d4b920d663726a27effd1a248779a894aa3` (Dec 22) | `0xbb48c94f61050334dec87060c96990e4d31b18f8` (Dec 23) |
 | GloamReceiptVerifierFinal | `0x238ea06e32289f280c3046b81d3c16650d43e5a6` (Dec 22) | `0xb9afcbb485d40cfa090e7c71e539c28780d338c1` (Dec 23) |
 | OTC deal links | `0x906953c61a5066b672dfc6490acc449e4fed229d` (Dec 22) | `0x2d3e96a0353a9b698a0bbb49049bd285999cc8dd` (Dec 23) |
@@ -57,6 +57,18 @@ The mainnet relay's values go into `render.yaml` with `node scripts/keeper-env.m
 | OTC wanted posts | `0xd767ea258a5ede4d2fd4002f5b679d80c41948a9` (Dec 22) | `0xe81d8ac128d2e87823d0917f4c95ca006b46ad3e` (Dec 23) |
 
 ## Deploys
+
+### Dec 23, 2026, mainnet: A new set of Ramses launch contracts
+
+Settling a launch can be retried when the backup pool refuses. No launch was made on the set it replaces. Ramses launches stay coming soon in the app. 5 contracts.
+
+| Contract | New | Replaced |
+|---|---|---|
+| CloakFactoryRamses | `0xa281E0E615A54e56cF433BBdFAf068F67E7780f6` | `0xd7b65c1fa664322f9dcc933f686df1a85b6ae159` |
+| CloakRamsesSeeder | `0x98f5808eC091097946200E0EdBF612f037104C2E` | `0x2751fb07f1ce0778cbe00ea4f7f4286552037f85` |
+| CloakV4HookRamsesBackup | `0x3f98bc9a9E2E01DedB315ec01550a876f7EbeA80` | `0x1d5F1970f93A59A30a39D7B13aA8B30630E7AA80` |
+| CloakConfigRamses | `0xd019bb1543db84C7Bc7fD53a93242EE24A3E0e86` | `0xf44cff9c3c1e01835b297930a6c93dbfecf70057` |
+| CloakVestingDeployerRamses | `0x3D18e9F3A966DCccb141A21EddC634F2B184eDD6` | `0xe9366d461f305c7d9efb7e76c295ce9fa84b1d92` |
 
 ### Dec 23, 2026, mainnet: The whole contract set, with both trade fees
 

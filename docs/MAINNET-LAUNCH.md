@@ -139,18 +139,18 @@ speed together, Ramses launches, the buyback.
 Short addresses (`shortAddresses`) are on from the start. The mainnet keeper needs `SHORT_ADDRESSES=1` and a little ETH on
 Base. Without them everyone gets their full address, and nothing breaks.
 
-## Ramses launches, a new set (planned Dec 23, not deployed)
+## Ramses launches, a new set (deployed Dec 23, waiting for the owner wallet)
 
-Mainnet's Ramses launch contracts are replaced before Ramses launches open. No launch was ever made on today's set, so
+Mainnet's Ramses launch contracts are replaced before Ramses launches open. No launch was ever made on the first set, so
 nobody has anything to move. Everything else on mainnet stays as it is. Rehearsed on a copy of mainnet, Dec 23:
 `node e2e-gloam/deploy-ramses-mainnet.mjs --rehearse`. About 0.013 HYPE of gas.
 
 | # | Step | Who |
 |---|---|---|
-| 1 | The changed contracts are checked from outside: `CloakAuction`, `CloakAuctionPremium`, `CloakV4Hook` | The auditor |
-| 2 | Deploy the five: `CLOAK_MAINNET_GO=1 DEPLOYER_PK=… node e2e-gloam/deploy-ramses-mainnet.mjs` | Claude, on Bob's go |
+| 1 | Deploy the five: `CLOAK_MAINNET_GO=1 DEPLOYER_PK=… node e2e-gloam/deploy-ramses-mainnet.mjs` (`RESUME=<factory>` finishes a run that stopped). **Done Dec 23** | Claude, on Bob's go |
+| 2 | The changed contracts are checked from outside before launches open: `CloakAuction`, `CloakAuctionPremium`, `CloakV4Hook` | Bob's call |
 | 3 | The owner wallet's six calls (`ownerCalls` in the record): own the new rules, close the old factory, drop the old factory and backup hook from the lists, queue the new ones | Bob |
-| 4 | Records, SDK, security page, explorer and logbook, like steps 3 to 5 above | Claude |
+| 4 | Records, SDK, security page, explorer and logbook, like steps 3 to 5 above. **Done Dec 23** | Claude |
 | 5 | Three days later anyone applies the two queued changes (`afterThreeDays` in the record) | Claude |
 | 6 | Turn `ramsesLaunches` on and announce | Bob |
 

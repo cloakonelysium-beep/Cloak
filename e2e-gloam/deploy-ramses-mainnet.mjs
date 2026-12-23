@@ -4,12 +4,14 @@
 // the buyback only knows the seeder and backup hook it was made with, so tokens from this set would wait there unsold.
 //
 //   node e2e-gloam/deploy-ramses-mainnet.mjs --rehearse   # a copy of mainnet: the deploy, the owner's steps, a sale, the wait
+//   RESUME=<factory>: a run that stopped after its five contracts landed: does only the steps still missing on that set.
 //   The real deploy needs Bob's go-ahead, his key in DEPLOYER_PK and CLOAK_MAINNET_GO=1, after a clean rehearsal.
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createWalletClient, encodeFunctionData, formatEther, http, keccak256, maxUint128, parseAbi, parseEther, parseEventLogs, toHex } from "viem";
-import { deployV2Factory } from "./v2factory.mjs";
+import { LAUNCH_VAULT_KIND, deployV2Factory } from "./v2factory.mjs";
+import { cloakConfigAbi, cloakV4HookAbi } from "@cloakely/sdk";
 import { REPO, assert, chainFor, clients, gasLog, rpc, sendAndLog, startAnvil } from "./lib.mjs";
 
 const REHEARSE = process.argv.includes("--rehearse");
@@ -53,13 +55,53 @@ const HOOK = parseAbi(["function poolManager() view returns (address)"]);
 const CONFIG = parseAbi(["function acceptOwnership()", "function owner() view returns (address)", "function feeRecipient() view returns (address)", "function raiseLaunchFloors(uint128,uint16)", "function launchFloors() view returns (uint128,uint16)"]);
 const DELAYED = parseAbi(["function queueSetting(bytes) returns (bytes32,uint256)", "function applySetting(bytes)", "function addFactory(address)", "function addHook(address)", "function removeFactory(address)", "function removeHook(address)", "function isFactory(address) view returns (bool)", "function hookApproved(address) view returns (bool)", "function admitLaunch(address,uint256) returns (address)", "function isLaunchToken(address) view returns (bool)"]);
 
+const SETUP = parseAbi(["function setFactory(address)", "function factory() view returns (address)", "function config() view returns (address)", "function seeder() view returns (address)", "function backupSeeder() view returns (address)", "function vestingDeployer() view returns (address)", "function pendingOwner() view returns (address)"]);
+
+/** Finish a set whose five contracts landed: each step only if the chain says it's missing, then everything read back. */
+async function resume(f, poolManager, ramses) {
+  const [config, seeder, backup, vd] = await Promise.all(["config", "seeder", "backupSeeder", "vestingDeployer"].map((k) => read(f, SETUP, k)));
+  const cfg = (functionName, args = []) => read(config, cloakConfigAbi, functionName, args);
+  const send = (address, abi, functionName, args = []) => sendAndLog(pub, functionName, dep.writeContract({ address, abi, functionName, args }));
+  for (const a of [vd, seeder, backup]) {
+    const now = await read(a, SETUP, "factory");
+    if (/^0x0+$/.test(now)) await send(a, SETUP, "setFactory", [f]);
+    else if (!same(now, f)) throw new Error(`${a} belongs to another factory`);
+  }
+  if (await cfg("setupMode")) {
+    if (!(await cfg("isLaunchFactory", [f]))) await send(config, cloakConfigAbi, "addLaunchFactory", [f]);
+    if (!same(await cfg("current", [LAUNCH_VAULT_KIND]).catch(() => "0x"), LIVE.CloakLaunchVault)) await send(config, cloakConfigAbi, "register", [LAUNCH_VAULT_KIND, LIVE.CloakLaunchVault, 2, await pub.getBlockNumber()]);
+    await send(config, cloakConfigAbi, "endSetup");
+  }
+  if (same(await cfg("owner"), LIVE.deployer) && !same(await read(config, SETUP, "pendingOwner"), LIVE.owner)) await send(config, cloakConfigAbi, "transferOwnership", [LIVE.owner]);
+
+  const old = (functionName) => read(LIVE.CloakConfigRamses, cloakConfigAbi, functionName);
+  for (const k of ["launchFeeBps", "auctionLimit", "depositLimitsOn"]) if (String(await cfg(k)) !== String(await old(k))) throw new Error(`${k} isn't the live set's`);
+  const floors = await cfg("launchFloors");
+  if (Number(floors[1]) < 5000 || floors[0] !== (await old("launchFloors"))[0]) throw new Error("launch floors misread");
+  if (await cfg("setupMode")) throw new Error("setup is still open");
+  if (!same(await cfg("feeRecipient"), LIVE.treasury) || !(await cfg("isLaunchFactory", [f])) || !same(await cfg("current", [LAUNCH_VAULT_KIND]), LIVE.CloakLaunchVault)) throw new Error("config misconfigured");
+  for (const a of [vd, seeder, backup]) if (!same(await read(a, SETUP, "factory"), f)) throw new Error(`${a} isn't tied to the factory`);
+  if (!same(await read(seeder, SEEDER, "ramsesFactory"), ramses.factory) || !same(await read(seeder, SEEDER, "positions"), ramses.positions) || !same(await read(seeder, SEEDER, "whype"), ramses.whype)) throw new Error("seeder misconfigured");
+  if (!same(await read(backup, HOOK, "poolManager"), poolManager)) throw new Error("backup hook misconfigured");
+  if (!same(await read(config, SETUP, "pendingOwner"), LIVE.owner)) throw new Error("ownership wasn't offered to the owner wallet");
+  console.log("  read back: the five contracts name each other, same rules as the live set, setup ended, ownership offered to the owner wallet");
+  // the factory's own block: the first one with its code
+  let [lo, hi] = [BigInt(LIVE.endBlock), await pub.getBlockNumber()];
+  while (lo < hi) {
+    const mid = (lo + hi) / 2n;
+    if (((await pub.getCode({ address: f, blockNumber: mid })) ?? "0x") === "0x") lo = mid + 1n;
+    else hi = mid;
+  }
+  return { config, factory: f, factoryBlock: lo, seeder, backupHook: backup, vestingDeployer: vd };
+}
+
 try {
   if (!same(dep.account.address, LIVE.deployer)) throw new Error(`the key is ${dep.account.address}, the mainnet deploy wallet is ${LIVE.deployer}`);
   if ((await pub.getChainId()) !== CHAIN_ID) throw new Error("not mainnet");
   const [factory, positions, whype] = await Promise.all(["ramsesFactory", "positions", "whype"].map((f) => read(LIVE.CloakRamsesSeeder, SEEDER, f)));
   const poolManager = await read(LIVE.CloakV4HookRamsesBackup, HOOK, "poolManager");
 
-  const r = await deployV2Factory({
+  const r = process.env.RESUME ? await resume(process.env.RESUME, poolManager, { factory, positions, whype }) : await deployV2Factory({
     pub, wallet: dep, treasury: LIVE.treasury, copyFrom: LIVE.CloakConfigRamses, owner: LIVE.owner, vaultVerifier: LIVE.pqVerifier,
     premium: LIVE.CloakPremiumConfig, ramses: { factory, positions, whype }, poolManager, launchVault: LIVE.CloakLaunchVault,
   });

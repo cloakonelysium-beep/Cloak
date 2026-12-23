@@ -272,9 +272,9 @@ export const deployments: Record<number, CloakDeployment> = {
         moveRouter: "0xf693e718f0a5608b435a1de9f9935b728cdf7611",
         premiumLaunchFactory: "0x22859119b5cd2b40b4d82de5002739a96800a2b9",
         premiumLaunchFactoryBlock: 29989910n,
-        ramsesLaunchFactory: "0xd7b65c1fa664322f9dcc933f686df1a85b6ae159",
-        ramsesSeeder: "0x2751fb07f1ce0778cbe00ea4f7f4286552037f85",
-        ramsesBackupHook: "0x1d5F1970f93A59A30a39D7B13aA8B30630E7AA80",
+        ramsesLaunchFactory: "0xa281E0E615A54e56cF433BBdFAf068F67E7780f6",
+        ramsesSeeder: "0x98f5808eC091097946200E0EdBF612f037104C2E",
+        ramsesBackupHook: "0x3f98bc9a9E2E01DedB315ec01550a876f7EbeA80",
         ramsesQuoter: "0xAdAe75447D112cfC401C952744de3E6d32456465",
         ramsesWhype: "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
         legacyVaults: [{

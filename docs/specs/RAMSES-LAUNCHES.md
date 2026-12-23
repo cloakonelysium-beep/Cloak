@@ -2,7 +2,7 @@
 
 > **Names (Dec 11).** Written before the post-quantum baseline, under the names of its day. The baseline renames them: `CloakRouterV4`/`CloakRouterV5` → `CloakRouter`, `CloakLaunchVault2` → `CloakLaunchVault`, `CloakEcosystemVault2` → `CloakEcosystemVault`, `CloakGloamBatcherV4` → `CloakBatcher`, `CloakGloamBids` → `CloakBids`, `CloakGloamReceive` → `CloakReceive` (`docs/POSTQUANTUM-MIGRATION.md`, section 1).
 
-Status (Dec 13): **built and live on mainnet** since the post-quantum switch (the Ramses factory `0xe91a…3773` and seeder `0xbe1d…0690`), with no Ramses launch made yet. The original status: spec on branch `ramses`, Dec 4, 2026; corrected Dec 5 from Ramses' docs and the chain. Decision (Bob, Dec 4): the first Ramses
+Status (Dec 13): **built and live on mainnet** since the post-quantum switch (since Dec 23 the Ramses factory `0xa281…80f6` and seeder `0x98f5…4C2E`), with no Ramses launch made yet. The original status: spec on branch `ramses`, Dec 4, 2026; corrected Dec 5 from Ramses' docs and the chain. Decision (Bob, Dec 4): the first Ramses
 integration is launches. A Cloak launch can settle into a Ramses concentrated-liquidity pool instead of Cloak's own
 Uniswap v4 pool, and Cloak and Ramses can market it together to new projects. Other privacy tooling for Ramses comes
 later, if the Ramses community asks for it. Router V5 routing through Ramses pools is already on this branch, parked
