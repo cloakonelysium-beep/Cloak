@@ -39,7 +39,7 @@ const NAV: [string, string][] = [
   ["report", "Report a bug"],
 ];
 
-const LABEL: Record<Status, string> = { audited: "Audited", pending: "Pending audit", outside: "Third party", testing: "Testnet only", legacy: "Legacy", retired: "Retired" };
+const LABEL: Record<Status, string> = { audited: "Audited", review: "Final check", pending: "Pending audit", outside: "Third party", testing: "Testnet only", legacy: "Legacy", retired: "Retired" };
 
 function Badge({ s }: { s: Status }) {
   return <span className={`sec-badge sec-${s}`}>{LABEL[s]}</span>;
@@ -98,7 +98,12 @@ function Row({ c }: { c: Contract }) {
   );
 }
 
-const REVIEWS: [string, string, string][] = [
+const PHAGE = <a href="https://phagesecurity.com" target="_blank" rel="noreferrer">Phage Security</a>;
+const SHIELDARA = <a href="https://shieldara.xyz" target="_blank" rel="noreferrer">Shieldara</a>;
+
+const REVIEWS: [string, React.ReactNode, React.ReactNode][] = [
+  ["December 2026", SHIELDARA, <>Independent security review and external audit of Cloak's own contracts. 10 findings, no Critical, each fixed or decided. Their check of the fixes is still open. Follow <a href="https://x.com/shieldarasec" target="_blank" rel="noreferrer">@shieldarasec</a>.</>],
+  ["Dec 15, 2026", PHAGE, <>AI hunter and manual review of Cloak's own contracts, led by Pyro, CEO of Phage Security. 23 findings, no Critical, each fixed or decided, and the fixes rechecked. Follow <a href="https://x.com/0x3b33" target="_blank" rel="noreferrer">@0x3b33</a> and <a href="https://x.com/PhageSec" target="_blank" rel="noreferrer">@PhageSec</a>.</>],
   ["Nov 1, 2026", "Kann Audits, for Gloam", "Audit of Gloam's vault contracts. No Critical, High or Medium findings. Covered the vault only, not Gloam's routers, owner guard, generated verifiers or circuits, and not Cloak's contracts."],
   ["Oct 11, 2026", "Independent review, for Gloam", "Review of Gloam's circuits. No way found to steal, inflate, double spend or redirect funds. Every finding fixed or switched off."],
   ["Nov 6, 2026", "KupiaSec", "Reported a price window weakness in Cloak v1's batcher. Cloak v2's batchers were written with the fix built in."],
@@ -147,8 +152,8 @@ export function Security() {
       <article className="doc">
         <h1 id="overview">Security</h1>
         <p className="sec-lede">
-          Cloak runs on Gloam's shielded vault. Kann Audits reviewed Gloam's vault contracts and found no Critical, High or
-          Medium issues. Cloak's own contracts are not audited yet, so mainnet runs with deposit caps until they are.
+          Cloak runs on Gloam's shielded vault, audited by Kann Audits. {SHIELDARA} audited Cloak's own contracts
+          and {PHAGE} reviewed them. The fixes are live and the final check is under way. Deposit caps stay on until it's done.
         </p>
         <div className="sec-actions">
           <a className="btn btn-ink" href={KANN_PDF} target="_blank" rel="noreferrer">Gloam's audit report (Kann)</a>
@@ -158,6 +163,7 @@ export function Security() {
         <dl className="sec-counts">
           <div><dd>{live.length}</dd><dt>Contracts and circuits in use</dt></div>
           <div><dd>{count("audited")}</dd><dt>Audited</dt></div>
+          <div><dd>{count("review")}</dd><dt>In final check</dt></div>
           <div><dd>{count("pending")}</dd><dt>Pending audit</dt></div>
           <div><dd>{count("outside")}</dd><dt>Third party</dt></div>
         </dl>
@@ -174,8 +180,8 @@ export function Security() {
 
         <h2 id="contracts">Contracts</h2>
         <p>
-          Everything Cloak uses on Elysium mainnet, whoever wrote it. Addresses open in Elysium's explorer. "Pending audit"
-          means no outside firm has audited it yet. Source and tests are on <a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>.
+          Everything Cloak uses on Elysium mainnet, whoever wrote it. Addresses open in Elysium's explorer. "Final check"
+          means an outside firm reviewed it and is still checking the fixes. "Pending audit" means no outside firm has audited this version yet. Source and tests are on <a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>.
         </p>
         {GROUPS.filter(([g]) => !(IS_MAINNET && g === "testnet")).map(([g, title, blurb], gi) => {
           const rows = CONTRACTS.filter((c) => c.group === g);
@@ -216,14 +222,14 @@ export function Security() {
 
         <h2 id="reviews">Reviews</h2>
         <div className="sec-reviews">
-          {REVIEWS.map(([d, who, what]) => (
-            <div key={d + who} className="sec-review">
+          {REVIEWS.map(([d, who, what], i) => (
+            <div key={i} className="sec-review">
               <div className="sec-review-top"><b>{who}</b><span className="mute xs">{d}</span></div>
               <p>{what}</p>
             </div>
           ))}
         </div>
-        <p>Every finding and what was done about it is in <a href={SECURITY_MD} target="_blank" rel="noreferrer">SECURITY.md</a>. An outside audit of Cloak's own contracts is being arranged.</p>
+        <p>The review log is in <a href={SECURITY_MD} target="_blank" rel="noreferrer">SECURITY.md</a>.</p>
 
         <h2 id="thanks">Thanks</h2>
         <p>To the people who reviewed Cloak's code on their own time and reported privately.</p>

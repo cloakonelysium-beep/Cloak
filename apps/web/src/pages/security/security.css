@@ -1,6 +1,6 @@
 .sec .sec-lede { font-size: 18px; line-height: 1.55; color: var(--soft); max-width: 62ch; }
 .sec .sec-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 8px; }
-.sec .sec-counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 28px 0; }
+.sec .sec-counts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 28px 0; }
 .sec .sec-counts > div { border-top: 1px solid var(--text); padding-top: 12px; display: flex; flex-direction: column-reverse; justify-content: flex-end; }
 .sec .sec-counts dd { margin: 0; font-family: var(--font-num); font-size: 34px; font-weight: 600; letter-spacing: -0.02em; }
 .sec .sec-counts dt { font-size: 13px; color: var(--mute); margin-top: 4px; }
@@ -28,6 +28,7 @@
 
 .sec .sec-badge { font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line-strong); white-space: nowrap; }
 .sec .sec-audited { color: var(--signal); border-color: var(--signal-line); background: var(--signal-soft); }
+.sec .sec-badge.sec-review { color: var(--text); background: var(--card-2); border-radius: 999px; padding: 3px 10px; }
 .sec .sec-pending { color: var(--seal); border-color: color-mix(in srgb, var(--seal) 40%, var(--bg)); background: var(--seal-soft); }
 .sec .sec-outside { color: var(--soft); background: var(--raised); }
 .sec .sec-testing { color: var(--mute); background: var(--card-2); border-color: transparent; }

@@ -2,8 +2,8 @@
 
 Cloak v2 runs on Elysium **mainnet** (chain `99901`, public since Nov 16, 2026), with a testnet copy on chain `99801`, on
 top of Gloam's shielded vault. It is beta software. Gloam's vault has its own audit (Kann). **Cloak's own contracts
-around it are not externally audited yet**, so mainnet runs with deposit caps that stay on until an external audit of
-Cloak's contracts is done.
+around it were audited by [Shieldara](https://shieldara.xyz) and reviewed by [Phage Security](https://phagesecurity.com) in December 2026.** The fixes are live. The final check of
+them is still open, so mainnet runs with deposit caps until it's done.
 
 **The post-quantum baseline.** Since Dec 11 testnet runs Cloak's post-quantum baseline: every vault checks Gloam's
 post-quantum proofs, and the contracts have their plain names (CloakRouter, CloakBatcher, CloakBids, CloakReceive in place
@@ -74,6 +74,15 @@ v1's batchers got the matching fix in v1's repository.
 - **R-04 and R-05 (Low): no change.** The uint128 casts in batch settlement are bounded by the 4% side cap and the token's supply. An escrow can't be opened without its order being recorded in the same transaction.
 - `CloakGraduation`, which had R-01's flaw too, was removed for the beta.
 
+**December 2026, two outside reviews of Cloak's own contracts**, both at commit `d429222`:
+- **[Phage Security](https://phagesecurity.com)** ([@PhageSec](https://x.com/PhageSec)), led by its CEO Pyro ([@0x3b33](https://x.com/0x3b33)): AI hunter and manual
+  review, Dec 13 to 15. 23 findings, no Critical, each fixed or decided, and the fixes rechecked by Phage.
+- **[Shieldara](https://shieldara.xyz)** ([@shieldarasec](https://x.com/shieldarasec)): independent security review and external audit. 10 findings, no
+  Critical, each fixed or decided. Its check of the fixes is still open.
+
+Mainnet runs the fixed contracts since Dec 23. Newer than both reviews: CloakRouter's trades of several notes and its swap
+fee (`CloakRouter`, `CloakSwapBase`, `CloakRoutePools`).
+
 ## Acknowledgements
 
 Thank you to the people who reviewed Cloak's code on their own time and reported what they found privately.
@@ -89,5 +98,5 @@ Thank you to the people who reviewed Cloak's code on their own time and reported
 ## Known issues and audit scope
 
 Findings we have accepted for now are tracked privately, so this page doesn't hand anyone a
-list to work from. None of them can take anyone's funds. Mainnet runs with deposit caps until an external audit of
-Cloak's contracts is done. What that audit covers, file by file: [`docs/AUDIT-SCOPE.md`](docs/AUDIT-SCOPE.md).
+list to work from. None of them can take anyone's funds. Mainnet runs with deposit caps until the final
+audit check is done. What the audit covers, file by file: [`docs/AUDIT-SCOPE.md`](docs/AUDIT-SCOPE.md).
