@@ -35,7 +35,6 @@ const NAV: [string, string][] = [
   ["contracts", "Contracts"],
   ["roles", "Who controls what"],
   ["reviews", "Reviews"],
-  ["thanks", "Thanks"],
   ["report", "Report a bug"],
 ];
 
@@ -101,21 +100,63 @@ function Row({ c }: { c: Contract }) {
 const PHAGE = <a href="https://phagesecurity.com" target="_blank" rel="noreferrer">Phage Security</a>;
 const SHIELDARA = <a href="https://shieldara.xyz" target="_blank" rel="noreferrer">Shieldara</a>;
 
-const REVIEWS: [string, React.ReactNode, React.ReactNode][] = [
-  ["December 2026", SHIELDARA, <>Independent security review and external audit of Cloak's own contracts. 10 findings, no Critical, each fixed or decided. Their check of the fixes is still open. Follow <a href="https://x.com/shieldarasec" target="_blank" rel="noreferrer">@shieldarasec</a>.</>],
-  ["Dec 15, 2026", PHAGE, <>AI hunter and manual review of Cloak's own contracts, led by Pyro, CEO of Phage Security. 23 findings, no Critical, each fixed or decided, and the fixes rechecked. Follow <a href="https://x.com/0x3b33" target="_blank" rel="noreferrer">@0x3b33</a> and <a href="https://x.com/PhageSec" target="_blank" rel="noreferrer">@PhageSec</a>.</>],
-  ["Nov 1, 2026", "Kann Audits, for Gloam", "Audit of Gloam's vault contracts. No Critical, High or Medium findings. Covered the vault only, not Gloam's routers, owner guard, generated verifiers or circuits, and not Cloak's contracts."],
-  ["Oct 11, 2026", "Independent review, for Gloam", "Review of Gloam's circuits. No way found to steal, inflate, double spend or redirect funds. Every finding fixed or switched off."],
-  ["Nov 6, 2026", "KupiaSec", "Reported a price window weakness in Cloak v1's batcher. Cloak v2's batchers were written with the fix built in."],
-  ["Nov 7, 2026", "Proovant", "AI assisted review of Cloak's launch and drop contracts with proofs of concept. 12 findings, all fixed or decided."],
-  ["Nov 8, 2026", "Shieldify Security", "Findings on sealed bids and the batcher's price window. Both led to fixes."],
-  ["Nov 9, 2026", "Stress test", "An overnight stress test of the contracts, the relay and the site on testnet. Every finding fixed or decided."],
-  ["Nov 10, 2026", "Code review", "Five findings, R-01 to R-05. R-01 (Medium) and R-02 and R-03 (Low) fixed with tests, R-04 and R-05 need no change."],
-  ["Nov 14, 2026", "Elysium chain review", "Our contracts checked against how Elysium differs from Ethereum, measured on chain. Two Low findings, both decided."],
-  ["Dec 11, 2026", "Post-quantum baseline review", "The new contracts, the relay, the SDK, the MCP server and the deploy script. Five findings, all fixed, then every flow run on a fork of mainnet with real proofs."],
-  ["Dec 12, 2026", "Final sweep", "Three reviewers new to the code checked the contracts, the off-chain code, and the builds and tests before the freeze. No Critical, High or Medium findings in the contracts. The off-chain High and Medium findings were fixed."],
+const X = ({ h }: { h: string }) => <a href={`https://x.com/${h}`} target="_blank" rel="noreferrer">@{h}</a>;
+
+/** One outside firm. `kind` says exactly what the work was: only `audit` ones are audits. */
+interface Firm { logo: string; name: string; href?: string; kind: string; audit?: boolean; date: string; what: React.ReactNode; links?: React.ReactNode }
+// kept apart on purpose (Bob, Dec 23): who reviewed Cloak's contracts, who audited the vault underneath, and who sent findings
+const FIRMS: { id?: string; title: string; blurb: string; firms: Firm[] }[] = [
+  {
+    title: "Cloak's own contracts",
+    blurb: "Two outside firms went through the contracts Cloak wrote.",
+    firms: [
+      { logo: "shieldara", name: "Shieldara", href: "https://shieldara.xyz", kind: "External audit", audit: true, date: "Dec 2026", what: "10 findings, no Critical, each fixed or decided. Their check of the fixes is still open.", links: <X h="shieldarasec" /> },
+      { logo: "phage", name: "Phage Security", href: "https://phagesecurity.com", kind: "AI hunter and manual review", date: "Dec 15, 2026", what: "Led by Pyro, CEO. 23 findings, no Critical, each fixed or decided, and the fixes rechecked.", links: <><X h="PhageSec" /><X h="0x3b33" /></> },
+    ],
+  },
+  {
+    title: "Gloam's vault, which Cloak runs on",
+    blurb: "Done for Gloam. It doesn't cover Cloak's contracts.",
+    firms: [
+      { logo: "kann", name: "Kann Audits", href: KANN_PDF, kind: "External audit of Gloam's vault", audit: true, date: "Nov 1, 2026", what: "No Critical, High or Medium findings. Gloam's routers, owner guard, generated verifiers and circuits weren't part of it.", links: <a href={KANN_PDF} target="_blank" rel="noreferrer">Read the report</a> },
+    ],
+  },
+  {
+    id: "thanks",
+    title: "Independent security research",
+    blurb: "They sent us findings privately. None of these were audits. Thank you.",
+    firms: [
+      { logo: "shieldify", name: "Shieldify Security", href: "https://x.com/shieldifysec", kind: "Findings", date: "Nov 8, 2026", what: "Sealed bids and the batcher's price window. Both led to fixes." },
+      { logo: "proovant", name: "Proovant", href: "https://x.com/proovant_ai", kind: "Findings, AI assisted", date: "Nov 7, 2026", what: "Run by Haider Ali. 12 findings on the first launch and drop contracts, all fixed or decided." },
+      { logo: "kupiasec", name: "KupiaSec", kind: "Findings", date: "Nov 6, 2026", what: "A price window weakness in Cloak v1's batcher. v2 was built with the fix." },
+    ],
+  },
 ];
 
+function FirmCard({ f }: { f: Firm }) {
+  return (
+    <div className="sec-firm">
+      <div className="sec-firm-top">
+        <img src={`/auditors/${f.logo}.webp`} alt={`${f.name} logo`} width={56} height={56} loading="lazy" />
+        <div>
+          <b>{f.href ? <a href={f.href} target="_blank" rel="noreferrer">{f.name}</a> : f.name}</b>
+          <span className={`sec-badge ${f.audit ? "sec-audited" : "sec-outside"}`}>{f.kind}</span>
+        </div>
+      </div>
+      <p>{f.what}</p>
+      <div className="sec-firm-foot"><span className="mute">{f.date}</span>{f.links}</div>
+    </div>
+  );
+}
+
+const CHECKS: [string, string, string][] = [
+  ["Dec 12, 2026", "Final sweep", "Three reviewers new to the code checked the contracts, the off-chain code, and the builds and tests. No Critical, High or Medium findings in the contracts. The off-chain High and Medium findings were fixed."],
+  ["Dec 11, 2026", "Post-quantum baseline review", "The new contracts, the relay, the SDK, the MCP server and the deploy script. Five findings, all fixed, then every flow run on a fork of mainnet with real proofs."],
+  ["Nov 14, 2026", "Elysium chain review", "Our contracts checked against how Elysium differs from Ethereum, measured on chain. Two Low findings, both decided."],
+  ["Nov 10, 2026", "Code review", "Five findings. Three fixed with tests, two needed no change."],
+  ["Nov 9, 2026", "Stress test", "An overnight stress test of the contracts, the relay and the site on testnet. Every finding fixed or decided."],
+  ["Oct 11, 2026", "Gloam's circuits", "An independent review for Gloam. No way found to steal, inflate, double spend or redirect funds. Every finding fixed or switched off."],
+];
 
 export function Security() {
   const [on, setOn] = useState("overview");
@@ -221,24 +262,20 @@ export function Security() {
         </p>
 
         <h2 id="reviews">Reviews</h2>
-        <div className="sec-reviews">
-          {REVIEWS.map(([d, who, what], i) => (
-            <div key={i} className="sec-review">
-              <div className="sec-review-top"><b>{who}</b><span className="mute xs">{d}</span></div>
-              <p>{what}</p>
-            </div>
-          ))}
-        </div>
+        {FIRMS.map((g) => (
+          <section key={g.title} id={g.id} className="sec-firms">
+            <h3>{g.title}</h3>
+            <p className="mute">{g.blurb}</p>
+            <div className="sec-reviews">{g.firms.map((f) => <FirmCard key={f.name} f={f} />)}</div>
+          </section>
+        ))}
+        <details className="sec-checks">
+          <summary>Other checks along the way</summary>
+          <div className="sec-log">
+            {CHECKS.map(([d, t, what]) => <div key={t} className="sec-log-row"><span className="mute">{d}</span><div><b>{t}</b><p>{what}</p></div></div>)}
+          </div>
+        </details>
         <p>The review log is in <a href={SECURITY_MD} target="_blank" rel="noreferrer">SECURITY.md</a>.</p>
-
-        <h2 id="thanks">Thanks</h2>
-        <p>To the people who reviewed Cloak's code on their own time and reported privately.</p>
-        <ul>
-          <li><a href="https://x.com/proovant_ai" target="_blank" rel="noreferrer">Proovant</a>, run by Haider Ali</li>
-          <li><a href="https://x.com/shieldifysec" target="_blank" rel="noreferrer">Shieldify Security</a></li>
-          <li>KupiaSec</li>
-        </ul>
-        <p className="mute">None of these were audits.</p>
 
         <h2 id="report">Report a bug</h2>
         <p>Tell us privately, and please don't post details until a fix ships.</p>
