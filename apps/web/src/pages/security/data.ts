@@ -3,8 +3,7 @@
  * compiled ABIs (state-changing functions only). Keep in step with deployments/ and SECURITY.md.
  */
 /** "retired" is for mainnet only: an old contract nothing uses any more, kept on chain so a switch can be undone. */
-/** "review": outside firms reviewed it and its fixes are in, and their last check is still open. */
-export type Status = "audited" | "review" | "pending" | "outside" | "testing" | "legacy" | "retired";
+export type Status = "audited" | "pending" | "outside" | "testing" | "legacy" | "retired";
 export interface Contract {
   group: "gloam" | "circuits" | "private" | "launches" | "drops" | "token" | "outside" | "testnet";
   name: string;
@@ -372,7 +371,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakLaunchVault",
   "address": "0xb26a10ed04513038f5164f7e6079411bfc7cef30",
   "what": "Private balances for tokens launched on Cloak, on Gloam's post-quantum proofs. Admits each settled launch of Cloak's launch factories.",
-  "status": "review",
+  "status": "pending",
   "control": "Its VaultOwnerGuard, controlled by the owner wallet. New tokens and higher caps wait a public 3 days. Lowering a cap is instant. It can never swap a proof checker, and nobody can move a user's funds. The launch pauser can only stop new admissions.",
   "fns": [
    "acceptAdmin",
@@ -436,7 +435,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakEcosystemVault",
   "address": "0x0d5e6b06d1faa0c078b4322563662856e6358261",
   "what": "Private balances for outside tokens Cloak lists, each after a public 3 days.",
-  "status": "review",
+  "status": "pending",
   "control": "Its VaultOwnerGuard, controlled by the owner wallet. New tokens and higher caps wait a public 3 days. Lowering a cap is instant. It can never swap a proof checker, and nobody can move a user's funds.",
   "fns": [
    "acceptOwnership",
@@ -553,7 +552,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakRouterSettings",
   "address": "0x19ba04a17ccd3e3f84760a5c92a850b7bdb73163",
   "what": "Which hooks and pool kinds the router may use.",
-  "status": "review",
+  "status": "pending",
   "control": "The owner wallet. Adding one waits 3 days, removing one is instant.",
   "fns": [
    "acceptAdmin",
@@ -575,7 +574,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakQuoter",
   "address": "0x3e13fca28871ac48ea2ec98f93ca9d0cb916432c",
   "what": "Quotes the router's routes.",
-  "status": "review",
+  "status": "pending",
   "control": "None.",
   "fns": [
    "quoteExactOut",
@@ -590,7 +589,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakTradeFee",
   "address": "0xba1ce78df29d74448456a0fe593a64307cece020",
   "what": "Cloak's 0.5% on sales out of Cloak's vaults, paid to CloakBuyback.",
-  "status": "review",
+  "status": "pending",
   "control": "The owner wallet. It can only lower the fee at once.",
   "fns": [
    "acceptOwnership",
@@ -609,7 +608,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakBuyFee",
   "address": "0xcc3be67c864c4399800c599c6135bdb4134e3dc5",
   "what": "Cloak's 0.25% on private swaps out of Gloam's vault, paid to CloakBuyback. The same contract as CloakTradeFee.",
-  "status": "review",
+  "status": "pending",
   "control": "The owner wallet. It can only lower the fee at once.",
   "fns": [
    "acceptOwnership",
@@ -628,7 +627,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakBatcher",
   "address": "0xa0e2346a5b54bb02e1e6d5c1b9b1d3ad1c198a8f",
   "what": "Batch orders, filled together each round at a time-weighted price.",
-  "status": "review",
+  "status": "pending",
   "control": "No owner.",
   "fns": [
    "cancel",
@@ -650,7 +649,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakBids",
   "address": "0x2d81166dc3da14b181cd37bdab91406c3f0dce99",
   "what": "Sealed bids paid from the private balance.",
-  "status": "review",
+  "status": "pending",
   "control": "No owner.",
   "fns": [
    "exit",
@@ -670,7 +669,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakReceive",
   "address": "0xb65c7d71a079a7f85696e40c7dc6f4a509023ee6",
   "what": "Receive addresses anyone can pay, moved into the private balance.",
-  "status": "review",
+  "status": "pending",
   "control": "No owner.",
   "fns": [
    "shield",
@@ -685,7 +684,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakFundsGate",
   "address": "0x866f8c90262159e597eb442fba02a36f4da996c9",
   "what": "Holder proofs for premium bids and gated launches, without showing the balance.",
-  "status": "review",
+  "status": "pending",
   "control": "No owner.",
   "fns": [
    "confirm",
@@ -702,7 +701,7 @@ export const CONTRACTS: Contract[] = [
   "name": "Funds proof checker (GloamFundsVerifierFinal)",
   "address": "0xbb48c94f61050334dec87060c96990e4d31b18f8",
   "what": "Checks holder proofs for CloakFundsGate.",
-  "status": "review",
+  "status": "pending",
   "control": "None. Fixed at deploy.",
   "fns": [],
   "by": null,
@@ -714,7 +713,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakReceiptCheck",
   "address": "0xc8c5fad5b7962bfc2f877a34914cdb3b1a1e11e2",
   "what": "Checks private payment receipts.",
-  "status": "review",
+  "status": "pending",
   "control": "No owner.",
   "fns": [],
   "by": null,
@@ -726,7 +725,7 @@ export const CONTRACTS: Contract[] = [
   "name": "Receipt proof checker (GloamReceiptVerifierFinal)",
   "address": "0xb9afcbb485d40cfa090e7c71e539c28780d338c1",
   "what": "Checks receipts for CloakReceiptCheck.",
-  "status": "review",
+  "status": "pending",
   "control": "None. Fixed at deploy.",
   "fns": [],
   "by": null,
@@ -738,7 +737,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakWHYPE",
   "address": "0x6521f9729d6c65e5e743de144f5546f334ea7d15",
   "what": "Wrapped HYPE for the routers, a port of WETH9.",
-  "status": "review",
+  "status": "pending",
   "control": "Nobody.",
   "fns": [
    "approve",
@@ -1408,7 +1407,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakFactory (premium launches)",
   "address": "0x22859119b5cd2b40b4d82de5002739a96800a2b9",
   "what": "Makes sealed-bid launches with $CLOAK holders' premium bids built in.",
-  "status": "review",
+  "status": "pending",
   "control": "No owner.",
   "fns": [
    "createLaunch"
@@ -1422,7 +1421,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakConfig (premium launches)",
   "address": "0xb720b921ce846cbffc10163f1eb55a83654fa0e9",
   "what": "The launch fee, bid caps and treasury for premium launches and drops.",
-  "status": "review",
+  "status": "pending",
   "control": "The owner wallet. Loosening a rule waits 3 days, tightening is instant.",
   "fns": [
    "acceptOwnership",
@@ -1458,7 +1457,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakV4Hook (premium launches)",
   "address": "0x7E763b81C51fdA6F68FF0AF18151404a451EAA80",
   "what": "Seeds each premium launch's Uniswap v4 pool and looks after it.",
-  "status": "review",
+  "status": "pending",
   "control": "No owner. Its fees are fixed.",
   "fns": [
    "beforeSwap",
@@ -1477,7 +1476,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakV4Hook (Ramses backup)",
   "address": "0x1d5F1970f93A59A30a39D7B13aA8B30630E7AA80",
   "what": "Holds the Uniswap v4 pool of a Ramses launch whose Ramses pools couldn't be used.",
-  "status": "review",
+  "status": "pending",
   "control": "No owner. Its fees are fixed.",
   "fns": [
    "beforeSwap",
@@ -1496,7 +1495,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakPremiumConfig",
   "address": "0xacbe841b66cc5deef1b0dff8777b57782cc6fe8c",
   "what": "Premium bids. Holders of 1M $CLOAK bid 15% higher, proved privately.",
-  "status": "review",
+  "status": "pending",
   "control": "The owner wallet. Loosening waits 3 days.",
   "fns": [
    "acceptOwner",
@@ -1515,7 +1514,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakFactory (Ramses launches)",
   "address": "0xd7b65c1fa664322f9dcc933f686df1a85b6ae159",
   "what": "Makes premium launches whose market is a Ramses pool.",
-  "status": "review",
+  "status": "pending",
   "control": "No owner.",
   "fns": [
    "createLaunch"
@@ -1529,7 +1528,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakConfig (Ramses launches)",
   "address": "0xf44cff9c3c1e01835b297930a6c93dbfecf70057",
   "what": "The launch fee, bid caps and treasury for Ramses launches.",
-  "status": "review",
+  "status": "pending",
   "control": "The owner wallet. Loosening a rule waits 3 days, tightening is instant.",
   "fns": [
    "acceptOwnership",
@@ -1565,7 +1564,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakRamsesSeeder",
   "address": "0x2751fb07f1ce0778cbe00ea4f7f4286552037f85",
   "what": "Opens each Ramses launch's pool and holds its position.",
-  "status": "review",
+  "status": "pending",
   "control": "No owner.",
   "fns": [
    "claimHeldFees",
@@ -1585,7 +1584,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakVestingDeployer (Premium launches)",
   "address": "0x17c2e8c6e0f5fd21f7649dd8c68d8499c7afe0bb",
   "what": "Makes the vesting contract that holds a launch creator's tokens on a schedule.",
-  "status": "review",
+  "status": "pending",
   "control": "The owner wallet, for the one-time GLOAK door only.",
   "fns": [
    "deploy",
@@ -1602,7 +1601,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakVestingDeployer (Ramses launches)",
   "address": "0xe9366d461f305c7d9efb7e76c295ce9fa84b1d92",
   "what": "Makes the vesting contract that holds a launch creator's tokens on a schedule.",
-  "status": "review",
+  "status": "pending",
   "control": "The owner wallet, for the one-time GLOAK door only.",
   "fns": [
    "deploy",
@@ -1619,7 +1618,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakAuction",
   "address": "",
   "what": "The sealed bid auction of one launch. Bids open at a drand round, everyone pays one clearing price, and the pool opens with the raise.",
-  "status": "review",
+  "status": "pending",
   "control": "Nobody. Winnings, refunds and the raise wait until their owner takes them.",
   "fns": [
    "claim",
@@ -1645,7 +1644,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakToken",
   "address": "",
   "what": "The token of one launch. A plain ERC20 with a fixed supply.",
-  "status": "review",
+  "status": "pending",
   "control": "Nobody. No owner, no mint.",
   "fns": [
    "approve",
@@ -1661,7 +1660,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakVesting",
   "address": "",
   "what": "Releases a creator's tokens on a fixed schedule.",
-  "status": "review",
+  "status": "pending",
   "control": "Nobody.",
   "fns": [
    "release"
@@ -1963,7 +1962,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakDropFactory (premium)",
   "address": "0x428d88a8e9e5f4585302af00a401018731c436d0",
   "what": "Makes sealed NFT drops with premium bids.",
-  "status": "review",
+  "status": "pending",
   "control": "No owner.",
   "fns": [
    "createDrop"
@@ -1977,7 +1976,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakEscrowDropFactory (premium)",
   "address": "0xab66ffc629abed69ae767d2048a84b0b499d3119",
   "what": "Makes sealed auctions of NFTs that already exist, with premium bids.",
-  "status": "review",
+  "status": "pending",
   "control": "No owner.",
   "fns": [
    "createDrop"
@@ -1991,7 +1990,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakOtcTokenList (OTC)",
   "address": "0x0ac80f5423d50c8d7377bd186c5f466bb123dab1",
   "what": "Which tokens OTC may sell. $CLOAK, USDC and KNTQ at launch.",
-  "status": "review",
+  "status": "pending",
   "control": "The owner wallet. Adding a token waits a delay.",
   "fns": [
    "acceptOwner",
@@ -2010,7 +2009,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakOtcTokenSaleFactory (OTC)",
   "address": "0xe4cf6d5c0b7e730be1c622d586b918a1e5370207",
   "what": "Makes sealed-bid sales of token blocks, with premium bids. 1% fee to the buyback.",
-  "status": "review",
+  "status": "pending",
   "control": "The owner wallet sets the fee. Raising it waits a delay, cutting it is instant.",
   "fns": [
    "applyFee",
@@ -2030,7 +2029,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakDealLink (OTC)",
   "address": "0x2d3e96a0353a9b698a0bbb49049bd285999cc8dd",
   "what": "Private deals at a set price, by link. 0.5% fee to the buyback.",
-  "status": "review",
+  "status": "pending",
   "control": "The owner wallet sets the fee, as above.",
   "fns": [
    "applyFee",
@@ -2053,7 +2052,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakWantedPost (OTC)",
   "address": "0xe81d8ac128d2e87823d0917f4c95ca006b46ad3e",
   "what": "Wanted posts that sellers fill with sealed offers. 0.5% fee to the buyback.",
-  "status": "review",
+  "status": "pending",
   "control": "The owner wallet sets the fee, as above.",
   "fns": [
    "accept",
@@ -2078,7 +2077,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakDrop",
   "address": "",
   "what": "One sealed NFT drop. Bids open at a drand round and ties are drawn.",
-  "status": "review",
+  "status": "pending",
   "control": "Nobody.",
   "fns": [
    "approve",
@@ -2108,7 +2107,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakEscrowDrop",
   "address": "",
   "what": "One sealed auction of existing NFTs held in escrow.",
-  "status": "review",
+  "status": "pending",
   "control": "Nobody.",
   "fns": [
    "activate",
@@ -2299,7 +2298,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakBuyback",
   "address": "0xd4ad21a5d1e6bb5ec6f9da1d461bef1d2011461d",
   "what": "Takes Cloak's revenue. 40% to the treasury, 60% buys $CLOAK, 75% of which is burned. Capped at 0.1 HYPE a buy and 0.5 a day.",
-  "status": "review",
+  "status": "pending",
   "control": "No owner. The treasury names the keeper. The splits are fixed.",
   "fns": [
    "buy",
@@ -2319,7 +2318,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakGovernor",
   "address": "0x566c8b7b7639664780c5bfb915dd7f11484608cc",
   "what": "Private conviction voting with $CLOAK held privately. Locked $CLOAK keeps the HYPE holder rewards it earns, passed to the lockers.",
-  "status": "review",
+  "status": "pending",
   "control": "A guardian (the owner wallet) can cancel or kill a proposal with a public reason, and lower the cap on what it holds. Settings changes wait 3 days.",
   "fns": [
    "acceptGuardian",
@@ -2352,7 +2351,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakBurner",
   "address": "0x93a79e56efe7e185653c22b6e5966bd2778d48f9",
   "what": "Burns every $CLOAK it receives with the token's own burn. Anyone can trigger it.",
-  "status": "review",
+  "status": "pending",
   "control": "Nobody. No owner, no settings.",
   "fns": [
    "burn"

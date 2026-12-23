@@ -181,8 +181,10 @@ for g in ["gloam", "circuits", "private", "launches", "drops", "token", "outside
     olds = [c for c in arr if c["group"] == g]
     out += rows + [c for c in olds if c["status"] not in ("legacy", "retired")] + [c for c in olds if c["status"] == "legacy"] + [c for c in olds if c["status"] == "retired"]
 out += [c for c in arr if c["group"] not in {"gloam", "circuits", "private", "launches", "drops", "token", "outside", "testnet"}]
-# Reviewed by Phage Security and Shieldara (December 2026, commit d429222), fixes in, their last check still open. The
+# Two labels only, pending or audited (Bob, Dec 23). These were audited by Shieldara and reviewed by Phage Security
+# (December 2026, commit d429222) and the fixes are in: set SIGNED_OFF to True once Shieldara confirms the fixes. The
 # router and its pools library got new code after both, so they stay "pending". Gloam's code isn't theirs to cover.
+SIGNED_OFF = False
 REVIEWED = ["CloakLaunchVault", "CloakEcosystemVault", "CloakRouterSettings", "CloakQuoter", "CloakTradeFee", "CloakBuyFee", "CloakBatcher", "CloakBids",
             "CloakReceive", "CloakFundsGate", "Funds proof checker", "CloakReceiptCheck", "Receipt proof checker", "CloakWHYPE", "CloakFactory", "CloakConfig",
             "CloakV4Hook", "CloakPremiumConfig", "CloakRamsesSeeder", "CloakVestingDeployer", "CloakAuction", "CloakToken", "CloakVesting", "CloakDropFactory",
@@ -191,7 +193,7 @@ REVIEWED = ["CloakLaunchVault", "CloakEcosystemVault", "CloakRouterSettings", "C
 NEWER = "Trades of several notes and the swap fee came after the outside reviews, so this version hasn't had one yet."
 for c in out:
     if c["status"] == "pending" and c["group"] in ("private", "launches", "drops", "token") and c["name"].split(" (")[0] in REVIEWED:
-        c["status"] = "review"
+        c["status"] = "audited" if SIGNED_OFF else "pending"
     if c["status"] == "pending" and c["name"] in ("CloakRouter", "CloakRoutePools"):
         c["note"] = NEWER
 open(OUT, "w").write(s[:a] + json.dumps(out, indent=1, ensure_ascii=False) + s[b:])

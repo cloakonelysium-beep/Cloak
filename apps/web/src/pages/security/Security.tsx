@@ -36,9 +36,10 @@ const NAV: [string, string][] = [
   ["roles", "Who controls what"],
   ["reviews", "Reviews"],
   ["report", "Report a bug"],
+  ["retired", "Retired contracts"],
 ];
 
-const LABEL: Record<Status, string> = { audited: "Audited", review: "Final check", pending: "Pending audit", outside: "Third party", testing: "Testnet only", legacy: "Legacy", retired: "Retired" };
+const LABEL: Record<Status, string> = { audited: "Audited", pending: "Pending audit", outside: "Third party", testing: "Testnet only", legacy: "Legacy", retired: "Retired" };
 
 function Badge({ s }: { s: Status }) {
   return <span className={`sec-badge sec-${s}`}>{LABEL[s]}</span>;
@@ -85,7 +86,6 @@ function Row({ c }: { c: Contract }) {
       <p className="sec-what">{c.what}</p>
       <p className="sec-control"><span className="sec-k">Control</span>{c.control}</p>
       {c.status === "legacy" && c.replacedBy && <p className="sec-note">Replaced by {c.replacedBy}. It stays on chain and keeps serving what was made with it, but nothing new goes through it.</p>}
-      {c.status === "retired" && c.group !== "testnet" && <p className="sec-note">{c.replacedBy ? `Replaced by ${c.replacedBy}. ` : ""}Nothing on Cloak uses it any more. It stays on chain untouched.</p>}
       {c.note && <p className="sec-note">{c.note}</p>}
       {c.fns.length > 0 && (
         <details className="sec-fns">
@@ -178,6 +178,7 @@ export function Security() {
   };
   // retired contracts stay listed, but aren't counted as in use
   const live = CONTRACTS.filter((c) => c.group !== "testnet" && c.status !== "retired");
+  const retired = CONTRACTS.filter((c) => c.status === "retired");
   const count = (s: Status) => live.filter((c) => c.status === s).length;
 
   return (
@@ -204,7 +205,6 @@ export function Security() {
         <dl className="sec-counts">
           <div><dd>{live.length}</dd><dt>Contracts and circuits in use</dt></div>
           <div><dd>{count("audited")}</dd><dt>Audited</dt></div>
-          <div><dd>{count("review")}</dd><dt>In final check</dt></div>
           <div><dd>{count("pending")}</dd><dt>Pending audit</dt></div>
           <div><dd>{count("outside")}</dd><dt>Third party</dt></div>
         </dl>
@@ -221,11 +221,11 @@ export function Security() {
 
         <h2 id="contracts">Contracts</h2>
         <p>
-          Everything Cloak uses on Elysium mainnet, whoever wrote it. Addresses open in Elysium's explorer. "Final check"
-          means an outside firm reviewed it and is still checking the fixes. "Pending audit" means no outside firm has audited this version yet. Source and tests are on <a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>.
+          Everything Cloak uses on Elysium mainnet, whoever wrote it. Addresses open in Elysium's explorer. "Pending audit"
+          means no outside firm has signed off this version yet. Source and tests are on <a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>.
         </p>
         {GROUPS.filter(([g]) => !(IS_MAINNET && g === "testnet")).map(([g, title, blurb], gi) => {
-          const rows = CONTRACTS.filter((c) => c.group === g);
+          const rows = CONTRACTS.filter((c) => c.group === g && c.status !== "retired");
           if (!rows.length) return null;
           return (
             <section key={g} className="sec-group">
@@ -294,6 +294,12 @@ export function Security() {
           bounty yet.
         </p>
         <p className="mute">See also the <Link to="/docs#limits">limits and threat model</Link>.</p>
+
+        <h2 id="retired">Retired contracts</h2>
+        <p>Cloak no longer uses these. They stay on chain, untouched.</p>
+        <div className="sec-retired-list">
+          {retired.map((c) => <div key={c.address}><span>{c.name}</span>{c.address && <Addr a={c.address} />}</div>)}
+        </div>
       </article>
     </div>
     <Footer />
