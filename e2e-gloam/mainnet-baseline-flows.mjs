@@ -4,6 +4,7 @@
 // keeper's relay (in process, with the fork's keeper key) sends every private action. Gas of every flow is recorded.
 //   1. shield HYPE into Gloam's post-quantum vault; a private send; a cash out to a fresh wallet (staged);
 //   2. a private $CLOAK buy and sell through CloakRouter on $CLOAK's Montra pool (0.25% to CloakBuyback);
+//   2b. trades of several notes: a buy from three, a sell from two, and one that stops at its last step;
 //   3. a receive address paid publicly, collected into the private balance;
 //   4. the move out of Gloam's old vault (a note made there with Groth16, moved through Gloam's move router);
 //   5. governance: propose, the decision deposit, a 10M vote; voting ends, the proposal passes, everything released
@@ -14,7 +15,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createPublicClient, createWalletClient, formatEther, http, parseAbi, parseEther, zeroAddress } from "viem";
+import { createPublicClient, createWalletClient, formatEther, http, parseAbi, parseEther, toFunctionSelector, zeroAddress } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { Cloak, GloamPrivate, GovChoice, deployments, drandRoundTime, gloamPqProvers, govRewards, privateConfigFor } from "@cloakely/sdk";
 import { createGloamLoop } from "../services/keeper/gloamLoop.mjs";
@@ -104,6 +105,42 @@ try {
   // the 0.25% trade fee is only on sales out of Cloak's own vaults (launch and ecosystem tokens) into Gloam's: $CLOAK
   // lives in Gloam's vault, so its trades pay none
   assert((await pub.getBalance({ address: R.CloakBuyback })) === fee0, "no Cloak trade fee on $CLOAK, which lives in Gloam's vault (the fee is on sales of Cloak's launch and ecosystem tokens)");
+
+  // ── 2b. trades of several notes, on an account of its own ───────────────────────────────────────────────
+  const carol = clients(rpcUrl, ANVIL_KEYS[6], CHAIN);
+  let carolSaved = [];
+  let stop = null; // a call the relay refuses, by its first four bytes
+  const SWAP4 = toFunctionSelector("swap((bytes,bytes32,bytes32,address,uint256),(bytes,bytes32,address,uint256),bytes,address,uint256)");
+  const asked = [];
+  const submit = Object.assign(
+    async (c) => {
+      if (stop && c.data.startsWith(stop)) throw new Error("the relay hit a problem sending this; check your balance before trying again");
+      return relay({ kind: c.kind, to: c.to, data: c.data }, { sender: "carol" });
+    },
+    { room: async (n) => { const r = await relay.room(n, "carol"); asked.push(n); return r.ok ? null : r.error; } },
+  );
+  const C = await GloamPrivate.unlock(carol.wallet, { ...cfgFor(), submit, records: { load: () => carolSaved, save: (x) => (carolSaved = x) } }, { checkStable: false, search: false });
+  await C.loadMarkets();
+  C.addAsset({ symbol: "CLOAK", token: M.cloak.token, decimals: 18, pool: { fee: M.cloak.pool.fee, tickSpacing: M.cloak.pool.tickSpacing, hooks: M.cloak.pool.hooks } });
+  for (let i = 0; i < 6; i++) await C.shieldHype(carol.wallet, parseEther("0.2"));
+  const many = await C.trade(M.whype, M.cloak.token, parseEther("0.55"), { slippageBps: 300 });
+  await gasOf("private buy from three notes, the swap itself", many.txHash);
+  const cloak1 = await held(C, M.cloak.token);
+  assert(asked[0] === 3 && !many.pieces && cloak1 >= many.minOut && (await byRelay(many.txHash)), `three notes bought ${formatEther(cloak1)} $CLOAK in one swap, sent by the relay`);
+  await C.finishPending();
+  await C.trade(M.whype, M.cloak.token, parseEther("0.15"), { slippageBps: 300 });
+  await C.finishPending();
+  const cloak2 = await held(C, M.cloak.token);
+  const sold = await C.trade(M.cloak.token, M.whype, (cloak2 * 95n) / 100n, { slippageBps: 300 });
+  assert(sold.amountOut > 0n && !sold.pieces, `two $CLOAK notes sold in one swap for ${formatEther(sold.amountOut)} HYPE`);
+  await C.finishPending();
+  const hype1 = await held(C, zeroAddress);
+  stop = SWAP4;
+  const failed = await C.trade(M.whype, M.cloak.token, (hype1 * 9n) / 10n, { slippageBps: 300 }).then(() => null, (e) => e);
+  stop = null;
+  await C.finishPending();
+  const hype2 = await held(C, zeroAddress);
+  assert(!!failed && hype2 >= (hype1 * 99n) / 100n && carolSaved.length === 0, `a trade the relay dropped at its last step gives everything back: ${formatEther(hype1)} HYPE before, ${formatEther(hype2)} after (Gloam's 0.5% on the notes that went out)`);
 
   // ── 3. a receive address ───────────────────────────────────────────────────────────────────────────────
   const rAddr = await B.receiveAddress(0);
