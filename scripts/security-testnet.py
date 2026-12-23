@@ -35,7 +35,7 @@ def row(name, address, what, control, abi=None, status="testing", note=None, rep
 
 def old_router(r):
     one = r.get("why", "").startswith("one note")
-    x = row("CloakRouter (one note per trade)" if one else "CloakRouter (before Dec 22)", r["address"], "An earlier router. Trades made there still claim their leftovers.", "No owner.", ("g", "CloakRouter.sol", "CloakRouter"), "legacy", replaced="CloakRouter")
+    x = row("CloakRouter (one note per trade)" if one else "CloakRouter (before Dec 23)" if "Dec 23" in r.get("why", "") else "CloakRouter (before Dec 22)", r["address"], "An earlier router. Trades made there still claim their leftovers.", "No owner.", ("g", "CloakRouter.sol", "CloakRouter"), "legacy", replaced="CloakRouter")
     if one:
         x["fns"] = [f for f in x["fns"] if f not in ("cancel", "claimMany")]  # added after it
     return x

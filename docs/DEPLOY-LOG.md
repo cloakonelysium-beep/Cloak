@@ -36,8 +36,8 @@ The mainnet relay's values go into `render.yaml` with `node scripts/keeper-env.m
 | CloakRamsesSeeder |  | `0xbe1d846afc3302fb19eff7445ff8bb45b4260690` (Dec 12) |
 | CloakReceiptCheck | `0xb090ce7dcf42e6118d7ae0ef5e104559f732e2bc` (Dec 22) | `0xeff658f86f796ed5dfad8c3ecbc8210627a80fe5` (Dec 12) |
 | CloakReceive | `0x3b1c6cea6efc0df33026297e0bc9d5f5233d5cbc` (Dec 22) | `0xeba22344f608c6b645517ef867922d09dd25f0e2` (Dec 12) |
-| CloakRoutePools | `0x0efdcad4e4f2bb58a2042fbd572c06e6057eebb8` (Dec 22) | `0xcaac86c744c54ed779cfa311e4f399c6f5f8964e` (Dec 12) |
-| CloakRouter | `0xcf8d463ab990edb1f452d59f03f47da5061e2d39` (Dec 22) | `0x6d7cae8b84992ac88c60f4e4c416ffdfd4ceb7d7` (Dec 12) |
+| CloakRoutePools | `0xe9b6c8760419a0ce6178dcd9b73efee237cfebcb` (Dec 23) | `0xcaac86c744c54ed779cfa311e4f399c6f5f8964e` (Dec 12) |
+| CloakRouter | `0xff1ac5ab81e1f149aa734e0e27e72252a1124502` (Dec 23) | `0x6d7cae8b84992ac88c60f4e4c416ffdfd4ceb7d7` (Dec 12) |
 | CloakRouterSettings | `0xb777801ad06ca045e06970ef6b24047e4674ae8d` (Dec 22) | `0x6395e345ba9ee2a8eeeab3dbc0fb12ef4a8e4ec2` (Dec 12) |
 | CloakTradeFee | `0xc613bee2e7ba81bc7fbfcb6588627020dec58256` (Dec 22) | `0x3e78f474124119e8963ef74bf0071d2b41667429` (Dec 12) |
 | CloakV4Hook | `0x70Bd68A2141743c6258B18FDfdB7cE8106aCaA80` (Dec 22) |  |
@@ -55,6 +55,15 @@ The mainnet relay's values go into `render.yaml` with `node scripts/keeper-env.m
 | OTC wanted posts | `0xd767ea258a5ede4d2fd4002f5b679d80c41948a9` (Dec 22) | `0xff8c6ba073df924d105c54145744b2f839529ff3` (Dec 12) |
 
 ## Deploys
+
+### Dec 23, 2026, testnet: CloakRouter and its pools library
+
+The pools library updated. No other contract changed. 2 contracts.
+
+| Contract | New | Replaced |
+|---|---|---|
+| CloakRouter | `0xff1ac5ab81e1f149aa734e0e27e72252a1124502` | `0xcf8d463ab990edb1f452d59f03f47da5061e2d39` |
+| CloakRoutePools | `0xe9b6c8760419a0ce6178dcd9b73efee237cfebcb` | `0x0efdcad4e4f2bb58a2042fbd572c06e6057eebb8` |
 
 ### Dec 22, 2026, testnet: everything redeployed with tighter launch and settings limits
 

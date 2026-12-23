@@ -76,6 +76,7 @@ library CloakRoutePools {
     ///      during a CL swap and zeroed when it ends (a revert undoes them too). Transient storage would be cheaper, but
     ///      this project builds for Shanghai, as Gloam's vault does.
     bytes32 internal constant EXPECTED_SLOT = keccak256("cloak.routepools.expected");
+    uint256 private constant SPENT = 1;
     bytes32 internal constant PAID_SLOT = keccak256("cloak.routepools.paid");
     /// @dev the wrapped HYPE an unwrap at the end of a CL route pays the router from: the router takes HYPE from it then
     ///      only (NATIVE_FROM_SLOT is set just before the unwrap and zeroed after it)
@@ -218,7 +219,8 @@ library CloakRoutePools {
     /// @notice The CL pool's callback, forwarded by the router: pay what the pool is owed, by swapping the pool before
     ///         it in the route, or from the router's input at the first pool.
     function clCallback(int256 amount0Delta, int256 amount1Delta, bytes calldata data) external {
-        if (msg.sender == address(0) || uint256(uint160(msg.sender)) != _sget(EXPECTED_SLOT)) revert NotExpectedPool();
+        if (uint256(keccak256(abi.encode(msg.sender, data))) != _sget(EXPECTED_SLOT)) revert NotExpectedPool();
+        _sset(EXPECTED_SLOT, SPENT); // once per swap, and only with the route the router itself built
         CLStep memory s = abi.decode(data, (CLStep));
         if (s.pools[s.hop] != msg.sender) revert NotExpectedPool();
         // the pool sent its output first: exactly what it was asked for, and it is owed a positive input
@@ -242,9 +244,10 @@ library CloakRoutePools {
     function _hop(CLStep memory s, address to) private {
         address pool = s.pools[s.hop];
         bool zeroForOne = s.path[s.hop] < s.path[s.hop + 1];
-        _sset(EXPECTED_SLOT, uint256(uint160(pool)));
+        bytes memory data = abi.encode(s);
+        _sset(EXPECTED_SLOT, uint256(keccak256(abi.encode(pool, data))));
         (int256 a0, int256 a1) =
-            ICLPoolP(pool).swap(to, zeroForOne, -int256(s.want), zeroForOne ? MIN_SQRT_PRICE + 1 : MAX_SQRT_PRICE - 1, abi.encode(s));
+            ICLPoolP(pool).swap(to, zeroForOne, -int256(s.want), zeroForOne ? MIN_SQRT_PRICE + 1 : MAX_SQRT_PRICE - 1, data);
         // the pool reports the same: exactly s.want out (a price limit or thin liquidity would deliver less)
         uint256 out = uint256(-(zeroForOne ? a1 : a0));
         if (out != s.want) revert ShortOutput(out, s.want);

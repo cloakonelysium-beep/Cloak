@@ -42,9 +42,9 @@
  "GloamFundsVerifierFinal": "0xbff59d4b920d663726a27effd1a248779a894aa3",
  "CloakReceiptCheck": "0xb090ce7dcf42e6118d7ae0ef5e104559f732e2bc",
  "GloamReceiptVerifierFinal": "0x238ea06e32289f280c3046b81d3c16650d43e5a6",
- "CloakRouter": "0xcf8d463ab990edb1f452d59f03f47da5061e2d39",
- "CloakRouterBlock": 37702781,
- "CloakRoutePools": "0x0efdcad4e4f2bb58a2042fbd572c06e6057eebb8",
+ "CloakRouter": "0xff1ac5ab81e1f149aa734e0e27e72252a1124502",
+ "CloakRouterBlock": 37833156,
+ "CloakRoutePools": "0xe9b6c8760419a0ce6178dcd9b73efee237cfebcb",
  "CloakRouterSettings": "0xb777801ad06ca045e06970ef6b24047e4674ae8d",
  "CloakQuoter": "0x8438e50c019840ccbe3831c59fd7bf49c8dc8c54",
  "CloakTradeFee": "0xc613bee2e7ba81bc7fbfcb6588627020dec58256",
@@ -109,6 +109,11 @@
   "costHype": "0.00192765240702"
  },
  "previousRouters": [
+  {
+   "address": "0xcf8d463ab990edb1f452d59f03f47da5061e2d39",
+   "block": 37702781,
+   "why": "the pools library updated, Dec 23"
+  },
   {
    "address": "0xcb2636fcb7c9ee2a65174339cfc1f9cee7348a19",
    "block": 37661860,

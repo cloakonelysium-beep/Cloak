@@ -1,5 +1,5 @@
 // Deploys CloakRouter on Elysium testnet next to the current one, with the same vaults, pools, fee and settings, all
-// read from the deployed router itself. The record keeps the old one under `previousRouters`: swaps made there still
+// read from the deployed router itself, and the pools library it links when that changed. The record keeps the old one under `previousRouters`: swaps made there still
 // claim through the relay (scripts/keeper-env.mjs lists both). Nothing else changes and no funds move.
 //
 //   node e2e-gloam/deploy-router-testnet.mjs --rehearse     # a fork of testnet, writes nothing
@@ -35,7 +35,6 @@ if (REHEARSE) {
 try {
   if ((await pub.getChainId()) !== ID) throw new Error("not testnet");
   if (!same(address, R.deployer)) throw new Error(`the key is ${address}, the testnet main wallet is ${R.deployer}`);
-  const A = linkLibrary(ourArtifact("CloakRouter.sol", "CloakRouter"), "src/CloakRoutePools.sol:CloakRoutePools", R.CloakRoutePools);
   const names = ["vault", "launchVault2", "ecosystemVault", "ecosystemVault2", "gloamVault", "poolManager", "weth", "allowedHook", "tradeFees", "settings"];
   const at = (router) => Promise.all(names.map((n) => pub.readContract({ address: router, abi: parseAbi([`function ${n}() view returns (address)`]), functionName: n })));
   const now = await at(R.CloakRouter);
@@ -44,10 +43,20 @@ try {
   const lib = JSON.parse(readFileSync(join(REPO, "contracts-gloam/out/CloakRoutePools.sol/CloakRoutePools.json"), "utf8")).deployedBytecode.object;
   const code = (await pub.getCode({ address: R.CloakRoutePools })) ?? "0x";
   // a library's code starts with its own address (PUSH20), written at deploy: compared without it
-  if (lib.length !== code.length || lib.slice(44) !== code.slice(44)) throw new Error("CloakRoutePools on testnet isn't the one built here: deploy it too");
+  const libSame = lib.length === code.length && lib.slice(44) === code.slice(44);
   const [v, lv2, ev, ev2, gv, pm, weth, hook, fees, settings] = now;
   const start = await pub.getBalance({ address });
   console.log(`CloakRouter on ${REHEARSE ? "a fork of " : ""}testnet, from ${address} (${formatEther(start)} HYPE)`);
+  // the pools library first, when the one built here isn't the one on chain. Only the router uses it
+  let pools = R.CloakRoutePools;
+  if (!libSame) {
+    const L = ourArtifact("CloakRoutePools.sol", "CloakRoutePools");
+    pools = (await sendAndLog(pub, "deploy CloakRoutePools", wallet.deployContract({ abi: L.abi, bytecode: L.bytecode, account: wallet.account }))).contractAddress;
+    const there = (await pub.getCode({ address: pools })) ?? "0x";
+    if (lib.length !== there.length || lib.slice(44) !== there.slice(44)) throw new Error("the new CloakRoutePools isn't what was built");
+    console.log(`CloakRoutePools ${pools}`);
+  }
+  const A = linkLibrary(ourArtifact("CloakRouter.sol", "CloakRouter"), "src/CloakRoutePools.sol:CloakRoutePools", pools);
   const args = [{ launchVault: v, launchVault2: lv2, ecosystemVault: ev, ecosystemVault2: ev2, gloamVault: gv }, pm, weth, hook, fees, settings];
   const gas = await pub.estimateGas({ account: address, data: encodeDeployData({ ...A, args }) });
   const price = await pub.getGasPrice();
@@ -62,7 +71,8 @@ try {
   if (size > 24_576) throw new Error(`${size} bytes, over the chain's limit`);
   console.log(`router ${router} (block ${r.blockNumber}, tx ${r.transactionHash}), ${size} bytes, all ${names.length} settings the same as ${R.CloakRouter}, cost ${formatEther(start - (await pub.getBalance({ address })))} HYPE`);
   if (!REHEARSE) {
-    R.previousRouters = [{ address: R.CloakRouter, block: R.CloakRouterBlock, why: "one note per trade" }, ...(R.previousRouters ?? [])];
+    R.previousRouters = [{ address: R.CloakRouter, block: R.CloakRouterBlock, why: process.env.WHY ?? "replaced" }, ...(R.previousRouters ?? [])];
+    R.CloakRoutePools = pools;
     R.CloakRouter = router;
     R.CloakRouterBlock = Number(r.blockNumber);
     writeFileSync(RECORD, `${JSON.stringify(R, null, 1)}\n`);

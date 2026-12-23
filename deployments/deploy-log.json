@@ -200,5 +200,15 @@
    "OTC deal links": "0x906953c61a5066b672dfc6490acc449e4fed229d",
    "OTC wanted posts": "0xd767ea258a5ede4d2fd4002f5b679d80c41948a9"
   }
+ },
+ {
+  "date": "2026-12-23",
+  "network": "testnet",
+  "what": "CloakRouter and its pools library",
+  "why": "The pools library updated. No other contract changed.",
+  "contracts": {
+   "CloakRouter": "0xff1ac5ab81e1f149aa734e0e27e72252a1124502",
+   "CloakRoutePools": "0xe9b6c8760419a0ce6178dcd9b73efee237cfebcb"
+  }
  }
 ]
