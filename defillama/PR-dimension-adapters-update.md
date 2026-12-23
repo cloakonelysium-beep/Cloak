@@ -1,3 +1,6 @@
+Website: https://oncloak.xyz
+Twitter: https://x.com/cloakonelysium
+
 Updates Cloak's fees, dexs and aggregators adapters (`fees/cloak`, `dexs/cloak`, `aggregators/cloak`) for its new contracts on Elysium. Cloak replaced its contracts on Dec 12 and Dec 23, 2026. The new ones are added next to the old ones, so history doesn't change.
 
 - **New addresses:** routers, batchers, launch factories and hooks. Source: https://github.com/cloakonelysium-beep/Cloak/blob/main/docs/MAINNET-CONTRACTS.md and https://github.com/cloakonelysium-beep/Cloak/blob/main/deployments/elysium-mainnet.json
@@ -10,7 +13,7 @@ Tested with the repository's runner:
 |---|---|---|
 | 2026-12-01, fees | $4.02 | $4.02 |
 | 2026-12-13, aggregators | $0 | $1.12 |
-| 2026-12-23 (part of the day), aggregators | $0 | $6.74 |
+| 2026-12-23 (part of the day), aggregators | $0 | $6.76 |
 | 2026-12-23 (part of the day), fees | $0 | $0.017 ($0.0077 to holders) |
 
 Please refill from 2026-12-12.
