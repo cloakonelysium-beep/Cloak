@@ -1,4 +1,4 @@
-import { timelockDecrypt, timelockEncrypt, mainnetClient, roundAt, defaultChainInfo, Buffer } from "tlock-js";
+import { timelockDecrypt, timelockEncrypt, roundAt, defaultChainInfo, Buffer, type ChainClient } from "tlock-js";
 import type { Address, Hex } from "viem";
 import { bytesToString, stringToHex, hexToString } from "viem";
 
@@ -13,8 +13,39 @@ export interface BidPreimage {
   fields?: Record<string, string>;
 }
 
-let client: ReturnType<typeof mainnetClient> | undefined;
-const drand = () => (client ??= mainnetClient()); // drand quicknet, 3 s rounds
+/** drand's public servers, all serving the same quicknet (3 s rounds). One being down never holds up a bid's opening. */
+export const DRAND_SERVERS = ["https://api.drand.sh", "https://api2.drand.sh", "https://api3.drand.sh", "https://drand.cloudflare.com"];
+const DRAND_WAIT_MS = 6_000;
+
+let good = 0; // the server that answered last goes first
+/** One round's beacon, from the first server that has it. tlock-js checks its signature against quicknet's key, so a
+ *  server can only fail to answer, never pass off a wrong one. */
+async function beacon(path: string, round?: number) {
+  let last: unknown;
+  const start = good;
+  for (let i = 0; i < DRAND_SERVERS.length; i++) {
+    const at = (start + i) % DRAND_SERVERS.length;
+    try {
+      const r = await fetch(`${DRAND_SERVERS[at]}/${defaultChainInfo.hash}/public/${path}`, { signal: AbortSignal.timeout(DRAND_WAIT_MS) });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const b = await r.json();
+      if (typeof b?.signature !== "string" || (round !== undefined && Number(b.round) !== round)) throw new Error("not that round");
+      good = at;
+      return b;
+    } catch (e) {
+      last = e;
+    }
+  }
+  throw new Error(`no drand server answered (${(last as Error)?.message ?? last})`);
+}
+// quicknet's info (its key, genesis and period) is fixed and ships with tlock-js, so sealing a bid asks no server
+const quicknet: ChainClient = {
+  options: { disableBeaconVerification: false, noCache: false, chainVerificationParams: { chainHash: defaultChainInfo.hash, publicKey: defaultChainInfo.public_key } },
+  get: (round) => beacon(String(round), round),
+  latest: () => beacon("latest"),
+  chain: () => ({ baseUrl: `${DRAND_SERVERS[0]}/${defaultChainInfo.hash}`, info: async () => defaultChainInfo }),
+};
+const drand = () => quicknet;
 
 /** First drand quicknet round that is published at or after `unixSeconds`. */
 export function drandRoundAt(unixSeconds: number): number {

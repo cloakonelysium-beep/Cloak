@@ -174,7 +174,8 @@ try {
   // ── 4b. the move out of the launch vault this set replaces (the live one today): ECASH, the one launch token users
   // hold there on mainnet. Its notes are post-quantum ones, so both proofs of the move are ────
   {
-    assert(R.legacy.launchVault.toLowerCase() === M.gloam.launchVault.toLowerCase() && R.legacy.ecosystemVault.toLowerCase() === M.gloam.ecosystemVault.toLowerCase(), "the old vaults are the ones the site uses today");
+    if (LIVE) assert([R.legacy.launchVault, R.legacy.ecosystemVault].every((v) => JSON.stringify(M.gloam, (_, v2) => (typeof v2 === "bigint" ? String(v2) : v2)).toLowerCase().includes(v.toLowerCase())) && M.gloam.launchVault.toLowerCase() === R.CloakLaunchVault.toLowerCase(), "the site uses the new vaults and still lists the ones they replace");
+    else assert(R.legacy.launchVault.toLowerCase() === M.gloam.launchVault.toLowerCase() && R.legacy.ecosystemVault.toLowerCase() === M.gloam.ecosystemVault.toLowerCase(), "the old vaults are the ones the site uses today");
     const ECASH = "0x9d86bC3A54D257C3705737E290B9B4854C2C8608";
     const FA = parseAbi(["function launches(uint256) view returns (address auction, address token, address creator, address launchpad, uint256 creatorAlloc, address vesting)", "function launchesCount() view returns (uint256)"]);
     const n = Number(await pub.readContract({ address: M.factory, abi: FA, functionName: "launchesCount" }));

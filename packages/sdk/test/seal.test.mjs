@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sealBid, unsealBid, drandRoundAt, drandRoundTime, commitmentOf, Cloak, bucketDeposit, budgetBuckets } from "../dist/index.js";
+import { DRAND_SERVERS, sealBid, unsealBid, drandRoundAt, drandRoundTime, commitmentOf, Cloak, bucketDeposit, budgetBuckets } from "../dist/index.js";
 
 const preimage = {
   auction: "0x1111111111111111111111111111111111111111",
@@ -39,4 +39,35 @@ test("quote picks the tick at or below max price and buckets the deposit", () =>
 test("commitment matches the contract encoding shape", () => {
   const h = commitmentOf(preimage.auction, preimage.bidder, preimage.tick, preimage.quantity, preimage.salt);
   assert.match(h, /^0x[0-9a-f]{64}$/);
+});
+
+test("a drand server that is down, or lies, never decides: the next one opens the bid, and a wrong beacon is refused", async () => {
+  const real = globalThis.fetch;
+  const round = drandRoundAt(Math.floor(Date.now() / 1000) - 600);
+  const p = { auction: "0x" + "11".repeat(20), bidder: "0x" + "22".repeat(20), tick: 3, quantity: 5n, salt: "0x" + "33".repeat(32) };
+  const asked = [];
+  try {
+    // sealing asks nobody
+    globalThis.fetch = async () => { throw new Error("offline"); };
+    const sealed = await sealBid(p, round);
+    await assert.rejects(unsealBid(sealed), /no drand server answered/);
+    // two servers down, one answering another round: the last one opens it
+    let answer;
+    for (const u of DRAND_SERVERS) answer ??= await real(`${u}/52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971/public/${round}`, { signal: AbortSignal.timeout(6000) }).then((r) => r.json()).catch(() => undefined);
+    globalThis.fetch = async (u) => {
+      const host = new URL(u).host;
+      asked.push(host);
+      if (host === "api.drand.sh") return new Response("down", { status: 500 });
+      if (host === "api2.drand.sh") throw new Error("timeout");
+      if (host === "api3.drand.sh") return Response.json({ ...answer, round: round - 1 });
+      return Response.json(answer);
+    };
+    assert.equal((await unsealBid(sealed)).quantity, 5n);
+    assert.ok(new Set(asked).size >= 3 && asked.at(-1) === "drand.cloudflare.com"); // it starts with whichever answered last
+    // a server that answers with a wrong signature can't open or forge anything
+    globalThis.fetch = async () => Response.json({ ...answer, signature: answer.signature.replace(/^../, "00") });
+    await assert.rejects(unsealBid(sealed));
+  } finally {
+    globalThis.fetch = real;
+  }
 });
