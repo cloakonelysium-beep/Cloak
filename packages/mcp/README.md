@@ -118,7 +118,7 @@ Amounts are in whole units (`"0.5"` HYPE). `private_send`, `withdraw` and a `pri
 |---|---|---|
 | `CLOAK_KEY_FILE` | `~/.cloak-agent-key` if it exists | File holding the agent wallet's private key |
 | `CLOAK_PRIVATE_KEY` | | The key itself, if a file isn't practical |
-| `CLOAK_NETWORK` | `testnet` | `testnet`, or `custom` with `CLOAK_DEPLOYMENT_FILE` |
+| `CLOAK_NETWORK` | `testnet` | `testnet`, `mainnet` (also needs `CLOAK_ALLOW_MAINNET=1`), or `custom` with `CLOAK_DEPLOYMENT_FILE` |
 | `CLOAK_MAX_HYPE_PER_TX` | `1` | HYPE value per transaction |
 | `CLOAK_MAX_HYPE_PER_DAY` | `10` | HYPE value per UTC day |
 | `CLOAK_MAX_USDC_PER_TX` | `100` | USDC per transaction |

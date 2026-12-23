@@ -54,16 +54,14 @@ await cloak.claimAll(auction);
 ## Private trading
 
 ```ts
-import { GloamPrivate, deploymentFor, gloamProvers, gloamRelaySubmitter } from "@cloakely/sdk";
+import { GloamPrivate, deploymentFor, gloamRelaySubmitter, privateConfigFor, provingFor } from "@cloakely/sdk";
 
-const g = deploymentFor(elysiumTestnet.id).gloam!;
+const d = deploymentFor(elysiumTestnet.id)!;
 const priv = await GloamPrivate.unlock(walletClient, {
-  publicClient, chainId: elysiumTestnet.id, payMemo: g.memoBoard, whype: g.whype,
-  gloamVault: { pool: g.gloamVault, poolBlock: g.block },
-  launchVault: { pool: g.launchVault, poolBlock: g.launchVaultBlock ?? g.block },
-  launchSwapV4: g.launchSwapV4, batcherV4: g.batcherV4, receive: g.receive, bids: g.bids,
-  provers: gloamProvers(),                 // Gloam's circuits, fetched once and hash-checked
-  submit: gloamRelaySubmitter(KEEPER_URL), // the relay sends it, so the wallet never appears
+  ...privateConfigFor(d),                    // the network's vaults, router and escrows
+  publicClient, chainId: elysiumTestnet.id,
+  provers: provingFor(d),                    // proofs made on this device, circuit files hash-checked
+  submit: gloamRelaySubmitter(d.relayerUrl), // the relay sends it, so the wallet never appears
 });
 await priv.loadMarkets();
 
@@ -132,7 +130,7 @@ await drops.claim(drop, bidId);
 | `Cloak` | Launches: `createLaunch`, `bid`, `revealAll`, `settle`, `claimAll`, `getAuction`, `listLaunches` |
 | `GloamPrivate` | Private balances: `unlock`, `shieldHype`, `shieldToken`, `buy`, `sell`, `trade`, `batch`, `send`, `bidPrivately`, `unshieldHype`, `unshieldToken`, `balance`, `depositCaps`, `tradePlan`, `receiveAddress`, `collectReceived` |
 | `CloakDrops`, `CloakSpots` | Sealed NFT drops and WL spot sales |
-| `gloamProvers`, `gloamRelaySubmitter` | The on-device prover on Gloam's circuits, and the relay |
+| `privateConfigFor`, `provingFor`, `gloamRelaySubmitter` | A network's private setup, its on-device provers, and the relay |
 | `relayQuote`, `relayStatus` | Bridging into Elysium through Relay |
 | `deployments`, `deploymentFor` | Addresses and start blocks per chain |
 | `elysium`, `elysiumTestnet` | The viem chains |

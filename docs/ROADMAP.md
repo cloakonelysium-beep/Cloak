@@ -15,6 +15,8 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
   `deployments/elysium-mainnet.json`). The keeper, the site, the SDK and the MCP server (1.0.x on npm) point at it, the
   old Cloak vaults take no new deposits, and their balances move over with the app's one-tap move. Live checks by Bob
   on Dec 13: shield, cash out, moves, $CLOAK buys and sells, private sends.
+- **Dec 23: the current mainnet set** (37 contracts, source-verified), with both trade fees and trades of several notes.
+  Bob's live checks: shield, a $CLOAK buy, cash out. SDK and MCP 1.1.0 point at it.
 - **Testnet runs it** too (Dec 11, `deployments/elysium-testnet.json`).
 - **The audit** covers the deployed commit (`docs/AUDIT-SCOPE.md`).
 - **Gloam:** their post-quantum vault and move router are live with $CLOAK listed. Ask them to raise the vault's caps

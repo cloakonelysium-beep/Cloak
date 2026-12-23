@@ -3,15 +3,26 @@
 Releases of the SDK (`@cloakely/sdk`) and the MCP server (`@cloakely/mcp`), and the contract baselines they point at.
 Newest first. Published with `pnpm publish` from each package.
 
-## Unreleased
+## 1.1.0 (Dec 23, 2026), SDK and MCP
 
-- `legacyVaults` can hold a post-quantum vault (`pq: true`): `legacyBalances` and `moveToPostQuantum` read and spend its
-  notes with post-quantum proofs. Without it, an old vault's notes are Groth16 ones, as before.
-- CloakBuyback (next deploy): a third allowed sell hook, and the fee share of a launch that opened on Ramses goes to the
-  treasury whole. The keeper's weekly round sells the tokens fees arrive in.
+**Update to this one.** Elysium mainnet runs new contracts since Dec 23 (blocks 29,989,612 to 29,990,223,
+`deployments/elysium-mainnet.json`) and this release points at them. 1.0.x points at the ones they replaced, where the
+relay now carries only claims, exits and refunds.
+
+- **New addresses** on mainnet and testnet. Gloam's vault is the same, so balances in it don't move. Balances in Cloak's
+  earlier launch vault move with `moveToPostQuantum` (`legacyVaults` can hold a post-quantum vault, `pq: true`).
+- **Trade fees:** 0.5% on sales out of Cloak's vaults (0.25% before) and 0.25% on swaps out of Gloam's, both to the
+  buyback. `quoteTrade` is net of them. Batch buys pay neither. (Testnet's first one is 0.25% until Dec 26.)
+- **Trades of several notes** go through CloakRouter in one swap.
+- **Changed: `CloakOtc.fill` takes the terms you agreed to** (`expected`), so a buyer changing them can't be filled by
+  mistake. `acceptedTerms`, `myOffers` and `sellerOfferKey` read them back. This is the one call you may need to edit.
+- **Sealed bids open through any of drand's four servers** (`DRAND_SERVERS`), so one being down doesn't hold a launch up.
+  Sealing a bid asks no server at all.
+- Paying an @name and short `gloamr3.` addresses, and quicker sends.
 - `createLaunch`: `lpReserve` defaults to what a sold-out sale's pool uses (`poolReserve`) instead of the sale's size, so
   less supply is made only to be burned. It refuses more than 30 days of bidding (`MAX_COMMIT_SECS`) and a creator share
   over 20% of the sale, its pool and the share together (`creatorShare`, `MAX_CREATOR_BPS`).
+- MCP: on mainnet, OTC tools stay hidden until OTC is announced. Launches on the Ramses backup pool trade privately too.
 
 ## 1.0.2 (Dec 13, 2026), SDK only
 
