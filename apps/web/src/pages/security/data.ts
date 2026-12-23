@@ -2009,7 +2009,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakOtcTokenSaleFactory (OTC)",
   "address": "0xe4cf6d5c0b7e730be1c622d586b918a1e5370207",
   "what": "Makes sealed-bid sales of token blocks, with premium bids. 1% fee to the buyback.",
-  "status": "audited",
+  "status": "pending",
   "control": "The owner wallet sets the fee. Raising it waits a delay, cutting it is instant.",
   "fns": [
    "applyFee",

@@ -186,7 +186,7 @@ out += [c for c in arr if c["group"] not in {"gloam", "circuits", "private", "la
 # review stays pending until they confirm it, and so does what changed after fa4b354 (CloakRouter and its libraries).
 AUDITED = ["CloakQuoter", "CloakTradeFee", "CloakBuyFee", "CloakReceive", "CloakFundsGate", "Funds proof checker", "CloakReceiptCheck",
            "Receipt proof checker", "CloakWHYPE", "CloakFactory", "CloakConfig", "CloakV4Hook", "CloakRamsesSeeder", "CloakVestingDeployer", "CloakAuction",
-           "CloakToken", "CloakVesting", "CloakDropFactory", "CloakEscrowDropFactory", "CloakOtcTokenSaleFactory", "CloakDrop", "CloakEscrowDrop",
+           "CloakToken", "CloakVesting", "CloakDropFactory", "CloakEscrowDropFactory", "CloakDrop", "CloakEscrowDrop",
            "CloakBuyback", "CloakBurner"]
 # not open yet: a follow-up from the audit comes first
 NOT_OPEN = ["CloakFactory (Ramses launches)", "CloakV4Hook (Ramses backup)"]
