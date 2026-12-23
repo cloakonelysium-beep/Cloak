@@ -1284,6 +1284,25 @@ export class GloamPrivate {
 
   /** Run on every app open: swap leftovers, bids and batch payouts back as notes. */
   async finishPending(onStatus: Status = () => {}) {
+    // one at a time: a second caller waits for the run under way, then looks again (it may have saved a record since)
+    while (this.finishing) await this.finishing.catch(() => {});
+    const run = this.finishPendingNow(onStatus);
+    this.finishing = run;
+    return run.finally(() => (this.finishing = null));
+  }
+  private finishing: Promise<unknown> | null = null;
+
+  /**
+   * Trades of this account whose notes went out but that didn't run: their money is on its way back, at once when the
+   * trade is known to have stopped, or after `until` (unix seconds) when a closed tab left it half way.
+   */
+  stoppedTrades(now = Math.floor(Date.now() / 1000)): { id: Hex; asset: Address; notes: number; until: number; back: boolean }[] {
+    return (this.cfg.records?.load() ?? []).flatMap((r) =>
+      r.kind === "launchSwap" && r.txHash === "0x" && r.tried?.length ? [{ id: r.id, asset: r.key.assetIn, notes: r.tried.length, until: Number(r.key.deadline), back: !!r.state || now > Number(r.key.deadline) }] : [],
+    );
+  }
+
+  private async finishPendingNow(onStatus: Status) {
     const core = this.launchCore;
     if (!core || !this.cfg.records) return { waiting: [], done: [], errors: [] };
     const res = await finishPending(core, this.cfg.records.load(), { cores: this.cores }, onStatus);
@@ -1674,7 +1693,9 @@ export class GloamPrivate {
     const all = this.cfg.records.load();
     const mine = all.filter((r) => r.kind === "bid" && lc(r.key.auction) === lc(auction));
     const res = await finishPending(core, mine, { cores: this.cores }, onStatus);
-    this.cfg.records.save([...all.filter((r) => !mine.includes(r)), ...res.waiting]);
+    // only what finished comes off, as in finishPending: a trade recorded meanwhile stays
+    const done = new Set(res.done.map((d) => recordKey(d.record)));
+    this.cfg.records.save(this.cfg.records.load().filter((r) => !done.has(recordKey(r))));
     return { claimed: res.done.length, movedHype: 0n, movedTokens: 0n };
   }
 

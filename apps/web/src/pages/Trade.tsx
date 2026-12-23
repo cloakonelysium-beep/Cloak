@@ -1,4 +1,5 @@
 import { markDone } from "../guide";
+import { ComingBack } from "../comingBack";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { formatUnits, parseAbi, parseEventLogs, toHex, type Address, type Hex } from "viem";
 import { batchOrdersFor, impactFromQuotes } from "@cloakely/sdk";
@@ -433,6 +434,7 @@ export function Trade() {
                     : `This trade moves the price ${(imp / 100).toFixed(1)}%, so you get less than the current price.`}
                 </div>
               )}
+              <ComingBack busy={!!busy} />
               {cta.href ? (
                 <Link to={cta.href} className="btn btn-ink btn-lg btn-block">{cta.label}</Link>
               ) : (

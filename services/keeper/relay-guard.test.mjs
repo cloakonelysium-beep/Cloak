@@ -358,3 +358,78 @@ test("a relayed call and one of the keeper's own jobs, started together, never p
   await Promise.all([job(), job(), relayed()]);
   assert.equal(count, 530 + 30);
 });
+
+// ── trades of several notes (Dec 23) ──
+const ZERO = "0x0000000000000000000000000000000000000000";
+const VAULT = "0x0000000000000000000000000000000000000aa1";
+const POCKET = "0x0000000000000000000000000000000000000bb2";
+const b32 = (n) => toHex(n, { size: 32 });
+const CAP = parseEther("12");
+/** A chain with one swap router, its vault, what an entry is owed and what a swap's pocket holds. */
+function router({ owed = 0n, pocket = 0n, keeper = parseEther("5"), readsFail = false, gas = 1_000_000n } = {}) {
+  const c = clients();
+  c.publicClient.readContract = async ({ functionName: f }) => {
+    if (readsFail) throw new Error("rpc down");
+    if (f === "owed") return [ZERO, ME, owed];
+    if (f === "depositLimit") return [CAP, CAP * 50n];
+    if (f === "escrowFor") return POCKET;
+    throw new Error(`unexpected read ${f}`);
+  };
+  c.publicClient.getBalance = async ({ address }) => (address.toLowerCase() === POCKET ? pocket : keeper);
+  c.publicClient.getGasPrice = async () => 500_000_000n;
+  c.publicClient.estimateGas = async () => gas;
+  c.publicClient.getTransactionCount = async () => 1;
+  c.publicClient.getTransaction = async () => ({ nonce: 0 });
+  c.publicClient.waitForTransactionReceipt = async () => ({ status: "success", gasUsed: gas, effectiveGasPrice: 500_000_000n });
+  return c;
+}
+const claimMany = (amounts) =>
+  encodeFunctionData({
+    abi: parseAbi(["function claimMany(bytes32 id, (bytes proof, bytes32 commitment, address asset, uint256 amount)[] ds, bytes signature)"]),
+    functionName: "claimMany",
+    args: [b32(1n), amounts.map((amount, i) => ({ proof: "0x01", commitment: b32(BigInt(i + 2)), asset: ZERO, amount })), "0x01"],
+  });
+const swapCall = (n) =>
+  encodeFunctionData({
+    abi: parseAbi(["function swap((bytes proof, bytes32 root, bytes32 nullifier, address asset, uint256 amount) s, (bytes proof, bytes32 commitment, address asset, uint256 amount) d, bytes route, address ownerKey, uint256 deadline)"]),
+    functionName: "swap",
+    args: [{ proof: "0x01", root: b32(1n), nullifier: b32(n), asset: ZERO, amount: parseEther("1") }, { proof: "0x01", commitment: b32(9n), asset: TOKEN, amount: 5n }, "0x00", ME, 99n],
+  });
+
+test("a refund is relayed in the notes the vault needs, never in crumbs", async () => {
+  const dry = (o, amounts) => relayOf(router(o), { vault: VAULT })({ to: ESCROW, data: claimMany(amounts) }, { sender: "a", dryRun: true });
+  // what the app sends: caps and a remainder, or one full batch of caps with more to follow
+  assert.equal(await dry({ owed: CAP * 2n + 7n }, [CAP, CAP, 7n]), null);
+  assert.equal(await dry({ owed: CAP * 6n }, [CAP, CAP, CAP, CAP]), null);
+  assert.equal(await dry({ owed: 3n }, [3n]), null);
+  // the same money in crumbs
+  for (const crumbs of [[1n], [1n, 1n, 1n], [1n, 99n], [CAP, 1n, 99n]]) await assert.rejects(dry({ owed: crumbs.length === 1 ? 100n : crumbs.reduce((a, x) => a + x) }, crumbs), /as few notes/);
+  // the node not answering is no reason to refuse someone their money
+  assert.equal(await dry({ readsFail: true }, [1n, 1n]), null);
+});
+
+test("a swap whose other notes are already out may use what is kept for refunds, one that has sent nothing may not", async () => {
+  // each call here costs 0.03 HYPE, and three of them use 90% of the hour's 0.1
+  const at90 = async (pocket) => {
+    const c = router({ pocket, gas: 60_000_000n, owed: 3n });
+    const relay = relayOf(c, { vault: VAULT, hourlySpendWei: parseEther("0.1") });
+    for (const who of ["x", "y", "z"]) await relay({ to: ESCROW, data: claimMany([3n]).slice(0, -2) + { x: "01", y: "02", z: "03" }[who] }, { sender: who });
+    await new Promise((r) => setTimeout(r, 20));
+    return { c, relay };
+  };
+  const idle = await at90(0n);
+  await assert.rejects(idle.relay({ to: ESCROW, data: swapCall(1n) }, { sender: "me" }), (e) => e.status === 429);
+  const funded = await at90(parseEther("2"));
+  assert.match(await funded.relay({ to: ESCROW, data: swapCall(1n) }, { sender: "me" }), /^0x/);
+  // dust sent to the pocket by anyone doesn't count
+  const dusty = await at90(5n);
+  await assert.rejects(dusty.relay({ to: ESCROW, data: swapCall(1n) }, { sender: "me" }), (e) => e.status === 429);
+});
+
+test("the relay says before the first note whether it can carry the whole trade", async () => {
+  const room = (o, extra, n = 8) => relayOf(router(o), { vault: VAULT, ...extra }).room(n, "me");
+  assert.deepEqual(await room({}, {}), { ok: true });
+  assert.match((await room({ keeper: parseEther("0.1") }, {})).error, /low on gas/);
+  assert.match((await room({}, { hourlySpendWei: parseEther("0.1") })).error, /this hour/);
+  assert.deepEqual(await room({}, { hourlySpendWei: parseEther("0.1") }, 1), { ok: true });
+});

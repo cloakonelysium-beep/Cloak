@@ -13,7 +13,7 @@ Gloam's live vault (29 of 29), the security review and the final sweep before th
 - In Render's dashboard, on `cloak-mainnet-keeper`: the secrets `KEEPER_PK` and `RPC_BACKUP` are there, and add
   `GLOAM_API_KEY`. Secrets are "sync: false", so no merge can overwrite them, and today's keeper ignores the new one.
   Nothing else is changed in the dashboard: every other value comes with the merge (step 5).
-- The keeper wallet (`0x4039…5442`) holds at least 0.5 HYPE. The relay stops at 0.05 (`GLOAM_RELAY_RESERVE`), kept for
+- The keeper wallet (`0x4039…5442`) holds at least 5 HYPE (what a private action really costs is under the caps below). The relay stops at 0.05 (`GLOAM_RELAY_RESERVE`), kept for
   reveals and settles.
 - A clean checkout of the frozen commit. The script refuses uncommitted changes under `contracts`, `contracts-v4`
   and `contracts-gloam`, and builds all four contract trees itself before it reads any bytecode.
@@ -148,5 +148,9 @@ Gloam's post-quantum vault caps, Gloam's to raise:
 | USDC | 500 | 25,000 |
 | KNTQ | 1,400 | 70,000 |
 
-At 0.5 gwei the relay pays about 0.003 to 0.007 HYPE per private action, and 0.026 for a 6-order batch sale. Keep
-the keeper wallet topped up.
+At 0.5 gwei, proofs sent in parts included (measured on a fork, Dec 23): a private action costs the relay about 0.012
+HYPE, a trade about 0.04 from one note, 0.07 from three and 0.13 from eight, and a 6-order batch sale 0.026. The relay
+spends at most `GLOAM_RELAY_HOURLY_SPEND` an hour (1 HYPE unless set), 80% of it on new sends: about 20 one-note trades
+an hour for everyone. For launch day: 2 to 3 HYPE an hour, and at least twice that in the keeper wallet. Before a trade
+of several notes, the app asks the relay whether it can carry all of it (`GET /gloam/relay/room`), so a full hour stops
+it before its first note.

@@ -594,7 +594,9 @@ const MAX_BODY = 64 * 1024;
 // takes calls of up to 600 KB (gloam.mjs MAX_CALL_BYTES), so its endpoint takes that much JSON; a schedule up to 4 of them
 const RELAY_MAX_BODY = 2 * 600_000 + 64 * 1024;
 const SCHEDULE_MAX_BODY = 4 * RELAY_MAX_BODY;
-const LIMIT = Number(process.env.RELAY_PER_MIN ?? 20); // relay requests per IP per minute
+// Relay requests per IP per minute. A trade of eight notes makes 13 in about a minute, and people share addresses (an
+// office, a phone network), so 20 stopped the second one half way (Dec 23). What it costs is held by the hourly budget
+const LIMIT = Number(process.env.RELAY_PER_MIN ?? 60);
 const hits = new Map();
 setInterval(() => hits.clear(), 60_000).unref();
 /**
@@ -651,6 +653,14 @@ createServer((req, res) => {
     if (!gloamRelay) return send(req, res, 503, { error: "Gloam relay is off on this keeper" });
     const st = gloamRelay.stats();
     return send(req, res, 200, Object.fromEntries(Object.entries(st).map(([k, v]) => [k, v && typeof v === "object" ? v : String(v)])));
+  }
+  if (req.method === "GET" && path === "/gloam/relay/room") {
+    if (!gloamRelay) return send(req, res, 503, { error: "Gloam relay is off on this keeper" });
+    if (limited(req)) return send(req, res, 429, { error: "too many requests, try again in a minute" });
+    const n = Number(new URL(req.url, "http://x").searchParams.get("notes"));
+    if (!Number.isInteger(n) || n < 1 || n > 50) return send(req, res, 400, { error: "malformed request" });
+    gloamRelay.room(n, clientIp(req)).then((r) => send(req, res, 200, r), () => send(req, res, 503, { error: "try again in a minute" }));
+    return;
   }
   if (req.method === "POST" && path === "/gloam/relay") {
     if (!gloamRelay) return send(req, res, 503, { error: "Gloam relay is off on this keeper" });

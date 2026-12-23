@@ -67,6 +67,19 @@ const STAGE_RECEIPT_MS = 120_000;
 // Budget shares, in percent of the hour's budget (Gloam's relay uses the same split). Settable per relay (`shares`).
 const SHARES = { newSends: 80n, other: 92n, sender: 60n, back: 60n, memo: 8n, reverts: 10n };
 const DAY_MS = 86_400_000;
+/** What a trade of n notes costs the relay in all, staged proofs and taking its leftover back included: measured Dec 23
+ *  on a fork with real proofs (82M gas for one note, 132M for three, 260M for eight). */
+const tradeGas = (notes) => 57_000_000n + 25_500_000n * BigInt(notes);
+const SWAP_KEY = "(bytes32 nullifier, address assetIn, uint256 amountIn, bytes32 outCommitment, address assetOut, uint256 amountOut, bytes32 routeHash, address ownerKey, uint256 deadline)";
+const SWAP_ABI = parseAbi([
+  "function swap((bytes proof, bytes32 root, bytes32 nullifier, address asset, uint256 amount) s, (bytes proof, bytes32 commitment, address asset, uint256 amount) d, bytes route, address ownerKey, uint256 deadline)",
+  `function escrowFor(${SWAP_KEY} k) view returns (address)`,
+  "function balanceOf(address) view returns (uint256)",
+]);
+const CLAIM_MANY = "function claimMany(bytes32 id, (bytes proof, bytes32 commitment, address asset, uint256 amount)[] ds, bytes signature)";
+const CLAIM_MANY_SELECTOR = toFunctionSelector("function claimMany(bytes32,(bytes,bytes32,address,uint256)[],bytes)");
+const CLAIM_MANY_ABI = parseAbi([CLAIM_MANY, "function owed(bytes32) view returns (address asset, address ownerKey, uint256 amount)", "function depositLimit(address) view returns (uint128 perDeposit, uint128 total)"]);
+const SWAP_SELECTOR = toFunctionSelector("function swap((bytes,bytes32,bytes32,address,uint256),(bytes,bytes32,address,uint256),bytes,address,uint256)");
 /** Escrow calls that take money out or back (refunds, exits, claims): they may use the whole budget. */
 const EXIT_SELECTORS = new Set(
   [
@@ -346,6 +359,20 @@ export function createGloamRelay({
     return EXIT_SELECTORS.has(data.slice(0, 10).toLowerCase()) ? "exit" : "new";
   }
 
+  /** Whether a swap's other notes are already at its address: then finishing it may use the budget kept for refunds,
+   *  since refusing it now would leave that money waiting there. */
+  async function swapFunded(router, data) {
+    try {
+      const [s, d, route, ownerKey, deadline] = decodeFunctionData({ abi: SWAP_ABI, data }).args;
+      const k = { nullifier: s.nullifier, assetIn: s.asset, amountIn: s.amount, outCommitment: d.commitment, assetOut: d.asset, amountOut: d.amount, routeHash: keccak256(route), ownerKey, deadline };
+      const pocket = await publicClient.readContract({ address: router, abi: SWAP_ABI, functionName: "escrowFor", args: [k] });
+      const held = lc(s.asset) === lc(zeroAddress) ? await publicClient.getBalance({ address: pocket }) : await publicClient.readContract({ address: s.asset, abi: SWAP_ABI, functionName: "balanceOf", args: [pocket] });
+      return held > s.amount / 100n;
+    } catch {
+      return false;
+    }
+  }
+
   /**
    * @param body {to, data}
    * @param ctx.sender who asks (the keeper passes the caller's IP); unnamed callers share one allowance
@@ -493,6 +520,25 @@ export function createGloamRelay({
           }
         }
       }
+      if (selector === CLAIM_MANY_SELECTOR) {
+        // Dec 23: money split smaller than it has to be costs a proof check per piece, so 100 wei could be taken back in
+        // a hundred of them. What the app sends passes: notes of the vault's cap, and one for what is left at the end
+        let id, ds;
+        try {
+          [id, ds] = decodeFunctionData({ abi: CLAIM_MANY_ABI, data: body.data }).args;
+        } catch {
+          throw fail(400, "not a call this relay serves");
+        }
+        if (!ds.length) throw fail(400, "not a call this relay serves");
+        const read1 = (address, functionName, args) => publicClient.readContract({ address, abi: CLAIM_MANY_ABI, functionName, args }).catch(() => null);
+        const [entry, ...limits] = await Promise.all([read1(t.address, "owed", [id]), ...vaults.map((v) => read1(v.address, "depositLimit", [ds[0].asset]))]);
+        // a read that failed refuses nobody's refund: the simulation and the budget still hold
+        if (entry && limits.every(Boolean)) {
+          const caps = new Set(limits.map((l) => l[0]).filter((c) => c > 0n));
+          const whole = ds.reduce((a, d) => a + d.amount, 0n) === entry[2];
+          if (!ds.every((d, i) => caps.has(d.amount) || (whole && i === ds.length - 1))) throw fail(400, "take this back in as few notes as the vault allows");
+        }
+      }
       if (selector === GOV_EXIT) {
         let args;
         try {
@@ -576,8 +622,9 @@ export function createGloamRelay({
       // fail closed: a balance that can't be read is treated as too low (second pass)
       if (balance === null || balance - committedWei < reserveWei) throw fail(503, "the relay is low on gas right now, try again later or send it yourself");
 
+      const funded = t.role === "escrow" && lc(body.data.slice(0, 10)) === SWAP_SELECTOR && (await swapFunded(t.address, body.data));
       roll();
-    cls = classOf(t, decoded, body.data);
+    cls = funded ? "exit" : classOf(t, decoded, body.data);
     sender = String(ctx.sender ?? "anonymous");
     mine = bySender.get(sender) ?? { base: 0n, back: 0n, fee: 0n, reverted: 0n, memo: 0n, held: 0n, heldMemo: 0n };
     mine.held ??= 0n;
@@ -841,6 +888,20 @@ export function createGloamRelay({
   }
 
   relay.collectLaunchFees = collectLaunchFees;
+  /** Whether this relay can carry a whole trade of `notes` notes for this caller now: {ok} or {ok: false, error}. */
+  relay.room = async (notes, who) => {
+    const [price, balance] = await Promise.all([publicClient.getGasPrice(), publicClient.getBalance({ address: walletClient.account.address })]);
+    roll();
+    const need = tradeGas(notes) * price;
+    const mine = bySender.get(String(who ?? "anonymous"));
+    const held = mine?.held ?? 0n;
+    const share = (hourlySpendWei * (SENDER_PCT < BACK_PCT ? SENDER_PCT : BACK_PCT)) / 100n;
+    const most = (a, b) => (a > b ? a : b);
+    if (balance - committedWei - need < reserveWei) return { ok: false, error: "the relay is low on gas right now, try again later or trade a smaller amount" };
+    if (spentWei + reservedWei + need > (hourlySpendWei * NEW_SEND_PCT) / 100n) return { ok: false, error: "the relay can't carry a trade this size this hour, try again later or trade a smaller amount" };
+    if (most(mine?.base ?? 0n, mine?.back ?? 0n) + held + need > share) return { ok: false, error: "you've used most of your share of the relay's gas this hour, try again later or trade a smaller amount" };
+    return { ok: true };
+  };
   relay.stats = () => {
     roll();
     return { partner: partner?.stats() ?? null, baseSpentWei: spentWei, baseBudgetWei: hourlySpendWei, memoSpentWei, feeCreditWei, feeSpentWei, feeIncomeWei, feeRoomWei: feeRoom() };

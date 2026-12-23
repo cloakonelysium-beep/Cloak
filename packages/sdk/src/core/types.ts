@@ -56,7 +56,11 @@ export interface CoreCall {
  */
 export const neverSent = (e: unknown): boolean => (e as { neverSent?: boolean } | null)?.neverSent === true;
 
-export type CoreSubmitter = (call: CoreCall) => Promise<Hex>;
+export interface CoreSubmitter {
+  (call: CoreCall): Promise<Hex>;
+  /** Asked before a trade that spends `notes` notes sends the first: why the relay can't carry all of it now, or null. */
+  room?: (notes: number) => Promise<string | null>;
+}
 
 /**
  * Submits from a wallet (tests, or a user who accepts that their address is linked to the call).
@@ -98,18 +102,33 @@ export function walletCoreSubmitter(publicClient: PublicClient, wallet: WalletCl
   };
 }
 
+/** The relay's 503s that say nothing went out. Any other one ("didn't answer", "hit a problem") may still land. */
+const NOTHING_SENT = /low on gas|relay is off on this keeper/i;
+
 /** Submits through a Cloak keeper's Gloam relay (POST /gloam/relay): the keeper pays gas and is the only sender seen. */
 export function gloamRelaySubmitter(url: string): CoreSubmitter {
-  return async (call) => {
-    const r = await fetch(`${url.replace(/\/+$/, "")}/gloam/relay`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: call.kind, to: call.to, data: call.data }) });
+  const base = url.replace(/\/+$/, "");
+  const submit = async (call: CoreCall) => {
+    const r = await fetch(`${base}/gloam/relay`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: call.kind, to: call.to, data: call.data }) });
     const j = (await r.json().catch(() => ({}))) as { txHash?: Hex; error?: string };
     if (!r.ok || !j.txHash) {
       // certain only when the relay refused in a check of its own before anything went out. A large call goes out in
       // parts first, and one refused after that (409 "would fail now:") went partly out, so a 409 counts as sent
       // unless it's the check made just before the send
-      const refused = !!j.error && !/reverted on chain/i.test(j.error) && ([400, 413, 429, 503].includes(r.status) || (r.status === 409 && j.error.startsWith("this call would fail now (")));
+      const refused = !!j.error && !/reverted on chain/i.test(j.error) && ([400, 413, 429].includes(r.status) || (r.status === 503 && (NOTHING_SENT.test(j.error) || j.error === PROOF_STAGE_NOT_READY_MESSAGE)) || (r.status === 409 && j.error.startsWith("this call would fail now (")));
       throw Object.assign(new Error(j.error ?? `relay answered ${r.status}`), { neverSent: refused });
     }
     return j.txHash;
   };
+  /** No answer, or a relay without this check, is no reason to stop a trade. */
+  const room = async (notes: number): Promise<string | null> => {
+    try {
+      const r = await fetch(`${base}/gloam/relay/room?notes=${notes}`, { signal: AbortSignal.timeout(8_000) });
+      const j = (await r.json()) as { ok?: boolean; error?: string };
+      return r.ok && j.ok === false ? (j.error ?? "the relay is busy this hour, try again later") : null;
+    } catch {
+      return null;
+    }
+  };
+  return Object.assign(submit, { room });
 }

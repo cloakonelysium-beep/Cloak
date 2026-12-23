@@ -164,6 +164,9 @@ export async function launchSwap(
   const notes = pockets ? await core.notesFor(p.assetIn, p.amountIn, onStatus) : [await core.exactNote(p.assetIn, p.amountIn, onStatus)];
   const note = notes[notes.length - 1];
   const before = notes.slice(0, -1);
+  // a relay that would take the notes and then have no gas left for the swap is found out now, with nothing sent
+  const full = before.length ? await core.config.submit.room?.(notes.length) : null;
+  if (full) throw Object.assign(new Error(full), { neverSent: true });
   // each extra note is proved and sent on its own
   const deadline = p.deadline + 120n * BigInt(before.length);
   onStatus("Proving the new note");

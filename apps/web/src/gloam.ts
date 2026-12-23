@@ -166,6 +166,8 @@ export function autoCollect(p: GloamPrivate, alive: () => boolean): void {
     if (typeof document !== "undefined" && document.hidden) return; // a background tab waits for the next look
     const issued = await loadIssued(p);
     if (issued.length) await collectIssued(p, issued).catch(() => 0);
+    // a trade that stopped half way: its notes come back as soon as they can, not only the next time the app opens
+    if (p.stoppedTrades().some((t) => t.back)) await p.finishPending().catch(() => {});
   }, 60_000);
 }
 
