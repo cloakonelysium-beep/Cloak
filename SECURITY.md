@@ -2,8 +2,8 @@
 
 Cloak v2 runs on Elysium **mainnet** (chain `99901`, public since Nov 16, 2026), with a testnet copy on chain `99801`, on
 top of Gloam's shielded vault. It is beta software. Gloam's vault has its own audit (Kann). **Cloak's own contracts
-around it were audited by [Shieldara](https://shieldara.xyz) and reviewed by [Phage Security](https://phagesecurity.com) in December 2026.** The fixes are live. The final check of
-them is still open, so mainnet runs with deposit caps until it's done.
+around it were audited by [Shieldara](https://shieldara.xyz) and reviewed by [Phage Security](https://phagesecurity.com) in December 2026.** The fixes are live
+and Shieldara confirmed them. Newer code is still being checked, so mainnet runs with deposit caps.
 
 **The post-quantum baseline.** Since Dec 11 testnet runs Cloak's post-quantum baseline: every vault checks Gloam's
 post-quantum proofs, and the contracts have their plain names (CloakRouter, CloakBatcher, CloakBids, CloakReceive in place
@@ -78,7 +78,8 @@ v1's batchers got the matching fix in v1's repository.
 - **[Phage Security](https://phagesecurity.com)** ([@PhageSec](https://x.com/PhageSec)), led by its CEO Pyro ([@0x3b33](https://x.com/0x3b33)): AI hunter and manual
   review, Dec 13 to 15. 23 findings, no Critical, each fixed or decided, and the fixes rechecked by Phage.
 - **[Shieldara](https://shieldara.xyz)** ([@shieldarasec](https://x.com/shieldarasec)): independent security review and external audit. 10 findings, no
-  Critical, each fixed or decided. Its check of the fixes is still open.
+  Critical, all fixed and confirmed in its fix review (commit `fa4b354`). One follow up on Ramses launches is open, so the
+  app keeps them closed on mainnet. The contracts its fix review didn't cover are marked pending on `/security`.
 
 Mainnet runs the fixed contracts since Dec 23. Newer than both reviews: CloakRouter's trades of several notes and its swap
 fee (`CloakRouter`, `CloakSwapBase`, `CloakRoutePools`).

@@ -282,8 +282,8 @@ Cloak runs on Vercel's and Render's free plans, so the code is built to use litt
   and an audit of GLOAK (Nov 13). Every finding is fixed or decided; the log is in `SECURITY.md`.
 - **Verified:** all 24 mainnet contracts are source-verified on the Elysium explorer, each matched byte for byte
   against Cloak's builds first.
-- **Outside audit:** [Shieldara](https://shieldara.xyz) audited Cloak's own contracts and [Phage Security](https://phagesecurity.com) reviewed them (December 2026). The final check of the
-  fixes is open. Scope: `docs/AUDIT-SCOPE.md`.
+- **Outside audit:** [Shieldara](https://shieldara.xyz) audited Cloak's own contracts and [Phage Security](https://phagesecurity.com) reviewed them (December 2026). The fixes are
+  confirmed. Newer code is still being checked. Scope: `docs/AUDIT-SCOPE.md`.
 
 ## 13. Engineering decisions, and why
 
@@ -322,8 +322,8 @@ Cloak runs on Vercel's and Render's free plans, so the code is built to use litt
   version can use it (W-03, `SECURITY.md`).
 - **The sequencer** can delay or reorder transactions, and has a theoretical say in the NFT drops' tie draw (E-1, Low, accepted;
   a later drop factory can seed it from drand).
-- **Final audit check open.** Shieldara audited Cloak's own contracts and Phage Security reviewed them. The caps stay on
-  until the final check of the fixes is done.
+- **Newest code not audited yet.** Shieldara audited Cloak's own contracts and confirmed the fixes, and Phage Security
+  reviewed them. The caps stay on until the contracts marked pending on `/security` are checked too.
 
 ## 15. Where things live
 

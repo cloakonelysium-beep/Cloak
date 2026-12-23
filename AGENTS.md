@@ -2,7 +2,7 @@
 
 Cloak gives Elysium (chain `99901`) sealed-bid token launches nobody can snipe, and private trading, sending and
 holding on Gloam's shielded vault. This is the whole product: contracts, SDK, MCP server, keeper and site. It's live on
-mainnet with beta caps, and Shieldara audited Cloak's own contracts and Phage Security reviewed them (final check of the fixes open).
+mainnet with beta caps, and Shieldara audited Cloak's own contracts and Phage Security reviewed them (its fixes confirmed, newer code pending).
 
 ## Read these, in this order
 
@@ -56,7 +56,7 @@ Setup: Node 22, pnpm, Foundry. `pnpm install`, then `pnpm build` and `pnpm test`
   The earlier mainnet contracts (`CloakRouterV4`, `CloakGloamBids` and the rest) are legacy or retired. Retired e2e
   scripts: `e2e-gloam/RETIRED.md`.
 - **On-screen copy** (the site, posts): no em dashes, no colons, no semicolons. Plain words, facts only, and the audit
-  status exactly as `/security` has it (never a bare "audited" until the final check is done).
+  status exactly as `/security` has it (never a bare "audited" for all of Cloak while any contract there is pending).
 - **State the risk before you enforce against it** (Bob, Dec 12). When a user's own choice carries a risk (a thin pool,
   a big price impact, an unusual amount), show it plainly and let them decide: a warning, the number, at most a tick
   for something severe. Don't refuse what a person can knowingly choose, and don't add a wall to something that

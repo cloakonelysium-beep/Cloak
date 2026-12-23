@@ -184,7 +184,7 @@ The full list of end-to-end runs is in [`.github/workflows/ci.yml`](.github/work
 - **The relay** can refuse or delay a call and sees your IP. It can't change anything: the proof binds every field. Anyone can run one.
 - **Sealed bids** rely on the drand network. A threshold of its members colluding could open bids early.
 - **Vault caps.** Gloam's vault caps each deposit for now. Bigger amounts go in parts, and a full vault total stops new deposits until the cap rises.
-- **Final audit check open.** [Shieldara](https://shieldara.xyz) audited Cloak's own contracts and [Phage Security](https://phagesecurity.com) reviewed them (December 2026). The fixes are live. CloakRouter's trades of several notes and its swap fee came after both. Caps stay on until the final check is done. Gloam's vault itself was audited by Kann.
+- **Newest code not audited yet.** [Shieldara](https://shieldara.xyz) audited Cloak's own contracts and [Phage Security](https://phagesecurity.com) reviewed them (December 2026). The fixes are live and Shieldara confirmed them. CloakRouter's newest code and the contracts marked pending on [the security page](https://oncloak.xyz/security) still wait for a check. Caps stay on until then. Gloam's vault itself was audited by Kann.
 
 ## License
 

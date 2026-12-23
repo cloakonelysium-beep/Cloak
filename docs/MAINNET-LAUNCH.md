@@ -129,6 +129,7 @@ Hidden is not blocked: a page still opens at its own address, so nobody is ever 
 | Governance | `governance` | sitemap |
 | Passkey sign-in | `passkey` | |
 | Google sign-in | `google` | |
+| Ramses launches | `ramsesLaunches` | the follow up from the audit, first |
 | Names | `names` | MCP `shows.names`; the keeper's `NAME_PRICES`, $GLOAM and a little ETH on Robinhood Chain (`docs/specs/NAMES.md`) |
 
 To announce one: turn its line to `true`, do what the last column says, move its card on `public/roadmap.html` to Live,

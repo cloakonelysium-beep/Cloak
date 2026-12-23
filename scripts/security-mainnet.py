@@ -181,19 +181,21 @@ for g in ["gloam", "circuits", "private", "launches", "drops", "token", "outside
     olds = [c for c in arr if c["group"] == g]
     out += rows + [c for c in olds if c["status"] not in ("legacy", "retired")] + [c for c in olds if c["status"] == "legacy"] + [c for c in olds if c["status"] == "retired"]
 out += [c for c in arr if c["group"] not in {"gloam", "circuits", "private", "launches", "drops", "token", "outside", "testnet"}]
-# Two labels only, pending or audited (Bob, Dec 23). These were audited by Shieldara and reviewed by Phage Security
-# (December 2026, commit d429222) and the fixes are in: set SIGNED_OFF to True once Shieldara confirms the fixes. The
-# router and its pools library got new code after both, so they stay "pending". Gloam's code isn't theirs to cover.
-SIGNED_OFF = False
-REVIEWED = ["CloakLaunchVault", "CloakEcosystemVault", "CloakRouterSettings", "CloakQuoter", "CloakTradeFee", "CloakBuyFee", "CloakBatcher", "CloakBids",
-            "CloakReceive", "CloakFundsGate", "Funds proof checker", "CloakReceiptCheck", "Receipt proof checker", "CloakWHYPE", "CloakFactory", "CloakConfig",
-            "CloakV4Hook", "CloakPremiumConfig", "CloakRamsesSeeder", "CloakVestingDeployer", "CloakAuction", "CloakToken", "CloakVesting", "CloakDropFactory",
-            "CloakEscrowDropFactory", "CloakOtcTokenList", "CloakOtcTokenSaleFactory", "CloakDealLink", "CloakWantedPost", "CloakDrop", "CloakEscrowDrop",
-            "CloakBuyback", "CloakGovernor", "CloakBurner"]
-NEWER = "Trades of several notes and the swap fee came after the outside reviews, so this version hasn't had one yet."
+# Two labels only, pending or audited (Bob, Dec 23). Audited: Shieldara reviewed the exact code that is live, the fixes
+# included (final report, December 2026: audit commit d429222, fix commit fa4b354). Everything they list as outside the fix
+# review stays pending until they confirm it, and so does what changed after fa4b354 (CloakRouter and its libraries).
+AUDITED = ["CloakQuoter", "CloakTradeFee", "CloakBuyFee", "CloakReceive", "CloakFundsGate", "Funds proof checker", "CloakReceiptCheck",
+           "Receipt proof checker", "CloakWHYPE", "CloakFactory", "CloakConfig", "CloakV4Hook", "CloakRamsesSeeder", "CloakVestingDeployer", "CloakAuction",
+           "CloakToken", "CloakVesting", "CloakDropFactory", "CloakEscrowDropFactory", "CloakOtcTokenSaleFactory", "CloakDrop", "CloakEscrowDrop",
+           "CloakBuyback", "CloakBurner"]
+# not open yet: a follow-up from the audit comes first
+NOT_OPEN = ["CloakFactory (Ramses launches)", "CloakV4Hook (Ramses backup)"]
+NEWER = "Trades of several notes and the swap fee came after the audit, so this version is waiting for its own."
 for c in out:
-    if c["status"] == "pending" and c["group"] in ("private", "launches", "drops", "token") and c["name"].split(" (")[0] in REVIEWED:
-        c["status"] = "audited" if SIGNED_OFF else "pending"
+    if c["name"] in NOT_OPEN and c["status"] in ("pending", "audited"):
+        c["status"], c["note"] = "pending", "Not open yet. A follow up from the audit comes first."
+    elif c["status"] == "pending" and c["group"] in ("private", "launches", "drops", "token") and c["name"].split(" (")[0] in AUDITED:
+        c["status"] = "audited"
     if c["status"] == "pending" and c["name"] in ("CloakRouter", "CloakRoutePools"):
         c["note"] = NEWER
 open(OUT, "w").write(s[:a] + json.dumps(out, indent=1, ensure_ascii=False) + s[b:])

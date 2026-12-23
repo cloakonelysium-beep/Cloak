@@ -17,6 +17,8 @@ const ON_MAINNET = {
   /** Short addresses (gloamr3.…). The mainnet keeper also needs SHORT_ADDRESSES=1 and a little ETH on Base; without
    *  them everyone simply gets their full address. */
   shortAddresses: true,
+  /** Picking a Ramses pool when making a launch. Shown as coming soon until it opens (Bob, Dec 23). */
+  ramsesLaunches: false,
 };
 
 export type Feature = keyof typeof ON_MAINNET;

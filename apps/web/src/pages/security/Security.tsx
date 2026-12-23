@@ -110,7 +110,7 @@ const FIRMS: { id?: string; title: string; blurb: string; firms: Firm[] }[] = [
     title: "Cloak's own contracts",
     blurb: "Two outside firms went through the contracts Cloak wrote.",
     firms: [
-      { logo: "shieldara", name: "Shieldara", href: "https://shieldara.xyz", kind: "External audit", audit: true, date: "Dec 2026", what: "10 findings, no Critical, each fixed or decided. Their check of the fixes is still open.", links: <X h="shieldarasec" /> },
+      { logo: "shieldara", name: "Shieldara", href: "https://shieldara.xyz", kind: "External audit", audit: true, date: "Dec 2026", what: "10 findings, no Critical, all fixed and confirmed. One follow up on Ramses launches is open, so those stay closed for now.", links: <X h="shieldarasec" /> },
       { logo: "phage", name: "Phage Security", href: "https://phagesecurity.com", kind: "AI hunter and manual review", date: "Dec 15, 2026", what: "Led by Pyro, CEO. 23 findings, no Critical, each fixed or decided, and the fixes rechecked.", links: <><X h="PhageSec" /><X h="0x3b33" /></> },
     ],
   },
@@ -195,7 +195,7 @@ export function Security() {
         <h1 id="overview">Security</h1>
         <p className="sec-lede">
           Cloak runs on Gloam's shielded vault, audited by Kann Audits. {SHIELDARA} audited Cloak's own contracts
-          and {PHAGE} reviewed them. The fixes are live and the final check is under way. Deposit caps stay on until it's done.
+          and {PHAGE} reviewed them. The fixes are live and confirmed. Newer code is still being checked, so deposit caps stay on.
         </p>
         <div className="sec-actions">
           <a className="btn btn-ink" href={KANN_PDF} target="_blank" rel="noreferrer">Gloam's audit report (Kann)</a>
@@ -221,8 +221,8 @@ export function Security() {
 
         <h2 id="contracts">Contracts</h2>
         <p>
-          Everything Cloak uses on Elysium mainnet, whoever wrote it. Addresses open in Elysium's explorer. "Pending audit"
-          means no outside firm has signed off this version yet. Source and tests are on <a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>.
+          Everything Cloak uses on Elysium mainnet, whoever wrote it. Addresses open in Elysium's explorer. "Audited"
+          means an outside firm checked the code that is live. "Pending audit" means this version is still waiting for that. Source and tests are on <a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>.
         </p>
         {GROUPS.filter(([g]) => !(IS_MAINNET && g === "testnet")).map(([g, title, blurb], gi) => {
           const rows = CONTRACTS.filter((c) => c.group === g && c.status !== "retired");

@@ -243,7 +243,7 @@ export function Pitch() {
           <h2 className="p-h">What comes next</h2>
           <ol className="pk-road">
             <li><span>Done</span>{shows("otc") && shows("governance") ? <><h3>Post-quantum, OTC, governance</h3><p>Every vault on Gloam's post-quantum vaults, with OTC and private votes live on mainnet</p></> : <><h3>Post-quantum, buyback</h3><p>Every private balance on post-quantum vaults, and a weekly buyback and burn, live on mainnet</p></>}</li>
-            <li className="on"><span>01 · Now</span><h3>Final audit check, higher caps</h3><p>Shieldara and Phage Security reviewed Cloak's contracts. The final check comes next, then bigger launches and deposits</p></li>
+            <li className="on"><span>01 · Now</span><h3>Newest code audited, higher caps</h3><p>Shieldara audited Cloak's contracts and confirmed the fixes. The newest code comes next, then bigger launches and deposits</p></li>
             <li><span>02</span><h3>Holder perks</h3><p>Drop lists for $CLOAK holders, and launch fees paid in $CLOAK</p></li>
             <li><span>03</span><h3>Grow</h3><p>Names, more pools and more chains on one site</p></li>
           </ol>

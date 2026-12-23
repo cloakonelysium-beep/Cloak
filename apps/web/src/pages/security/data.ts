@@ -532,7 +532,7 @@ export const CONTRACTS: Contract[] = [
    "unlockCallback"
   ],
   "by": null,
-  "note": "Trades of several notes and the swap fee came after the outside reviews, so this version hasn't had one yet.",
+  "note": "Trades of several notes and the swap fee came after the audit, so this version is waiting for its own.",
   "per": null
  },
  {
@@ -544,7 +544,7 @@ export const CONTRACTS: Contract[] = [
   "control": "None.",
   "fns": [],
   "by": null,
-  "note": "Trades of several notes and the swap fee came after the outside reviews, so this version hasn't had one yet.",
+  "note": "Trades of several notes and the swap fee came after the audit, so this version is waiting for its own.",
   "per": null
  },
  {
@@ -574,7 +574,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakQuoter",
   "address": "0x3e13fca28871ac48ea2ec98f93ca9d0cb916432c",
   "what": "Quotes the router's routes.",
-  "status": "pending",
+  "status": "audited",
   "control": "None.",
   "fns": [
    "quoteExactOut",
@@ -589,7 +589,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakTradeFee",
   "address": "0xba1ce78df29d74448456a0fe593a64307cece020",
   "what": "Cloak's 0.5% on sales out of Cloak's vaults, paid to CloakBuyback.",
-  "status": "pending",
+  "status": "audited",
   "control": "The owner wallet. It can only lower the fee at once.",
   "fns": [
    "acceptOwnership",
@@ -608,7 +608,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakBuyFee",
   "address": "0xcc3be67c864c4399800c599c6135bdb4134e3dc5",
   "what": "Cloak's 0.25% on private swaps out of Gloam's vault, paid to CloakBuyback. The same contract as CloakTradeFee.",
-  "status": "pending",
+  "status": "audited",
   "control": "The owner wallet. It can only lower the fee at once.",
   "fns": [
    "acceptOwnership",
@@ -669,7 +669,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakReceive",
   "address": "0xb65c7d71a079a7f85696e40c7dc6f4a509023ee6",
   "what": "Receive addresses anyone can pay, moved into the private balance.",
-  "status": "pending",
+  "status": "audited",
   "control": "No owner.",
   "fns": [
    "shield",
@@ -684,7 +684,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakFundsGate",
   "address": "0x866f8c90262159e597eb442fba02a36f4da996c9",
   "what": "Holder proofs for premium bids and gated launches, without showing the balance.",
-  "status": "pending",
+  "status": "audited",
   "control": "No owner.",
   "fns": [
    "confirm",
@@ -701,7 +701,7 @@ export const CONTRACTS: Contract[] = [
   "name": "Funds proof checker (GloamFundsVerifierFinal)",
   "address": "0xbb48c94f61050334dec87060c96990e4d31b18f8",
   "what": "Checks holder proofs for CloakFundsGate.",
-  "status": "pending",
+  "status": "audited",
   "control": "None. Fixed at deploy.",
   "fns": [],
   "by": null,
@@ -713,7 +713,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakReceiptCheck",
   "address": "0xc8c5fad5b7962bfc2f877a34914cdb3b1a1e11e2",
   "what": "Checks private payment receipts.",
-  "status": "pending",
+  "status": "audited",
   "control": "No owner.",
   "fns": [],
   "by": null,
@@ -725,7 +725,7 @@ export const CONTRACTS: Contract[] = [
   "name": "Receipt proof checker (GloamReceiptVerifierFinal)",
   "address": "0xb9afcbb485d40cfa090e7c71e539c28780d338c1",
   "what": "Checks receipts for CloakReceiptCheck.",
-  "status": "pending",
+  "status": "audited",
   "control": "None. Fixed at deploy.",
   "fns": [],
   "by": null,
@@ -737,7 +737,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakWHYPE",
   "address": "0x6521f9729d6c65e5e743de144f5546f334ea7d15",
   "what": "Wrapped HYPE for the routers, a port of WETH9.",
-  "status": "pending",
+  "status": "audited",
   "control": "Nobody.",
   "fns": [
    "approve",
@@ -1407,7 +1407,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakFactory (premium launches)",
   "address": "0x22859119b5cd2b40b4d82de5002739a96800a2b9",
   "what": "Makes sealed-bid launches with $CLOAK holders' premium bids built in.",
-  "status": "pending",
+  "status": "audited",
   "control": "No owner.",
   "fns": [
    "createLaunch"
@@ -1421,7 +1421,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakConfig (premium launches)",
   "address": "0xb720b921ce846cbffc10163f1eb55a83654fa0e9",
   "what": "The launch fee, bid caps and treasury for premium launches and drops.",
-  "status": "pending",
+  "status": "audited",
   "control": "The owner wallet. Loosening a rule waits 3 days, tightening is instant.",
   "fns": [
    "acceptOwnership",
@@ -1457,7 +1457,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakV4Hook (premium launches)",
   "address": "0x7E763b81C51fdA6F68FF0AF18151404a451EAA80",
   "what": "Seeds each premium launch's Uniswap v4 pool and looks after it.",
-  "status": "pending",
+  "status": "audited",
   "control": "No owner. Its fees are fixed.",
   "fns": [
    "beforeSwap",
@@ -1487,7 +1487,7 @@ export const CONTRACTS: Contract[] = [
    "unlockCallback"
   ],
   "by": null,
-  "note": null,
+  "note": "Not open yet. A follow up from the audit comes first.",
   "per": null
  },
  {
@@ -1520,7 +1520,7 @@ export const CONTRACTS: Contract[] = [
    "createLaunch"
   ],
   "by": null,
-  "note": null,
+  "note": "Not open yet. A follow up from the audit comes first.",
   "per": null
  },
  {
@@ -1528,7 +1528,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakConfig (Ramses launches)",
   "address": "0xf44cff9c3c1e01835b297930a6c93dbfecf70057",
   "what": "The launch fee, bid caps and treasury for Ramses launches.",
-  "status": "pending",
+  "status": "audited",
   "control": "The owner wallet. Loosening a rule waits 3 days, tightening is instant.",
   "fns": [
    "acceptOwnership",
@@ -1564,7 +1564,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakRamsesSeeder",
   "address": "0x2751fb07f1ce0778cbe00ea4f7f4286552037f85",
   "what": "Opens each Ramses launch's pool and holds its position.",
-  "status": "pending",
+  "status": "audited",
   "control": "No owner.",
   "fns": [
    "claimHeldFees",
@@ -1584,7 +1584,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakVestingDeployer (Premium launches)",
   "address": "0x17c2e8c6e0f5fd21f7649dd8c68d8499c7afe0bb",
   "what": "Makes the vesting contract that holds a launch creator's tokens on a schedule.",
-  "status": "pending",
+  "status": "audited",
   "control": "The owner wallet, for the one-time GLOAK door only.",
   "fns": [
    "deploy",
@@ -1601,7 +1601,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakVestingDeployer (Ramses launches)",
   "address": "0xe9366d461f305c7d9efb7e76c295ce9fa84b1d92",
   "what": "Makes the vesting contract that holds a launch creator's tokens on a schedule.",
-  "status": "pending",
+  "status": "audited",
   "control": "The owner wallet, for the one-time GLOAK door only.",
   "fns": [
    "deploy",
@@ -1618,7 +1618,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakAuction",
   "address": "",
   "what": "The sealed bid auction of one launch. Bids open at a drand round, everyone pays one clearing price, and the pool opens with the raise.",
-  "status": "pending",
+  "status": "audited",
   "control": "Nobody. Winnings, refunds and the raise wait until their owner takes them.",
   "fns": [
    "claim",
@@ -1644,7 +1644,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakToken",
   "address": "",
   "what": "The token of one launch. A plain ERC20 with a fixed supply.",
-  "status": "pending",
+  "status": "audited",
   "control": "Nobody. No owner, no mint.",
   "fns": [
    "approve",
@@ -1660,7 +1660,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakVesting",
   "address": "",
   "what": "Releases a creator's tokens on a fixed schedule.",
-  "status": "pending",
+  "status": "audited",
   "control": "Nobody.",
   "fns": [
    "release"
@@ -1962,7 +1962,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakDropFactory (premium)",
   "address": "0x428d88a8e9e5f4585302af00a401018731c436d0",
   "what": "Makes sealed NFT drops with premium bids.",
-  "status": "pending",
+  "status": "audited",
   "control": "No owner.",
   "fns": [
    "createDrop"
@@ -1976,7 +1976,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakEscrowDropFactory (premium)",
   "address": "0xab66ffc629abed69ae767d2048a84b0b499d3119",
   "what": "Makes sealed auctions of NFTs that already exist, with premium bids.",
-  "status": "pending",
+  "status": "audited",
   "control": "No owner.",
   "fns": [
    "createDrop"
@@ -2009,7 +2009,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakOtcTokenSaleFactory (OTC)",
   "address": "0xe4cf6d5c0b7e730be1c622d586b918a1e5370207",
   "what": "Makes sealed-bid sales of token blocks, with premium bids. 1% fee to the buyback.",
-  "status": "pending",
+  "status": "audited",
   "control": "The owner wallet sets the fee. Raising it waits a delay, cutting it is instant.",
   "fns": [
    "applyFee",
@@ -2077,7 +2077,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakDrop",
   "address": "",
   "what": "One sealed NFT drop. Bids open at a drand round and ties are drawn.",
-  "status": "pending",
+  "status": "audited",
   "control": "Nobody.",
   "fns": [
    "approve",
@@ -2107,7 +2107,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakEscrowDrop",
   "address": "",
   "what": "One sealed auction of existing NFTs held in escrow.",
-  "status": "pending",
+  "status": "audited",
   "control": "Nobody.",
   "fns": [
    "activate",
@@ -2298,7 +2298,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakBuyback",
   "address": "0xd4ad21a5d1e6bb5ec6f9da1d461bef1d2011461d",
   "what": "Takes Cloak's revenue. 40% to the treasury, 60% buys $CLOAK, 75% of which is burned. Capped at 0.1 HYPE a buy and 0.5 a day.",
-  "status": "pending",
+  "status": "audited",
   "control": "No owner. The treasury names the keeper. The splits are fixed.",
   "fns": [
    "buy",
@@ -2351,7 +2351,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakBurner",
   "address": "0x93a79e56efe7e185653c22b6e5966bd2778d48f9",
   "what": "Burns every $CLOAK it receives with the token's own burn. Anyone can trigger it.",
-  "status": "pending",
+  "status": "audited",
   "control": "Nobody. No owner, no settings.",
   "fns": [
    "burn"
