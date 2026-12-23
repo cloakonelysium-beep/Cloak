@@ -27,7 +27,8 @@ export function warmPqProvers(): void {
 
 /**
  * The follow-ups this device owes (a swap's buffer, a bid), per wallet. They hold no secrets: the keys come back
- * from the account's one signature. Lost storage only delays them until the account acts again.
+ * from the account's one signature. For a trade that spends several notes this record is the only way back to notes that
+ * went out before it ran, so the SDK reads it back before sending any, and Trade asks before the tab closes meanwhile.
  */
 export function launchRecords(wallet: string): { load(): LaunchRecord[]; save(r: LaunchRecord[]): void } {
   const k = `cloak.gloam.pending.v1.${CHAIN_ID}.${wallet.toLowerCase()}`;
@@ -114,7 +115,7 @@ async function collectNow(p: GloamPrivate, issued: { n: number; address: string 
   return made;
 }
 
-type Issued = { n: number; address: string; at?: number; relay?: boolean; found?: boolean };
+type Issued = { n: number; address: string; at?: number; relay?: boolean; name?: boolean; found?: boolean };
 const loadIssued = async (p: GloamPrivate): Promise<Issued[]> => {
   try {
     return JSON.parse((await openBox(p, "receive")) ?? "[]") as Issued[];
@@ -122,6 +123,15 @@ const loadIssued = async (p: GloamPrivate): Promise<Issued[]> => {
     return [];
   }
 };
+
+/** A new receive address kept for one name's refund: whatever comes back moves into the private balance by itself. */
+export async function nameRefundAddress(p: GloamPrivate): Promise<`0x${string}`> {
+  const list = await loadIssued(p);
+  const n = list.reduce((m, x) => Math.max(m, x.n + 1), 0);
+  const address = await p.receiveAddress(n);
+  await sealBox(p, "receive", JSON.stringify([...list, { n, address, at: Math.floor(Date.now() / 1000), relay: true, name: true }]));
+  return address;
+}
 
 /**
  * Auto-shield on open (docs/specs/AUTO-SHIELD.md, option 1). On every sign-in: this device's receive addresses, plus

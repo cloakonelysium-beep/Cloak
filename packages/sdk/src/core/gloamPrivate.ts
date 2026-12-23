@@ -20,7 +20,7 @@
  */
 import { encodeAbiParameters, encodeFunctionData, keccak256, parseAbi, toBytes, toHex, zeroAddress, type Address, type Hex, type PublicClient, type WalletClient } from "viem";
 import * as gloam from "@gloamtrade/sdk";
-import { privateKeyToAccount } from "viem/accounts";
+import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
 import { ACCOUNT_TYPED_DATA } from "../private/crypto.js";
 import { SIGNATURE_FORMS, UnstableSignatureError, canonicalSignature, sameSigner, signatureForms, signatureInForm, type SignatureForm, type SignatureFormStore } from "./sigForms.js";
 import { secureRandom, splitAmount, type ScheduledPiece, type Status } from "../private/common.js";
@@ -1252,13 +1252,18 @@ export class GloamPrivate {
     let rec: LaunchRecord;
     let last: LaunchRecord | undefined;
     try {
-      rec = await launchSwap(from, { router, route, assetIn, amountIn, assetOut, amountOut, deadline, to: viaRouter ? to : undefined }, onStatus, (r) => {
+      rec = await launchSwap(from, { router, route, assetIn, amountIn, assetOut, amountOut, deadline, to: viaRouter ? to : undefined }, onStatus, (r, several) => {
         last = r;
         this.remember(r);
+        // Several notes wait at the trade's own address until it runs, and only this record leads back to them. Checked
+        // before each one goes out: a browser that doesn't keep it (storage full or blocked) trades one note at a time
+        if (several && this.cfg.records && "id" in r && !this.cfg.records.load().some((x) => "id" in x && x.id === r.id)) {
+          throw new Error("This browser isn't saving data for this site, which a trade this size needs. Turn on site storage or free some space, or trade a smaller amount.");
+        }
       });
     } catch (e) {
-      // what already went out comes back now rather than on the next open
-      if (this.cfg.records) await this.finishPending(onStatus).catch(() => {});
+      // what already went out comes back now rather than on the next open (twice if a note lands during the first)
+      if (this.cfg.records) for (let i = 0; i < 2 && (i === 0 || (last && "id" in last && this.cfg.records.load().some((x) => "id" in x && x.id === (last as { id: Hex }).id))); i++) await this.finishPending(onStatus).catch(() => {});
       else if (last && this.launchCore) await finishPending(this.launchCore, [last], { cores: this.cores }, onStatus).catch(() => {});
       throw e;
     }
@@ -1756,6 +1761,27 @@ export class GloamPrivate {
       out.push({ call: { kind: "gloamUnshield", to: core.config.pool, data, nullifier: s.nullifier }, notBefore: times[i], amount: s.amount, to });
     }
     return out;
+  }
+
+  // ── names (gloamNames.ts) ─────────────────────────────────────────────
+
+  /**
+   * Who holds this account's @names in Gloam's registry: a key made from the account's seed, the same on every device,
+   * that says nothing about the wallet. Whoever holds a name can point it elsewhere or give it away.
+   */
+  nameHolder(): PrivateKeyAccount {
+    const N = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
+    const k = BigInt(keccak256(encodeAbiParameters([{ type: "string" }, { type: "uint256" }], ["cloak-names-holder-v1", this.cores[0].keys.noteSeed])));
+    return privateKeyToAccount(toHex((k % (N - 1n)) + 1n, { size: 32 }));
+  }
+
+  /** Cash out enough HYPE that `to` receives at least `amount` after the vault's fee. */
+  async payHypeOut(to: Address, amount: bigint, onStatus: Status = () => {}): Promise<Hex> {
+    const c = await this.coreFor(zeroAddress, amount);
+    const bps = await this.feeBpsOf(c);
+    // rounded up, and a few wei over: a payout from several notes rounds the fee once per note
+    const gross = (amount * 10_000n) / (10_000n - bps) + 100n;
+    return this.unshieldHype(to, gross, onStatus);
   }
 
   // ── receive addresses (CloakGloamReceive) ─────────────────────────────

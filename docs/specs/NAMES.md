@@ -11,10 +11,32 @@
   Names and short addresses are testnet only for now (Bob, Dec 22).
 - Checked live, read only, Dec 19: `@duke` has its post-quantum key set and pays a `gloamr2.` address. `@cloak` is
   unregistered (5 letters: 5 $GLOAM a year).
-- Not built: showing this account's own names (needs the registry's events for its key), buying a name from Elysium
-  (waits on Gloam, below), and names in payment links, OTC and the MCP tools.
+- Not built: names in payment links, OTC and the MCP tools, renewing a name, and pointing one at another address.
 
-Status: **unblocked Dec 11, 22:17 UTC: Gloam's post-quantum names are live** (`GloamNamesPQ` on Robinhood Chain at
+**Built (Dec 23): buying a name with HYPE, on Cloak, without waiting for Gloam.** The registry lets anyone buy a name for
+somebody else, so Cloak's relay does. The page is `/app/names`, hidden on mainnet until Bob announces it.
+
+1. The person searches a name and picks 1, 2 or 5 years. The relay quotes a price in HYPE and an address made for that one
+   order. The order is sealed by the relay, so its terms can't be changed, and saved on the person's device before paying.
+2. The app cashes that much HYPE out of the private balance to that address.
+3. The relay (`services/keeper/names.mjs`) registers the name to its own wallet with the person's keys, adds the
+   post-quantum half (only a name's holder may), and hands the name to a key made from the person's private account. Then
+   it sweeps the HYPE. Its $GLOAM pays Gloam.
+
+- **If a step fails:** every step is read from the chains, so the same order can be sent again, also after a restart. If
+  somebody else took the name first, the HYPE goes back to one of the person's receive addresses, less that transfer's
+  gas, and moves into the private balance by itself.
+- **What the person trusts the relay with:** the HYPE between paying and getting the name. It can't change who the name
+  pays or hold back one it handed over.
+- **What's public:** the name, the private address it pays, and that some private balance paid the price at that time.
+- **Settings on the keeper:** `NAME_PRICES` ("3:a,4:b,5:c", HYPE a year for 3, 4 and 5 or more characters; unset means off),
+  `NAMES_PER_DAY` (50), and for a test on a copy of the chain `NAMES_RPC`. It needs $GLOAM and a little ETH on Robinhood
+  Chain in the relay's wallet. On testnet it stays off, since names cost real $GLOAM.
+- **Prices are fixed in HYPE,** so they need a look when $GLOAM or HYPE moves a lot. The daily limit caps what a wrong price
+  can cost.
+- Tests: `services/keeper/names.test.mjs`, and `e2e-gloam/fork-names.mjs` on a copy of Robinhood Chain with the real registry.
+
+Earlier status (Dec 11): **unblocked Dec 11, 22:17 UTC: Gloam's post-quantum names are live** (`GloamNamesPQ` on Robinhood Chain at
 `0xEF8103d6563e0C292655c1a8a3624b3a6171cD4a`, checked on chain Dec 12: it reads the registry at `0x62c4…3457`, and no
 name has a post-quantum key set yet, Duke's included). Not started: after launch, on Bob's word. First written Dec 9, rewritten Dec 11 after reading
 how Gloam's names work (Gloam's repository at `5e82e3cc`) and Duke's note that Gloam built the backend for free and
@@ -127,7 +149,7 @@ built and free (Dec 19). **Buying** one from Elysium stays parked until Gloam of
 (the idea above for Duke). Until then Cloak doesn't send users to buy $GLOAM. `@cloak` was unregistered on Dec 19 (5
 letters: 5 $GLOAM a year), worth taking for Cloak itself.
 
-## Open questions
+## Open questions (Dec 11, the first is answered by the Dec 23 build above)
 
 1. Duke's answer to the idea above.
 2. When `GloamNamesPQ` goes live on mainnet, and when gloam.trade switches post-quantum addresses on

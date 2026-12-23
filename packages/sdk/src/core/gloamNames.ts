@@ -12,8 +12,10 @@
  * Nothing here moves money. Call resolvePayee before proving, and show the payer what it resolved to.
  */
 import * as gloam from "@gloamtrade/sdk";
-import { createPublicClient, http, parseAbi, toBytes, zeroAddress, type Address, type Hex } from "viem";
+import { createPublicClient, http, parseAbi, toBytes, toHex, zeroAddress, type Address, type Hex } from "viem";
 
+/** GloamNames, the registry itself, on Robinhood Chain mainnet. */
+export const GLOAM_NAMES: Address = "0x62c435CE6886fa91e3b0e91500c6dC9219723457";
 /** GloamNamesPQ on Robinhood Chain mainnet (reads the registry at 0x62c4…3457; live since Dec 11). */
 export const GLOAM_NAMES_PQ: Address = "0xEF8103d6563e0C292655c1a8a3624b3a6171cD4a";
 export const GLOAM_NAMES_CHAIN_ID = 4663;
@@ -55,6 +57,64 @@ export function pqTagFromKeys(keyX: Hex, keyY: Hex, mlkemKey: Hex): string {
   body.set(k, 65);
   return gloam.PQ_RECEIVE_TAG_PREFIX + b64url(body);
 }
+
+/** The public keys inside a gloamr2 address (with or without `cloak:`), as the names registry takes them. Null for
+ *  anything that isn't a whole one. The opposite of pqTagFromKeys. */
+export function namePartsOf(address: string): { tag: string; keyX: Hex; keyY: Hex; mlkem: Hex } | null {
+  const tag = address.trim().replace(/^cloak:/, "");
+  if (!gloam.isPostQuantumReceiveTag(tag)) return null;
+  const b = Uint8Array.from(atob(tag.slice(gloam.PQ_RECEIVE_TAG_PREFIX.length).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+  if (b.length !== 65 + 1184 || b[0] !== 4) return null;
+  return { tag, keyX: toHex(b.slice(1, 33)), keyY: toHex(b.slice(33, 65)), mlkem: toHex(b.slice(65)) };
+}
+
+/** Whether anyone can take `name` now. One that Gloam has set aside counts as taken. */
+export async function gloamNameFree(name: string, opts: { rpcUrls?: string[] } = {}): Promise<{ name: string; free: boolean }> {
+  const n = gloamNameOf(name.startsWith("@") ? name : `@${name}`);
+  if (!n) throw new Error("A name is 3 to 20 letters, digits or underscores.");
+  const abi = parseAbi(["function available(string name, address account) view returns (bool)"]);
+  let last: unknown;
+  for (const url of opts.rpcUrls ?? GLOAM_NAMES_RPCS) {
+    try {
+      const free = await createPublicClient({ transport: http(url) }).readContract({ address: GLOAM_NAMES, abi, functionName: "available", args: [n, "0x000000000000000000000000000000000000dEaD"] });
+      return { name: n, free };
+    } catch (e) {
+      last = e;
+    }
+  }
+  throw new Error("Couldn't check that name just now. Try again in a moment.", { cause: last });
+}
+
+/** An order for a name, as Cloak's relay quoted it. Keep the whole of it until the name is yours: it finishes the
+ *  purchase, or brings the money back, however often it's sent. It holds no secret. */
+export interface NameOrder {
+  order: { name: string; years: number; address: string; holder: Address; refundTo: Address; price: string; until: number };
+  seal: Hex;
+  payTo: Address;
+}
+export type NameClaim = { done: true; name: string; tx?: Hex } | { done: false; waiting: true; paid: string; price: string } | { done: false; refunded: true; amount: string; reason: string };
+
+async function askRelay<T>(relayUrl: string, path: string, body: unknown, fetchImpl: typeof fetch): Promise<T> {
+  const r = await fetchImpl(`${relayUrl.replace(/\/+$/, "")}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(180_000) });
+  const j = (await r.json().catch(() => ({}))) as T & { error?: string };
+  if (!r.ok) throw Object.assign(new Error(j.error ?? "Names can't be bought right now."), { status: r.status });
+  return j;
+}
+
+/** A price in HYPE for a name, and the one-time address to pay it to from the private balance. The quote is checked
+ *  against what was asked before it's returned, so a relay can't sell another name or keys that aren't the buyer's. */
+export async function quoteName(relayUrl: string, ask: { name: string; years: number; address: string; holder: Address; refundTo: Address }, fetchImpl: typeof fetch = fetch): Promise<NameOrder> {
+  const tag = ask.address.replace(/^cloak:/, "");
+  const q = await askRelay<NameOrder>(relayUrl, "/names/quote", { ...ask, address: tag }, fetchImpl);
+  const o = q.order;
+  const low = (x: string) => String(x).toLowerCase();
+  if (o?.name !== gloamNameOf(`@${ask.name.replace(/^@/, "")}`) || o.years !== ask.years || o.address !== tag || low(o.holder) !== low(ask.holder) || low(o.refundTo) !== low(ask.refundTo) || !/^0x[0-9a-fA-F]{40}$/.test(q.payTo) || !/^\d+$/.test(o.price)) {
+    throw new Error("The relay's quote doesn't match what you asked for.");
+  }
+  return q;
+}
+/** Finish a paid order: the name bought and handed over, or the money sent back. Safe to call again at any time. */
+export const claimName = (relayUrl: string, q: NameOrder, fetchImpl: typeof fetch = fetch): Promise<NameClaim> => askRelay(relayUrl, "/names/claim", { order: q.order, seal: q.seal }, fetchImpl);
 
 export interface ResolvedName {
   name: string;

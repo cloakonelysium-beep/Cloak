@@ -29,6 +29,8 @@ interface Issued {
   at: number;
   /** made for a Relay deposit address (Receive's "another network"): delivers there only, never shown as the Elysium address */
   relay?: boolean;
+  /** kept for a name's refund (the Names page) */
+  name?: boolean;
 }
 
 const load = async (p: GloamPrivate): Promise<Issued[]> => {
@@ -296,7 +298,7 @@ function DepositWay({ view }: { view: Exclude<DepositView, "menu"> }) {
                 const st = state[x.address];
                 return (
                   <div key={x.n} className="pay-row">
-                    <div><b className="mono">{x.address.slice(0, 8)}…{x.address.slice(-6)}</b><span className="xs mute">#{x.n + 1} · {new Date(x.at * 1000).toLocaleDateString()}{x.relay ? " · via Relay" : ""}</span></div>
+                    <div><b className="mono">{x.address.slice(0, 8)}…{x.address.slice(-6)}</b><span className="xs mute">#{x.n + 1} · {new Date(x.at * 1000).toLocaleDateString()}{x.name ? " · for a name" : x.relay ? " · via Relay" : ""}</span></div>
                     {st?.waiting.length ? <span className="pill">Arriving</span> : st?.delivered.length ? <span className="pill ok">{st.delivered.length === 1 ? st.delivered[0].amount : `${st.delivered.length} payments`}</span> : <span className="xs mute">Nothing yet</span>}
                   </div>
                 );

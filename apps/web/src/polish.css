@@ -327,3 +327,10 @@
 .sn-wait-rows { display: grid; gap: 10px; }
 .sn-wait-row { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; }
 @media (prefers-reduced-motion: reduce) { .spin, .btn-loading::after { animation-duration: 2.4s; } .sn-wait, .sn-wait-card { animation: none; } .sn-wait.out { visibility: hidden; } }
+
+/* ── Names ── */
+.name-box { display: flex; align-items: center; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 0 14px; }
+.name-box:focus-within { border-color: var(--signal-line); box-shadow: 0 0 0 3px var(--signal-soft); }
+.name-box > span:first-child { font: 400 22px var(--font-num); color: var(--mute); }
+.name-box .input { flex: 1; min-width: 0; height: 58px; padding: 0; border: 0; background: transparent; box-shadow: none; font-size: 22px; letter-spacing: -0.02em; }
+.name-notes { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; font-size: 13.5px; line-height: 1.5; color: var(--soft); }

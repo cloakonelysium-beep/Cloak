@@ -23,6 +23,7 @@ import { startSchedule } from "./schedule.mjs";
 import { createGloamRelay } from "./gloam.mjs";
 import { createGloamPartner, createPartnerTotal } from "./gloamPartner.mjs";
 import { baseClients, createShortAddresses } from "./shortAddress.mjs";
+import { createNameSales, nameClients, namePrices } from "./names.mjs";
 import { createOtcGasless } from "./otc.mjs";
 import { createGloamLoop } from "./gloamLoop.mjs";
 import { createBuybackJob } from "./buyback.mjs";
@@ -155,6 +156,21 @@ if (partnerTotal) {
 // SHORT_ADDRESSES=0; on mainnet only with SHORT_ADDRESSES=1 (not there yet: Bob, Dec 22)
 const shortAddresses = (process.env.SHORT_ADDRESSES ?? (CHAIN_ID === elysium.id ? "0" : "1")) !== "1" || (chain === anvilLocal && !process.env.BASE_RPC) ? null
   : createShortAddresses({ ...baseClients(account, process.env.BASE_RPC ? list(process.env.BASE_RPC) : undefined), dailyWei: parseEther(process.env.SHORT_ADDRESS_DAILY_ETH ?? "0.0003"), log: console.log });
+// buys Gloam @names for people who pay in HYPE (names.mjs), with this same wallet's $GLOAM and ETH on Robinhood Chain.
+// Only where NAME_PRICES is set ("3:0.6,4:0.2,5:0.08", HYPE a year by length). Never on testnet with the real registry:
+// it would hand out names bought with real $GLOAM for test HYPE. NAMES_RPC points it at a local copy instead.
+const NAME_PRICES = namePrices(process.env.NAME_PRICES);
+if (process.env.NAME_PRICES && !NAME_PRICES) console.error("[names] NAME_PRICES isn't readable, names stay off");
+const nameSales = !NAME_PRICES || (CHAIN_ID !== elysium.id && !process.env.NAMES_RPC) ? null
+  : createNameSales({
+      names: nameClients(account, process.env.NAMES_RPC),
+      pay: { publicClient, keeper: account.address },
+      sendPay: (key, tx) => createWalletClient({ account: key, chain, transport }).sendTransaction(tx),
+      prices: NAME_PRICES,
+      secret: keccak256(new TextEncoder().encode(`cloak-names:${PK}`)),
+      perDay: Number(process.env.NAMES_PER_DAY ?? 50),
+      log: console.log,
+    });
 /** The partner relay's public status: no count of what it sent, which would show each cash out as Cloak's as it lands. */
 function partnerStatus() {
   const p = gloamRelay?.stats().partner;
@@ -671,6 +687,35 @@ createServer((req, res) => {
     });
     return;
   }
+  if (req.method === "POST" && (path === "/names/quote" || path === "/names/claim")) {
+    if (!nameSales) return send(req, res, 503, { error: "names can't be bought here yet" });
+    if (limited(req)) return send(req, res, 429, { error: "too many requests, try again in a minute" });
+    let body = "";
+    req.on("data", (c) => {
+      body += c;
+      if (body.length > 8_192) {
+        if (!res.headersSent) send(req, res, 413, { error: "request too large" });
+        req.destroy();
+      }
+    });
+    req.on("end", async () => {
+      if (res.headersSent) return;
+      let ask;
+      try {
+        ask = JSON.parse(body);
+      } catch {
+        return send(req, res, 400, { error: "malformed request" });
+      }
+      try {
+        work.relayAt = Date.now();
+        send(req, res, 200, await (path === "/names/quote" ? nameSales.quote(ask) : nameSales.claim(ask)));
+      } catch (e) {
+        refused("names", e.status ?? 503, e.status ? e.message : "problem");
+        send(req, res, e.status ?? 503, { error: e.status ? e.message : "try again in a minute" });
+      }
+    });
+    return;
+  }
   if (req.method === "POST" && path === "/short-address") {
     if (!shortAddresses) return send(req, res, 503, { error: "short addresses are off on this keeper" });
     if (limited(req)) return send(req, res, 429, { error: "too many requests, try again in a minute" });
@@ -768,7 +813,7 @@ createServer((req, res) => {
   }
   if (req.method === "GET" && (path === "/" || path === "/health")) {
     status.awake.why = pendingWork(); // live, not as of the last self-ping (up to 10 minutes old)
-    keeperGas().then((gas) => send(req, res, 200, { ...status, gas, relay: !!gloamRelay, partner: partnerStatus(), shortAddresses: shortAddresses?.status() ?? null, schedule: !!gloamRelay, leaves: leafVaults.map((v) => v.address), claimDelay: CLAIM_DELAY, pushClaims: PUSH_CLAIMS }));
+    keeperGas().then((gas) => send(req, res, 200, { ...status, gas, names: nameSales?.status() ?? null, relay: !!gloamRelay, partner: partnerStatus(), shortAddresses: shortAddresses?.status() ?? null, schedule: !!gloamRelay, leaves: leafVaults.map((v) => v.address), claimDelay: CLAIM_DELAY, pushClaims: PUSH_CLAIMS }));
     return;
   }
   send(req, res, 404, { error: "not found" });
