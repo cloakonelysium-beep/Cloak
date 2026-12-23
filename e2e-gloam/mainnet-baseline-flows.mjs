@@ -12,6 +12,7 @@
 //   6. the buyback: price observations, a buy from the keeper, the split (75% to the burner).
 //
 //   NODE_USE_ENV_PROXY=1 node e2e-gloam/mainnet-baseline-flows.mjs
+//   LIVE_DEPLOY=1 NODE_USE_ENV_PROXY=1 node e2e-gloam/mainnet-baseline-flows.mjs   # against the deployed contracts
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -46,8 +47,10 @@ let pub;
 try {
   console.log("The baseline on a fork of Elysium mainnet, every flow with real post-quantum proofs");
   // ── 0. deploy, as mainnet will have it ─────────────────────────────────────────────────────────────────
-  execFileSync("node", [join(REPO, "e2e-gloam/deploy-baseline-mainnet.mjs"), "--rehearse"], { env: { ...process.env, FORK_RPC: rpcUrl, REHEARSAL_OUT: OUTF }, stdio: ["ignore", "ignore", "inherit"], maxBuffer: 64 << 20 });
-  const R = JSON.parse(readFileSync(OUTF, "utf8"));
+  // LIVE_DEPLOY=1: the contracts as they are on mainnet now (deployments/elysium-mainnet.json), not a fresh deploy
+  const LIVE = process.env.LIVE_DEPLOY === "1";
+  if (!LIVE) execFileSync("node", [join(REPO, "e2e-gloam/deploy-baseline-mainnet.mjs"), "--rehearse"], { env: { ...process.env, FORK_RPC: rpcUrl, REHEARSAL_OUT: OUTF }, stdio: ["ignore", "ignore", "inherit"], maxBuffer: 64 << 20 });
+  const R = JSON.parse(readFileSync(LIVE ? join(REPO, "deployments/elysium-mainnet.json") : OUTF, "utf8"));
   console.log(`  deployed: CloakRouter ${R.CloakRouter}, launch vault ${R.CloakLaunchVault}, governor ${R.CloakGovernor}`);
   const M = deployments[CHAIN];
   const GM = JSON.parse(readFileSync(join(REPO, "deployments/elysium-mainnet-gloam.json"), "utf8"));

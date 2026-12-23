@@ -118,11 +118,11 @@ ended at deploy, and the withdrawal fee on Cloak's vaults is 0%. Mainnet's exact
 
 ## Read them yourself
 
-Mainnet addresses (every one is in `deployments/elysium-mainnet-*.json` and the SDK's `deploymentFor(99901)`):
-- Launch fee, bid caps, launch floors and setup mode: `CloakConfig` `0xbf9d…3080` (`launchFeeBps`, `auctionLimit`,
-  `launchFloors`, `setupMode`).
+Mainnet addresses (every one is in `deployments/elysium-mainnet.json` and the SDK's `deploymentFor(99901)`):
+- Launch fee, bid caps, launch floors and setup mode: `CloakConfig` (premium launches) `0xb720…a0e9` (`launchFeeBps`,
+  `auctionLimit`, `launchFloors`, `setupMode`).
 - Every launch's own terms, including its minimum raise: `CloakAuction.params()`, shown on its page under "Terms and maths".
-- Vault fees and caps: `withdrawFeeBps()` and the asset limits on Gloam's vault `0x89d3…2164`, the launch vault
-  `0x8490…1726` and the ecosystem vault `0x5ab0…046d`.
-- The trade fee: `CloakTradeFee` `0xb6aa…5094`.
-- Batch settings: `CloakGloamBatcherV4` `0xabc1…b16a` (`roundSecs`, `maxSlippageBps`, `refundAfter`).
+- Vault fees and caps: `withdrawFeeBps()` and the asset limits on Gloam's vault `0x10c4…87e1`, the launch vault
+  `0xb26a…ef30` and the ecosystem vault `0x0d5e…8261`.
+- The trade fees: `CloakTradeFee` `0xba1c…e020` (sales) and `CloakBuyFee` `0xcc3b…3dc5` (swaps out of Gloam's vault).
+- Batch settings: `CloakBatcher` `0xa0e2…8a8f` (`roundSecs`, `maxSlippageBps`, `refundAfter`).

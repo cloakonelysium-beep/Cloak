@@ -47,31 +47,31 @@ CloakGloamBids, CloakGloamReceive and the old vaults) are legacy or retired sinc
 ## Live on Elysium mainnet (chain `99901`)
 
 Cloak v2 has run on Elysium mainnet since Nov 16. **Since Dec 12 it runs the post-quantum baseline** on Gloam's
-post-quantum vault: 35 contracts, all source-verified, deployed in blocks 23,463,847 to 23,464,628 after the same deploy
-was rehearsed on a mainnet fork with every flow and real proofs. Anything still in the earlier vaults moves over with
+post-quantum vault, and since Dec 23 on this set: deployed in blocks 29,989,612 to 29,990,223 after the same
+deploy was rehearsed on a mainnet fork with every flow and real proofs. Anything still in the earlier vaults moves over with
 the app's one-tap move. Which old contract is legacy or retired, and why: [`docs/MAINNET-CONTRACTS.md`](docs/MAINNET-CONTRACTS.md).
 Every address with its status and controls: [oncloak.xyz/security](https://oncloak.xyz/security).
 
 | Contract | Address |
 |---|---|
 | Gloam's post-quantum vault (run by Gloam) / its memo board / GloamProofStage | `0x10c4b04c78c9d4713877f36f0ded13ac61f487e1` / `0xb99db19cdeaf3779013a75f2cb7a13d0eecd075a` / `0x2c00706190Ea23f8c56Fe6f8706e83b5F9D177d2` |
-| CloakLaunchVault / its guard | `0xea756fb05bb259c04c9ee596285221f71ac306c2` / `0x1f22d16d653ed8324f7c276e24fdb81cf39b06db` |
-| CloakEcosystemVault / its guard | `0xab7669eced2876bbbdff906891f73643279e4ada` / `0x6cc75be38b99053aa60562fe64bfd1f8bf715b0e` |
-| CloakRouter / CloakRoutePools / CloakRouterSettings / CloakQuoter / CloakTradeFee | `0x6d7cae8b84992ac88c60f4e4c416ffdfd4ceb7d7` / `0xcaac86c744c54ed779cfa311e4f399c6f5f8964e` / `0x6395e345ba9ee2a8eeeab3dbc0fb12ef4a8e4ec2` / `0x287d4b6374b6550f120843167ea7cfefe3eeeafb` / `0x3e78f474124119e8963ef74bf0071d2b41667429` |
-| CloakBatcher / CloakBids / CloakReceive | `0x6f648cb063401484df2ada3025358e22a81b1afa` / `0x9c72868153a1c1eac8c88f042887cf06325a8596` / `0xeba22344f608c6b645517ef867922d09dd25f0e2` |
-| CloakFundsGate / CloakReceiptCheck | `0xf4c5064805df42d2df731acd7a948a3873779e36` / `0xeff658f86f796ed5dfad8c3ecbc8210627a80fe5` |
-| CloakFactory (premium) / CloakConfig / CloakV4Hook, from block 23464078 | `0xf2cdd24f52ec9332b2444dd88729a9514cb9c398` / `0x0334c4fc6749ca90c5cdd85d2f83338d83431376` / `0xEF1a6351886FC97635442AFa271f574c51F72a80` |
-| CloakFactory (Ramses) / CloakConfig / CloakRamsesSeeder | `0xe91ab0ca58a4eb88520324f36d6be61f9a9d3773` / `0x5bd7f0e30bb8a57533a38533bd362d8c74465453` / `0xbe1d846afc3302fb19eff7445ff8bb45b4260690` |
-| CloakPremiumConfig (15% for 1M $CLOAK) | `0x2d125ee28fff53ceed96c8ed3a3d6dd876aad69b` |
-| CloakDropFactory / CloakEscrowDropFactory (premium) | `0x2a8e7c5e0b7a580948c52f6418a788a8edeb6a8a` / `0x8babb8bafdbfa589ba419bc85d034971f5545601` |
-| $CLOAK / CloakBurner / CloakBuyback / CloakGovernor | `0x5ded55d1b995088658fd9cd7c4df7d7005a8d877` / `0x93a79e56efe7e185653c22b6e5966bd2778d48f9` / `0xc860facc4c66b4069d7dc899fb46afd3554f5dcb` / `0xe1b964433bdbee455df0edec8f129f04b9587016` |
-| Cloak OTC: token list / sale factory / deal links / wanted posts | `0xfc23caeb03c30ea47f655f8a678a9e5a40f82b77` / `0x29f5298695ad46861ea0b032e8368b1440b970c9` / `0xd9c2068fd6d50b78cce938ff7ef757094fb62bbe` / `0xff8c6ba073df924d105c54145744b2f839529ff3` |
-| Move routers (old vaults into the new ones): Gloam's / Cloak's launch vault / Cloak's ecosystem vault | `0xf693e718f0a5608b435a1de9f9935b728cdf7611` / `0xb7e295d0337cd7c1c82c6ca6972f1c576d37a49d` / `0x3052c60b298bbe12bccd3814747f6a0b0a4d50c6` |
+| CloakLaunchVault / its guard | `0xb26a10ed04513038f5164f7e6079411bfc7cef30` / `0x053dababd59dcd88841e4ab6c944a46bbb97281a` |
+| CloakEcosystemVault / its guard | `0x0d5e6b06d1faa0c078b4322563662856e6358261` / `0xf4fdbe90e9b5a40073ddbe255f86a69350378ca6` |
+| CloakRouter / CloakRoutePools / CloakRouterSettings / CloakQuoter / CloakTradeFee / CloakBuyFee | `0xf9e30f01ef3b385464a2267e928c8deab4de2b1d` / `0x6423cf5ce19899bc54203c063314b53362cff20d` / `0x19ba04a17ccd3e3f84760a5c92a850b7bdb73163` / `0x3e13fca28871ac48ea2ec98f93ca9d0cb916432c` / `0xba1ce78df29d74448456a0fe593a64307cece020` / `0xcc3be67c864c4399800c599c6135bdb4134e3dc5` |
+| CloakBatcher / CloakBids / CloakReceive | `0xa0e2346a5b54bb02e1e6d5c1b9b1d3ad1c198a8f` / `0x2d81166dc3da14b181cd37bdab91406c3f0dce99` / `0xb65c7d71a079a7f85696e40c7dc6f4a509023ee6` |
+| CloakFundsGate / CloakReceiptCheck | `0x866f8c90262159e597eb442fba02a36f4da996c9` / `0xc8c5fad5b7962bfc2f877a34914cdb3b1a1e11e2` |
+| CloakFactory (premium) / CloakConfig / CloakV4Hook, from block 29989910 | `0x22859119b5cd2b40b4d82de5002739a96800a2b9` / `0xb720b921ce846cbffc10163f1eb55a83654fa0e9` / `0x7E763b81C51fdA6F68FF0AF18151404a451EAA80` |
+| CloakFactory (Ramses) / CloakConfig / CloakRamsesSeeder | `0xd7b65c1fa664322f9dcc933f686df1a85b6ae159` / `0xf44cff9c3c1e01835b297930a6c93dbfecf70057` / `0x2751fb07f1ce0778cbe00ea4f7f4286552037f85` |
+| CloakPremiumConfig (15% for 1M $CLOAK) | `0xacbe841b66cc5deef1b0dff8777b57782cc6fe8c` |
+| CloakDropFactory / CloakEscrowDropFactory (premium) | `0x428d88a8e9e5f4585302af00a401018731c436d0` / `0xab66ffc629abed69ae767d2048a84b0b499d3119` |
+| $CLOAK / CloakBurner / CloakBuyback / CloakGovernor | `0x5ded55d1b995088658fd9cd7c4df7d7005a8d877` / `0x93a79e56efe7e185653c22b6e5966bd2778d48f9` / `0xd4ad21a5d1e6bb5ec6f9da1d461bef1d2011461d` / `0x566c8b7b7639664780c5bfb915dd7f11484608cc` |
+| Cloak OTC: token list / sale factory / deal links / wanted posts | `0x0ac80f5423d50c8d7377bd186c5f466bb123dab1` / `0xe4cf6d5c0b7e730be1c622d586b918a1e5370207` / `0x2d3e96a0353a9b698a0bbb49049bd285999cc8dd` / `0xe81d8ac128d2e87823d0917f4c95ca006b46ad3e` |
+| Move routers (old vaults into the new ones): Gloam's / Cloak's launch vault / Cloak's ecosystem vault | `0xf693e718f0a5608b435a1de9f9935b728cdf7611` / `0xeb4b6b632eaf9be9324d530b363a124c6d3ab97e` / `0x9004dd00eabc1db805823d08ed1bfe638493324e` |
 | PoolManager (Uniswap v4) | `0xe2e105d3f7209a9da11f83ccf3e7398a753823f1` |
 
-**Legacy** (kept for moving out and withdrawing; Cloak's two take no new deposits): Gloam's earlier vault
-`0x89d3042390204f57b8b4F8949D3c2203E4002164`, Cloak's earlier launch vault `0x849097aa6081aa9977ceaf30b6d1cd8467b01726`
-and ecosystem vault `0x5ab0ecc7cc6654cf1bfc7247cfeee1ab2887046d`.
+**Legacy** (kept for moving out and withdrawing): Gloam's earlier vault `0x89d3042390204f57b8b4F8949D3c2203E4002164`,
+Cloak's earlier launch vault `0xea756fb05bb259c04c9ee596285221f71ac306c2` and ecosystem vault
+`0xab7669eced2876bbbdff906891f73643279e4ada`.
 
 The full record is in [`deployments/elysium-mainnet.json`](deployments/elysium-mainnet.json), and the SDK carries the same addresses (`deploymentFor(99901)`). Here's what's settled:
 - **Fees:**
