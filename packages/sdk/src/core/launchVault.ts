@@ -155,7 +155,7 @@ export async function launchSwap(
   p: { router: Address; route: Hex; assetIn: Address; amountIn: bigint; assetOut: Address; amountOut: bigint; deadline: bigint; to?: GloamCore },
   onStatus: Status = () => {},
   /** called with the record before the swap is sent, so its buffer is never forgotten if the answer is lost */
-  onRecord: (r: LaunchRecord) => void = () => {},
+  onRecord: (r: LaunchRecord, several?: boolean) => void = () => {},
 ): Promise<LaunchRecord> {
   const pub = core.config.publicClient;
   const to = p.to ?? core;
@@ -186,7 +186,7 @@ export async function launchSwap(
   // saved before each send, with the note it spends, so nothing that went out is ever forgotten
   const sending = (n: Hex) => {
     rec.tried = [...rec.tried!, n];
-    onRecord({ ...rec });
+    onRecord({ ...rec }, before.length > 0);
   };
   let txHash: Hex = "0x";
   try {
@@ -333,9 +333,9 @@ async function finishPocketSwap(core: GloamCore, r: Extract<LaunchRecord, { kind
   const me = signer(core, r.key.nullifier);
   // amounts too small to pay for their own deposit (dust anyone can send to an address) stay where they are
   const dust = r.key.amountIn / 10_000n;
-  const inPocket =
+  const inPocket = async () =>
     asset === zeroAddress ? await pub.getBalance({ address: pocket }) : ((await pub.readContract({ address: asset, abi: parseAbi(["function balanceOf(address) view returns (uint256)"]), functionName: "balanceOf", args: [pocket] })) as bigint);
-  if (inPocket > dust) {
+  if ((await inPocket()) > dust) {
     onStatus("Taking back a trade that didn't finish");
     const data =
       closed || now > r.key.deadline
@@ -377,15 +377,21 @@ async function finishPocketSwap(core: GloamCore, r: Extract<LaunchRecord, { kind
   // a note of this swap that is still in the vault goes back to the balance as a fresh one, so the finished record
   // leaves nothing behind. A send that was refused before it went out needs nothing
   let moved = 0;
+  let unsure = false;
   if (r.state !== "refused") {
     for (const t of r.tried ?? [r.key.nullifier]) {
       const h = await core.renewNote(t, onStatus);
       if (h) {
         txHashes.push(...h);
         moved++;
+      } else if (r.state && !(await pub.readContract({ address: core.config.pool, abi: parseAbi(["function isSpent(bytes32) view returns (bool)"]), functionName: "isSpent", args: [t] }))) {
+        unsure = true; // still in the vault and not moved: its send may yet land in the pocket
       }
     }
   }
+  // A send whose answer was lost can land while all of this runs. The record is the only way back to the pocket, so it
+  // goes only once every note is accounted for and the pocket is empty: the next run takes what came late
+  if (unsure || (await inPocket()) > dust) return null;
   const outcome = [back ? `${closed && r.state === undefined ? "leftover" : "refund"} of ${back} back as ${made === 1 ? "a note" : `${made} notes`}` : "", moved ? "the note that stayed in the vault is a fresh one now" : ""].filter(Boolean).join(", ");
   return { outcome: outcome || (closed ? "swapped, no leftover" : "expired, the note never left the vault"), txHashes };
 }

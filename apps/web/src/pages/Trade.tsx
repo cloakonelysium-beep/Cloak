@@ -162,6 +162,13 @@ export function Trade() {
   const [round, setRound] = useState<{ endsAt: number; round: bigint; roundSecs: number } | null>(null);
   const [now, setNow] = useState(Date.now() / 1000);
   const [busy, setBusy] = useState("");
+  // a trade under way may have notes out that only this tab is about to use: ask before it closes
+  useEffect(() => {
+    if (!busy) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener("beforeunload", ask);
+    return () => removeEventListener("beforeunload", ask);
+  }, [busy]);
   const [res, setRes] = useState<{ ok?: string; tx?: Hex; err?: string }>({});
   const gloak = useGloak();
   const [track, setTrack] = useState<Track | null>(null);

@@ -54,6 +54,13 @@ const MAX_MEMOS_REMEMBERED = 100_000;
 const MAX_MEMOS_PER_PAYMENT = 8;
 /** The largest call relayed, in bytes: three post-quantum proofs and their call. Larger is sent in parts anyway. */
 const MAX_CALL_BYTES = 600_000;
+/** Elysium's most gas for one transaction. A call that needs over 26.7M is still sent, with the spare gas cut to fit:
+ *  asking for more than this is refused by the network, however little the call really uses. */
+const TX_GAS_MAX = 32_000_000n;
+const withSpare = (gas) => {
+  const g = (gas * 12n) / 10n;
+  return g < TX_GAS_MAX || gas > TX_GAS_MAX ? g : TX_GAS_MAX;
+};
 /** How long a staged part's receipt is waited for before the call is refused (parts that land are kept). */
 const STAGE_RECEIPT_MS = 120_000;
 
@@ -717,7 +724,7 @@ export function createGloamRelay({
             throw fail(409, `this call would fail now (a price may have moved while it waited): ${e.shortMessage ?? e.message}`);
           }
         }
-        if (!plan) return sendFilled({ to: body.to, data: body.data, gas: (gas * 12n) / 10n });
+        if (!plan) return sendFilled({ to: body.to, data: body.data, gas: withSpare(gas) });
         // the parts first, each waited for (forward() reads them); what landed is paid for and kept for a retry
         for (const w of writes) {
           const h = await sendFilled({ to: plan.stage, data: w.data, gas: (w.gas * 12n) / 10n });
@@ -733,7 +740,7 @@ export function createGloamRelay({
         } catch (e) {
           throw fail(409, `this call would fail now: ${e.shortMessage ?? e.message}`);
         }
-        return sendFilled({ to: plan.stage, data: plan.forward, gas: (fgas * 12n) / 10n });
+        return sendFilled({ to: plan.stage, data: plan.forward, gas: withSpare(fgas) });
       }).finally(() => relayQueued--);
       sent = true;
       // what was sent for this spend, kept a day: a later request for it waits until this send can no longer land
