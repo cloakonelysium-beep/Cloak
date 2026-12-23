@@ -15,7 +15,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createPublicClient, createWalletClient, formatEther, http, parseAbi, parseEther, toFunctionSelector, zeroAddress } from "viem";
+import { createPublicClient, createWalletClient, formatEther, http, parseAbi, parseEther, parseEventLogs, toFunctionSelector, zeroAddress } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { Cloak, GloamPrivate, GovChoice, deployments, drandRoundTime, gloamPqProvers, govRewards, privateConfigFor } from "@cloakely/sdk";
 import { createGloamLoop } from "../services/keeper/gloamLoop.mjs";
@@ -102,9 +102,17 @@ try {
   const sell = await A.trade(M.cloak.token, M.whype, got / 2n, { slippageBps: 300 });
   await gasOf("private sell of $CLOAK", sell.txHash);
   assert(sell.amountOut > 0n, `sold half back for ${formatEther(sell.amountOut)} HYPE`);
-  // the 0.25% trade fee is only on sales out of Cloak's own vaults (launch and ecosystem tokens) into Gloam's: $CLOAK
-  // lives in Gloam's vault, so its trades pay none
-  assert((await pub.getBalance({ address: R.CloakBuyback })) === fee0, "no Cloak trade fee on $CLOAK, which lives in Gloam's vault (the fee is on sales of Cloak's launch and ecosystem tokens)");
+  // $CLOAK lives in Gloam's vault, so both ways pay CloakBuyFee's 0.25%: of the HYPE that went in, and of the HYPE that came out
+  const FEE = parseAbi(["event TradeFeePaid(bytes32 indexed id, address indexed asset, address indexed to, uint256 amount)", "event LaunchSwap(bytes32 indexed id, address indexed assetIn, address indexed assetOut, uint256 amountIn, uint256 amountOut, uint256 leftover)"]);
+  const paid = async (hash) => {
+    const l = parseEventLogs({ abi: FEE, logs: (await pub.getTransactionReceipt({ hash })).logs });
+    const [f, w] = ["TradeFeePaid", "LaunchSwap"].map((n) => l.filter((x) => x.eventName === n));
+    return f.length === 1 && w.length === 1 && f[0].args.asset === zeroAddress && f[0].args.to.toLowerCase() === R.CloakBuyback.toLowerCase() ? { fee: f[0].args.amount, ...w[0].args } : null;
+  };
+  const [bf, sf] = [await paid(buy.txHash), await paid(sell.txHash)];
+  assert(bf && bf.fee === ((bf.amountIn + bf.leftover + bf.fee) * 25n) / 10_000n, `the buy paid Cloak's 0.25% of what went in (${formatEther(bf?.fee ?? 0n)} HYPE)`);
+  assert(sf && sf.fee === (sf.amountOut * 25n + 9_974n) / 9_975n, `the sell paid 0.25% of what it brought (${formatEther(sf?.fee ?? 0n)} HYPE)`);
+  assert((await pub.getBalance({ address: R.CloakBuyback })) - fee0 === bf.fee + sf.fee, "both went to the buyback, and nothing else did");
 
   // ── 2b. trades of several notes, on an account of its own ───────────────────────────────────────────────
   const carol = clients(rpcUrl, ANVIL_KEYS[6], CHAIN);
@@ -303,12 +311,12 @@ try {
   const kw = createWalletClient({ chain: chainFor(rpcUrl, CHAIN), account: R.keeper, transport: http(rpcUrl) });
   await sendAndLog(pub, "fee income reaches the buyback (stand-in)", alice.wallet.sendTransaction({ to: R.CloakBuyback, value: parseEther("0.3") }));
   // income is split first: 40% to the treasury, 60% to the buying budget
-  // (the batch round's sale paid Cloak's 0.25% fee in too: the split is 40% of whatever arrived)
+  // (the trades above and the batch round's sale paid Cloak's fees in too: the split is 40% of whatever arrived)
   const tre0 = await pub.getBalance({ address: R.treasury });
   const inBb = await pub.getBalance({ address: R.CloakBuyback });
   await sendAndLog(pub, "split", kw.writeContract({ address: R.CloakBuyback, abi: BB, functionName: "split" }));
   const toTre = (await pub.getBalance({ address: R.treasury })) - tre0;
-  assert(inBb > parseEther("0.3") && toTre === (inBb * 4000n) / 10_000n, `the buyback's split: ${formatEther(toTre)} of ${formatEther(inBb)} HYPE (40%) to the treasury, 60% to the budget; ${formatEther(inBb - parseEther("0.3"))} of it was the batch sale's trade fee`);
+  assert(inBb > parseEther("0.3") && toTre === (inBb * 4000n) / 10_000n, `the buyback's split: ${formatEther(toTre)} of ${formatEther(inBb)} HYPE (40%) to the treasury, 60% to the budget; ${formatEther(inBb - parseEther("0.3"))} of it was Cloak's trade fees`);
   let now = Number((await pub.getBlock()).timestamp);
   for (let i = 0; i < 5; i++) {
     await sendAndLog(pub, "observe", kw.writeContract({ address: R.CloakBuyback, abi: BB, functionName: "observe" }));
