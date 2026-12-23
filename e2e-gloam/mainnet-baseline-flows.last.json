@@ -1,63 +1,63 @@
 {
- "at": "2026-12-23T11:52:31.654Z",
- "baseFeeGwei": 0.5,
+ "at": "2026-12-23T13:16:36.131Z",
+ "baseFeeGwei": 0.50005,
  "gas": {
   "shield HYPE (post-quantum)": {
-   "gas": 5542620,
+   "gas": 5552401,
    "txs": 1
   },
   "private send": {
-   "gas": 9774414,
+   "gas": 9704460,
    "txs": 1
   },
   "cash out (staged)": {
-   "gas": 8341578,
+   "gas": 8367373,
    "txs": 1
   },
   "private buy of $CLOAK (Montra pool)": {
-   "gas": 13881498,
+   "gas": 13939816,
    "txs": 1
   },
   "private sell of $CLOAK": {
-   "gas": 13864732,
+   "gas": 13957675,
    "txs": 1
   },
   "private buy from three notes, the swap itself": {
-   "gas": 13808316,
+   "gas": 13847406,
    "txs": 1
   },
   "receive address collected": {
-   "gas": 5991746,
+   "gas": 5976865,
    "txs": 1
   },
   "move from Gloam's old vault": {
-   "gas": 5995260,
+   "gas": 5985520,
    "txs": 1
   },
   "move from Cloak's old launch vault": {
-   "gas": 13509089,
+   "gas": 13534844,
    "txs": 1
   },
   "premium holder bid (gate proof + bid)": {
-   "gas": 9195829,
+   "gas": 9236681,
    "txs": 1
   },
   "batch order": {
-   "gas": 8727457,
+   "gas": 8776314,
    "txs": 1
   },
   "governor: propose, deposit, vote": {
-   "gas": 26234762,
+   "gas": 26120704,
    "txs": 3
   },
   "governor: release with HYPE": {
-   "gas": 11152646,
+   "gas": 11207135,
    "txs": 2
   },
   "buyback buy": {
-   "gas": 402229,
+   "gas": 402261,
    "txs": 1
   }
  },
- "seconds": 572
+ "seconds": 596
 }
