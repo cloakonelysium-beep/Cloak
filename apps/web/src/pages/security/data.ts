@@ -371,7 +371,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakLaunchVault",
   "address": "0xb26a10ed04513038f5164f7e6079411bfc7cef30",
   "what": "Private balances for tokens launched on Cloak, on Gloam's post-quantum proofs. Admits each settled launch of Cloak's launch factories.",
-  "status": "pending",
+  "status": "audited",
   "control": "Its VaultOwnerGuard, controlled by the owner wallet. New tokens and higher caps wait a public 3 days. Lowering a cap is instant. It can never swap a proof checker, and nobody can move a user's funds. The launch pauser can only stop new admissions.",
   "fns": [
    "acceptAdmin",
@@ -405,7 +405,7 @@ export const CONTRACTS: Contract[] = [
    "unshield"
   ],
   "by": null,
-  "note": null,
+  "note": "The audit covers Cloak's code. The vault code underneath is Gloam's.",
   "per": null
  },
  {
@@ -435,7 +435,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakEcosystemVault",
   "address": "0x0d5e6b06d1faa0c078b4322563662856e6358261",
   "what": "Private balances for outside tokens Cloak lists, each after a public 3 days.",
-  "status": "pending",
+  "status": "audited",
   "control": "Its VaultOwnerGuard, controlled by the owner wallet. New tokens and higher caps wait a public 3 days. Lowering a cap is instant. It can never swap a proof checker, and nobody can move a user's funds.",
   "fns": [
    "acceptOwnership",
@@ -460,7 +460,7 @@ export const CONTRACTS: Contract[] = [
    "unshield"
   ],
   "by": null,
-  "note": null,
+  "note": "The audit covers Cloak's code. The vault code underneath is Gloam's.",
   "per": null
  },
  {
@@ -552,7 +552,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakRouterSettings",
   "address": "0x19ba04a17ccd3e3f84760a5c92a850b7bdb73163",
   "what": "Which hooks and pool kinds the router may use.",
-  "status": "pending",
+  "status": "audited",
   "control": "The owner wallet. Adding one waits 3 days, removing one is instant.",
   "fns": [
    "acceptAdmin",
@@ -649,7 +649,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakBids",
   "address": "0x2d81166dc3da14b181cd37bdab91406c3f0dce99",
   "what": "Sealed bids paid from the private balance.",
-  "status": "pending",
+  "status": "audited",
   "control": "No owner.",
   "fns": [
    "exit",
@@ -1495,7 +1495,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakPremiumConfig",
   "address": "0xacbe841b66cc5deef1b0dff8777b57782cc6fe8c",
   "what": "Premium bids. Holders of 1M $CLOAK bid 15% higher, proved privately.",
-  "status": "pending",
+  "status": "audited",
   "control": "The owner wallet. Loosening waits 3 days.",
   "fns": [
    "acceptOwner",
@@ -1506,7 +1506,7 @@ export const CONTRACTS: Contract[] = [
    "tighten"
   ],
   "by": null,
-  "note": null,
+  "note": "Changed after the audit. A queued change now lapses after 14 days.",
   "per": null
  },
  {

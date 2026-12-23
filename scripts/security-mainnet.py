@@ -189,11 +189,14 @@ AUDITED = ["CloakQuoter", "CloakTradeFee", "CloakBuyFee", "CloakReceive", "Cloak
            "CloakToken", "CloakVesting", "CloakDropFactory", "CloakEscrowDropFactory", "CloakDrop", "CloakEscrowDrop",
            "CloakBuyback", "CloakBurner",
            # by Phage Security, fixes rechecked Dec 21 (Bob, Dec 23)
+           "CloakLaunchVault", "CloakEcosystemVault", "CloakBids", "CloakRouterSettings", "CloakPremiumConfig",
            "CloakBatcher", "CloakGovernor", "CloakOtcTokenList", "CloakOtcTokenSaleFactory", "CloakDealLink", "CloakWantedPost"]
 # audited, then changed again before the deploy: the row says what changed
 LAPSE = "Changed after the audit. A queued change now lapses after 14 days."
+VAULT = "The audit covers Cloak's code. The vault code underneath is Gloam's."
 SINCE = {"CloakGovernor": "Changed after the audit. Each action's account is now a small proxy, and queued rules lapse after 14 days.",
-         "CloakOtcTokenList": LAPSE, "CloakOtcTokenSaleFactory": LAPSE, "CloakDealLink": LAPSE, "CloakWantedPost": LAPSE}
+         "CloakOtcTokenList": LAPSE, "CloakOtcTokenSaleFactory": LAPSE, "CloakDealLink": LAPSE, "CloakWantedPost": LAPSE, "CloakPremiumConfig": LAPSE,
+         "CloakLaunchVault": VAULT, "CloakEcosystemVault": VAULT}
 # not open yet: a follow-up from the audit comes first
 NOT_OPEN = ["CloakFactory (Ramses launches)", "CloakV4Hook (Ramses backup)"]
 NEWER = "Trades of several notes and the swap fee came after the audit, so this version is waiting for its own."
