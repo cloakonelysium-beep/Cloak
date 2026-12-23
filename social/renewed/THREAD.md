@@ -2,19 +2,19 @@
 
 ## 1/ (poster: cloak-renewed.png)
 
-Cloak has been rebuilt from the vault up.
+Vitalik told people to keep less money in privacy protocols. Then the Ethereum Foundation said BN254, the curve behind most of them, should be treated as insecure.
 
-New post-quantum vaults. One tap to move your balance. A faster, simpler app. And the audits are in.
+The bet just got harder to make.
 
-Here's what changed 👇
+So Cloak moved. We're now the first native post-quantum privacy protocol on Elysium.
 
 ## 2/ (Bob's post-quantum video)
 
-Cloak now runs on post-quantum vaults, built on Gloam's.
-
-Every private spend is checked with a hash-based proof.
+Every vault Cloak uses now checks a hash-based proof on every private spend, built on Gloam's post-quantum vault.
 
 Private payments are sealed to stay private, even against a future quantum computer.
+
+Here's everything else that changed 👇
 
 ## 3/
 
