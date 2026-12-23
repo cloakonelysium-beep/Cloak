@@ -180,6 +180,7 @@ contract CloakRouterV5Test is Test {
             address(weth),
             address(0),
             address(tf),
+            _buyFees(),
             address(st)
         );
 
@@ -192,6 +193,11 @@ contract CloakRouterV5Test is Test {
         t2.mint(address(this), 10_000e18);
         t2.approve(address(lv2), type(uint256).max);
         lv2.shieldBound(address(t2), 5_000e18, bytes32(uint256(0x2A)), hex"00");
+    }
+
+    /// The fee on swaps out of Gloam's vault: none here, CloakRouterBuyFee.t.sol runs these tests again with one.
+    function _buyFees() internal virtual returns (address) {
+        return address(0);
     }
 
     function _poseidon() internal returns (address addr) {

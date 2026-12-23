@@ -16,7 +16,7 @@
 //      a VaultOwnerGuard; CloakReceiptCheck;
 //   6. premium drops: CloakDropFactory and CloakEscrowDropFactory (premium);
 //   7. $CLOAK: CloakBuyback (tCLOAK's pool) and CloakGovernor (lockers earn the HYPE, D-17) on the post-quantum vault;
-//   8. the router: CloakRouterSettings, CloakTradeFee (0.25% to the buyback), CloakRoutePools, CloakRouter, CloakQuoter;
+//   8. the router: CloakRouterSettings, CloakTradeFee (0.5%) and CloakBuyFee (0.25%), to the buyback, CloakRoutePools, CloakRouter, CloakQuoter;
 //   9. escrows: CloakBatcher, CloakReceive, CloakBids;
 //  10. record: deployments/elysium-testnet.json under the baseline names.
 //
@@ -90,7 +90,7 @@ if (PLAN) {
     drops: { baseURI: DROPS_URI, factories: "CloakDropFactory and CloakEscrowDropFactory (premium)" },
     buyback: { ...TI.buyback, pool: TI.pool, burner: T.burner, sellHookA: "the premium hook" },
     governor: { vault: PQ.pqVault, ...g },
-    router: { vaults: { launchVault: "new", ecosystemVault: "new", gloamVault: PQ.pqVault, launchVault2: zeroAddress, ecosystemVault2: zeroAddress }, tradeFeeBps: 25, hooks: "the premium hook" },
+    router: { vaults: { launchVault: "new", ecosystemVault: "new", gloamVault: PQ.pqVault, launchVault2: zeroAddress, ecosystemVault2: zeroAddress }, tradeFeeBps: 50, buyFeeBps: 25, hooks: "the premium hook" },
     batcher: G.batcherV4Rounds,
     legacyKept: { "HYPE pool v1": "0x3ACB22829bb422446caaDd8546e65ab530A53031", "test vault (v2)": PQ.oldVault },
   }, null, 1));
@@ -216,11 +216,12 @@ try {
   const ST = ourArtifact("CloakRouterSettings.sol", "CloakRouterSettings");
   const settings = await deploy("CloakRouterSettings (the premium hook)", ST, [OWNER, [prem.hook], [], [], [], [], []]); // no Ramses on testnet
   const TF = ourArtifact("CloakTradeFee.sol", "CloakTradeFee");
-  const tradeFee = await deploy("CloakTradeFee (0.25% to the buyback)", TF, [OWNER, buyback, 25]);
+  const tradeFee = await deploy("CloakTradeFee (0.5% on sales out of Cloak's vaults, to the buyback)", TF, [OWNER, buyback, 50]);
+  const buyFee = await deploy("CloakBuyFee (CloakTradeFee again: 0.25% on swaps out of the post-quantum vault, to the buyback)", TF, [OWNER, buyback, 25]);
   const routePools = await deploy("CloakRoutePools (library)", ourArtifact("CloakRoutePools.sol", "CloakRoutePools"));
   const RT = linkLibrary(ourArtifact("CloakRouter.sol", "CloakRouter"), "src/CloakRoutePools.sol:CloakRoutePools", routePools);
   const vaults = { launchVault, launchVault2: zeroAddress, ecosystemVault, ecosystemVault2: zeroAddress, gloamVault: PQ.pqVault };
-  const routerR = await deployR("CloakRouter", RT, [vaults, G.poolManager, G.whype, prem.hook, tradeFee, settings]);
+  const routerR = await deployR("CloakRouter", RT, [vaults, G.poolManager, G.whype, prem.hook, tradeFee, buyFee, settings]);
   const router = routerR.contractAddress;
   const QT = ourArtifact("CloakQuoter.sol", "CloakQuoter");
   const quoter = await deploy("CloakQuoter", QT, [G.poolManager]);
@@ -263,7 +264,8 @@ try {
     "buyback: tCLOAK, the kept burner, the main wallet as treasury, the relay's wallet as keeper": same(await read(buyback, A, "cloak"), T.cloak) && same(await read(buyback, A, "burner"), T.burner) && same(await read(buyback, A, "treasury"), OWNER) && same(await read(buyback, A, "keeper"), BUYBACK_KEEPER),
     "governor: tCLOAK, the post-quantum vault, the kept burner, testnet's rules and cap": same(await read(governor, A, "cloak"), T.cloak) && same(await read(governor, A, "vault"), PQ.pqVault) && same(await read(governor, A, "burner"), T.burner) && same(await read(governor, A, "guardian"), OWNER) && (await read(governor, A, "maxLocked")) === BigInt(g.maxLocked) && gp[1] === govParams.decisionDeposit && Number(gp[3]) === g.votingPeriod && Number(gp[6]) === g.lockPeriod,
     "settings: the premium hook approved, 3 hops, the main wallet as admin": (await read(settings, ST.abi, "hookApproved", [prem.hook])) && Number(await read(settings, ST.abi, "maxHops")) === 3 && same(await read(settings, ST.abi, "admin"), OWNER),
-    "trade fee: 0.25% to the buyback": same((await read(tradeFee, TF.abi, "current"))[1], buyback) && Number((await read(tradeFee, TF.abi, "current"))[0]) === 25,
+    "trade fee: 0.5% to the buyback": same((await read(tradeFee, TF.abi, "current"))[1], buyback) && Number((await read(tradeFee, TF.abi, "current"))[0]) === 50,
+    "buy fee: 0.25% to the buyback": same((await read(buyFee, TF.abi, "current"))[1], buyback) && Number((await read(buyFee, TF.abi, "current"))[0]) === 25 && same(await read(router, RT.abi, "buyFees"), buyFee),
     "router: the new launch and ecosystem vaults, the post-quantum vault, no old vaults, the PoolManager, WHYPE, the premium hook, the fee and the settings":
       same(await read(router, RT.abi, "vault"), launchVault) && same(await read(router, RT.abi, "ecosystemVault"), ecosystemVault) && same(await read(router, RT.abi, "gloamVault"), PQ.pqVault) &&
       same(await read(router, RT.abi, "launchVault2"), zeroAddress) && same(await read(router, RT.abi, "ecosystemVault2"), zeroAddress) && same(await read(router, RT.abi, "poolManager"), G.poolManager) &&
@@ -320,7 +322,9 @@ try {
     CloakRouterSettings: settings,
     CloakQuoter: quoter,
     CloakTradeFee: tradeFee,
-    tradeFeeBps: 25,
+    tradeFeeBps: 50,
+    CloakBuyFee: buyFee,
+    buyFeeBps: 25,
     CloakBatcher: batcherR.contractAddress,
     CloakBatcherBlock: Number(batcherR.blockNumber),
     batcherRounds: r,

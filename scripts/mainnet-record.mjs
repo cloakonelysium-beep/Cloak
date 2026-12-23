@@ -55,6 +55,7 @@ export function buildMainnetRecord(R, M, GM = rd("deployments/elysium-mainnet-gl
         ...(R.previousRouters?.length ? { previousRouters: R.previousRouters.map((r) => ({ address: r.address, block: B(r.block) })) } : {}),
         settings: R.CloakRouterSettings,
         tradeFee: R.CloakTradeFee,
+        ...(R.CloakBuyFee ? { buyFee: R.CloakBuyFee } : {}),
         quoter: R.CloakQuoter,
         launchHook: R.CloakV4HookPremium,
         proofStage: R.proofStage,

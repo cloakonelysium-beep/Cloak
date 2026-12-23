@@ -162,7 +162,9 @@ const ECO = parseAbi([
 const ERC20 = parseAbi(["function symbol() view returns (string)", "function decimals() view returns (uint8)"]);
 const VAULT = parseAbi(["function withdrawFeeBps() view returns (uint16)", "function launchTokensCount() view returns (uint256)", "function launchTokens(uint256) view returns (address)"]);
 const V2 = parseAbi(["function factory() view returns (address)", "function getPair(address, address) view returns (address)", "function token0() view returns (address)", "function getReserves() view returns (uint112, uint112, uint32)"]);
-/** CloakRouterV4's trade fee: what it adds on top of a note of `amountOut` (0 for buys and earlier routers). */
+/** The router's fee on the input of a swap out of Gloam's vault, taken before it runs. Routers before Dec 23 have none. */
+const INPUT_FEE = [{ type: "function", name: "inputFee", stateMutability: "view", inputs: [{ name: "assetIn", type: "address" }, { name: "assetOut", type: "address" }, { name: "available", type: "uint256" }], outputs: [{ name: "fee", type: "uint256" }, { name: "to", type: "address" }] }] as const;
+/** The router's fee on top of a note of `amountOut` (0 where the input pays instead, and on earlier routers' buys). */
 const TRADE_FEE = [{ type: "function", name: "tradeFee", stateMutability: "view", inputs: [{ name: "assetIn", type: "address" }, { name: "assetOut", type: "address" }, { name: "amountOut", type: "uint256" }], outputs: [{ name: "fee", type: "uint256" }, { name: "to", type: "address" }] }] as const;
 
 const V4MARKET = parseAbi([
@@ -1021,19 +1023,28 @@ export class GloamPrivate {
 
   /**
    * What the trader gets for `amountIn` of `tokenIn` in `tokenOut` (before the vault's fee on the input), through HYPE
-   * when neither side is HYPE: USDC to a launch token is USDC to HYPE, then HYPE to the token. A sale out of Cloak's
-   * vaults into Gloam's (a launch or outside token into HYPE or USDC) is net of Cloak's trade fee, which the router takes
-   * from what the sale brings.
+   * when neither side is HYPE: USDC to a launch token is USDC to HYPE, then HYPE to the token. Net of Cloak's trade fee,
+   * which the router takes from what a swap into HYPE or a sale out of Cloak's vaults brings, and from the input of any
+   * other swap out of Gloam's vault.
    */
   async quoteTrade(tokenIn: Address, tokenOut: Address, amountIn: bigint): Promise<bigint> {
     const [a, b] = [this.assetOf(tokenIn), this.assetOf(tokenOut)];
     if (a === b) throw new Error("Pick two different tokens.");
-    const hype = a === zeroAddress ? amountIn : await this.v2Quote(a, "sell", amountIn);
+    const swapped = amountIn - (await this.inputFeeOn(a, b, amountIn));
+    const hype = a === zeroAddress ? swapped : await this.v2Quote(a, "sell", swapped);
     const gross = b === zeroAddress ? hype : await this.v2Quote(b, "buy", hype);
     return gross - (await this.tradeFeeOn(a, b, gross));
   }
 
-  /** Cloak's trade fee on a sale whose output is `gross` in all: the router's own reading, 0 when none applies. */
+  /** Cloak's trade fee out of the `amount` a swap brings in: the router's own reading, 0 when none applies. */
+  async inputFeeOn(assetIn: Address, assetOut: Address, amount: bigint): Promise<bigint> {
+    const router = this.cfg.routerV5;
+    if (!router || !this.cfg.gloamVault || amount === 0n) return 0n;
+    const [fee] = await this.cfg.publicClient.readContract({ address: router, abi: INPUT_FEE, functionName: "inputFee", args: [assetIn, assetOut, amount] }).catch(() => [0n, zeroAddress] as const);
+    return fee;
+  }
+
+  /** Cloak's trade fee on a swap whose output is `gross` in all: the router's own reading, 0 when none applies. */
   async tradeFeeOn(assetIn: Address, assetOut: Address, gross: bigint): Promise<bigint> {
     const router = this.cfg.routerV5 ?? this.cfg.router;
     if (!router || !this.cfg.gloamVault || gross === 0n) return 0n;

@@ -137,7 +137,7 @@ The known issue: with a 10,000 HYPE total cap, someone using 100 wallets can fil
 | Launch fee | 1.5% of every successful raise | HYPE |
 | Launch pools' trading share | 20% of the 0.3% fee (and of the anti-snipe fee) | HYPE and the token |
 | Gloam's share | 0.25% of every private buy and bid (half of Gloam's 0.5%) | Paid monthly by Gloam |
-| Cloak's trade fee | 0.25% of every private sale out of Cloak's vaults | HYPE or USDC |
+| Cloak's trade fee | 0.5% of every private sale out of Cloak's vaults, 0.25% of every private swap out of Gloam's | HYPE or USDC, or what the swap spends |
 | **$CLOAK's own pool** | **100% of its trading fees** (80% as creator plus the 20% share) | HYPE and $CLOAK |
 | NFT drops (`CloakDrop`) | its protocol fee | HYPE |
 | Integrations (the Privacy on Elysium apps) | e.g. Cloak's builder slot in Montra fee splits (up to 20% of the creator side) | HYPE and the token |
@@ -168,7 +168,7 @@ It has no owner, and the splits are fixed in the code.
 - **How it buys** (as already decided, with one addition): in small pieces, only when the price is within 1% of its 30-minute average, and with a per-day limit that grows with the pool's depth. The caller gets its gas back, capped. The addition is that **it runs at a random time each day**, so nobody can trade ahead of it on a schedule.
 - **Changing the splits** means deploying a new `CloakBuyback` and pointing CloakConfig at it. That waits 3 days in public, and once the holder vote is live (6.3), it also goes to a vote first.
 
-**Why we can burn more than Gloam:** Cloak's costs are close to zero. Hosting is on free plans, and the relay's gas is covered about 30 times by fees (decisions H6). The audit is paid from the genesis raise. So 40% is plenty for running Cloak, and the rest can go to buybacks.
+**Why we can burn more than Gloam:** Cloak's costs are small. Hosting is on free plans. The relay's gas is the main one since the post-quantum proofs, and bringing it down is planned (`docs/FEE-OPTIMIZATION.md`). The audit is paid from the genesis raise. So 40% is plenty for running Cloak, and the rest can go to buybacks.
 
 ### 5.3 What the burns could be
 

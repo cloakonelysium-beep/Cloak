@@ -192,6 +192,21 @@ abstract contract CloakSwapBase {
         return tradeFee(assetIn, assetOut, amountOut);
     }
 
+    /// @dev Cloak's fee on the input: what it takes of the `available` that came out of `vIn` before the swap runs, and
+    ///      where it goes. None here; CloakRouter charges swaps of HYPE out of Gloam's vault.
+    function _inputFeeFrom(IGloamVault vIn, address assetIn, address assetOut, uint256 available)
+        internal
+        view
+        virtual
+        returns (uint256 fee, address to)
+    {
+        vIn;
+        assetIn;
+        assetOut;
+        available;
+        return (0, address(0));
+    }
+
     /// @dev The venue's own contracts, where money sent in an exit would stop.
     function _stopsHere(address) internal view virtual returns (bool) {
         return false;
@@ -250,6 +265,7 @@ abstract contract CloakSwapBase {
         closed[id] = true;
         uint256 available = _collect(id, s.asset);
         if (available == 0) revert Used();
+        available -= _payInputFee(id, vIn, s.asset, d.asset, available);
         uint256 amountIn = _buy(id, d, available, s.asset, vIn, route);
         leftover = available - amountIn;
         if (leftover != 0) _owe(id, s.asset, ownerKey, leftover);
@@ -278,10 +294,23 @@ abstract contract CloakSwapBase {
         uint256 got = _balance(d.asset) - outBefore;
         if (got < want) revert ShortOutput(got, want);
         _deposit(d.asset, d.amount, d.commitment, d.proof);
-        if (fee != 0) {
-            _pay(d.asset, feeTo, fee);
-            emit TradeFeePaid(id, d.asset, feeTo, fee);
-        }
+        _payFee(id, d.asset, feeTo, fee);
+    }
+
+    /// @dev Takes Cloak's fee on the input, if any, before the swap runs, so the pool can never be paid with it.
+    function _payInputFee(bytes32 id, IGloamVault vIn, address assetIn, address assetOut, uint256 available)
+        private
+        returns (uint256 fee)
+    {
+        address to;
+        (fee, to) = _inputFeeFrom(vIn, assetIn, assetOut, available);
+        _payFee(id, assetIn, to, fee);
+    }
+
+    function _payFee(bytes32 id, address asset, address to, uint256 fee) private {
+        if (fee == 0) return;
+        _pay(asset, to, fee);
+        emit TradeFeePaid(id, asset, to, fee);
     }
 
     function _pay(address asset, address to, uint256 amount) private {

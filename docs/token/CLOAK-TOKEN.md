@@ -67,7 +67,8 @@ buyback becomes burned $CLOAK.
 
 | Source | Rate | Today on mainnet | Live since the post-quantum switch (Dec 12) |
 |---|---|---|---|
-| Private sales out of Cloak's vaults | 0.25% (`CloakTradeFee`), $CLOAK trades pay none | to the treasury | to the buyback, set at deploy |
+| Private sales out of Cloak's vaults | 0.5% (`CloakTradeFee`) | to the treasury | to the buyback, set at deploy |
+| Private swaps out of Gloam's vault, $CLOAK included | 0.25% (`CloakBuyFee`) | none | to the buyback, set at deploy |
 | Successful launches (premium and Ramses) | 1.5% of the raise | to the treasury | to the buyback, set at deploy (both new launch configs) |
 | Launch pool trading | 20% of the pool's 0.3% fee | to the treasury | to the buyback, the same configs |
 | NFT drops | their fee | to the treasury | to the buyback, the same configs |

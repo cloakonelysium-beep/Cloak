@@ -47,7 +47,7 @@ function RevenueFlow() {
   const src: [string, string, number, boolean?][] = [
     ["Token launches", "1.5% of raises · 20% of pool fees", 40],
     ["NFT drops", "1.5% of every sale", 120],
-    ["Private trading", "0.25% on sales out of Cloak's vaults", 200],
+    ["Private trading", "0.5% of token sales · 0.25% of swaps", 200],
     ["Gloam partnership", "Half of Gloam's 0.5% exit fee", 280],
     ...(shows("otc") ? [["OTC", "1% block sales · 0.5% deal links", 360] as [string, string, number]] : []),
   ];

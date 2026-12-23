@@ -109,7 +109,8 @@ Good to know:
 
 - Amounts are whole units (`"0.1"` HYPE). Send, sell and withdraw accept `"max"`.
 - The relayer is free: Cloak pays the gas for every private action. Withdrawals and private buys from Gloam's vault
-  pay the vault's 0.5% fee, and trades pay their pool's fee, so very small trades still lose some to fees.
+  pay the vault's 0.5% fee. Private trades also pay Cloak 0.25% when they spend from Gloam's vault, or 0.5% when they
+  sell a launch or outside token, plus their pool's fee. The quote already takes Cloak's off.
 - Spending limits by default: 1 HYPE per transaction, 10 HYPE per day, 100 USDC per transaction, 1,000 USDC per day,
   3 launches per day. Over a limit, the tool refuses and says which setting raises it. Only raise one if the person
   asks.

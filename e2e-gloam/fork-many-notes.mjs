@@ -35,7 +35,10 @@ try {
   const g = (n) => pub.readContract({ address: R.CloakRouter, abi: parseAbi([`function ${n}() view returns (address)`]), functionName: n });
   const [v, lv2, ev, ev2, gv, pm, weth, hook, fees, settings] = await Promise.all(["vault", "launchVault2", "ecosystemVault", "ecosystemVault2", "gloamVault", "poolManager", "weth", "allowedHook", "tradeFees", "settings"].map(g));
   const A = linkLibrary(ourArtifact("CloakRouter.sol", "CloakRouter"), "src/CloakRoutePools.sol:CloakRoutePools", R.CloakRoutePools);
-  const router = (await wait(await dep.wallet.deployContract({ abi: A.abi, bytecode: A.bytecode, args: [{ launchVault: v, launchVault2: lv2, ecosystemVault: ev, ecosystemVault2: ev2, gloamVault: gv }, pm, weth, hook, fees, settings], account: dep.account, chain: dep.chain }))).contractAddress;
+  const TF = ourArtifact("CloakTradeFee.sol", "CloakTradeFee");
+  const [, feeTo] = await pub.readContract({ address: fees, abi: TF.abi, functionName: "current" });
+  const buyFee = (await wait(await dep.wallet.deployContract({ abi: TF.abi, bytecode: TF.bytecode, args: [dep.account.address, feeTo, 25], account: dep.account, chain: dep.chain }))).contractAddress;
+  const router = (await wait(await dep.wallet.deployContract({ abi: A.abi, bytecode: A.bytecode, args: [{ launchVault: v, launchVault2: lv2, ecosystemVault: ev, ecosystemVault2: ev2, gloamVault: gv }, pm, weth, hook, fees, buyFee, settings], account: dep.account, chain: dep.chain }))).contractAddress;
   console.log(`  router with pockets ${router}, ${((await pub.getCode({ address: router })).length - 2) / 2} bytes`);
 
   const sent = [];
@@ -92,8 +95,11 @@ try {
       assert(got.length === 1 && got[0].amount === r.amountOut, `one new note of exactly the output (${formatEther(got[0].amount)} CLOAK)`);
       const left = await own(P, zeroAddress);
       const [ev] = parseEventLogs({ abi: parseAbi(["event LaunchSwap(bytes32 indexed id, address indexed assetIn, address indexed assetOut, uint256 amountIn, uint256 amountOut, uint256 leftover)"]), logs: (await pub.getTransactionReceipt({ hash: r.txHash })).logs });
+      const paid = parseEventLogs({ abi: parseAbi(["event TradeFeePaid(bytes32 indexed id, address indexed asset, address indexed to, uint256 amount)"]), logs: (await pub.getTransactionReceipt({ hash: r.txHash })).logs });
       const arrived = 2n * after(parseEther("0.1")) + after(parseEther("0.08"));
-      assert(ev.args.amountIn + ev.args.leftover === arrived, `the swap had all three notes, less the vault's fee (${formatEther(arrived)} HYPE)`);
+      const cut = (arrived * 25n) / 10_000n;
+      assert(paid.length === 1 && paid[0].args.amount === cut && paid[0].args.asset === zeroAddress && paid[0].args.to.toLowerCase() === feeTo.toLowerCase(), `Cloak's 0.25% went to the buyback, once (${formatEther(cut)} HYPE)`);
+      assert(ev.args.amountIn + ev.args.leftover === arrived - cut, `the swap had all three notes, less the vault's fee and Cloak's (${formatEther(arrived - cut)} HYPE)`);
       assert(sum(left) === parseEther("0.02") + ev.args.leftover, `the unspent 0.02 and exactly the swap's leftover are back (${formatEther(ev.args.leftover)})`);
       assert(recs().length === 0, "nothing left to finish");
       return { seconds: s, sends: sent.map(({ kind, call, gas }) => ({ kind, call, gas })) };

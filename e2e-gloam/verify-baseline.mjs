@@ -24,9 +24,9 @@ const V4 = join(REPO, "contracts-v4");
 const hookArgs = MAINNET ? null : encodeAbiParameters([{ type: "address" }, { type: "address" }, { type: "uint24" }, { type: "uint24" }, { type: "uint32" }], [D.poolManager, D.deployer, DEFAULT_HOOK_FEES.baseFee, DEFAULT_HOOK_FEES.startFee, DEFAULT_HOOK_FEES.decaySecs]);
 const Z = "0x0000000000000000000000000000000000000000";
 const VAULTS = { type: "tuple", components: ["launchVault", "launchVault2", "ecosystemVault", "ecosystemVault2", "gloamVault"].map((name) => ({ name, type: "address" })) };
-const routerArgs = MAINNET ? null : encodeAbiParameters([VAULTS, ...Array(5).fill({ type: "address" })], [
+const routerArgs = MAINNET ? null : encodeAbiParameters([VAULTS, ...Array(6).fill({ type: "address" })], [
   { launchVault: D.CloakLaunchVault, launchVault2: Z, ecosystemVault: D.CloakEcosystemVault, ecosystemVault2: Z, gloamVault: D.gloamVault },
-  D.poolManager, D.whype, D.CloakV4Hook, D.CloakTradeFee, D.CloakRouterSettings,
+  D.poolManager, D.whype, D.CloakV4Hook, D.CloakTradeFee, D.CloakBuyFee, D.CloakRouterSettings,
 ]);
 const ONLY = process.argv[2]; // one key, to retry it alone
 
@@ -39,9 +39,9 @@ const mainnetList = async () => {
   const pm = await r("poolManager");
   const premHookArgs = encodeAbiParameters([{ type: "address" }, { type: "address" }, { type: "uint24" }, { type: "uint24" }, { type: "uint32" }], [pm, await r("deployer"), await r("baseFee"), await r("startFee"), await r("decaySecs")]);
   const GM = JSON.parse(readFileSync(join(REPO, "deployments/elysium-mainnet-gloam.json"), "utf8"));
-  const mRouterArgs = encodeAbiParameters([VAULTS, ...Array(5).fill({ type: "address" })], [
+  const mRouterArgs = encodeAbiParameters([VAULTS, ...Array(6).fill({ type: "address" })], [
     { launchVault: D.CloakLaunchVault, launchVault2: Z, ecosystemVault: D.CloakEcosystemVault, ecosystemVault2: Z, gloamVault: D.gloamVault },
-    pm, GM.whype ?? "0x6521f9729d6c65e5e743de144f5546f334ea7d15", D.CloakV4HookPremium, D.CloakTradeFee, D.CloakRouterSettings,
+    pm, GM.whype ?? "0x6521f9729d6c65e5e743de144f5546f334ea7d15", D.CloakV4HookPremium, D.CloakTradeFee, D.CloakBuyFee, D.CloakRouterSettings,
   ]);
   return [
     ["GloamFundsVerifierFinal", G, "src/GloamFundsVerifierFinal.sol:GloamFundsVerifierFinal"],
@@ -69,6 +69,7 @@ const mainnetList = async () => {
     ["CloakGovernor", G, "src/CloakGovernor.sol:CloakGovernor"],
     ["CloakRouterSettings", G, "src/CloakRouterSettings.sol:CloakRouterSettings"],
     ["CloakTradeFee", G, "src/CloakTradeFee.sol:CloakTradeFee"],
+    ["CloakBuyFee", G, "src/CloakTradeFee.sol:CloakTradeFee"],
     ["CloakRoutePools", G, "src/CloakRoutePools.sol:CloakRoutePools"],
     ["CloakRouter", G, "src/CloakRouter.sol:CloakRouter", { libs: [`src/CloakRoutePools.sol:CloakRoutePools:${D.CloakRoutePools}`], args: mRouterArgs }],
     ["CloakQuoter", G, "src/CloakQuoter.sol:CloakQuoter"],
@@ -103,6 +104,7 @@ const list = MAINNET ? await mainnetList() : [
   ["CloakGovernor", G, "src/CloakGovernor.sol:CloakGovernor"],
   ["CloakRouterSettings", G, "src/CloakRouterSettings.sol:CloakRouterSettings"],
   ["CloakTradeFee", G, "src/CloakTradeFee.sol:CloakTradeFee"],
+    ["CloakBuyFee", G, "src/CloakTradeFee.sol:CloakTradeFee"],
   ["CloakRoutePools", G, "src/CloakRoutePools.sol:CloakRoutePools"],
   // linked to CloakRoutePools: arguments spelled out, since forge's own compare (when guessing them) compiles with the
   // library set and so differs from the deployed code in its metadata

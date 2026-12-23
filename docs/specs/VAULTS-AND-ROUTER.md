@@ -116,7 +116,7 @@ Findings accepted for the beta are **not** part of this release.
 ### 3.4 Fees
 
 Unchanged in spirit: a sale out of Cloak's vaults (launch or any ecosystem vault) into Gloam's vault pays Cloak's trade
-fee (0.25% today, `CloakTradeFee`), now sent to `CloakBuyback` (D-06). Buys pay none of Cloak's.
+fee (0.5%, `CloakTradeFee`), sent to `CloakBuyback` (D-06). Swaps out of Gloam's vault pay 0.25% (`CloakBuyFee`, Dec 23).
 
 ## 4. SDK: finding routes on its own
 

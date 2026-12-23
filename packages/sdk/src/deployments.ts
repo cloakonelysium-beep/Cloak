@@ -157,6 +157,8 @@ export interface GloamDeployment {
     previousRouters?: { address: Address; block: bigint }[];
     settings: Address;
     tradeFee: Address;
+    /** The fee on swaps out of Gloam's vault: CloakTradeFee again, with its own rate. Routers before Dec 23 have none. */
+    buyFee?: Address;
     quoter: Address;
     launchHook: Address;
     proofStage: Address;

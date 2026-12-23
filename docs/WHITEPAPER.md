@@ -205,12 +205,14 @@ Everything lands at one of the account's receive addresses on Elysium, never at 
 |---|---|---|
 | Successful launch | 1.5% of the raise | HYPE |
 | Launch pool trading | 20% of the pool's fee (0.3%, more in the first 5 minutes) | HYPE and the token |
-| Private sales out of Cloak's vaults | 0.25% of what the sale brings (`CloakTradeFee`, ceiling 1%) | HYPE or USDC |
+| Private sales out of Cloak's vaults | 0.5% of what the sale brings (`CloakTradeFee`, ceiling 1%) | HYPE or USDC |
+| Private swaps out of Gloam's vault | 0.25% (`CloakBuyFee`, ceiling 1%) | what goes in, or the HYPE it brings |
 | Gloam's 0.5% on value leaving their vault | half of it on Cloak's flow, from Gloam monthly | HYPE or USDC |
 
 - **Cloak's vaults charge no withdrawal fee** on mainnet. Cloak's fee is taken in HYPE or USDC by the router and batch
   rounds instead, so Cloak never holds launch or outside tokens.
-- **The relay is free for users.** Cloak pays the gas from fee income.
+- **The relay is free for users.** Cloak pays the gas. What it costs and how to bring it down is in
+  `docs/FEE-OPTIMIZATION.md`.
 - **Revenue funds the $CLOAK buyback** (`CloakBuyback`, `docs/token/BUYBACK.md`): 40% to the treasury, 60% buying
   $CLOAK, of which 75% is burned. Live on testnet, on mainnet with the post-quantum switch. Until launch fees are
   pointed at it, they go to the treasury (`docs/token/CLOAK-TOKEN.md`, section 5).
@@ -292,6 +294,7 @@ Cloak runs on Vercel's and Render's free plans, so the code is built to use litt
 | **Uniswap v4 with a hook instead of Cloak's own pair** | The hook gives the anti-snipe fee, the fee split and locked liquidity, while the pool stays standard for wallets and trackers |
 | **Cloak's own fixed WHYPE (`CloakWHYPE`)** | Elysium's WHYPE is an upgradeable proxy; the routers need one that can't change under them |
 | **No withdrawal fee on Cloak's vaults; 0.25% on sales instead** (Nov 10) | Cloak never ends up holding launch or outside tokens, and buys aren't charged twice on top of Gloam's 0.5% |
+| **0.5% on sales, and 0.25% on swaps out of Gloam's vault** (Dec 23) | A post-quantum proof costs far more gas than the ones it replaced, and Cloak pays it. Buys now pay a small fee on top of Gloam's 0.5%, which reverses the rule above |
 | **No aggregator** | An aggregator sends arbitrary calldata with users' money in it, the hardest escrow to make safe. Up to three v4 pools covers the pairs that matter; a small venue per DEX can be added |
 | **Batch rounds refuse rather than clamp** outside their price band | A round that can't settle at a fair price refunds; it never settles at a bad one |
 | **Clamp a top-up on an order's escrow** (R-01) | Before, anyone could send 1 wei to an order's escrow and lock it for good. Now the extra is the sender's loss |

@@ -23,7 +23,7 @@ These are the mainnet settings:
 - **Ecosystem vault 2:** 0% fee, owned by its guard. The owner wallet controls both guards.
 - **Router V5:**
   - routes through the premium hook and Montra's hook, with Montra's $CLOAK pool allowed;
-  - a 0.25% trade fee on sales out of Cloak's vaults, paid to the buyback;
+  - a trade fee on sales out of Cloak's vaults, paid to the buyback (0.25% in this run, 0.5% since Dec 23);
   - Cloak's own WHYPE.
 - **The buyback:** on Montra's $CLOAK pool, at most 0.1 HYPE per buy and 0.5 HYPE a day.
 - **A second bids contract** for launch vault 2.

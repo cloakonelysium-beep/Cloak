@@ -42,7 +42,7 @@ contract CloakRouterV5V4Test is CloakLaunchSwapV4Test {
         address fees = feeBps == 0 ? address(0) : address(new CloakTradeFee(admin, buyback, feeBps));
         if (feeBps != 0) lv.lowerWithdrawFee(0);
         rv = new CloakRouter(
-            CloakRouter.Vaults(address(lv), address(0), address(0), address(0), address(gv)), address(pm), address(whype), address(hook), fees, address(st)
+            CloakRouter.Vaults(address(lv), address(0), address(0), address(0), address(gv)), address(pm), address(whype), address(hook), fees, address(0), address(st)
         );
         for (uint256 i = 0; i < 3; i++) gv.shieldBound{value: 1 ether}(address(0), 1 ether, bytes32(0xA0 + i), hex"00");
     }
@@ -215,7 +215,7 @@ contract CloakRouterV5MontraTest is Test {
         hooks[0] = montraHook;
         st = new CloakRouterSettings(admin, hooks, new address[](0), new uint16[](0), new address[](0), new uint8[](0), new address[](0));
         rv = new CloakRouter(
-            CloakRouter.Vaults(LAUNCH_VAULT, address(0), address(0), address(0), address(gv)), PM, WHYPE, CLOAK_HOOK, address(0), address(st)
+            CloakRouter.Vaults(LAUNCH_VAULT, address(0), address(0), address(0), address(gv)), PM, WHYPE, CLOAK_HOOK, address(0), address(0), address(st)
         );
         vm.deal(address(this), 100 ether);
         gv.shieldBound{value: 2 ether}(address(0), 2 ether, bytes32(uint256(0xA1)), hex"00");

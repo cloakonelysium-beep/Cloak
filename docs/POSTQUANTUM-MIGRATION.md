@@ -116,7 +116,7 @@ verifiable.
 | **CloakRouter** | `CloakRouterV5` (+ `CloakRoutePools`) | Every private swap, every pool kind, all three vaults |
 | **CloakRouterSettings** | `CloakRouterSettings` | Which hooks and pool kinds the router may use |
 | **CloakQuoter** | `CloakQuoterV5` | Quotes the router's routes |
-| **CloakTradeFee** | `CloakTradeFee` | Cloak's 0.25% on sales |
+| **CloakTradeFee** | `CloakTradeFee` | Cloak's 0.5% on sales (and `CloakBuyFee`, the same contract, 0.25% on swaps out of Gloam's vault) |
 | **CloakBatcher** | `CloakGloamBatcherV4` | Batch orders |
 | **CloakReceive** | `CloakGloamReceive` | Receive addresses |
 | **CloakBids** | `CloakGloamBids` (premium-aware) | Private sealed bids |

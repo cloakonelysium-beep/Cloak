@@ -54,6 +54,7 @@ test("the app's testnet addresses are the deploy record's", () => {
   same(D.gloam.baseline.settings, R.CloakRouterSettings, "router settings");
   same(D.gloam.baseline.quoter, R.CloakQuoter, "quoter");
   same(D.gloam.baseline.tradeFee, R.CloakTradeFee, "trade fee");
+  if (R.CloakBuyFee) same(D.gloam.baseline.buyFee, R.CloakBuyFee, "buy fee");
   same(D.token.buyback, R.CloakBuyback, "buyback");
   same(D.token.governor, R.CloakGovernor, "governor");
   same(D.premiumDropFactory ?? D.dropFactory, R.CloakDropFactory, "drop factory");

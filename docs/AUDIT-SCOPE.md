@@ -75,13 +75,13 @@ Counted without blank lines or comments. **45 files, about 10,123 lines.**
 | `contracts-gloam/src/CloakLaunchVault.sol` | 156 | Gloam's vault code (`ShieldPoolCore`) plus launch-token admission from listed factories. |
 | `contracts-gloam/src/CloakEcosystemVault.sol` | 92 | Gloam's vault code plus fixed listing checks for outside tokens. |
 | `contracts-gloam/src/CloakDelayed.sol` | 72 | The 3-day delayed settings both vaults and the router settings use. |
-| `contracts-gloam/src/CloakRouter.sol` | 125 | Private buys and sells across the vaults, with the trade fee on sales. |
+| `contracts-gloam/src/CloakRouter.sol` | 125 | Private buys and sells across the vaults, with the trade fees. |
 | `contracts-gloam/src/CloakRoutePools.sol` | 209 | Route-finding library linked into the router (v4 hooks, Ramses V3). |
 | `contracts-gloam/src/CloakRouterSettings.sol` | 168 | Approved hooks and pools for the router, timelocked. |
 | `contracts-gloam/src/CloakSwapBase.sol` | 252 | Shared swap escrow logic. |
 | `contracts-gloam/src/CloakSwapV4.sol` | 177 | Uniswap v4 swaps for the escrows. |
 | `contracts-gloam/src/CloakQuoter.sol` | 44 | Read-only quotes. |
-| `contracts-gloam/src/CloakTradeFee.sol` | 82 | The trade fee rate and treasury, timelocked. |
+| `contracts-gloam/src/CloakTradeFee.sol` | 82 | A trade fee's rate and where it goes, timelocked. Deployed twice: sales out of Cloak's vaults, swaps out of Gloam's. |
 | `contracts-gloam/src/CloakBatcherBase.sol` | 411 | Batch rounds: standard sizes, a time-weighted price window, net trade only. |
 | `contracts-gloam/src/CloakBatcher.sol` | 89 | The batcher on the launch vault. |
 | `contracts-gloam/src/CloakBids.sol` | 230 | Private bids: a note pays into a one-time bid account, finished or exited with the owner key. |

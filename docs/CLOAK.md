@@ -57,7 +57,8 @@ Cloak's revenue, which feeds the buyback (decided Nov 10):
 - 1.5% of every successful launch raise (in HYPE);
 - 20% of every Cloak launch pool's trading fee (in HYPE and the token);
 - **half of Gloam's 0.5%** on everything that leaves Gloam's vault into Cloak's router, batch rounds and bids (every private buy and bid), paid by Gloam monthly;
-- **0.25%** of every private sale out of Cloak's own vaults, in HYPE or USDC;
+- **0.5%** of every private sale out of Cloak's own vaults, in HYPE or USDC;
+- **0.25%** of every private swap out of Gloam's vault, on top of Gloam's own 0.5%;
 - optionally later, a small fee on bridging in through Relay (off for now).
 
 On a $1,000 private round trip on a launch token, that's about $6.20 for Cloak.

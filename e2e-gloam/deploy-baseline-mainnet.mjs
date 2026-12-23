@@ -17,7 +17,7 @@
 //   6. moves: CloakVaultMove for the old launch vault and for the old ecosystem vault;
 //   7. premium drops;
 //   8. $CLOAK: CloakBuyback (Montra's pool) and CloakGovernor (lockers earn HYPE) on Gloam's post-quantum vault;
-//   9. the router (premium, today's and Montra's hooks, Ramses V3), CloakTradeFee 0.25% to the buyback, CloakQuoter;
+//   9. the router (premium, today's and Montra's hooks, Ramses V3), CloakTradeFee 0.5% on sales out of Cloak's vaults and CloakBuyFee 0.25% on swaps out of Gloam's, both to the buyback, CloakQuoter;
 //  10. escrows: CloakBatcher, CloakReceive, CloakBids;
 //  10b. Cloak OTC: the token list ($CLOAK, USDC, KNTQ), the token-sale factory, deal links and wanted posts (Bob, Dec 12:
 //      everything on testnet goes to mainnet), owned by the owner wallet, fees to the buyback;
@@ -133,7 +133,7 @@ if (PLAN) {
     premium: { ...PREMIUM, threshold: String(PREMIUM.threshold), token: CLOAK, rulesFrom: V2.config },
     governor: { vault: PQ.vault, ...Object.fromEntries(Object.entries(GOV).map(([k, v]) => [k, String(v)])), maxLocked: String(GOV_MAX_LOCKED), status: "confirmed (Bob, Dec 11)" },
     buyback: { pool: "Montra", ...Object.fromEntries(Object.entries(BUYBACK).map(([k, v]) => [k, String(v)])), status: "confirmed (Bob, Dec 11)" },
-    router: { gloamVault: PQ.vault, hooks: ["premium", "today's v4 hook", "Montra"], ramses: RAMSES.factory, tradeFeeBps: 25, tradeFeeTo: "CloakBuyback" },
+    router: { gloamVault: PQ.vault, hooks: ["premium", "today's v4 hook", "Montra"], ramses: RAMSES.factory, tradeFeeBps: 50, buyFeeBps: 25, feesTo: "CloakBuyback" },
     batcher: { ...ROUNDS, launchFactory: "CloakFactory (premium)" },
     otc: { listed: ["$CLOAK", "USDC", "KNTQ"], fees: OTC_FEES, owner: "the owner wallet", feesTo: "CloakBuyback", config: "CloakConfig (premium)" },
   }, null, 1));
@@ -338,11 +338,12 @@ try {
   const ST = ourArtifact("CloakRouterSettings.sol", "CloakRouterSettings");
   const settings = await deploy("CloakRouterSettings (premium, today's and Montra's hooks, the Ramses backup hook, Ramses V3)", ST, [OWNER, [prem.hook, V2.v4Hook, MONTRA_HOOK, ram.backupHook], [], [], [RAMSES.factory], [1], [RAMSES.whype]]);
   const TF = ourArtifact("CloakTradeFee.sol", "CloakTradeFee");
-  const tradeFee = await deploy("CloakTradeFee (0.25% to the buyback)", TF, [OWNER, buyback, 25]);
+  const tradeFee = await deploy("CloakTradeFee (0.5% on sales out of Cloak's vaults, to the buyback)", TF, [OWNER, buyback, 50]);
+  const buyFee = await deploy("CloakBuyFee (CloakTradeFee again: 0.25% on swaps out of Gloam's vault, to the buyback)", TF, [OWNER, buyback, 25]);
   const routePools = await deploy("CloakRoutePools (library)", ourArtifact("CloakRoutePools.sol", "CloakRoutePools"));
   const RT = linkLibrary(ourArtifact("CloakRouter.sol", "CloakRouter"), "src/CloakRoutePools.sol:CloakRoutePools", routePools);
   const vaults = { launchVault, launchVault2: zeroAddress, ecosystemVault, ecosystemVault2: zeroAddress, gloamVault: PQ.vault };
-  const routerR = await deployR("CloakRouter", RT, [vaults, V2.poolManager, WHYPE, prem.hook, tradeFee, settings]);
+  const routerR = await deployR("CloakRouter", RT, [vaults, V2.poolManager, WHYPE, prem.hook, tradeFee, buyFee, settings]);
   const router = routerR.contractAddress;
   const QT = ourArtifact("CloakQuoter.sol", "CloakQuoter");
   const quoter = await deploy("CloakQuoter", QT, [V2.poolManager]);
@@ -413,7 +414,9 @@ try {
     "buyback: sells through the premium hook, Montra's and the Ramses backup hook, knows the Ramses seeder, unwraps Ramses' WHYPE":
       same(await read(buyback, A2, "sellHookA"), prem.hook) && same(await read(buyback, A2, "sellHookB"), MONTRA_HOOK) && same(await read(buyback, A2, "sellHookC"), ram.backupHook) &&
       same(await read(buyback, A2, "ramsesSeeder"), ram.hook) && same(await read(buyback, A2, "whype"), RAMSES.whype),
-    "trade fee: 0.25% to the buyback": same((await read(tradeFee, TF.abi, "current"))[1], buyback) && Number((await read(tradeFee, TF.abi, "current"))[0]) === 25,
+    "trade fee: 0.5% on sales out of Cloak's vaults, to the buyback": same((await read(tradeFee, TF.abi, "current"))[1], buyback) && Number((await read(tradeFee, TF.abi, "current"))[0]) === 50,
+    "buy fee: 0.25% on swaps out of Gloam's vault, to the buyback, the owner wallet's": same((await read(buyFee, TF.abi, "current"))[1], buyback) && Number((await read(buyFee, TF.abi, "current"))[0]) === 25 && same(await read(buyFee, TF.abi, "owner"), OWNER) &&
+      same(await read(router, RT.abi, "buyFees"), buyFee) && same((await read(router, RT.abi, "inputFee", [zeroAddress, CLOAK, 10_000n]))[1], buyback) && (await read(router, RT.abi, "inputFee", [zeroAddress, CLOAK, 10_000n]))[0] === 25n,
     "router: the new vaults and Gloam's post-quantum vault, no old vaults, the PoolManager, WHYPE, the fee and settings":
       same(await read(router, RT.abi, "vault"), launchVault) && same(await read(router, RT.abi, "ecosystemVault"), ecosystemVault) && same(await read(router, RT.abi, "gloamVault"), PQ.vault) &&
       same(await read(router, RT.abi, "launchVault2"), zeroAddress) && same(await read(router, RT.abi, "poolManager"), V2.poolManager) && same(await read(router, RT.abi, "weth"), WHYPE) &&
@@ -445,7 +448,7 @@ try {
     CloakVestingDeployerPremium: prem.vestingDeployer, CloakVestingDeployerRamses: ram.vestingDeployer,
     CloakDropFactory: dropR.contractAddress, CloakDropFactoryBlock: Number(dropR.blockNumber), CloakEscrowDropFactory: escrowDropFactory,
     CloakFundsGate: fundsGate, GloamFundsVerifierFinal: fundsVerifier, CloakReceiptCheck: receiptCheck, GloamReceiptVerifierFinal: receiptVerifier,
-    CloakRouter: router, CloakRouterBlock: Number(routerR.blockNumber), CloakRoutePools: routePools, CloakRouterSettings: settings, CloakQuoter: quoter, CloakTradeFee: tradeFee,
+    CloakRouter: router, CloakRouterBlock: Number(routerR.blockNumber), CloakRoutePools: routePools, CloakRouterSettings: settings, CloakQuoter: quoter, CloakTradeFee: tradeFee, CloakBuyFee: buyFee,
     otc,
     CloakBatcher: batcherR.contractAddress, CloakBatcherBlock: Number(batcherR.blockNumber), batcherRounds: ROUNDS, CloakReceive: receive, CloakBids: bids,
     cloak: CLOAK, CloakBurner: BURNER.burner, CloakBuyback: buyback, CloakGovernor: governor, CloakGovernorBlock: Number(govR.blockNumber),

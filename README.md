@@ -28,7 +28,7 @@ names, live on mainnet since Dec 12 and on testnet since Dec 11:
 | Contract | What it does |
 |---|---|
 | **CloakFactory** + **CloakV4Hook** | Sealed-bid launches. Each settled launch opens a Uniswap v4 pool at its clearing price (or, with **CloakRamsesSeeder**, a Ramses pool the creator picks). The liquidity stays forever, and trading fees split 80% to the creator, 20% to Cloak. Every new launch is premium: $CLOAK holders' bids rank 15% higher and pay the clearing price ÷ 1.15 (**CloakPremiumConfig**, D-18) |
-| **CloakRouter** (+ **CloakRoutePools**, **CloakRouterSettings**, **CloakQuoter**) | Private swaps between the vaults, up to three pools. It takes Cloak's 0.25% trade fee on sales out of Cloak's vaults (**CloakTradeFee**, to CloakBuyback) |
+| **CloakRouter** (+ **CloakRoutePools**, **CloakRouterSettings**, **CloakQuoter**) | Private swaps between the vaults, up to three pools. It takes Cloak's trade fees: 0.5% on sales out of Cloak's vaults (**CloakTradeFee**) and 0.25% on swaps out of Gloam's (**CloakBuyFee**), both to CloakBuyback |
 | **CloakBatcher** | Batch rounds in standard sizes, so a trade's size is hidden too |
 | **CloakBids** | Sealed bids paid from a private balance |
 | **CloakReceive** | Receive addresses anyone can pay, shielded by the owner's app, and the landing spot for bridging in through Relay |
@@ -77,7 +77,8 @@ The full record is in [`deployments/elysium-mainnet.json`](deployments/elysium-m
 - **Fees:**
   - 1.5% of a successful raise;
   - 20% of launch pools' trading fees;
-  - 0.25% on private sales out of Cloak's vaults;
+  - 0.5% on private sales out of Cloak's vaults;
+  - 0.25% on private swaps out of Gloam's vault;
   - on OTC, 1% of what a seller receives and 0.5% of a deal's or a filled request's price;
   - Gloam's own 0.5% when value leaves their vault, half of it shared with Cloak.
   - The relay is free for users.

@@ -17,6 +17,7 @@ export const ROUTER_V5_ABI = parseAbi([
   "function allowedHook() view returns (address)",
   "function poolAllowed((address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks) k) view returns (bool)",
   "function tradeFee(address assetIn, address assetOut, uint256 amountOut) view returns (uint256 fee, address to)",
+  "function inputFee(address assetIn, address assetOut, uint256 available) view returns (uint256 fee, address to)",
   "error NotListed(address asset)",
 ]);
 

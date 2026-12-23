@@ -250,9 +250,19 @@ async function legQuote(m: Market, toToken: boolean, amountIn: bigint): Promise<
  * What `amountIn` of `from` gets in `to` (null is HYPE), after the fee of the vault it's spent from: one pool when
  * either side is HYPE, else two through HYPE (USDC to HYPE, then HYPE to the token).
  */
-const TRADE_FEE = parseAbi(["function tradeFee(address assetIn, address assetOut, uint256 amountOut) view returns (uint256 fee, address to)"]);
+const TRADE_FEE = parseAbi([
+  "function tradeFee(address assetIn, address assetOut, uint256 amountOut) view returns (uint256 fee, address to)",
+  "function inputFee(address assetIn, address assetOut, uint256 available) view returns (uint256 fee, address to)",
+]);
 
-/** Cloak's trade fee on a sale out of Cloak's vaults (a launch or outside token into HYPE or USDC), in the output. */
+/** Cloak's trade fee out of what a swap spends (HYPE or a Gloam token into anything but HYPE). A swap pays this or cloakFeeOn's. */
+export async function cloakInputFeeOn(from: Market | null, to: Market | null, amount: bigint): Promise<bigint> {
+  if (!ROUTER || amount <= 0n) return 0n;
+  const [fee] = await publicClient.readContract({ address: ROUTER, abi: TRADE_FEE, functionName: "inputFee", args: [from?.token ?? ZERO, to?.token ?? ZERO, amount] }).catch(() => [0n, ZERO] as const);
+  return fee;
+}
+
+/** Cloak's trade fee on what a swap brings (a sale out of Cloak's vaults, or a token into HYPE), in the output. */
 export async function cloakFeeOn(from: Market | null, to: Market | null, gross: bigint): Promise<bigint> {
   if (!ROUTER || !from || gross <= 0n) return 0n;
   // the router trades go through (V5 where deployed), so the fee shown is the one charged
@@ -260,11 +270,15 @@ export async function cloakFeeOn(from: Market | null, to: Market | null, gross: 
   return fee;
 }
 
-/** Cloak's trade fee rate on sales out of Cloak's vaults, as "0.5%" ("no" when none). */
+/** Cloak's trade fee rate on this pair, as "0.5%" ("no" when none). */
 export function useTradeFeePct(from: Market | null, to: Market | null): string {
   const [pct, setPct] = useState("no");
   useEffect(() => {
-    cloakFeeOn(from, to, 10n ** 18n).then((f) => setPct(f === 0n ? "no" : `${Math.round(Number((f * 10n ** 6n) / (10n ** 18n + f)) / 100) / 100}%`));
+    const one = 10n ** 18n;
+    Promise.all([cloakInputFeeOn(from, to, one), cloakFeeOn(from, to, one)]).then(([a, b]) => {
+      const ppm = a > 0n ? (a * 10n ** 6n) / one : (b * 10n ** 6n) / (one + b);
+      setPct(ppm === 0n ? "no" : `${Math.round(Number(ppm) / 100) / 100}%`);
+    });
   }, [from?.token, to?.token]);
   return pct;
 }
@@ -274,6 +288,7 @@ export async function quoteRoute(from: Market | null, to: Market | null, amountI
   amountIn -= (amountIn * BigInt(await withdrawFeeBps(vaultOf(from)))) / 10_000n; // what the router actually trades
   // a hooked pool with a dynamic fee: the SDK's quote runs the real swap, and it includes Cloak's trade fee
   if ((hookedDynamic(from) || hookedDynamic(to)) && sdkQuote) return sdkQuote(from ? from.token : ZERO, to ? to.token : ZERO, amountIn);
+  amountIn -= await cloakInputFeeOn(from, to, amountIn);
   const hype = from ? await legQuote(from, false, amountIn) : amountIn;
   const gross = to ? await legQuote(to, true, hype) : hype;
   return gross - (await cloakFeeOn(from, to, gross));

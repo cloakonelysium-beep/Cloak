@@ -291,6 +291,7 @@ await priv.batch(token, "buy", parseEther("0.37"));`}</pre>
                   {BASELINE && <tr><td>CloakRouter (every private swap, between the vaults)</td><td><a href={A(BASELINE.router)} target="_blank" rel="noreferrer"><code>{BASELINE.router}</code></a></td></tr>}
                   {BASELINE && <tr><td>CloakQuoter (quotes the router's routes)</td><td><a href={A(BASELINE.quoter)} target="_blank" rel="noreferrer"><code>{BASELINE.quoter}</code></a></td></tr>}
                   {BASELINE && <tr><td>CloakTradeFee (Cloak's fee on sales, to the buyback)</td><td><a href={A(BASELINE.tradeFee)} target="_blank" rel="noreferrer"><code>{BASELINE.tradeFee}</code></a></td></tr>}
+                  {BASELINE?.buyFee && <tr><td>CloakBuyFee (Cloak's fee on swaps, to the buyback)</td><td><a href={A(BASELINE.buyFee)} target="_blank" rel="noreferrer"><code>{BASELINE.buyFee}</code></a></td></tr>}
                   {BASELINE && <tr><td>Move router (moves legacy vault notes into the post-quantum vault)</td><td><a href={A(BASELINE.moveRouter)} target="_blank" rel="noreferrer"><code>{BASELINE.moveRouter}</code></a></td></tr>}
                   {G.router && <tr><td>CloakRouterV4 (private swaps between the vaults)</td><td><a href={A(G.router)} target="_blank" rel="noreferrer"><code>{G.router}</code></a></td></tr>}
                   {G.launchSwapV4 && <tr><td>CloakLaunchSwapV4 (private swaps through launches' v4 pools)</td><td><a href={A(G.launchSwapV4)} target="_blank" rel="noreferrer"><code>{G.launchSwapV4}</code></a></td></tr>}
@@ -340,7 +341,8 @@ await priv.batch(token, "buy", parseEther("0.37"));`}</pre>
                 <tbody>
                   <tr><td>Deposits and private sends</td><td>Free</td></tr>
                   <tr><td>Withdrawals, private buys, batch orders and bids from {MAIN_VAULT_SHORT}</td><td>{IS_MAINNET ? "0.5% of what leaves the vault (Gloam's vault fee, half of which Gloam shares with Cloak every month)" : "0.5% of what leaves the vault (the test vault's fee, the same as Gloam's on mainnet)"}</td></tr>
-                  {ROUTER && <tr><td>Private sales out of Cloak's vaults</td><td>0.25% of what the sale brings, in HYPE or USDC, to Cloak (Cloak's own vaults charge nothing on the way out)</td></tr>}
+                  {ROUTER && <tr><td>Private sales out of Cloak's vaults</td><td>{BASELINE?.buyFee ? "0.5%" : "0.25%"} of what the sale brings, in HYPE or USDC, to Cloak (Cloak's own vaults charge nothing on the way out)</td></tr>}
+                  {BASELINE?.buyFee && <tr><td>Private swaps from {MAIN_VAULT_SHORT}</td><td>0.25% to Cloak. Batch buys pay none</td></tr>}
                   <tr><td>Launch fee</td><td>1.5% of a successful raise, taken at settlement. Nothing if the launch doesn't fill (hard cap 3%)</td></tr>
                   {shows("otc") && CURRENT?.otc?.saleFactory && <tr><td>OTC</td><td>1% of what a seller receives in an OTC sale, 0.5% of the price on a deal or a filled buy request</td></tr>}
                   <tr><td>Relayer</td><td>Free for you. Cloak pays the gas</td></tr>
@@ -366,7 +368,7 @@ await priv.batch(token, "buy", parseEther("0.37"));`}</pre>
               <tr><td>Claiming</td><td>Bidders claim tokens and refunds, and creators withdraw their raise, whenever they like. Nothing expires, and the bell in the app shows what's waiting</td><td>App</td></tr>
               <tr><td>Private swap slippage and deadline</td><td>1% and 10 minutes by default</td><td>App</td></tr>
               <tr><td>Batch round</td><td>60 s, priced at the average over at least a round, 4% of the pool per side, 2% price guard, 5% impact guard, refunds after 10 min</td><td>Contract</td></tr>
-              <tr><td>Fees</td><td>0.5% on what leaves {MAIN_VAULT_SHORT}{IS_MAINNET ? " (Gloam's)" : ""}, 0.25% on private sales out of Cloak's vaults (cap 1%), 1.5% of a successful raise (cap 3%), deposits and sends free</td><td>Owner, raising waits 3 days</td></tr>
+              <tr><td>Fees</td><td>0.5% on what leaves {MAIN_VAULT_SHORT}{IS_MAINNET ? " (Gloam's)" : ""}, {BASELINE?.buyFee ? "0.5% on private sales out of Cloak's vaults and 0.25% on private swaps from " + MAIN_VAULT_SHORT : "0.25% on private sales out of Cloak's vaults"} (cap 1%), 1.5% of a successful raise (cap 3%), deposits and sends free</td><td>Owner, raising waits 3 days</td></tr>
               <tr><td>Beta caps</td><td>See Fees & caps. Withdrawals never capped</td><td>Config</td></tr>
               <tr><td>Relay fee</td><td>None, Cloak pays the gas</td><td>Keeper</td></tr>
             </tbody>

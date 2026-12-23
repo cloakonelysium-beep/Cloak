@@ -77,6 +77,7 @@ contract RouterV5RamsesTest is CloakRouterV5Test {
             address(weth),
             address(0),
             address(new CloakTradeFee(admin, buyback, 25)),
+            _buyFees(),
             address(st)
         );
         pTwo = _ramsesPool(address(t2), 1_000e18, 1_000_000e18);
@@ -212,7 +213,7 @@ contract RouterV5RamsesTest is CloakRouterV5Test {
         st = new CloakRouterSettings(admin, new address[](0), new address[](0), new uint16[](0), cl, lookups, new address[](1));
         rv = new CloakRouter(
             CloakRouter.Vaults(address(lv), address(lv2), address(0), address(ev2), address(gv)),
-            address(0xF00D), address(weth), address(0), address(new CloakTradeFee(admin, buyback, 25)), address(st)
+            address(0xF00D), address(weth), address(0), address(new CloakTradeFee(admin, buyback, 25)), _buyFees(), address(st)
         );
         Call memory c = _prep(bytes32(uint256(0xE0)), address(0), NOTE, address(t2), 1_000e18, _cl(_pools(pTwo)));
         vm.expectRevert(CloakSwapBase.BadRoute.selector);

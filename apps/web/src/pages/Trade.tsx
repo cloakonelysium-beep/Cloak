@@ -100,6 +100,9 @@ function trackText(t: Track, st: OrderState[] | null, now: number, roundSecs: nu
 }
 
 /** How many orders the market's current round holds, for the side panel (batch mode only). */
+/** The vault's fee and Cloak's, as "0.5% vault, 0.25% Cloak". */
+const feesShown = (vault: string, cloak: string) => [vault !== "no" && `${vault === "a" ? "…" : vault} vault`, cloak !== "no" && `${cloak} Cloak`].filter(Boolean).join(", ") || "None";
+
 function useRoundCrowd(batcher: Address | undefined, token: Address | undefined) {
   const [n, setN] = useState<number | null>(null);
   useEffect(() => {
@@ -452,10 +455,11 @@ export function Trade() {
                 <div className="row"><span>Rate</span><span>{q && amountIn > 0n ? `1 ${fromSym} ≈ ${fmtOut((q * 10n ** BigInt(decIn)) / amountIn)} ${toSym}` : "…"}</span></div>
                 {mode === "instant" && <div className="row"><span>Price impact</span><span style={imp !== null && imp > IMPACT_WARN ? { color: "var(--danger)" } : undefined}>{impact === null ? "…" : impact === "unmeasured" ? "can't measure" : `${(impact / 100).toFixed(impact < 100 ? 2 : 1)}%`}</span></div>}
                 <div className="row"><span>Max slippage</span><span>{mode === "instant" ? "1%" : "2%, or refunded"}</span></div>
+                <div className="row"><span>Fees</span><span>{feesShown(feePct, mode === "batch" && !from ? "no" : cloakPct)}</span></div>
                 <div className="row"><span>Gas</span><span>Paid by the relayer</span></div>
               </div>
               <div className="more-list">
-                <More title="Fees and how it works">Proofs are generated on this device (a 12 MB circuit downloads on first use, then each trade takes about 4 s). Price impact is shown before you trade. Slippage after that is at most 1% on instant trades. Fees. {from && feePct !== "no" ? `${feePct} vault fee on the amount sold.` : !from ? `${MAIN_VAULT_SHORT[0].toUpperCase()}${MAIN_VAULT_SHORT.slice(1)} keeps ${feePct} of the HYPE spent.` : ""} {cloakPct !== "no" ? `Cloak keeps ${cloakPct} of what a sale brings, in ${to ? to.symbol : "HYPE"}.` : ""} The relayer pays the gas, and whatever the trade didn't need comes back to your private balance.</More>
+                <More title="Fees and how it works">Proofs are generated on this device (a 12 MB circuit downloads on first use, then each trade takes about 4 s). Price impact is shown before you trade. Slippage after that is at most 1% on instant trades. Fees. {from && feePct !== "no" ? `${feePct} vault fee on the amount sold.` : !from ? `${MAIN_VAULT_SHORT[0].toUpperCase()}${MAIN_VAULT_SHORT.slice(1)} keeps ${feePct} of the HYPE spent.` : ""} {cloakPct !== "no" && !(mode === "batch" && !from) ? `Cloak keeps ${cloakPct}.` : ""} The relayer pays the gas, and whatever the trade didn't need comes back to your private balance.</More>
                 {BATCHER && market.batchable && !base && (
                   <More title="How batch mode works">
                     <ol>

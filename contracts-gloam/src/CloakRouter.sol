@@ -70,6 +70,8 @@ contract CloakRouter is CloakSwapV4 {
     address public immutable ecosystemVault2;
     /// @notice Cloak's fee settings (CloakTradeFee, paying CloakBuyback), or address(0) for no fee.
     ITradeFee public immutable tradeFees;
+    /// @notice The same kind of settings for swaps out of Gloam's vault (a second CloakTradeFee), or address(0) for none.
+    ITradeFee public immutable buyFees;
 
     /// @notice The approved hooks, V2 factories and hop limit (CloakRouterSettings, timelocked).
     IRouterSettings5 public immutable settings;
@@ -82,7 +84,7 @@ contract CloakRouter is CloakSwapV4 {
     error NotListed(address asset);
     error PairNotApproved(address pair);
 
-    constructor(Vaults memory v, address poolManager_, address weth_, address cloakHook_, address tradeFees_, address settings_)
+    constructor(Vaults memory v, address poolManager_, address weth_, address cloakHook_, address tradeFees_, address buyFees_, address settings_)
         CloakSwapV4(v.launchVault, poolManager_, weth_, cloakHook_)
     {
         if (v.gloamVault == address(0) || v.gloamVault == v.launchVault || settings_ == address(0)) revert ZeroAddress();
@@ -91,6 +93,7 @@ contract CloakRouter is CloakSwapV4 {
         ecosystemVault = v.ecosystemVault;
         ecosystemVault2 = v.ecosystemVault2;
         tradeFees = ITradeFee(tradeFees_);
+        buyFees = ITradeFee(buyFees_);
         settings = IRouterSettings5(settings_);
     }
 
@@ -138,29 +141,48 @@ contract CloakRouter is CloakSwapV4 {
         }
     }
 
-    /// @dev The fee check with the input's vault as resolved when its note was spent, so a last note that empties
-    ///      Gloam's balance of the token can't make the lookup fail mid-swap (audit M-07).
+    /// @dev The fee on the output, with the input's vault as resolved when its note was spent, so a last note that
+    ///      empties Gloam's balance of the token can't make the lookup fail mid-swap (audit M-07).
+    ///      - out of Cloak's vaults into Gloam's: `tradeFees`;
+    ///      - a token out of Gloam's vault into HYPE: `buyFees`.
     function _tradeFeeFrom(IGloamVault vIn, address, address assetOut, uint256 amountOut)
         internal
         view
         override
-        returns (uint256 fee, address to)
+        returns (uint256, address)
     {
-        if (address(tradeFees) == address(0)) return (0, address(0));
-        if (vIn == gloamVault || vaultFor(assetOut) != gloamVault) return (0, address(0));
-        (uint16 bps, address treasury) = tradeFees.current();
+        bool fromGloam = vIn == gloamVault;
+        ITradeFee f = fromGloam ? buyFees : tradeFees;
+        if (address(f) == address(0)) return (0, address(0));
+        if (fromGloam ? assetOut != NATIVE : vaultFor(assetOut) != gloamVault) return (0, address(0));
+        (uint16 bps, address treasury) = f.current();
         if (bps == 0) return (0, address(0));
-        return (tradeFees.feeOn(amountOut), treasury);
+        return (f.feeOn(amountOut), treasury);
     }
 
-    /// @notice On a sale from any of Cloak's vaults into Gloam's, the fee rate of the whole output on top of the
-    ///         note's exact amount, to CloakTradeFee's treasury (CloakBuyback); nothing otherwise.
+    /// @dev The fee on the input: anything out of Gloam's vault that doesn't become HYPE (that one pays from the HYPE it
+    ///      brings, above), at `buyFees`' rate of all that came in.
+    function _inputFeeFrom(IGloamVault vIn, address, address assetOut, uint256 available)
+        internal
+        view
+        override
+        returns (uint256, address)
+    {
+        if (vIn != gloamVault || assetOut == NATIVE || address(buyFees) == address(0)) return (0, address(0));
+        (uint16 bps, address treasury) = buyFees.current();
+        return (available * bps / 10_000, treasury);
+    }
+
+    /// @notice Cloak's fee on top of a swap's exact output, and where it goes: on a sale from Cloak's vaults into Gloam's
+    ///         (`tradeFees`), and on a token of Gloam's vault swapped into HYPE (`buyFees`); nothing otherwise.
     function tradeFee(address assetIn, address assetOut, uint256 amountOut) public view override returns (uint256 fee, address to) {
-        if (address(tradeFees) == address(0)) return (0, address(0));
-        if (vaultFor(assetIn) == gloamVault || vaultFor(assetOut) != gloamVault) return (0, address(0));
-        (uint16 bps, address treasury) = tradeFees.current();
-        if (bps == 0) return (0, address(0));
-        return (tradeFees.feeOn(amountOut), treasury);
+        return _tradeFeeFrom(vaultFor(assetIn), assetIn, assetOut, amountOut);
+    }
+
+    /// @notice Cloak's fee out of the `available` input of a swap from Gloam's vault, taken before it runs, and where it
+    ///         goes; nothing otherwise. A swap pays this one or `tradeFee`, never both.
+    function inputFee(address assetIn, address assetOut, uint256 available) external view returns (uint256 fee, address to) {
+        return _inputFeeFrom(vaultFor(assetIn), assetIn, assetOut, available);
     }
 
     function _stopsHere(address to) internal view override returns (bool) {
