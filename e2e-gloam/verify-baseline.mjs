@@ -35,9 +35,12 @@ const ONLY = process.argv[2]; // one key, to retry it alone
 const mainnetList = async () => {
   const pub = createPublicClient({ transport: http(RPC) });
   const H = parseAbi(["function poolManager() view returns (address)", "function deployer() view returns (address)", "function baseFee() view returns (uint24)", "function startFee() view returns (uint24)", "function decaySecs() view returns (uint32)"]);
-  const r = (fn) => pub.readContract({ address: D.CloakV4HookPremium, abi: H, functionName: fn });
-  const pm = await r("poolManager");
-  const premHookArgs = encodeAbiParameters([{ type: "address" }, { type: "address" }, { type: "uint24" }, { type: "uint24" }, { type: "uint32" }], [pm, await r("deployer"), await r("baseFee"), await r("startFee"), await r("decaySecs")]);
+  const hookArgsOf = async (hook) => {
+    const r = (fn) => pub.readContract({ address: hook, abi: H, functionName: fn });
+    return encodeAbiParameters([{ type: "address" }, { type: "address" }, { type: "uint24" }, { type: "uint24" }, { type: "uint32" }], [await r("poolManager"), await r("deployer"), await r("baseFee"), await r("startFee"), await r("decaySecs")]);
+  };
+  const premHookArgs = await hookArgsOf(D.CloakV4HookPremium);
+  const pm = await pub.readContract({ address: D.CloakV4HookPremium, abi: H, functionName: "poolManager" });
   const GM = JSON.parse(readFileSync(join(REPO, "deployments/elysium-mainnet-gloam.json"), "utf8"));
   const mRouterArgs = encodeAbiParameters([VAULTS, ...Array(6).fill({ type: "address" })], [
     { launchVault: D.CloakLaunchVault, launchVault2: Z, ecosystemVault: D.CloakEcosystemVault, ecosystemVault2: Z, gloamVault: D.gloamVault },
@@ -51,6 +54,7 @@ const mainnetList = async () => {
     ["CloakPremiumConfig", C, "src/CloakPremiumConfig.sol:CloakPremiumConfig"],
     ["CloakConfigPremium", C, "src/CloakConfig.sol:CloakConfig"],
     ["CloakV4HookPremium", V4, "src/CloakV4Hook.sol:CloakV4Hook", { args: premHookArgs }],
+    ...(D.CloakV4HookRamsesBackup ? [["CloakV4HookRamsesBackup", V4, "src/CloakV4Hook.sol:CloakV4Hook", { args: await hookArgsOf(D.CloakV4HookRamsesBackup) }]] : []),
     ["CloakFactoryPremium", C, "src/CloakPremiumFactory.sol:CloakPremiumFactory"],
     ["CloakConfigRamses", C, "src/CloakConfig.sol:CloakConfig"],
     ["CloakRamsesSeeder", C, "src/CloakRamsesSeeder.sol:CloakRamsesSeeder"],

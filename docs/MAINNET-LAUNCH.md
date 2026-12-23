@@ -7,9 +7,9 @@ Gloam's live vault (29 of 29), the security review and the final sweep before th
 ## Before
 
 - Bob's go-ahead.
-- The deploy wallet (`0xBCB8…259d`) holds about **0.12 HYPE**. The Dec 12 rehearsal (OTC included) used 128M gas,
-  0.064 HYPE at mainnet's 0.5 gwei. The 0.0046 first quoted was a fork whose base fee had drifted far below mainnet's (review Q-4).
-  The script refuses to start under the rehearsal's gas times today's price plus half (about 0.096 at 0.5 gwei).
+- The deploy wallet (`0xBCB8…259d`) holds about **0.12 HYPE**. The Dec 23 rehearsal (OTC and both trade fees
+  included, 25 of 25 checks) used 140M gas, 0.070 HYPE at mainnet's 0.5 gwei. The 0.0046 first quoted was a fork whose base fee had drifted far below mainnet's (review Q-4).
+  The script refuses to start under the rehearsal's gas times today's price plus half (about 0.105 at 0.5 gwei).
 - In Render's dashboard, on `cloak-mainnet-keeper`: the secrets `KEEPER_PK` and `RPC_BACKUP` are there, and add
   `GLOAM_API_KEY`. Secrets are "sync: false", so no merge can overwrite them, and today's keeper ignores the new one.
   Nothing else is changed in the dashboard: every other value comes with the merge (step 5).
@@ -29,8 +29,8 @@ Gloam's live vault (29 of 29), the security review and the final sweep before th
 
 ## Bob's checklist before the merge (Dec 12)
 
-1. **Deploy wallet** `0xBCB8…259d` topped up to 0.12 HYPE (it had 0.0198 on Dec 12; the script refuses under about
-   0.096 since OTC joined the deploy).
+1. **Deploy wallet** `0xBCB8…259d` topped up to 0.12 HYPE (it had 0.0858 on Dec 23; the script refuses under about
+   0.105 at 0.5 gwei).
 2. **Vercel takes deploys again.** It hit the free plan's 100 a day on Dec 12. Redeploy the testnet project's latest
    commit from the dashboard: if it builds, the limit has cleared. Never merge to `main` while Vercel refuses, or the
    keeper switches and the site doesn't.
@@ -78,6 +78,7 @@ today's keeper (64 KB relay limit) against the new contracts. Merging first woul
 | 3 | Verify every contract on the explorer (`NET=mainnet node e2e-gloam/verify-baseline.mjs`) | Claude | None needed |
 | 4 | The SDK's mainnet entry: `node scripts/mainnet-record.mjs --write`, rebuild, SDK tests | Claude | Revert the commit |
 | 4b | The site's pages: Docs and /token read the SDK's entry by themselves. The /security page's mainnet group: `python3 scripts/security-mainnet.py`. Proposal comments: set `GOVERNORS_99901` in the mainnet Vercel project to the new `CloakGovernor` (an empty list takes no comments) | Claude, Bob for the Vercel setting | Revert the commit |
+| 4c | The pages with addresses written by hand: `README.md`, `docs/RULES.md`, `docs/MAINNET-CONTRACTS.md`, `docs/AUDIT-SCOPE.md`, `docs/token/CLOAK-TOKEN.md`, then the logbook (`node scripts/deploy-log.mjs --add mainnet "what" "why"`). Last, search the repo for each replaced address: it may stay only where it's listed as old. Both trade fees are at their full rate from the deploy, with nothing to queue | Claude | Revert the commit |
 | 5 | The keeper's values into `render.yaml`: `node scripts/keeper-env.mjs mainnet --write-render`, committed on `postquantum` with steps 4 and 4b | Claude | Revert the commit |
 | 6 | **One merge**: `postquantum` into `continuous-innovation`, then to `main` (Bob approves, the one exception in `docs/PIPELINE.md`). It carries the site, the keeper's code and its values together. Render syncs and redeploys the keeper, Vercel builds the site. Then: the keeper's `/health` shows the new commit, `/gloam/relay/stats` answers, and unlock, Volume, Trade, Launch and the move card work. In the dashboard, remove `GLOAM_LAUNCH_VAULT2`, `GLOAM_ECOSYSTEM_VAULT2` and their `_BLOCK` if set | Bob approves, Claude merges | Revert the merge (below) |
 | 7 | First real runs, small, in order (section 12b of `POSTQUANTUM-MIGRATION.md`): shield, send and cash out 1 HYPE; a $CLOAK buy and sell; move a small balance out of Gloam's old vault and the ECASH out of Cloak's old launch vault; one cash out through Gloam's partner relay, seen on Gloam's dashboard | Bob or Claude, with small amounts | Each is a normal user action |
