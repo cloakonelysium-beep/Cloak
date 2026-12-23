@@ -42,8 +42,8 @@
  "GloamFundsVerifierFinal": "0xbff59d4b920d663726a27effd1a248779a894aa3",
  "CloakReceiptCheck": "0xb090ce7dcf42e6118d7ae0ef5e104559f732e2bc",
  "GloamReceiptVerifierFinal": "0x238ea06e32289f280c3046b81d3c16650d43e5a6",
- "CloakRouter": "0xff1ac5ab81e1f149aa734e0e27e72252a1124502",
- "CloakRouterBlock": 37833156,
+ "CloakRouter": "0x6e104863c64e99d3959e956e622bfb4c3655d1f5",
+ "CloakRouterBlock": 37842548,
  "CloakRoutePools": "0xe9b6c8760419a0ce6178dcd9b73efee237cfebcb",
  "CloakRouterSettings": "0xb777801ad06ca045e06970ef6b24047e4674ae8d",
  "CloakQuoter": "0x8438e50c019840ccbe3831c59fd7bf49c8dc8c54",
@@ -110,6 +110,11 @@
  },
  "previousRouters": [
   {
+   "address": "0xff1ac5ab81e1f149aa734e0e27e72252a1124502",
+   "block": 37833156,
+   "why": "replaced by the router with the 0.25% fee on swaps out of the vault (Dec 23)"
+  },
+  {
    "address": "0xcf8d463ab990edb1f452d59f03f47da5061e2d39",
    "block": 37702781,
    "why": "the pools library updated, Dec 23"
@@ -124,5 +129,7 @@
    "block": 37511470,
    "why": "one note per trade"
   }
- ]
+ ],
+ "CloakBuyFee": "0xf341910cfd75a132126e643b1024d7fb350483c9",
+ "buyFeeBps": 25
 }

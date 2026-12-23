@@ -2034,7 +2034,7 @@ export const CONTRACTS: Contract[] = [
  {
   "group": "testnet",
   "name": "CloakRouter",
-  "address": "0xff1ac5ab81e1f149aa734e0e27e72252a1124502",
+  "address": "0x6e104863c64e99d3959e956e622bfb4c3655d1f5",
   "what": "Every private swap, between the post-quantum test vault and Cloak's vaults.",
   "status": "testing",
   "control": "No owner. What it may trade through is in CloakRouterSettings.",
@@ -2052,6 +2052,29 @@ export const CONTRACTS: Contract[] = [
   "by": null,
   "note": null,
   "per": null
+ },
+ {
+  "group": "testnet",
+  "name": "CloakRouter (before Dec 23)",
+  "address": "0xff1ac5ab81e1f149aa734e0e27e72252a1124502",
+  "what": "An earlier router. Trades made there still claim their leftovers.",
+  "status": "legacy",
+  "control": "No owner.",
+  "fns": [
+   "cancel",
+   "claim",
+   "claimMany",
+   "exit",
+   "rescue",
+   "swap",
+   "syncGloamToken",
+   "uniswapV3SwapCallback",
+   "unlockCallback"
+  ],
+  "by": null,
+  "note": null,
+  "per": null,
+  "replacedBy": "CloakRouter"
  },
  {
   "group": "testnet",
@@ -2174,6 +2197,25 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakTradeFee",
   "address": "0xc613bee2e7ba81bc7fbfcb6588627020dec58256",
   "what": "Cloak's 0.25% on sales out of Cloak's vaults, paid to CloakBuyback.",
+  "status": "testing",
+  "control": "The testnet main wallet. It can only lower the fee at once.",
+  "fns": [
+   "acceptOwnership",
+   "applyQueued",
+   "cancel",
+   "lower",
+   "queue",
+   "transferOwnership"
+  ],
+  "by": null,
+  "note": null,
+  "per": null
+ },
+ {
+  "group": "testnet",
+  "name": "CloakBuyFee",
+  "address": "0xf341910cfd75a132126e643b1024d7fb350483c9",
+  "what": "Cloak's 0.25% on private swaps out of the post-quantum test vault, paid to CloakBuyback. The same contract as CloakTradeFee.",
   "status": "testing",
   "control": "The testnet main wallet. It can only lower the fee at once.",
   "fns": [

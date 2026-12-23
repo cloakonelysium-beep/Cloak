@@ -16,6 +16,7 @@ The mainnet relay's values go into `render.yaml` with `node scripts/keeper-env.m
 | CloakBatcher | `0x301b2014efb35ee9b4d93209aa17252b0491168c` (Dec 22) | `0x6f648cb063401484df2ada3025358e22a81b1afa` (Dec 12) |
 | CloakBids | `0x5adc2e175cbac0600747ad083161336e78488866` (Dec 22) | `0x9c72868153a1c1eac8c88f042887cf06325a8596` (Dec 12) |
 | CloakBurner | `0x17d958f94d5cfaf4536d4646c26d12b3b2f3237f` (Dec 3) | `0x93a79e56efe7e185653c22b6e5966bd2778d48f9` (Dec 3) |
+| CloakBuyFee | `0xf341910cfd75a132126e643b1024d7fb350483c9` (Dec 23) |  |
 | CloakBuyback | `0x7e12fef3232ec4f86a0624f4c3c73f46666fc8c6` (Dec 22) | `0xc860facc4c66b4069d7dc899fb46afd3554f5dcb` (Dec 12) |
 | CloakConfig | `0xcb6cbf9a7984492a11eedbbdd43eb808c6289595` (Dec 22) |  |
 | CloakConfigPremium |  | `0x0334c4fc6749ca90c5cdd85d2f83338d83431376` (Dec 12) |
@@ -37,7 +38,7 @@ The mainnet relay's values go into `render.yaml` with `node scripts/keeper-env.m
 | CloakReceiptCheck | `0xb090ce7dcf42e6118d7ae0ef5e104559f732e2bc` (Dec 22) | `0xeff658f86f796ed5dfad8c3ecbc8210627a80fe5` (Dec 12) |
 | CloakReceive | `0x3b1c6cea6efc0df33026297e0bc9d5f5233d5cbc` (Dec 22) | `0xeba22344f608c6b645517ef867922d09dd25f0e2` (Dec 12) |
 | CloakRoutePools | `0xe9b6c8760419a0ce6178dcd9b73efee237cfebcb` (Dec 23) | `0xcaac86c744c54ed779cfa311e4f399c6f5f8964e` (Dec 12) |
-| CloakRouter | `0xff1ac5ab81e1f149aa734e0e27e72252a1124502` (Dec 23) | `0x6d7cae8b84992ac88c60f4e4c416ffdfd4ceb7d7` (Dec 12) |
+| CloakRouter | `0x6e104863c64e99d3959e956e622bfb4c3655d1f5` (Dec 23) | `0x6d7cae8b84992ac88c60f4e4c416ffdfd4ceb7d7` (Dec 12) |
 | CloakRouterSettings | `0xb777801ad06ca045e06970ef6b24047e4674ae8d` (Dec 22) | `0x6395e345ba9ee2a8eeeab3dbc0fb12ef4a8e4ec2` (Dec 12) |
 | CloakTradeFee | `0xc613bee2e7ba81bc7fbfcb6588627020dec58256` (Dec 22) | `0x3e78f474124119e8963ef74bf0071d2b41667429` (Dec 12) |
 | CloakV4Hook | `0x70Bd68A2141743c6258B18FDfdB7cE8106aCaA80` (Dec 22) |  |
@@ -55,6 +56,15 @@ The mainnet relay's values go into `render.yaml` with `node scripts/keeper-env.m
 | OTC wanted posts | `0xd767ea258a5ede4d2fd4002f5b679d80c41948a9` (Dec 22) | `0xff8c6ba073df924d105c54145744b2f839529ff3` (Dec 12) |
 
 ## Deploys
+
+### Dec 23, 2026, testnet: CloakRouter and CloakBuyFee
+
+The router takes Cloak's 0.25% on private swaps out of Gloam's vault. The sale fee goes from 0.25% to 0.5% on Dec 26, after its 3 day wait. No other contract changed. 2 contracts.
+
+| Contract | New | Replaced |
+|---|---|---|
+| CloakRouter | `0x6e104863c64e99d3959e956e622bfb4c3655d1f5` | `0xff1ac5ab81e1f149aa734e0e27e72252a1124502` |
+| CloakBuyFee | `0xf341910cfd75a132126e643b1024d7fb350483c9` | new |
 
 ### Dec 23, 2026, testnet: CloakRouter and its pools library
 

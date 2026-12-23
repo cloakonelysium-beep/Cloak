@@ -210,5 +210,15 @@
    "CloakRouter": "0xff1ac5ab81e1f149aa734e0e27e72252a1124502",
    "CloakRoutePools": "0xe9b6c8760419a0ce6178dcd9b73efee237cfebcb"
   }
+ },
+ {
+  "date": "2026-12-23",
+  "network": "testnet",
+  "what": "CloakRouter and CloakBuyFee",
+  "why": "The router takes Cloak's 0.25% on private swaps out of Gloam's vault. The sale fee goes from 0.25% to 0.5% on Dec 26, after its 3 day wait. No other contract changed.",
+  "contracts": {
+   "CloakRouter": "0x6e104863c64e99d3959e956e622bfb4c3655d1f5",
+   "CloakBuyFee": "0xf341910cfd75a132126e643b1024d7fb350483c9"
+  }
  }
 ]
