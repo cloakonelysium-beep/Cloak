@@ -153,7 +153,7 @@ if (partnerTotal) {
   setInterval(partnerTotal.refresh, 3_600_000).unref();
 }
 // writes users' short addresses on Base (shortAddress.mjs), from this same wallet's ETH there. On testnet unless
-// SHORT_ADDRESSES=0; on mainnet only with SHORT_ADDRESSES=1 (not there yet: Bob, Dec 22)
+// SHORT_ADDRESSES=0; on mainnet only with SHORT_ADDRESSES=1 (render.yaml)
 const shortAddresses = (process.env.SHORT_ADDRESSES ?? (CHAIN_ID === elysium.id ? "0" : "1")) !== "1" || (chain === anvilLocal && !process.env.BASE_RPC) ? null
   : createShortAddresses({ ...baseClients(account, process.env.BASE_RPC ? list(process.env.BASE_RPC) : undefined), dailyWei: parseEther(process.env.SHORT_ADDRESS_DAILY_ETH ?? "0.0003"), log: console.log });
 // buys Gloam @names for people who pay in HYPE (names.mjs), with this same wallet's $GLOAM and ETH on Robinhood Chain.

@@ -73,6 +73,8 @@ if (baseline) {
     GLOAM_EXTRA_VAULTS: mainnet ? [B.legacy.gloamOldVault, B.legacy.launchVault, B.legacy.ecosystemVault].join(",") : B.legacy.testVault,
     // Gloam's partner relay for plain cash outs (its key, GLOAM_API_KEY, goes in Render as a secret)
     ...(mainnet ? { GLOAM_PARTNER_VAULT: B.gloamVault } : {}),
+    // short addresses, written on Base from the keeper wallet's ETH there
+    ...(mainnet ? { SHORT_ADDRESSES: "1" } : {}),
     GLOAM_BATCHER_V4: B.CloakBatcher,
     GLOAM_BATCHER_V4_BLOCK: String(B.CloakBatcherBlock),
     GLOAM_FUNDS_GATE: B.CloakFundsGate,
