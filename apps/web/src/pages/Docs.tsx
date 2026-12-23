@@ -391,7 +391,7 @@ await priv.batch(token, "buy", parseEther("0.37"));`}</pre>
             <li>drand is a threshold network. A threshold collusion could decrypt bids early.</li>
             <li>The relayer sees your IP and can delay you. Anyone can run their own.</li>
             <><>
-                <li>Spends use Gloam's post-quantum proofs, holder proofs use Gloam's final ceremony keys, and Kann audited Gloam's vault. Gloam's post-quantum proof checks haven't had an outside review yet. Shieldara audited Cloak's own contracts and Phage Security reviewed them. The fixes are live and confirmed. Newer code is still being checked, so deposit caps stay on.</li>
+                <li>Spends use Gloam's post-quantum proofs, holder proofs use Gloam's final ceremony keys, and Kann audited Gloam's vault. Gloam's post-quantum proof checks haven't had an outside review yet. Shieldara audited Cloak's own contracts and Phage Security reviewed them. The fixes are live and confirmed. Newer code hasn't been audited, so deposit caps stay on.</li>
                 <li>A private payment is spendable by its sender until the recipient's app sweeps it, which happens every time Cloak is open. The pending balance shows it.</li>
                 <li>While the beta caps are on, one well-funded bidder (about 10,000 HYPE across 100 wallets) can fill a launch's deposit cap at the creator's minimum price and lock others out. They pay at least that minimum for every token. It goes away when the caps lift after the audit.</li>
                 <li>Beta software, live on Elysium mainnet with caps until the final audit check of Cloak's own contracts is done.</li>

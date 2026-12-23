@@ -283,7 +283,7 @@ Cloak runs on Vercel's and Render's free plans, so the code is built to use litt
 - **Verified:** all 24 mainnet contracts are source-verified on the Elysium explorer, each matched byte for byte
   against Cloak's builds first.
 - **Outside audit:** [Shieldara](https://shieldara.xyz) audited Cloak's own contracts and [Phage Security](https://phagesecurity.com) reviewed them (December 2026). The fixes are
-  confirmed. Newer code is still being checked. Scope: `docs/AUDIT-SCOPE.md`.
+  confirmed. Newer code hasn't been audited. Scope: `docs/AUDIT-SCOPE.md`.
 
 ## 13. Engineering decisions, and why
 

@@ -532,7 +532,7 @@ export const CONTRACTS: Contract[] = [
    "unlockCallback"
   ],
   "by": null,
-  "note": "Trades of several notes and the swap fee came after the audit, so this version is waiting for its own.",
+  "note": "Trades of several notes and the swap fee came after the audit.",
   "per": null
  },
  {
@@ -544,7 +544,7 @@ export const CONTRACTS: Contract[] = [
   "control": "None.",
   "fns": [],
   "by": null,
-  "note": "Trades of several notes and the swap fee came after the audit, so this version is waiting for its own.",
+  "note": "Trades of several notes and the swap fee came after the audit.",
   "per": null
  },
  {
@@ -1487,7 +1487,7 @@ export const CONTRACTS: Contract[] = [
    "unlockCallback"
   ],
   "by": null,
-  "note": "Not open yet. Changed after the audit, so this version is waiting for its own.",
+  "note": "Not open yet. Changed after the audit.",
   "per": null
  },
  {
@@ -1520,7 +1520,7 @@ export const CONTRACTS: Contract[] = [
    "createLaunch"
   ],
   "by": null,
-  "note": "Not open yet. Changed after the audit, so this version is waiting for its own.",
+  "note": "Not open yet. Changed after the audit.",
   "per": null
  },
  {

@@ -3,7 +3,7 @@
 Cloak v2 runs on Elysium **mainnet** (chain `99901`, public since Nov 16, 2026), with a testnet copy on chain `99801`, on
 top of Gloam's shielded vault. It is beta software. Gloam's vault has its own audit (Kann). **Cloak's own contracts
 around it were audited by [Shieldara](https://shieldara.xyz) and reviewed by [Phage Security](https://phagesecurity.com) in December 2026.** The fixes are live
-and Shieldara confirmed them. Newer code is still being checked, so mainnet runs with deposit caps.
+and Shieldara confirmed them. Newer code hasn't been audited, so mainnet runs with deposit caps.
 
 **The post-quantum baseline.** Since Dec 11 testnet runs Cloak's post-quantum baseline: every vault checks Gloam's
 post-quantum proofs, and the contracts have their plain names (CloakRouter, CloakBatcher, CloakBids, CloakReceive in place

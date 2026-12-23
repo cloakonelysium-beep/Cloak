@@ -195,7 +195,7 @@ export function Security() {
         <h1 id="overview">Security</h1>
         <p className="sec-lede">
           Cloak runs on Gloam's shielded vault, audited by Kann Audits. {SHIELDARA} audited Cloak's own contracts
-          and {PHAGE} reviewed them. The fixes are live and confirmed. Newer code is still being checked, so deposit caps stay on.
+          and {PHAGE} reviewed them. The fixes are live and confirmed. Newer code hasn't been audited, so deposit caps stay on.
         </p>
         <div className="sec-actions">
           <a className="btn btn-ink" href={KANN_PDF} target="_blank" rel="noreferrer">Gloam's audit report (Kann)</a>
