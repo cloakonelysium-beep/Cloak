@@ -1258,7 +1258,7 @@ export class GloamPrivate {
         // Several notes wait at the trade's own address until it runs, and only this record leads back to them. Checked
         // before each one goes out: a browser that doesn't keep it (storage full or blocked) trades one note at a time
         if (several && this.cfg.records && "id" in r && !this.cfg.records.load().some((x) => "id" in x && x.id === r.id)) {
-          throw new Error("This browser isn't saving data for this site, which a trade this size needs. Turn on site storage or free some space, or trade a smaller amount.");
+          throw new Error("Turn on site storage to trade this much.");
         }
       });
     } catch (e) {

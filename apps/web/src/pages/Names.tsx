@@ -148,16 +148,16 @@ export function Names() {
       }
       if ("refunded" in r) {
         await orders.drop(p, q.seal);
-        throw new Error(`Your ${hype(BigInt(r.amount), 4)} HYPE is on its way back to your private balance, because ${r.reason}.`);
+        throw new Error(`Couldn't get @${q.order.name}. Your ${hype(BigInt(r.amount), 4)} HYPE is on its way back.`);
       }
       // never paid, and too late to: nothing to wait for
       if (late && BigInt(r.paid) === 0n && Date.now() - s.paid > SETTLE_MS) {
         await orders.drop(p, q.seal);
-        throw new Error("That order ran out before it was paid. Nothing was taken. Search for the name again.");
+        throw new Error("That order ran out. Nothing was taken.");
       }
       await new Promise((res) => setTimeout(res, 5_000));
     }
-    throw new Error("Your payment hasn't arrived yet. Come back in a few minutes and press Finish.");
+    throw new Error("Still on its way. Press Finish in a few minutes.");
   };
 
   const run = (first: string, f: (p: Priv) => Promise<void>) =>
@@ -180,10 +180,10 @@ export function Names() {
     run("Checking the name…", async (p) => {
       const q = await quoteName(KEEPER_URL!, { name, years, address: privAddress.replace(/^cloak:/, ""), holder: p.nameHolder().address, refundTo: await nameRefundAddress(p) });
       // the price shown is the price paid
-      if (sales && Math.abs(Number(formatEther(BigInt(q.order.price))) - priceOf(sales, name, years)) > 1e-9) throw new Error("The price just changed. Reload the page to see the new one.");
+      if (sales && Math.abs(Number(formatEther(BigInt(q.order.price))) - priceOf(sales, name, years)) > 1e-9) throw new Error("The price changed. Reload to see it.");
       const s = { q, paid: 0 };
       await orders.put(p, s);
-      if (!(await orders.load(p)).some((x) => x.q.seal === q.seal)) throw new Error("This browser couldn't save the order, so nothing was paid. Turn on site storage and try again.");
+      if (!(await orders.load(p)).some((x) => x.q.seal === q.seal)) throw new Error("Turn on site storage to buy a name. Nothing was paid.");
       await finish(p, s);
     });
 
@@ -216,7 +216,7 @@ export function Names() {
                 </div>
                 {sales.ok ? <button className="btn btn-ink" style={{ width: "100%" }} disabled={!!busy || unlocking} onClick={() => buy(found.name)}>{busy || (priv ? `Get @${found.name}` : "Sign in to get it")}</button> : <p className="small mute" style={{ margin: 0 }}>Names are paused for now. Try again later.</p>}
               </div>
-            ) : sales === null && <p className="small mute" style={{ margin: "12px 0 0" }}>{IS_MAINNET ? "Names can't be bought right now. Try again later." : `@${found.name} is free. Names are bought with real money, so getting one works on mainnet only.`}</p>)}
+            ) : sales === null && <p className="small mute" style={{ margin: "12px 0 0" }}>{IS_MAINNET ? "Names can't be bought right now. Try again later." : `@${found.name} is free. Names are sold on mainnet only.`}</p>)}
             {err && <div className="err" role="alert">{err}</div>}
           </div>
           {priv && waiting.length > 0 && (
@@ -234,7 +234,7 @@ export function Names() {
                   </span>
                 </div>
               ))}
-              <p className="xs mute" style={{ margin: "12px 0 0" }}>Finish gets the name, or sends your HYPE back if somebody took it first.</p>
+              <p className="xs mute" style={{ margin: "12px 0 0" }}>You get the name or your HYPE back.</p>
             </div>
           )}
         </div>
@@ -242,7 +242,7 @@ export function Names() {
           <div className="card">
             <div className="card-head" style={{ marginBottom: 4 }}><h3>Your names</h3></div>
             {!priv ? <p className="small mute" style={{ margin: "8px 0 0" }}>Sign in to see yours.</p>
-              : !mine.length ? <p className="small mute" style={{ margin: "8px 0 0" }}>None on this device. Got one on another? Search for it and it shows up here.</p>
+              : !mine.length ? <p className="small mute" style={{ margin: "8px 0 0" }}>None yet. Already have one? Search for it.</p>
               : mine.map((m) => (
                 <div key={m.name} className="pay-row">
                   <div><b>@{m.name}</b><span className="xs mute">Until {day(m.expires)}</span></div>
@@ -253,10 +253,9 @@ export function Names() {
           <div className="card flat">
             <div className="card-head" style={{ marginBottom: 4 }}><h3>Good to know</h3></div>
             <ul className="name-notes">
-              <li>Payments to a name are as private as payments to your address.</li>
-              <li>It works in Cloak and in Gloam's own app, on every network Gloam runs on.</li>
-              <li>The name and the private address it pays are public. Your wallet and balance are not.</li>
-              <li>Names are kept in Gloam's registry on Robinhood Chain. Cloak buys it there for you.</li>
+              <li>As private as paying your address.</li>
+              <li>Works in Cloak and Gloam.</li>
+              <li>The name and its address are public. Your balance isn't.</li>
             </ul>
           </div>
         </div>

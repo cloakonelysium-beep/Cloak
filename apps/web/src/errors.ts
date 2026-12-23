@@ -52,7 +52,11 @@ const SELECTORS: Record<string, string> = Object.fromEntries(
 const RULES: [RegExp, string][] = [
   // a trade refused because the pool's price moved while it waited (people trading the same pool at once): the relay's
   // re-check, router V5's OverInput, or Uniswap v4's SafeCastOverflow on a hooked pool. It didn't go through
-  [/price may have moved|0xb707f920|overinput|0x93dafdf1|safecastoverflow/, "The price moved while your trade waited, because others traded the same pool at that moment. It didn't go through, and anything it had set aside comes back to your balance. Try again at the new price."],
+  [/price may have moved|0xb707f920|overinput|0x93dafdf1|safecastoverflow/, "The price moved. Try again."],
+  // Cloak's relay: full for now, or its answer was lost (the money comes back by itself, comingBack.tsx)
+  [/relay is low on gas|relay's (hourly gas|memo) budget|relay is keeping its last gas|share of the relay's|relay can't carry/, "Cloak is busy right now. Try again soon."],
+  [/relay didn't answer|relay gave no transaction/, "That took too long. Try again in a minute."],
+  [/relay hit a problem sending/, "That didn't go through. Check your balance, then try again."],
   // wallet
   [/user rejected|user denied|rejected the request|action_rejected|request rejected|user cancel|denied transaction|code:4001\b/, "You cancelled the request in your wallet. Nothing was sent."],
   [/already pending|code:-32002\b/, "Your wallet already has a request waiting. Open your wallet to approve or reject it."],
