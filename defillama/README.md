@@ -102,3 +102,8 @@ What each new contract needs:
 - a new vault: its address and its token-discovery event;
 - a new hook or factory: its `Listed` / `LaunchCreated` source and start block;
 - a new router: its address in `ROUTERS`.
+
+**Dec 23:** the fees, volume and swap scripts here have the contracts of Dec 12 and Dec 23, tested, with
+`PR-dimension-adapters-update.md` as the description. Ramses launches are left out until their new contracts are on
+mainnet: then add that factory, its config and its backup hook. The TVL script still has the first two vaults only. Its
+pull request is closed, so update it if it is ever reopened.
