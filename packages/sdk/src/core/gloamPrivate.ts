@@ -457,9 +457,9 @@ export class GloamPrivate {
     }
     if (remembered && SIGNATURE_FORMS.includes(remembered)) return new GloamPrivate(cfg, signatureInForm(sig, remembered));
     if (opts.checkStable !== false && !sameSigner(sig, await sign())) throw new UnstableSignatureError();
-    const found = opts.search === false ? { account: new GloamPrivate(cfg, sig), form: "as-signed" as SignatureForm } : await GloamPrivate.findAccount(cfg, sig, opts.onStatus);
+    const found: { account: GloamPrivate; form: SignatureForm; sure?: boolean } = opts.search === false ? { account: new GloamPrivate(cfg, sig), form: "as-signed" } : await GloamPrivate.findAccount(cfg, sig, opts.onStatus);
     try {
-      opts.forms?.set(found.form);
+      if (found.sure !== false) opts.forms?.set(found.form);
     } catch {
       /* no storage: search again next time */
     }
@@ -469,8 +469,10 @@ export class GloamPrivate {
   /**
    * The account a signature opens, whatever form made it: the first form whose account has something in a vault
    * (notes, or payments waiting), else a new account from the standard form. The account returned is already synced.
+   * `sure` is false when nothing was found but some form couldn't be read (a network failure): the account may be under
+   * that form, so the form isn't remembered and the next sign-in looks again.
    */
-  static async findAccount(cfg: GloamPrivateConfig, sig: Hex, onStatus: Status = () => {}): Promise<{ account: GloamPrivate; form: SignatureForm }> {
+  static async findAccount(cfg: GloamPrivateConfig, sig: Hex, onStatus: Status = () => {}): Promise<{ account: GloamPrivate; form: SignatureForm; sure: boolean }> {
     const forms = signatureForms(sig);
     const standard = canonicalSignature(sig).toLowerCase();
     let fresh: { account: GloamPrivate; form: SignatureForm } | null = null;
@@ -478,12 +480,20 @@ export class GloamPrivate {
     // every form at once (each was about 5 s of reads, one after another: 22 s on mainnet, Dec 13); the first form in
     // order that has something wins, as before
     const accounts = forms.map((f) => new GloamPrivate(cfg, f.sig));
-    const active = await Promise.all(accounts.map((a) => a.hasActivity().catch(() => false)));
+    let sure = true;
+    const active = await Promise.all(
+      accounts.map((a) =>
+        a.hasActivity().catch(() => {
+          sure = false;
+          return false;
+        }),
+      ),
+    );
     for (const [i, f] of forms.entries()) {
-      if (active[i]) return { account: accounts[i], form: f.form };
+      if (active[i]) return { account: accounts[i], form: f.form, sure: true };
       if (f.sig.toLowerCase() === standard) fresh = { account: accounts[i], form: f.form };
     }
-    return fresh ?? { account: new GloamPrivate(cfg, canonicalSignature(sig)), form: "low-s/27" };
+    return { ...(fresh ?? { account: new GloamPrivate(cfg, canonicalSignature(sig)), form: "low-s/27" as const }), sure };
   }
 
   /** True when this account has anything in any vault: unspent notes, or payments waiting to be collected. */

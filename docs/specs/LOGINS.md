@@ -13,6 +13,8 @@ One **Sign in** picker, with no explanations on it:
 2. **Continue with Google**: Cloak's own Privy app (id `cmxtjjcle000e0hl9544outjm`). Privy's embedded wallet signs
    the usual account message, so the same Google account opens the same private account everywhere. Path C1 of the
    Dec 8 login spec. Privy said (Dec 18) it keeps no readable log of these signatures in our dashboard.
+   Google's sign-in leaves the page and comes back to it, so the page finishes it on return and carries on to the
+   account message (`apps/web/src/googleReturn.ts`, Dec 24).
 3. **The wallets found in this browser**, and WalletConnect where it's set up.
 
 **No migration** of existing accounts unless the community asks (Bob, Dec 18).

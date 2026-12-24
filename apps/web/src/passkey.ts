@@ -4,6 +4,7 @@
  * output, not the seed, not a credential list. The passkey syncs through Google Password Manager or iCloud Keychain.
  */
 import { PASSKEY_RP_ID, passkeyPrfSalt } from "@cloakely/sdk";
+import { INSTEAD_OF_PASSKEY } from "./features";
 
 /** oncloak.xyz and its subdomains share one passkey; anywhere else (localhost) uses its own host, for testing. */
 const rpId = (): string => {
@@ -22,19 +23,13 @@ export type PasskeyOpen = { prf: Uint8Array; backedUp: boolean };
  *  lives only on this device (Chrome not signed in, Windows Hello, a security key). Tested in Chrome, Dec 18. */
 const backedUp = (authData: ArrayBuffer): boolean => (new Uint8Array(authData)[32] & 0x10) !== 0;
 
-/** Whether this browser offers passkeys at all. PRF support only shows when one is made or used. */
-export async function passkeysAvailable(): Promise<boolean> {
-  if (typeof PublicKeyCredential === "undefined" || !navigator.credentials) return false;
-  try {
-    return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
-  } catch {
-    return false;
-  }
-}
+/** Whether this browser has passkeys at all (many apps' built-in browsers don't). PRF support only shows when one is
+ *  made or used. */
+export const passkeysSupported = (): boolean => typeof PublicKeyCredential !== "undefined" && !!navigator.credentials;
 
 export class NoPrfError extends Error {
   constructor() {
-    super("This device's passkeys can't open a Cloak account. Try a recent Chrome, Safari or Edge, or use Google or a wallet.");
+    super(`This device's passkeys can't open a Cloak account. Try a recent Chrome, Safari or Edge, or use ${INSTEAD_OF_PASSKEY}.`);
   }
 }
 

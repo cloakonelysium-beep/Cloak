@@ -1,4 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { INSTEAD_OF_PASSKEY } from "./features";
+import { googleLeaving, googleReturning, googleWasForPrivate } from "./googleReturn";
 import { GloamPrivate, warmPrivateCode, gloamRelaySubmitter, passkeyAccountKeys, privateConfigFor, walletCoreSubmitter, type GloamPrivateConfig, type SignatureForm, type SignatureFormStore, type Wallet } from "@cloakely/sdk";
 import { keccak256, toHex } from "viem";
 import { ASSETS, BASELINE, DEPLOYMENT, RELAYER_URL, chain, GLOAM } from "./config";
@@ -82,6 +84,7 @@ function applyTheme(t: Theme) {
 
 /** How a Google sign-in shows where the wallet name goes (Privy's embedded wallet). */
 const GOOGLE_INFO = { name: "Google" };
+const NO_PASSKEYS = `This browser can't use passkeys. Use ${INSTEAD_OF_PASSKEY}.`;
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [wallet, setWallet] = useState<Wallet | null>(null);
@@ -204,8 +207,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, [provider, disconnect]);
 
+  // the unlock below, for the return from Google above it
+  const unlockNow = useRef<((w: Wallet) => Promise<Priv | null>) | null>(null);
+
   // reconnect without a popup to the wallet used last time
   useEffect(() => {
+    if (googleReturning()) {
+      // back from Google: the page that asked is gone, so this one finishes the sign-in and carries on with it
+      const forPrivate = googleWasForPrivate();
+      setUnlocking(true);
+      setUnlockStep("Signing in with Google");
+      import("./google")
+        .then((m) => m.googleFinish())
+        .then(async (eth) => {
+          if (!eth) return;
+          const w = await connectProvider(eth);
+          attach(eth, w, GOOGLE_INFO, "google");
+          if (forPrivate) await unlockNow.current?.(w);
+        })
+        .catch((e) => setError(friendly(e)))
+        .finally(() => {
+          setUnlocking(false);
+          setUnlockStep("");
+        });
+      return;
+    }
     let id: string | null = null;
     try {
       id = localStorage.getItem("cloak.wallet");
@@ -243,6 +269,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const connect = useCallback(() => openPicker(false), [openPicker]);
 
   const pick = useCallback(async (opt: WalletOption | "walletconnect" | "google") => {
+    if (opt === "google") googleLeaving(pickerPasskey);
     const eth = opt === "google" ? await (await import("./google")).googleProvider() : opt === "walletconnect" ? await walletConnectProvider() : opt.provider;
     const w = await connectProvider(eth);
     const info = opt === "google" ? GOOGLE_INFO : opt === "walletconnect" ? { name: "WalletConnect" } : { name: opt.name, icon: opt.icon };
@@ -250,7 +277,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setModal(false);
     pending.current?.(w);
     pending.current = null;
-  }, [attach]);
+  }, [attach, pickerPasskey]);
 
   const closeModal = useCallback(() => {
     setModal(false);
@@ -313,7 +340,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setUnlockStep(mode === "create" ? "Make your passkey" : "Use your passkey");
     let failure: ((e: unknown) => "none" | "unsupported" | "other") | null = null;
     try {
-      const { createPasskey, passkeySecret, passkeyFailure } = await import("./passkey");
+      const { createPasskey, passkeySecret, passkeyFailure, passkeysSupported } = await import("./passkey");
+      if (!passkeysSupported()) return { error: NO_PASSKEYS };
       failure = passkeyFailure;
       const { prf, backedUp } = mode === "create" ? await createPasskey(chain.id) : await passkeySecret(chain.id);
       const keys = passkeyAccountKeys(prf);
@@ -335,7 +363,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       const kind = failure ? failure(e) : "other";
       if (kind === "none") return { none: true };
-      if (kind === "unsupported") return { error: "This browser can't use passkeys. Use Google or a wallet." };
+      if (kind === "unsupported") return { error: NO_PASSKEYS };
       return { error: friendly(e) };
     } finally {
       setUnlocking(false);
@@ -387,6 +415,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setUnlockStep("");
     }
   }, [priv, wallet, openPicker]);
+  unlockNow.current = unlock;
 
   return (
     <Ctx.Provider value={{ wallet, connect, disconnect, walletInfo, provider, wrongChain, switchNetwork, priv, privAddress, unlock, unlocking, unlockStep, unlockPasskey, passkeyAttempt, accountKind, passkeyEmpty, passkeyLocal, error, setError, theme, setTheme, toast }}>

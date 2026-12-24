@@ -24,6 +24,9 @@ const ON_MAINNET = {
 export type Feature = keyof typeof ON_MAINNET;
 export const shows = (f: Feature): boolean => !IS_MAINNET || ON_MAINNET[f];
 
+/** What to offer somebody whose passkey can't be used, with only the sign-ins this network shows. */
+export const INSTEAD_OF_PASSKEY: string = shows("google") ? "Google or a wallet" : "a wallet";
+
 /** "a passkey, Google or your wallet", with only the sign-ins this network shows. */
 export const SIGN_INS: string = (() => {
   const xs = [...(shows("passkey") ? ["a passkey"] : []), ...(shows("google") ? ["Google"] : []), "your wallet"];
