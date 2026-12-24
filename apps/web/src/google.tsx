@@ -9,6 +9,9 @@
  *
  * Loaded only when someone picks Google (or comes back having used it), so Privy's code never weighs on other visits.
  * Privy's wallet runs inside its provider, so the provider is mounted once in its own hidden root and stays mounted.
+ *
+ * Google's sign-in leaves the page and comes back to it with a code in the address (`googleReturning`, googleReturn.ts).
+ * The page that asked is gone by then, so the fresh one has to mount Privy and wait for it: `googleFinish`.
  */
 import { createRoot } from "react-dom/client";
 import { useEffect } from "react";
@@ -16,7 +19,7 @@ import { PrivyProvider, useLogin, usePrivy, useWallets } from "@privy-io/react-a
 import { PRIVY_APP_ID, chain } from "./config";
 import type { Eip1193 } from "./wallet";
 
-type Want = { login: boolean; resolve: (p: Eip1193 | null) => void; reject: (e: unknown) => void };
+type Want = { login: boolean; returning?: boolean; resolve: (p: Eip1193 | null) => void; reject: (e: unknown) => void };
 let want: Want | null = null;
 let poke: (() => void) | null = null;
 let mounted = false;
@@ -42,6 +45,7 @@ function Bridge() {
       const w = want;
       if (!w || !ready) return;
       if (!authenticated) {
+        if (w.returning) return; // back from Google: Privy is trading the code for a session, or onError answers
         if (!w.login) {
           want = null;
           w.resolve(null); // a quiet reconnect, and nobody is signed in: nothing to do
@@ -92,11 +96,11 @@ function mount() {
   );
 }
 
-function ask(login: boolean): Promise<Eip1193 | null> {
+function ask(login: boolean, returning = false): Promise<Eip1193 | null> {
   mount();
   return new Promise((resolve, reject) => {
     want?.resolve(null); // a newer request replaces an older one
-    want = { login, resolve, reject };
+    want = { login, returning, resolve, reject };
     // Privy's login window can be closed without signing in: give up after a while rather than hang the picker
     const w = want;
     setTimeout(() => {
@@ -104,7 +108,7 @@ function ask(login: boolean): Promise<Eip1193 | null> {
         want = null;
         reject(new Error("Google sign-in didn't finish. Try again."));
       }
-    }, login ? 5 * 60_000 : 20_000);
+    }, login ? 5 * 60_000 : returning ? 60_000 : 20_000);
     poke?.();
   });
 }
@@ -115,6 +119,9 @@ export const googleProvider = async (): Promise<Eip1193> => {
   if (!p) throw new Error("Google sign-in didn't finish. Try again.");
   return p;
 };
+
+/** Finishes a sign-in on the page Google came back to, and returns the embedded wallet's provider. */
+export const googleFinish = (): Promise<Eip1193 | null> => ask(false, true);
 
 /** The embedded wallet of a Google session that's still signed in, without any window. Null when there's none. */
 export const googleReconnect = (): Promise<Eip1193 | null> => ask(false);

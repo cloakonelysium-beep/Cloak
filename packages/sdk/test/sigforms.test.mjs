@@ -121,3 +121,22 @@ test("unlock: once the form is known on a device, one prompt and no search", () 
       GloamPrivate.findAccount = orig;
     }
   }));
+
+test("unlock: when the search couldn't read the chain, the form isn't remembered, so the next sign-in looks again", async () => {
+  const orig = GloamPrivate.prototype.hasActivity;
+  const forms = store();
+  try {
+    GloamPrivate.prototype.hasActivity = async () => {
+      throw new Error("RPC down");
+    };
+    await GloamPrivate.unlock(wallet([sig, sig]), cfg, { forms });
+    assert.ok(!forms.value);
+  } finally {
+    GloamPrivate.prototype.hasActivity = orig;
+  }
+  await withActive([tagOf(twin(sig))], async () => {
+    const p = await GloamPrivate.unlock(wallet([sig, sig]), cfg, { forms });
+    assert.equal(p.cores[0].keys.pqReceiveTag, tagOf(twin(sig)));
+    assert.equal(forms.value, "high-s/27");
+  });
+});
