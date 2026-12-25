@@ -46,7 +46,34 @@ for both. So the work below is about the gas first.
    it's worth less than its gas.
 7. **Prefer whole notes.** Pick notes that need no split when the amount allows it. An app change only.
 
+## Users paying gas from their private balance
+
+Added Dec 25 (research note 28, VANTA). VANTA's pool repays its relay inside the proof: every relayed transaction makes
+one extra note, worth the gas, for the relay, so the user pays from their private balance and the relay is never out of
+pocket. Cloak's relay pays today and gets nothing back. **No major change is needed for cash outs and swaps. Private sends
+can't do it on Gloam's circuits.**
+
+**What Gloam's circuits allow** (pinned `5e82e3cc`; they are fixed, AGENTS.md): `transfer` spends one note into exactly two
+(the payment and the change), with no fee output. `unshield` pays the whole note to one public `recipient`, less Gloam's
+0.5%. Neither has a relay fee, so VANTA's exact pattern needs Gloam to add one.
+
+| Action | How the gas comes back | Change | Privacy |
+|---|---|---|---|
+| **Cash out** | The proof's `recipient` is a one-time forwarder address (CREATE2, salted with the real destination and the gas fee). After the unshield, anyone deploys it: it pays the fee to the relay and the rest to the destination. The proof binds the address, so nobody can redirect the money | One small new contract and a keeper change. About 0.1 to 0.2M more gas | Nothing new: a cash out's amount and destination are public already |
+| **Swap** | The router takes the gas out of the trade's output, next to its 0.25% or 0.5% fee, before re-shielding it | A new router deploy (the deployed one is frozen for the audit) with an outside review, as idea 1 already needs | Nothing new: a swap's amounts are public in the router |
+| **Private send** | No room in the proof. Paying the relay a separate note is a second proof, which doubles the gas | Not possible on Gloam's circuits. Ask Gloam for a fee output (the fix VANTA uses) | |
+| **Confidential tokens** (the experiment) | Cloak writes its own circuits, so a relay fee note can be added from the start | Tell the experiment session before Phase 0's circuits are final | |
+
+**To settle first:**
+- **The quote.** The fee is fixed when the proof is made, and gas can move before it lands. Quote at the current price plus
+  a margin, and let the relay refuse a fee that no longer covers it.
+- **Small amounts.** A $10 cash out paying $0.75 of gas is a lot. Show the gas before the user confirms (idea 5), and
+  keep relay-paid gas for amounts too small to carry it, if Bob wants.
+- **Who pays.** This replaces Cloak paying gas with the user paying it. A flat network fee (idea 4) is the same thing
+  taken as a fee. Pick one.
+
 ## Order
 
 7 and 6 are app and keeper changes and can go first. Then 1, with an outside review of the router. 4 and 5 are Bob's call
-once real numbers are in from mainnet.
+once real numbers are in from mainnet. Users paying gas for cash outs (the forwarder) can go with 7 and 6. For swaps it
+goes into the same new router as 1.
