@@ -21,7 +21,7 @@ import { createServer } from "node:http";
 import { startLeaves } from "./leaves.mjs";
 import { startSchedule } from "./schedule.mjs";
 import { createGloamRelay } from "./gloam.mjs";
-import { createGloamPartner, createPartnerTotal } from "./gloamPartner.mjs";
+import { createGloamPartner, createPartnerTotal, createSendBudget } from "./gloamPartner.mjs";
 import { baseClients, createShortAddresses } from "./shortAddress.mjs";
 import { createNameSales, nameClients, namePrices } from "./names.mjs";
 import { createOtcGasless } from "./otc.mjs";
@@ -128,6 +128,12 @@ const isCloakSale = (addr) => {
 // Cloak's) are set. GLOAM_ESCROWS: Cloak's escrows, GLOAM_ROUTERS: Gloam's own routers, GLOAM_EXTRA_VAULTS: more of
 // Cloak's vaults (router V5's launch vault 2 and ecosystem vault 2), all comma separated.
 const list = (v) => (v ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+// what private sends may use through Gloam's partner relay each month, null when it's not set (gloamPartner.mjs)
+const sendBudget = createSendBudget({ apiKey: process.env.GLOAM_API_KEY, vault: process.env.GLOAM_PARTNER_VAULT, chainId: CHAIN_ID, publicClient, capWei: parseEther(process.env.GLOAM_PARTNER_SENDS_MONTHLY || "0"), log: console.log });
+if (sendBudget) {
+  sendBudget.refresh();
+  setInterval(sendBudget.refresh, 10 * 60_000).unref();
+}
 const gloamRelay = process.env.GLOAM_MEMO && (process.env.GLOAM_VAULT || process.env.GLOAM_LAUNCH_VAULT)
   ? createGloamRelay({
       publicClient,
@@ -139,8 +145,9 @@ const gloamRelay = process.env.GLOAM_MEMO && (process.env.GLOAM_VAULT || process
       memoBoard: process.env.GLOAM_MEMO,
       escrows: list(process.env.GLOAM_ESCROWS),
       gloamEscrows: list(process.env.GLOAM_ROUTERS),
-      // Gloam's partner relay for plain cash outs (the partner note, kept privately, Plan 2): off unless both are set
-      partner: createGloamPartner({ apiKey: process.env.GLOAM_API_KEY, vault: process.env.GLOAM_PARTNER_VAULT, chainId: CHAIN_ID, log: console.log }),
+      // Gloam's partner relay for plain cash outs (the partner note, kept privately, Plan 2): off unless both are set.
+      // Private sends too when GLOAM_PARTNER_SENDS_MONTHLY gives them a budget (HYPE of gas a month): off unless set
+      partner: createGloamPartner({ apiKey: process.env.GLOAM_API_KEY, vault: process.env.GLOAM_PARTNER_VAULT, chainId: CHAIN_ID, sendBudget, log: console.log }),
       isCloakSale,
       log: console.log,
     })
@@ -651,7 +658,7 @@ createServer((req, res) => {
   if (req.method === "OPTIONS") return send(req, res, 204, {});
   if (req.method === "GET" && path === "/gloam/relay/stats") {
     if (!gloamRelay) return send(req, res, 503, { error: "Gloam relay is off on this keeper" });
-    const st = gloamRelay.stats();
+    const st = { ...gloamRelay.stats(), partner: partnerStatus() };
     return send(req, res, 200, Object.fromEntries(Object.entries(st).map(([k, v]) => [k, v && typeof v === "object" ? v : String(v)])));
   }
   if (req.method === "GET" && path === "/gloam/relay/room") {

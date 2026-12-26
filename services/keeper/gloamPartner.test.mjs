@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { encodeFunctionData, pad, parseAbi, toHex } from "viem";
-import { createGloamPartner, createPartnerTotal, GloamNoAnswer } from "./gloamPartner.mjs";
+import { createGloamPartner, createPartnerTotal, createSendBudget, GloamNoAnswer } from "./gloamPartner.mjs";
 import { createGloamRelay } from "./gloam.mjs";
 
 const KEY = "gloam_live_test0000000000000000";
@@ -60,10 +60,10 @@ test("no answer, or a 2xx without a hash, throws: it may have sent", async () =>
 
 // the keeper's relay with a fake chain: which path a cash out takes
 const VAULT_ABI = parseAbi(["function unshield(bytes proof, bytes32 root, bytes32 nullifier, address asset, address to, uint256 amount)"]);
-function keeper(partner) {
+function keeper(partner, { opts = {}, spent = () => false } = {}) {
   const sentByKeeper = [];
   const publicClient = {
-    readContract: async ({ functionName }) => (functionName === "isKnownRoot" ? true : functionName === "isSpent" ? false : 0n),
+    readContract: async ({ functionName }) => (functionName === "isKnownRoot" ? true : functionName === "isSpent" ? spent() : 0n),
     estimateGas: async () => 100_000n,
     getGasPrice: async () => 1n,
     getBalance: async () => 10n ** 18n, // above the relay's reserve (it refuses when it can't read the balance)
@@ -73,7 +73,7 @@ function keeper(partner) {
     getTransactionCount: async () => 1,
   };
   const walletClient = { account: { address: "0x00000000000000000000000000000000000000ee" }, chain: { id: 99901 }, sendTransaction: async (tx) => (sentByKeeper.push(tx), OWN_HASH) };
-  const relay = createGloamRelay({ publicClient, walletClient, vault: OLD_VAULT, extraVaults: [PQ_VAULT], partner });
+  const relay = createGloamRelay({ publicClient, walletClient, vault: OLD_VAULT, extraVaults: [PQ_VAULT], partner, ...opts });
   return { relay, sentByKeeper };
 }
 const data = encodeFunctionData({ abi: VAULT_ABI, functionName: "unshield", args });
@@ -173,4 +173,181 @@ test("no answer from Gloam keeps the total unknown, and no key turns it off", as
   await w.p.refresh();
   assert.equal(w.p.total().withdrawn, null);
   assert.equal(createPartnerTotal({ apiKey: "", vault: PQ_VAULT, chainId: 99901 }), null);
+});
+
+// ── private sends, within a month's gas budget ──
+const GAS = 27_000_000n; // what one send counts as, at a gas price of 1 below
+const DEC26 = Date.UTC(2026, 11, 26, 12);
+const paid = (n, ts = DEC26, kind = "private_payment", chainId = 99901) => ({ kind, chainId, txHash: h(n), ts });
+/** A budget over a pretend record: `w.recent` is what Gloam lists, `w.gas` what each transaction used. */
+async function budgetWorld({ cap = 10n * GAS, recent = [], gas = {}, at = DEC26, status = 200, read = true } = {}) {
+  const w = { recent, gas, at, status, receipts: 0 };
+  w.make = () =>
+    createSendBudget({
+      apiKey: KEY, vault: PQ_VAULT, chainId: 99901, capWei: cap, now: () => w.at,
+      publicClient: {
+        getGasPrice: async () => 1n,
+        getTransactionReceipt: async ({ hash }) => {
+          w.receipts++;
+          const used = w.gas[Number(BigInt(hash))];
+          if (used === undefined) throw new Error("not found");
+          return { status: "success", gasUsed: used, effectiveGasPrice: 1n };
+        },
+      },
+      fetchImpl: async () => ({ ok: w.status === 200, status: w.status, json: async () => ({ ok: true, data: { recent: w.recent } }) }),
+    });
+  w.b = w.make();
+  if (read) await w.b.refresh();
+  return w;
+}
+const sendArgs = [args[0], args[1], args[2], [h(7), h(8)]];
+const sendData = encodeFunctionData({ abi: parseAbi(["function transfer(bytes proof, bytes32 root, bytes32 nullifier, bytes32[2] newCommitments)"]), functionName: "transfer", args: sendArgs });
+/** A partner relay with sends on, answering with `reply` (a function may throw), and how often it was asked. */
+function sender(budget, reply, more = {}) {
+  const x = { asked: 0, bodies: [] };
+  x.p = createGloamPartner({
+    apiKey: KEY, vault: PQ_VAULT, chainId: 99901, sendBudget: budget, ...more,
+    fetchImpl: async (url, init) => {
+      x.asked++;
+      x.bodies.push(JSON.parse(init.body));
+      const [status, json] = typeof reply === "function" ? reply() : reply;
+      return { ok: status >= 200 && status < 300, status, json: async () => json };
+    },
+  });
+  return x;
+}
+const OK = [200, { ok: true, data: { hash: HASH } }];
+
+test("sends are off without a budget: never asked, the keeper sends them", async () => {
+  assert.equal(createSendBudget({ apiKey: KEY, vault: PQ_VAULT, chainId: 99901, capWei: 0n }), null);
+  assert.equal(createSendBudget({ apiKey: "", vault: PQ_VAULT, chainId: 99901, capWei: 1n }), null);
+  const x = sender(null, OK);
+  const { relay, sentByKeeper } = keeper(x.p);
+  assert.equal(await relay({ to: PQ_VAULT, data: sendData }), OWN_HASH);
+  assert.equal(x.asked, 0);
+  assert.equal(sentByKeeper.length, 1);
+});
+
+test("on: a send on Gloam's vault goes through Gloam once, its body as Gloam takes it", async () => {
+  const w = await budgetWorld();
+  const x = sender(w.b, OK);
+  const { relay, sentByKeeper } = keeper(x.p);
+  assert.equal(await relay({ to: PQ_VAULT, data: sendData }), HASH);
+  assert.equal(sentByKeeper.length, 0);
+  assert.deepEqual(x.bodies, [{ chainId: 99901, action: "transfer", pool: PQ_VAULT, proof: args[0], root: args[1], nullifier: args[2], commitments: [h(7), h(8)] }]);
+  assert.equal(w.b.status().usedWei, GAS);
+  await assert.rejects(relay({ to: PQ_VAULT, data: sendData }), /already being relayed/);
+  // Cloak's other vaults stay on the keeper
+  assert.equal(await relay({ to: OLD_VAULT, data: sendData }), OWN_HASH);
+  assert.equal(x.asked, 1);
+  // a check only (a scheduled piece handed over) asks nobody
+  const y = sender(w.b, OK);
+  assert.equal(await keeper(y.p).relay({ to: PQ_VAULT, data: sendData }, { dryRun: true }), null);
+  assert.equal(y.asked, 0);
+});
+
+test("a refusal that sends nothing: the keeper sends it at once, and it uses no budget", async () => {
+  const gone = () => { throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } }); };
+  const refusals = [[429, { error: { code: "rate_limited" } }], [429, { error: { code: "spend_cap" } }], [422, { error: { code: "reverted" } }], [409, { error: { code: "UnknownRoot" } }], [401, { error: { code: "missing_key" } }], [308, null], [503, { error: { code: "relay_off" } }], [503, { error: { code: "gas_high" } }], [503, { error: { code: "check_failed" } }], gone];
+  for (const reply of refusals) {
+    const w = await budgetWorld();
+    const x = sender(w.b, reply);
+    const { relay, sentByKeeper } = keeper(x.p);
+    assert.equal(await relay({ to: PQ_VAULT, data: sendData }), OWN_HASH);
+    assert.equal(x.asked, 1);
+    assert.equal(sentByKeeper.length, 1);
+    assert.equal(w.b.status().usedWei, 0n);
+  }
+});
+
+test("an unclear answer: never sent twice, a retry waits, then the keeper sends it", async () => {
+  const reset = () => { throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNRESET" } }); };
+  const late = () => { throw Object.assign(new Error("timed out"), { name: "TimeoutError" }); };
+  for (const reply of [reset, late, [500, null], [502, { error: { code: "rpc" } }], [503, { error: { code: "unavailable" } }], [409, { error: { code: "in_flight" } }], [200, { data: {} }]]) {
+    const w = await budgetWorld();
+    const x = sender(w.b, reply);
+    const { relay, sentByKeeper } = keeper(x.p, { opts: { unclearSendMs: 60 } });
+    await assert.rejects(relay({ to: PQ_VAULT, data: sendData }), (e) => e.status === 503);
+    await assert.rejects(relay({ to: PQ_VAULT, data: sendData }), (e) => e.status === 409 && /could still land/.test(e.message));
+    assert.equal(sentByKeeper.length, 0);
+    assert.equal(w.b.status().usedWei, GAS); // it may have gone out, so it counts
+    await new Promise((r) => setTimeout(r, 80));
+    assert.equal(await relay({ to: PQ_VAULT, data: sendData }), OWN_HASH);
+    assert.equal(x.asked, 1);
+  }
+});
+
+test("an unclear send that landed is refused as spent, and others go straight to the keeper meanwhile", async () => {
+  const w = await budgetWorld();
+  let landed = false;
+  let t = DEC26;
+  const x = sender(w.b, [500, null], { now: () => t });
+  const { relay, sentByKeeper } = keeper(x.p, { opts: { unclearSendMs: 0 }, spent: () => landed });
+  await assert.rejects(relay({ to: PQ_VAULT, data: sendData }), (e) => e.status === 503);
+  landed = true;
+  await assert.rejects(relay({ to: PQ_VAULT, data: sendData }), /already spent/);
+  landed = false;
+  const other = encodeFunctionData({ abi: parseAbi(["function transfer(bytes proof, bytes32 root, bytes32 nullifier, bytes32[2] newCommitments)"]), functionName: "transfer", args: [args[0], args[1], h(99), [h(7), h(8)]] });
+  assert.equal(await relay({ to: PQ_VAULT, data: other }), OWN_HASH);
+  assert.equal(x.asked, 1);
+  assert.equal(sentByKeeper.length, 1);
+  t += 31 * 60_000; // and later Gloam is asked again
+  assert.equal(await x.p.transfer(sendArgs).catch(() => "asked"), "asked");
+});
+
+test("the month's budget holds, sends arriving together included", async () => {
+  const w = await budgetWorld({ cap: 3n * GAS });
+  let n = 0;
+  const x = sender(w.b, () => [200, { data: { hash: h(500 + n++) } }]);
+  const got = await Promise.all(Array.from({ length: 8 }, () => x.p.transfer(sendArgs)));
+  assert.equal(got.filter(Boolean).length, 3);
+  assert.equal(x.asked, 3);
+  assert.equal(await x.p.transfer(sendArgs), null);
+});
+
+test("a restart counts the month again from Gloam's record, at what each send paid", async () => {
+  const w = await budgetWorld({ cap: 4n * GAS, gas: { 1: 1_000_000n, 2: 2n * GAS }, recent: [paid(1), paid(2, DEC26 / 1000), paid(3, Date.UTC(2026, 10, 30)), paid(4, DEC26, "cash_out"), paid(5, DEC26, "private_payment", 1)] });
+  // 1 at the least a send costs, 2 at what it paid; last month's, a cash out and another chain's don't count
+  assert.equal(w.b.status().usedWei, 3n * GAS);
+  const reads = w.receipts;
+  await w.b.refresh();
+  assert.equal(w.receipts, reads); // each receipt is read once
+  assert.ok(w.b.hold());
+  assert.equal(w.b.hold(), null);
+  const fresh = w.make(); // a new process
+  assert.equal(fresh.hold(), null); // nothing until the record is read
+  await fresh.refresh();
+  assert.equal(fresh.status().usedWei, 3n * GAS);
+});
+
+test("a send is counted once when the record catches up, and an unmined one at the estimate", async () => {
+  const w = await budgetWorld();
+  w.b.hold().sent(h(9));
+  w.recent = [paid(9)];
+  await w.b.refresh();
+  assert.equal(w.b.status().usedWei, GAS);
+  w.gas[9] = 30_000_000n;
+  await w.b.refresh();
+  assert.equal(w.b.status().usedWei, 30_000_000n);
+});
+
+test("a record that can't be read, or doesn't reach the month's start, keeps sends on the keeper", async () => {
+  assert.equal((await budgetWorld({ status: 500 })).b.hold(), null);
+  const full = Array.from({ length: 200 }, (_, i) => paid(1000 + i, DEC26, "cash_out"));
+  const w = await budgetWorld({ recent: full });
+  assert.equal(w.b.hold(), null);
+  // full, but it reaches last month
+  assert.ok((await budgetWorld({ recent: [...full.slice(1), paid(1, Date.UTC(2026, 10, 30))] })).b.hold());
+  // full, but each read joins on to the one before
+  const j = await budgetWorld({ recent: full.slice(0, 150) });
+  j.recent = [...Array.from({ length: 60 }, (_, i) => paid(5000 + i, DEC26, "cash_out")), ...full.slice(0, 140)];
+  await j.b.refresh();
+  assert.ok(j.b.hold());
+});
+
+test("a new month starts from nothing", async () => {
+  const w = await budgetWorld({ cap: GAS, recent: [paid(1)], gas: { 1: GAS } });
+  assert.equal(w.b.hold(), null);
+  w.at = Date.UTC(2027, 0, 1, 0, 1);
+  assert.ok(w.b.hold());
 });

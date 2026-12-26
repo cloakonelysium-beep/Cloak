@@ -268,8 +268,11 @@ export function createGloamRelay({
   feeSpendPerHourWei = parseEther(process.env.GLOAM_RELAY_FEE_SPEND_PER_HOUR ?? "1"),
   shares = SHARES,
   lockTtlMs = DAY_MS,
-  /** Gloam's partner relay (gloamPartner.mjs): plain cash outs on the vault it serves go through it first */
+  /** Gloam's partner relay (gloamPartner.mjs): plain cash outs on the vault it serves go through it first, and private
+   *  sends there when they're turned on */
   partner = null,
+  /** how long a private send with no clear answer from it isn't sent again */
+  unclearSendMs = 5 * 60_000,
   /** which escrow calls are relayed (ESCROW_SELECTORS); tests of the sending path pass their own */
   allowEscrowCall = (selector) => ESCROW_SELECTORS.has(selector),
   /** whether an address is a sale made by one of Cloak's factories (a launch, a drop, an OTC sale); bids that point
@@ -594,12 +597,16 @@ export function createGloamRelay({
       }
 
       // a plain cash out on the vault Gloam's partner relay serves goes through it first: counted to Cloak, gas paid
-      // by Gloam. A refusal falls through to the keeper's own send below. The lock stays held while it's out.
+      // by Gloam. So does a private send there, when those are turned on (gloamPartner.mjs). A refusal falls through to
+      // the keeper's own send below. The lock stays held while it's out.
       if (partner && t.role === "vault" && partner.takes(t.address, decoded.functionName)) {
         let viaGloam = null;
         try {
-          viaGloam = await partner.unshield(decoded.args);
+          viaGloam = await (decoded.functionName === "transfer" ? partner.transfer(decoded.args) : partner.unshield(decoded.args));
         } catch (e) {
+          // a private send that may have gone out isn't sent again until it would have landed: until then a retry waits,
+          // and after it a landed one is refused as already spent
+          if (decoded.functionName === "transfer") sends.set(spendKey, { hash: null, nonce: undefined, at: Date.now(), until: Date.now() + unclearSendMs });
           throw fail(503, e.message);
         }
         if (viaGloam) {
@@ -877,6 +884,10 @@ export function createGloamRelay({
   async function assertEarlierSendSettled(spendKey) {
     const prev = sends.get(spendKey);
     if (!prev) return;
+    if (prev.until) {
+      if (Date.now() < prev.until) throw fail(409, "an earlier send of this spend could still land, try again in a few minutes");
+      return;
+    }
     const rc = await publicClient.getTransactionReceipt({ hash: prev.hash }).catch(() => null);
     if (rc) {
       if (rc.status === "success") throw fail(409, "this spend already went through");

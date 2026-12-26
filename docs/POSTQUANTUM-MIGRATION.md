@@ -279,6 +279,9 @@ is split or redesigned before it ships.
 - **Gloam partner relay:** set `GLOAM_PARTNER_VAULT` to Gloam's new vault, `GLOAM_API_KEY` in Render's secrets. Built
   and tested Dec 9 (`services/keeper/gloamPartner.mjs`). The first live check is one small mainnet cash out after the
   move.
+  Private sends on that vault can go through it too (Dec 26): set `GLOAM_PARTNER_SENDS_MONTHLY` to the most HYPE of gas
+  they may use in a month. Off unless set. Past it, or on any refusal, the keeper sends them itself. Tested with a
+  stand-in for Gloam's relay (`e2e-gloam/fork-partner-sends.mjs`), which doesn't serve Elysium testnet.
 - The buyback job, the batcher, bids and reveals point at the baseline contracts.
 
 ## 8. Site
