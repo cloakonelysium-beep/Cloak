@@ -2995,7 +2995,7 @@ export const CONTRACTS: Contract[] = [
   "group": "testnet",
   "name": "CloakTradeFee",
   "address": "0xc613bee2e7ba81bc7fbfcb6588627020dec58256",
-  "what": "Cloak's 0.25% on sales out of Cloak's vaults, paid to CloakBuyback.",
+  "what": "Cloak's 0.5% on sales out of Cloak's vaults, paid to CloakBuyback.",
   "status": "testing",
   "control": "The testnet main wallet. It can only lower the fee at once.",
   "fns": [

@@ -48,7 +48,7 @@
  "CloakRouterSettings": "0xb777801ad06ca045e06970ef6b24047e4674ae8d",
  "CloakQuoter": "0x8438e50c019840ccbe3831c59fd7bf49c8dc8c54",
  "CloakTradeFee": "0xc613bee2e7ba81bc7fbfcb6588627020dec58256",
- "tradeFeeBps": 25,
+ "tradeFeeBps": 50,
  "CloakBatcher": "0x301b2014efb35ee9b4d93209aa17252b0491168c",
  "CloakBatcherBlock": 37702786,
  "batcherRounds": {
