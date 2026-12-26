@@ -75,12 +75,15 @@ v1's batchers got the matching fix in v1's repository.
 - `CloakGraduation`, which had R-01's flaw too, was removed for the beta.
 
 **December 2026, two outside reviews of Cloak's own contracts**, both at commit `d429222`:
-- **[Phage Security](https://phagesecurity.com)** ([@PhageSec](https://x.com/PhageSec)), led by its CEO Pyro ([@0x3b33](https://x.com/0x3b33)): AI hunter and manual
-  review, Dec 13 to 15. 23 findings, no Critical, each fixed or decided, and the fixes rechecked by Phage.
-- **[Shieldara](https://shieldara.xyz)** ([@shieldarasec](https://x.com/shieldarasec)): independent security review and external audit. 10 findings, no
-  Critical, all fixed and confirmed in its fix review (commit `fa4b354`). One follow up on Ramses launches is open, so the
-  app keeps them closed on mainnet. `/security` shows each contract's status and what changed
-  after its audit.
+- **[Phage Security](https://phagesecurity.com)** ([@PhageSec](https://x.com/PhageSec)), led by its CEO Pyro ([@0x3b33](https://x.com/0x3b33)): AI security
+  review, Dec 13 to 15. 23 findings (8 High, 10 Medium, 5 Low, no Critical), each fixed or decided since. The report covers
+  the code before the fixes. [Report](apps/web/public/audits/cloak-phage-ai-security-review-2026-12-15.pdf).
+- **[Shieldara](https://shieldara.xyz)** ([@shieldarasec](https://x.com/shieldarasec)): independent security review and external audit. 10 findings (3 High,
+  2 Medium, 5 Low, no Critical), all fixed and confirmed in its fix review (commit `fa4b354`), with one case of L-04
+  accepted. The fix review found one more, M-03 on Ramses launches. The code was changed after the report and the new
+  contracts are on mainnet since Dec 23, but Shieldara hasn't checked that change, so the app keeps Ramses launches closed.
+  [Report](apps/web/public/audits/cloak-shieldara-security-review-2026-12.pdf). `/security` shows each contract's status
+  and what changed after its audit.
 
 Mainnet runs the fixed contracts since Dec 23. Newer than both reviews: CloakRouter's trades of several notes and its swap
 fee (`CloakRouter`, `CloakSwapBase`, `CloakRoutePools`).
