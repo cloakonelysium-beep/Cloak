@@ -15,6 +15,9 @@ import "./security.css";
 const MAINNET_EXPLORER = "https://elysium.kinetiq.xyz/explorer";
 const TESTNET_EXPLORER = "https://elysium.kinetiq.xyz/testnet-explorer";
 const KANN_PDF = "https://gloam.trade/audits/gloam-kann-security-review-2026-11-01.pdf";
+// Cloak's two reports, as the firms sent them (apps/web/public/audits)
+const SHIELDARA_PDF = "/audits/cloak-shieldara-security-review-2026-12.pdf";
+const PHAGE_PDF = "/audits/cloak-phage-ai-security-review-2026-12-15.pdf";
 const GLOAM_SECURITY = "https://www.gloam.trade/security";
 const SECURITY_MD = `${GITHUB}/blob/main/SECURITY.md`;
 const ADVISORY = `${GITHUB}/security/advisories/new`;
@@ -110,8 +113,8 @@ const FIRMS: { id?: string; title: string; blurb: string; firms: Firm[] }[] = [
     title: "Cloak's own contracts",
     blurb: "Two outside firms went through the contracts Cloak wrote.",
     firms: [
-      { logo: "shieldara", name: "Shieldara", href: "https://shieldara.xyz", kind: "External audit", audit: true, date: "Dec 2026", what: "10 findings, no Critical, all fixed and confirmed. One follow up on Ramses launches is open, so those stay closed for now.", links: <X h="shieldarasec" /> },
-      { logo: "phage", name: "Phage Security", href: "https://phagesecurity.com", kind: "AI hunter and manual review", date: "Dec 15, 2026", what: "Led by Pyro, CEO. 23 findings, no Critical, each fixed or decided, and the fixes rechecked.", links: <><X h="PhageSec" /><X h="0x3b33" /></> },
+      { logo: "shieldara", name: "Shieldara", href: "https://shieldara.xyz", kind: "External audit", audit: true, date: "Dec 2026", what: "10 findings, 3 High and no Critical, all fixed and confirmed. Its fix review found one more, on Ramses launches. We changed that code after the report and Shieldara hasn't checked the change, so those launches stay closed for now.", links: <><a href={SHIELDARA_PDF} target="_blank" rel="noreferrer">Read the report</a><X h="shieldarasec" /></> },
+      { logo: "phage", name: "Phage Security", href: "https://phagesecurity.com", kind: "AI security review", date: "Dec 15, 2026", what: "Led by Pyro, CEO. 23 findings, 8 High and no Critical, each fixed or decided since. The report covers the code before the fixes.", links: <><a href={PHAGE_PDF} target="_blank" rel="noreferrer">Read the report</a><X h="PhageSec" /><X h="0x3b33" /></> },
     ],
   },
   {
@@ -195,10 +198,12 @@ export function Security() {
         <h1 id="overview">Security</h1>
         <p className="sec-lede">
           Cloak runs on Gloam's shielded vault, audited by Kann Audits. {SHIELDARA} audited Cloak's own contracts
-          and {PHAGE} reviewed them. The fixes are live and confirmed. Newer code hasn't been audited, so deposit caps stay on.
+          and {PHAGE} reviewed them with its AI bug hunter. The fixes are live, and Shieldara confirmed the ones for its 10 findings. Newer code hasn't been audited, so deposit caps stay on.
         </p>
         <div className="sec-actions">
-          <a className="btn btn-ink" href={KANN_PDF} target="_blank" rel="noreferrer">Gloam's audit report (Kann)</a>
+          <a className="btn btn-ink" href={SHIELDARA_PDF} target="_blank" rel="noreferrer">Shieldara's report</a>
+          <a className="btn btn-ink" href={PHAGE_PDF} target="_blank" rel="noreferrer">Phage Security's report</a>
+          <a className="btn btn-ghost" href={KANN_PDF} target="_blank" rel="noreferrer">Gloam's audit report (Kann)</a>
           <a className="btn btn-ghost" href="#report" onClick={go("report")}>Report a bug</a>
         </div>
 
