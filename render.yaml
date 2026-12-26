@@ -167,6 +167,8 @@ services:
         value: "0x89d3042390204f57b8b4F8949D3c2203E4002164,0xea756fb05bb259c04c9ee596285221f71ac306c2,0xab7669eced2876bbbdff906891f73643279e4ada"
       - key: GLOAM_PARTNER_VAULT
         value: "0x10c4b04c78c9d4713877f36f0ded13ac61f487e1"
+      - key: GLOAM_PARTNER_SENDS_MONTHLY
+        value: "1"
       - key: SHORT_ADDRESSES
         value: "1"
       - key: GLOAM_BATCHER_V4
