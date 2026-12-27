@@ -1,6 +1,6 @@
 # Private staking: HYPE into kHYPE, the Zama way
 
-**Status:** spec, nothing built. Written Dec 27, 2026 from research (Zama's confidential vaults on Morpho, read in
+**Status:** spec, nothing built. Written Dec 27, 2026 (revised the same day after the confidential tokens session's review) from research (Zama's confidential vaults on Morpho, read in
 their design post and in OpenZeppelin's `BatcherConfidential` code). D-21 applies: branch, then testnet
 (`continuous-innovation`), then mainnet only with Bob's approval.
 
@@ -72,15 +72,21 @@ these are new deploys next to them.
 ## 4. The flow
 
 ### 4.1 Stake
-1. **Order.** The user picks an amount. The app splits it into standard sizes (for example 37 HYPE = 20 + 10 + 5 + 2).
+1. **Order.** The user picks an amount. The app splits it into standard sizes (for example 37 HYPE = 20 + 10 + 5 + 2)
+   and **sends them at different, random times across the round**, not together: four orders in one block can be grouped
+   back into 37. The app never offers an odd size, which would stand out.
    Each size is one order: a HYPE note spent from Gloam's vault into a one-time escrow tied to the order's key, exactly
    as a batch-round buy. The order records its size, its round and its owner key. Nothing names the user.
 2. **Round.** Orders collect for a fixed time. Suggested: **24 hours**, as Zama does, and **at least 10 orders**; a
-   round with fewer rolls into the next.
+   round with fewer rolls into the next. Ten orders can be three people, so the app never calls it "a crowd of ten".
 3. **Settle.** Anyone (the keeper) settles a closed round. The round's total HYPE goes through the route (section 5),
    and the contract records `rate = kHYPE received / HYPE in` for the round. That rate is public.
 4. **Claim.** Each order's owner key signs a deposit of exactly `size × rate` kHYPE into Cloak's ecosystem vault, to a
-   new note only they can spend. Anyone can relay it. The payout lands as a private kHYPE note.
+   new note only they can spend. Anyone can relay it. The payout lands as a private kHYPE note. The app relays each
+   claim at its own random time, as with the orders.
+   - **Odd amounts.** A claim is an odd number (20 HYPE at a rate of 0.9704 is 19.408 kHYPE). For the unstake round the app
+     offers only standard sizes from it; what doesn't fill one stays as private kHYPE, still earning, and joins the next
+     amount the person stakes or can be sent privately.
 5. **Never stuck.** If a round can't settle (the route fails, the price is too far off), it is cancelled and each order
    claims its HYPE back the same way. After the base's exit delay, an unclaimed payout can be pushed to the order's
    fallback address, so money never waits forever.
@@ -139,6 +145,9 @@ be `size × rate − gas`.
 
 - **Kinetiq's risk** passes to users: slashing, a pause, the bridge. Show it before the first stake.
 - **The bridged kHYPE** on Elysium is a 1:1 copy; a bridge fault would hit it.
+- **Limits on every route** (from the confidential tokens experiment's EarningDoor): the fewest shares a round accepts,
+  the least they must be worth on the way out (`previewRedeem` of what arrived), and a deadline. A limit on shares alone
+  misses a price that was already spoiled when quoted. The batcher holds these itself; it needs no separate door.
 - **Price:** route A refuses a round whose price is more than a set band from `kHYPEToHYPE` (read from HyperEVM by the
   keeper, or through Elysium's HyperCore and HyperEVM reads if available). A refused round is cancelled and refunded.
 - **Rounding:** claims round down; the dust stays with the batcher and goes to the next round.
@@ -161,8 +170,11 @@ The same rounds, with USDC in and **csUSDC** (confidential staked USDC) out.
 **The token.** `sUSDC` is a Cloak ERC-4626 vault over a USDC yield source. **csUSDC** is `sUSDC` held privately:
 - as notes in Cloak's ecosystem vault (listed through its 3-day timelock, like kHYPE), reached through rounds, so **who and
   how much are hidden**; or
-- as a confidential token (the private-earning experiment on `confidential-tokens`, `phase-1`), where amounts are
-  hidden and addresses are public.
+- as a confidential token (the private-earning experiment on `confidential-tokens`, `phase-1`), where balances are
+  hidden and addresses are public. **Rounds don't help this form:** an order leaving a confidential-token balance shows
+  its address and its size ("Ada, 1,000"). Standard sizes hide who only when the order comes from notes, where nobody
+  knows whose it is. So csUSDC rounds take **notes only**; the confidential-token form keeps the experiment's own
+  limits (public entry and exit, hidden holdings).
 
 **1 csUSDC starts at 1 USDC and grows** (Bob's choice, Dec 27). The first deposit sets one share to one USDC. After that,
 the number of csUSDC someone holds never changes; what each is worth in USDC goes up as the source earns. A balance that
@@ -171,8 +183,8 @@ note attached to the reward" problem again. Growing in value needs no payout at 
 worth 512.40 USDC".
 
 **Flow.**
-1. **Deposit.** USDC orders in standard sizes (from Gloam's vault, or cUSDC unwrapped into the round) join a deposit
-   round. At settle, the round's total goes into `sUSDC` (`vault.deposit`, Zama's exact route), and the round's rate is
+1. **Deposit.** USDC orders in standard sizes, spent from notes in Gloam's vault (not from a confidential-token
+   balance, which would show the address), join a deposit round. At settle, the round's total goes into `sUSDC` (`vault.deposit`, Zama's exact route), and the round's rate is
    `sUSDC received / USDC in`. Each order claims `size × rate` as private csUSDC.
 2. **Hold.** csUSDC grows by itself. It can be sent privately.
 3. **Withdraw.** csUSDC orders join a withdrawal round; the total is redeemed (`vault.redeem`); each order claims its
