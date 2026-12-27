@@ -91,6 +91,12 @@ these are new deploys next to them.
    claims its HYPE back the same way. After the base's exit delay, an unclaimed payout can be pushed to the order's
    fallback address, so money never waits forever.
 
+### 4.1a Confidential tokens are not part of staking
+Staking happens entirely inside the vault: join from a note, claim a note, hold the note. Confidential tokens add
+nothing there; converting to one shows an amount at that moment. They are only an **optional exit** for someone who
+wants to use their kHYPE outside the vault (pay a named person, a launch, sealed-bid swaps) with amounts hidden from then
+on. A batched exit, where a whole round converts at once so only the total shows, is in section 9b.
+
 ### 4.2 Hold
 The kHYPE note sits in Cloak's ecosystem vault. It earns by itself: the number of kHYPE stays the same while each kHYPE
 is worth more HYPE. The app shows both numbers. It can be sent privately, or swapped through Cloak's router once kHYPE
@@ -199,6 +205,23 @@ csUSDC waits and kHYPE goes first.**
 
 **Privacy, fees and tests** as sections 6 to 8, with USDC in place of HYPE. The exit fee matters more: USDC yields are
 lower, so 0.5% on each entry is a larger share of a year's yield.
+
+## 9b. Idea (not decided): converting a whole round to confidential tokens at once
+
+Suggested Dec 27. Instead of each person converting their kHYPE note to ckHYPE alone (which shows their amount), the
+round converts its **whole total** at once (public: "the round wrapped 1,000 kHYPE") and then sends each person their
+share as a **hidden** ckHYPE transfer to an address they chose (a fresh or receive address). Observers see the total and
+the receiving addresses, not who got how much.
+
+**The catch:** a hidden transfer needs a proof made with the sending account's secret key, and a contract can't hold a
+secret key (everything it stores is public). So someone must hold the round's key:
+- **Cloak's keeper holds it** (the operator model). Works with today's circuits. Cloak sees every amount and holds the
+  round's ckHYPE until it has sent the shares. Each receiver can check their own share (`size × rate`); a short window and
+  a bond the keeper loses if a receiver proves underpayment would limit the trust.
+- **A new multi-party circuit** that lets claimants take their own share from a shared balance without anyone holding
+  the whole key. Research only (`docs/RESEARCH.md`, section 2, in the confidential tokens repository).
+
+Notes-only staking (sections 4.1 to 4.3) needs neither and stays the plan. This is for people who want ckHYPE in hand.
 
 ## 10. Phase 0 (about a week, testnet)
 
