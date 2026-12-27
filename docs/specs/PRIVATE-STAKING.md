@@ -8,8 +8,8 @@ their design post and in OpenZeppelin's `BatcherConfidential` code). D-21 applie
 balance. kHYPE earns staking rewards by becoming worth more HYPE over time, so the private balance earns by itself. Nobody
 can see who staked; the amounts are standard sizes that everyone uses. Unstaking is the same in reverse.
 
-**Second use, later (section 9):** the same machinery gives Cloak's fee vault a share token, so people holding it
-privately earn Cloak's fees.
+**Also in this spec:** csUSDC, private earning on USDC (section 9a), and Cloak's fee vault with a share token, so people
+holding it privately earn Cloak's fees (section 9).
 
 ---
 
@@ -154,6 +154,40 @@ the ecosystem vault; people hold shares privately as notes and buy or sell them 
 rounds. As fees come in, each share is worth more, and every holder earns without being paid one by one. Nothing new is
 needed beyond sections 3 to 5 with the fee vault as the route.
 
+## 9a. csUSDC: private earning on USDC (decided Dec 27: starts at 1:1, grows in value)
+
+The same rounds, with USDC in and **csUSDC** (confidential staked USDC) out.
+
+**The token.** `sUSDC` is a Cloak ERC-4626 vault over a USDC yield source. **csUSDC** is `sUSDC` held privately:
+- as notes in Cloak's ecosystem vault (listed through its 3-day timelock, like kHYPE), reached through rounds, so **who and
+  how much are hidden**; or
+- as a confidential token (the private-earning experiment on `confidential-tokens`, `phase-1`), where amounts are
+  hidden and addresses are public.
+
+**1 csUSDC starts at 1 USDC and grows** (Bob's choice, Dec 27). The first deposit sets one share to one USDC. After that,
+the number of csUSDC someone holds never changes; what each is worth in USDC goes up as the source earns. A balance that
+stayed at exactly 1:1 would need the yield paid out as new csUSDC into every hidden balance one by one, which is the "no
+note attached to the reward" problem again. Growing in value needs no payout at all. The app shows both: "500 csUSDC,
+worth 512.40 USDC".
+
+**Flow.**
+1. **Deposit.** USDC orders in standard sizes (from Gloam's vault, or cUSDC unwrapped into the round) join a deposit
+   round. At settle, the round's total goes into `sUSDC` (`vault.deposit`, Zama's exact route), and the round's rate is
+   `sUSDC received / USDC in`. Each order claims `size × rate` as private csUSDC.
+2. **Hold.** csUSDC grows by itself. It can be sent privately.
+3. **Withdraw.** csUSDC orders join a withdrawal round; the total is redeemed (`vault.redeem`); each order claims its
+   USDC at that round's rate, back into its private balance.
+
+**The yield source.** `sUSDC` puts its USDC into one source, fixed at deploy: no owner moves it elsewhere (a new source
+means a new `sUSDC`, and users move by withdrawing and depositing). The only USDC vault found on Elysium is Kalos Liquid
+USDC (`kylUSDC`, `0x5204eF18…7234`): a standard ERC-4626 vault over Elysium's USDC, holding about **$14,200** on
+Dec 27, with no audit found. That is too small and too unknown to carry users' money. Phase 0 looks for a better source
+(an Elysium lending market, or USDC bridged to a HyperEVM lending vault and back by route B). **Until one is found,
+csUSDC waits and kHYPE goes first.**
+
+**Privacy, fees and tests** as sections 6 to 8, with USDC in place of HYPE. The exit fee matters more: USDC yields are
+lower, so 0.5% on each entry is a larger share of a year's yield.
+
 ## 10. Phase 0 (about a week, testnet)
 
 | Item | How | Result |
@@ -163,6 +197,7 @@ needed beyond sections 3 to 5 with the fee vault as the route.
 | Can the keeper read `kHYPEToHYPE` reliably for the price band? | Keeper job on testnet | |
 | List a test kHYPE in the testnet ecosystem vault | Queue, wait, execute | |
 | One stake round and one unstake round end to end with 10 orders | Script, like the batch-round e2e | |
+| A USDC yield source for csUSDC: size, audit, who controls it | Read the chain; ask around | |
 | Gas per order, per claim, per settle | Receipts | |
 
 ## 11. Decisions for Bob
@@ -170,6 +205,7 @@ needed beyond sections 3 to 5 with the fee vault as the route.
 2. Round length and minimum order count (suggested 24 h and 10).
 3. The 0.5% Gloam exit fee (section 7).
 4. Whether the fee vault (section 9) follows in the same build.
+5. csUSDC's yield source (section 9a), once Phase 0 finds one.
 
 ## Sources
 - Zama, "Private Deposits into Public DeFi: Zama's First Confidential Vault Design":
