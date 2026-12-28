@@ -305,7 +305,7 @@ export function Token() {
           <div className="tk-list tk-fade">
             {([
               shows("governance") ? ["Private governance", "Vote on Cloak's rules without showing who you are.", "Live", "/app/govern"] : ["Private governance", "Vote on Cloak's rules without showing who you are.", "Soon", ""],
-              ["Buyback and burn", "Cloak's revenue buys it every week and burns 75% of what it buys.", "Live", "#burn"],
+              ["Buyback and burn", "Cloak's fees buy it on Saturdays and burn 75% of what they buy.", "Live", "#burn"],
               ["Premium sealed bids", "Holders of 1M or more rank 15% higher in launches, proven privately.", "Live", "/app/launches"],
               ["Drop lists", "Guaranteed and whitelist spots in NFT drops.", "Next", "/app/drops"],
               ["Private trading", "Buy, hold and sell it without showing your wallet.", "Live", `/app/trade?token=${cfg.token}`],
