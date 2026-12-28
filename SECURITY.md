@@ -63,7 +63,7 @@ Tests in `contracts-gloam/test/CloakBatcherRounds.t.sol` (on CloakBatcher): `tes
 `test_a_big_move_held_through_the_round_is_refunded` and `test_a_small_move_held_through_the_round_sets_the_price`.
 v1's batchers got the matching fix in v1's repository.
 
-**Nov 7 and 8, 2026, two outside reviews.** Every finding fixed or decided. The detailed write-ups are kept privately.
+**Nov 7, 2026, outside review.** Every finding fixed or decided. The detailed write-up is kept privately.
 
 **Nov 9, 2026, stress test.** An overnight stress test of the contracts, the relay and the site, on testnet. Every finding was fixed or decided.
 
@@ -79,10 +79,9 @@ v1's batchers got the matching fix in v1's repository.
   with the findings reviewed manually by Pyro, Dec 13 to 15. 23 findings (8 High, 10 Medium, 5 Low, no Critical), each
   fixed or decided, and the fixes rechecked by Phage. The report covers the code before the fixes.
   [Report](apps/web/public/audits/cloak-phage-ai-security-review-2026-12-15.pdf).
-- **[Shieldara](https://shieldara.xyz)** ([@shieldarasec](https://x.com/shieldarasec)): independent security review and external audit. 10 findings (3 High,
-  2 Medium, 5 Low, no Critical), all fixed and confirmed in its fix review (commit `fa4b354`), with one case of L-04
-  accepted. The fix review found one more, M-03 on Ramses launches. The code was changed after the report and the new
-  contracts are on mainnet since Dec 23, but Shieldara hasn't checked that change, so the app keeps Ramses launches closed.
+- **[Shieldara](https://shieldara.xyz)** ([@shieldarasec](https://x.com/shieldarasec)): independent security review and external audit. 11
+  findings, no Critical, all fixed, with one case of L-04 accepted. It confirmed the fixes (commits `fa4b354` and `55d1b6e`)
+  and that the contracts behind the findings match on mainnet, except CloakRouter, which has newer code it didn't review.
   [Report](apps/web/public/audits/cloak-shieldara-security-review-2026-12.pdf). `/security` shows each contract's status
   and what changed after its audit.
 
@@ -98,8 +97,6 @@ Thank you to the people who reviewed Cloak's code on their own time and reported
   and it covered v1, not v2's code on Gloam's vault. The launch and drop contracts it reviewed are the same in v2. A
   recheck of our fixes found that a reveal window could still be one second long, which is now fixed with a 5-minute
   minimum.
-- **Shieldify Security ([@shieldifysec](https://x.com/shieldifysec))** reported findings on the auction's sealed bids
-  and the batcher's price window (Nov 8, 2026). This was not an audit. Both findings led to fixes.
 
 ## Known issues and audit scope
 

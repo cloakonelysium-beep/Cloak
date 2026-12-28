@@ -1476,7 +1476,7 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakV4Hook (Ramses backup)",
   "address": "0x3f98bc9a9E2E01DedB315ec01550a876f7EbeA80",
   "what": "Holds the Uniswap v4 pool of a Ramses launch whose Ramses pools couldn't be used.",
-  "status": "pending",
+  "status": "audited",
   "control": "No owner. Its fees are fixed.",
   "fns": [
    "beforeSwap",
@@ -1487,7 +1487,7 @@ export const CONTRACTS: Contract[] = [
    "unlockCallback"
   ],
   "by": null,
-  "note": "Not open yet. Changed after the audit.",
+  "note": "Not open yet.",
   "per": null
  },
  {
@@ -1514,13 +1514,13 @@ export const CONTRACTS: Contract[] = [
   "name": "CloakFactory (Ramses launches)",
   "address": "0xa281E0E615A54e56cF433BBdFAf068F67E7780f6",
   "what": "Makes premium launches whose market is a Ramses pool.",
-  "status": "pending",
+  "status": "audited",
   "control": "No owner.",
   "fns": [
    "createLaunch"
   ],
   "by": null,
-  "note": "Not open yet. Changed after the audit.",
+  "note": "Not open yet.",
   "per": null
  },
  {
