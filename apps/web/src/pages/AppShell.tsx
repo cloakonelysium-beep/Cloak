@@ -217,8 +217,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useSheet();
   const bar = useRef<HTMLElement>(null);
   const [keeper, setKeeper] = useState<"up" | "down" | "?">("?");
-  // someone opening a claim link, a payment request or a proof came for that: no welcome or checklist on top of it
-  const arrival = /^\/(claim|pay|proof|security)$/.test(path);
+  // someone opening a claim link, a payment request, a proof, or an OTC deal or sale sent to them came for that: no
+  // welcome or checklist on top of it
+  const arrival = /^\/(claim|pay|proof|security)$|^\/app\/otc\/(deal\/\d+|sale\/0x)/.test(path);
   const [welcome, setWelcome] = useState(() => {
     if (welcomedThisVisit) return false;
     try {

@@ -253,7 +253,7 @@ function Sell() {
       if (!isAddress(f.token.trim())) throw new Hint("Paste the token's full 0x address.");
       const token = getAddress(f.token.trim());
       const o = otcClient(w);
-      if (!(await o.isListed(token))) throw new Hint("This token can't be sold on OTC yet. Only Cloak launches and listed tokens can, until the audit.");
+      if (!(await o.isListed(token))) throw new Hint("This token can't be sold on OTC yet. Only Cloak launches and listed tokens can.");
       const meta = await tokenMeta(token);
       const lots = Number(f.lots);
       if (!Number.isInteger(lots) || lots < 1 || lots > 10_000) throw new Hint("Sell 1 to 10,000 lots.");
@@ -351,7 +351,7 @@ function Wanted() {
   const [err, setErr] = useState("");
   const [offerFor, setOfferFor] = useState<bigint | null>(null);
   const [o, setO] = useState({ amount: "", price: "", note: "" });
-  const [mine, setMine] = useState<Record<string, OtcOffer[]>>({});
+  const [mine, setMine] = useState<Record<string, { token: Address; offers: OtcOffer[] }>>({});
   // audit round 3 H-01: what an accepted post asks the seller to deliver, checked against the seller's own offers
   const [review, setReview] = useState<{ id: bigint; amount: bigint; price: bigint; matches: boolean } | null>(null);
   const load = async () => {
@@ -359,12 +359,18 @@ function Wanted() {
     setPosts(list);
     const m: Record<string, { symbol: string; decimals: number }> = {};
     for (const p of list) m[p.token.toLowerCase()] ??= await tokenMeta(p.token);
-    setMeta(m);
-    const offers: Record<string, OtcOffer[]> = {};
+    setMeta({ ...m });
+    // this browser's own posts that can still take an offer, with their token, so amounts show in its units
+    const offers: Record<string, { token: Address; offers: OtcOffer[] }> = {};
     for (const id of myPostIds()) {
       const sec = offerSecretOf(id);
-      if (sec) offers[id.toString()] = await otcClient().offers(id, sec).catch(() => []);
+      if (!sec) continue;
+      const p = list.find((x) => x.id === id) ?? (await otcClient().getPost(id).catch(() => null));
+      if (!p || (p.state !== "open" && p.state !== "accepted")) continue;
+      m[p.token.toLowerCase()] ??= await tokenMeta(p.token);
+      offers[id.toString()] = { token: p.token, offers: await otcClient().offers(id, sec).catch(() => []) };
     }
+    setMeta(m);
     setMine(offers);
   };
   useEffect(() => {
@@ -456,12 +462,12 @@ function Wanted() {
       {Object.keys(mine).length > 0 && (
         <div className="card">
           <div className="card-head"><h3>Offers on your posts</h3></div>
-          {Object.entries(mine).map(([id, offers]) => (
+          {Object.entries(mine).map(([id, { token, offers }]) => (
             <div key={id} style={{ marginBottom: 10 }}>
               <div className="eyebrow">Post {id}</div>
               {!offers.length ? <div className="small">No offers yet.</div> : offers.map((x, i) => (
                 <div key={i} className="wrow">
-                  <span className="small">{short(x.seller)} sells {Number(formatUnits(x.amount, 18)).toLocaleString()} for {hype(x.price)} HYPE{x.note ? `, "${x.note}"` : ""}</span>
+                  <span className="small">{short(x.seller)} sells {fmt(token, x.amount)} for {hype(x.price)} HYPE{x.note ? `, "${x.note}"` : ""}</span>
                   <button className="btn btn-ghost btn-sm" disabled={!!busy} onClick={run("Accepting", async () => {
                     const w = wallet ?? (await connect());
                     if (!w) return;

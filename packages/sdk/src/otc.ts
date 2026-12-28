@@ -171,7 +171,7 @@ export class CloakOtc {
     return r;
   }
 
-  /** Whether OTC may sell this token (Cloak launches and listed tokens until the audit). */
+  /** Whether OTC may sell this token (Cloak launches and listed tokens). */
   async isListed(token: Address): Promise<boolean> {
     const list = this.need(this.addresses.tokenList, "OTC");
     return this.publicClient.readContract({ address: list, abi: otcTokenListAbi, functionName: "allowed", args: [token] });
@@ -203,7 +203,7 @@ export class CloakOtc {
   async createSale(o: CreateTokenSaleOptions, w?: Wallet): Promise<{ sale: Address; txHash: Hex; approvalTx?: Hex }> {
     const wallet = this.wallet(w);
     const factory = this.need(this.addresses.saleFactory, "OTC sales");
-    if (!(await this.isListed(o.token))) throw new Error("This token can't be sold on OTC yet. Only Cloak launches and listed tokens can, until the audit.");
+    if (!(await this.isListed(o.token))) throw new Error("This token can't be sold on OTC yet. Only Cloak launches and listed tokens can.");
     const params = await saleParams(this.publicClient, o, wallet.account.address);
     const amount = BigInt(o.lots) * o.lotSize;
     const bal = await this.publicClient.readContract({ address: o.token, abi: erc20Abi, functionName: "balanceOf", args: [wallet.account.address] });
@@ -300,7 +300,7 @@ export class CloakOtc {
     const wallet = this.wallet(w);
     const deals = this.need(this.addresses.dealLink, "Deal links");
     if (o.expirySecs <= 0 || o.expirySecs > OTC_DEAL_MAX_DAYS * 86400) throw new Error(`A deal lasts up to ${OTC_DEAL_MAX_DAYS} days.`);
-    if (!(await this.isListed(o.token))) throw new Error("This token can't be sold on OTC yet. Only Cloak launches and listed tokens can, until the audit.");
+    if (!(await this.isListed(o.token))) throw new Error("This token can't be sold on OTC yet. Only Cloak launches and listed tokens can.");
     const code = o.buyer ? undefined : generatePrivateKey();
     const codeSigner = code ? privateKeyToAccount(code).address : "0x0000000000000000000000000000000000000000";
     const allowance = await this.publicClient.readContract({ address: o.token, abi: erc20Abi, functionName: "allowance", args: [wallet.account.address, deals] });
@@ -359,7 +359,7 @@ export class CloakOtc {
   async postWanted(o: { token: Address; wantAmount: bigint; lock: bigint; expirySecs: number }, w?: Wallet): Promise<{ id: bigint; txHash: Hex; offerSecret: Hex }> {
     const wallet = this.wallet(w);
     const wanted = this.need(this.addresses.wantedPost, "Wanted posts");
-    if (!(await this.isListed(o.token))) throw new Error("This token can't be bought on OTC yet. Only Cloak launches and listed tokens can, until the audit.");
+    if (!(await this.isListed(o.token))) throw new Error("This token can't be bought on OTC yet. Only Cloak launches and listed tokens can.");
     const secret = randomBytes(32);
     const pub = x25519.getPublicKey(secret);
     const now = Number((await this.publicClient.getBlock()).timestamp);
