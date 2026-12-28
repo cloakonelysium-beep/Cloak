@@ -1,8 +1,7 @@
 # CloakBuyback: specification
 
-Status: **live on mainnet** since the post-quantum switch (`0xc860…5dcb`, Dec 12), at most 0.1 HYPE a buy and 0.5 a day. Also on testnet (`0x6c5d…4b57`).
-This page describes the code in this repo, which the next deploy uses. Two parts of it are newer than the contracts live
-today: launches that opened on Ramses go to the treasury whole, and the third sell hook.
+Status: **live on mainnet** (`0xd4ad…461d`, since Dec 23), at most 0.1 HYPE a buy and 0.5 a day. Also on testnet (`0x6c5d…4b57`).
+The keeper starts a round once the budget reaches 0.1 HYPE, so a quiet week carries over to the next.
 Code: `contracts-gloam/src/CloakBuyback.sol`. Tests: `contracts-v4/test/CloakBuyback.t.sol` (real Uniswap v4
 PoolManager). Decisions: D-06 and D-07 in the decision log (kept privately, with Bob).
 
