@@ -110,7 +110,7 @@ ended at deploy, and the withdrawal fee on Cloak's vaults is 0%. Mainnet's exact
 
 | Rule | Value | Where |
 |---|---|---|
-| What it does | Reveals bids once the drand round passes, settles launches, admits them to the launch vault, settles batch rounds, collects the launch fee, relays private actions | Keeper |
+| What it does | Reveals bids once the drand round passes, settles launches, admits them to the launch vault, settles batch rounds, collects the launch fee and OTC fees, relays private actions | Keeper |
 | What it can't do | Change, steal or redirect anything: every field is bound by the proof. It can delay or refuse, and it sees your IP | Contract (fixed) |
 | Relay budget | Follows Gloam's relay rules (per-sender shares, an exit share, a revert cap), paid by Cloak from fee income | Keeper |
 | Rate limit | **20** relay requests per IP per minute | Keeper |

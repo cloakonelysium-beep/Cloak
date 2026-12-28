@@ -328,6 +328,10 @@ keeper's jobs (OTC sales open, settle and deliver in its drop loop, `POST /otc/s
 and settled by the testnet keeper's own loop, 400,000 tCLOAK delivered, 6 unsold lots back to the seller, a code deal
 taken, a wanted post's sealed offer opened, accepted and filled.
 
+**Fees:** a token sale's 1% is paid out when the keeper settles it. Deal links and wanted posts keep their 0.5% until
+somebody calls `collectFees()`, which can only pay the buyback. The keeper calls it in the weekly buyback round, right
+before the split (`services/keeper/otcFees.mjs`), when the fees are worth at least 5 times the gas.
+
 Not built yet: USDC payment (next release), the hidden reserve (later, optional), the new WL/GTD spot book, and selling
 from a private balance in the page (the SDK has the seller account; the page lists from a wallet for now).
 
