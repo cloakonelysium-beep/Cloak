@@ -1479,7 +1479,7 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
       const { wallet: w } = needWallet();
       if (!isAddress(a.token)) throw new Error("That isn't a token address.");
       const o = otcFor(w);
-      if (!(await o.isListed(a.token as Address))) throw new Error("This token can't be sold on OTC yet. Only Cloak launches and listed tokens can, until the audit.");
+      if (!(await o.isListed(a.token as Address))) throw new Error("This token can't be sold on OTC yet. Only Cloak launches and listed tokens can.");
       const dec = await decimalsOf(a.token as Address);
       const plan = { token: a.token, symbol: await symbolOf(a.token as Address), lots: a.lots, perLot: a.lot_size, total: formatUnits(BigInt(a.lots) * parseUnits(a.lot_size, dec), dec), floorPerLot: `${a.floor_hype} HYPE`, biddingHours: a.bidding_hours, fee: "1% of proceeds" };
       if (isDry(a.dry_run)) return { dryRun: true, wouldList: plan };
