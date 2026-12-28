@@ -28,6 +28,7 @@ import { createOtcGasless } from "./otc.mjs";
 import { createGloamLoop } from "./gloamLoop.mjs";
 import { createBuybackJob } from "./buyback.mjs";
 import { createSellJob } from "./sellTokens.mjs";
+import { createOtcFees } from "./otcFees.mjs";
 import { createGovUpkeep } from "./govUpkeep.mjs";
 import { createSaleCheck } from "./sales.mjs";
 import { inTurn, makeQueue } from "./sendQueue.mjs";
@@ -470,7 +471,10 @@ if (BUYBACK) {
       hooks: [B?.launchHook, B?.ramsesBackupHook, knownDeployment?.v4Hook].filter(Boolean),
       plainPools: Object.fromEntries(assets.filter((a) => a.pool && !a.pool.hooks).map((a) => [a.token, a.pool])),
     });
-    buyback = createBuybackJob({ publicClient, account, send, buyback: BUYBACK, minBudget, secret, sales, log: (m) => log(BUYBACK, m) });
+    // deal links and wanted posts keep their fees until somebody collects them
+    const otc = knownDeployment?.otc;
+    const income = otc && createOtcFees({ publicClient, account, send, buyback: BUYBACK, contracts: [otc.dealLink, otc.wantedPost], log: (m) => log(BUYBACK, m) });
+    buyback = createBuybackJob({ publicClient, account, send, buyback: BUYBACK, minBudget, secret, sales, income, log: (m) => log(BUYBACK, m) });
     status.buyback = { address: BUYBACK, day: "Saturday (UTC), at an hour kept private", ...buyback.status };
     console.log(`buyback: weekly round on for ${BUYBACK}, minimum budget ${formatEther(minBudget)} HYPE`);
     let ticking = false; // a pass that sells several tokens can outlast the interval

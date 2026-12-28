@@ -10,6 +10,7 @@
 //   otherwise this Saturday is skipped and the budget waits for next week.
 // - With `sales` (sellTokens.mjs), the tokens earned as fees are sold first, at that hour, so their HYPE is part of the
 //   round's budget; bigger amounts go on in pieces, `minGap` apart, while the round runs.
+// - With `income` (otcFees.mjs), OTC fees still held by their contracts are collected right before the split.
 // - Once started, it buys whenever the contract allows (minGap apart) until the day's cap or the budget runs out, and
 //   never past Saturday's end.
 import { createHmac } from "node:crypto";
@@ -55,9 +56,10 @@ export function roundHour(secret, day, { maxPerBuy, maxPerDay, minGap }) {
  * @param o.minBudget the least budget (wei) a round starts with
  * @param o.secret the secret the hour is drawn from
  * @param o.sales the job that sells fee tokens (createSellJob), optional
+ * @param o.income collects fees other contracts still hold for the buyback (createOtcFees), optional
  * @param o.log (message) => void
  */
-export function createBuybackJob({ publicClient, account, send, buyback, minBudget, secret, sales, log = () => {} }) {
+export function createBuybackJob({ publicClient, account, send, buyback, minBudget, secret, sales, income, log = () => {} }) {
   const c = { address: buyback, abi: BUYBACK_ABI };
   const read = (functionName, args = []) => publicClient.readContract({ ...c, functionName, args });
   const sim = (functionName) => publicClient.simulateContract({ ...c, functionName, account });
@@ -107,6 +109,8 @@ export function createBuybackJob({ publicClient, account, send, buyback, minBudg
     did.push(...(await trySales("sell", now, [])));
 
     if (!state) {
+      // a help, never a condition, like the sales: its trouble is logged and the round goes on
+      if (income) did.push(...(await income().catch((e) => (log(`buyback: OTC fees: ${e.shortMessage ?? e.message}`), []))));
       if (await sim("split").then(() => true, () => false)) did.push(["split", await call("split")]);
       const budget = await read("budget");
       if (budget < minBudget) {

@@ -106,6 +106,7 @@
   "dropsConfig": "0xcb6cbf9a7984492a11eedbbdd43eb808c6289595",
   "premium": "0xd90df3968f1777c8310d8d2450bb590140452c4e",
   "owner": "0xA650a2f878b15d1202bA3AF3E7dAFd959DA168d6",
+  "feeRecipient": "0x7e12fef3232ec4f86a0624f4c3c73f46666fc8c6",
   "costHype": "0.00192765240702"
  },
  "previousRouters": [
