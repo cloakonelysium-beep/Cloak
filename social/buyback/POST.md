@@ -2,7 +2,7 @@
 
 Cloak's automated buyback is live.
 
-Fees from private trades, new launches and drops go into one contract.
+Fees from Cloak go into one contract.
 
 40% runs Cloak
 60% buys $CLOAK
