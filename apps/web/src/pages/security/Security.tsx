@@ -116,7 +116,7 @@ const FIRMS: { id?: string; title: string; blurb: string; firms: Firm[] }[] = [
     title: "Cloak's own contracts",
     blurb: "Two outside firms went through the contracts Cloak wrote.",
     firms: [
-      { logo: "shieldara", name: "Shieldara", href: "https://shieldara.xyz", kind: "External audit", audit: true, date: "Dec 2026", what: "10 findings, no Critical, all fixed and confirmed. One follow up on Ramses launches is open, so those stay closed for now.", links: <><Report href={SHIELDARA_PDF} /><X h="shieldarasec" /></> },
+      { logo: "shieldara", name: "Shieldara", href: "https://shieldara.xyz", kind: "External audit", audit: true, date: "Dec 2026", what: "11 findings, no Critical, all fixed and confirmed on mainnet.", links: <><Report href={SHIELDARA_PDF} /><X h="shieldarasec" /></> },
       { logo: "phage", name: "Phage Security", href: "https://phagesecurity.com", kind: "AI hunter and manual review", date: "Dec 15, 2026", what: "Led by Pyro, CEO. 23 findings, no Critical, each fixed or decided, and the fixes rechecked.", links: <><Report href={PHAGE_PDF} /><X h="PhageSec" /><X h="0x3b33" /></> },
     ],
   },
@@ -132,7 +132,6 @@ const FIRMS: { id?: string; title: string; blurb: string; firms: Firm[] }[] = [
     title: "Independent security research",
     blurb: "They sent us findings privately. None of these were audits. Thank you.",
     firms: [
-      { logo: "shieldify", name: "Shieldify Security", href: "https://x.com/shieldifysec", kind: "Findings", date: "Nov 8, 2026", what: "Sealed bids and the batcher's price window. Both led to fixes." },
       { logo: "proovant", name: "Proovant", href: "https://x.com/proovant_ai", kind: "Findings, AI assisted", date: "Nov 7, 2026", what: "Run by Haider Ali. 12 findings on the first launch and drop contracts, all fixed or decided." },
       { logo: "kupiasec", name: "KupiaSec", kind: "Findings", date: "Nov 6, 2026", what: "A price window weakness in Cloak v1's batcher. v2 was built with the fix." },
     ],

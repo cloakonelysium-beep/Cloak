@@ -69,9 +69,8 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
 ## Now: security
 
 - [x] **The outside audit of Cloak's own contracts.** Phage Security (Dec 15) and Shieldara (December) are done, and
-  their fixes are on mainnet since Dec 23. Shieldara confirmed its 10 fixes. **No more audits are planned (Bob, Dec 23).**
-  Not covered by them: CloakRouter's newer code and the new Ramses launch contracts (`docs/MAINNET-LAUNCH.md`), which
-  `/security` says.
+  their fixes are on mainnet since Dec 23. Shieldara confirmed all 11 of its fixes. **No more audits are planned (Bob, Dec 23).**
+  Not covered by them: CloakRouter's newer code, which `/security` says.
   - **Unfrozen (Bob, Dec 9).** No auditor yet, so `3d5d4e2` (the code on mainnet) is no longer frozen. The scope in
     `docs/AUDIT-SCOPE.md` gets rewritten for the post-quantum baseline, and the audit freezes that commit instead.
     `SECURITY.md` is the public picture of where Cloak stands on security, so it lists more.

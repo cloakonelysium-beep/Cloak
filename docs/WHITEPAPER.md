@@ -278,7 +278,7 @@ Cloak runs on Vercel's and Render's free plans, so the code is built to use litt
   Gloam's final keys, including the real site in a browser. The whole mainnet deploy was rehearsed on a fork of mainnet
   against Gloam's real vault (`part22-mainnet-fork.mjs`) before it ran.
 - **SDK and MCP:** offline test suites (SDK 56, MCP 7 on Nov 29).
-- **Reviews:** two outside reviews (Nov 6 to 8), an overnight stress test (Nov 8 to 9), an engineering review (Nov 10)
+- **Reviews:** two outside reviews (Nov 6 and 7), an overnight stress test (Nov 8 to 9), an engineering review (Nov 10)
   and an audit of GLOAK (Nov 13). Every finding is fixed or decided; the log is in `SECURITY.md`.
 - **Verified:** all 24 mainnet contracts are source-verified on the Elysium explorer, each matched byte for byte
   against Cloak's builds first.

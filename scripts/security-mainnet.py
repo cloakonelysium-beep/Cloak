@@ -191,7 +191,7 @@ for g in ["gloam", "circuits", "private", "launches", "drops", "token", "outside
     out += rows + [c for c in olds if c["status"] not in ("legacy", "retired")] + [c for c in olds if c["status"] == "legacy"] + [c for c in olds if c["status"] == "retired"]
 out += [c for c in arr if c["group"] not in {"gloam", "circuits", "private", "launches", "drops", "token", "outside", "testnet"}]
 # Two labels only, not audited (`pending` here) or audited (Bob, Dec 23). Audited: an outside firm went through the contract and its fixes.
-# Shieldara: audit commit d429222, fix commit fa4b354. Phage Security: d429222, fixes rechecked Dec 21. What changed after
+# Shieldara: audit commit d429222, fix commits fa4b354 and 55d1b6e (Ramses launches). Phage Security: d429222, fixes rechecked Dec 21. What changed after
 # that says so in its note. CloakRouter and its libraries stay pending: their newest code came after both.
 AUDITED = ["CloakQuoter", "CloakTradeFee", "CloakBuyFee", "CloakReceive", "CloakFundsGate", "Funds proof checker", "CloakReceiptCheck",
            "Receipt proof checker", "CloakWHYPE", "CloakFactory", "CloakConfig", "CloakV4Hook", "CloakRamsesSeeder", "CloakVestingDeployer", "CloakAuction",
@@ -206,12 +206,12 @@ VAULT = "The audit covers Cloak's code. The vault code underneath is Gloam's."
 SINCE = {"CloakGovernor": "Changed after the audit. Each action's account is now a small proxy, and queued rules lapse after 14 days.",
          "CloakOtcTokenList": LAPSE, "CloakOtcTokenSaleFactory": LAPSE, "CloakDealLink": LAPSE, "CloakWantedPost": LAPSE, "CloakPremiumConfig": LAPSE,
          "CloakLaunchVault": VAULT, "CloakEcosystemVault": VAULT}
-# not open yet, and their newest code came after the audits
+# not open yet. Shieldara's final report checked their last fix (55d1b6e) and that mainnet runs it
 NOT_OPEN = ["CloakFactory (Ramses launches)", "CloakV4Hook (Ramses backup)"]
 NEWER = "Trades of several notes and the swap fee came after the audit."
 for c in out:
     if c["name"] in NOT_OPEN and c["status"] in ("pending", "audited"):
-        c["status"], c["note"] = "pending", "Not open yet. Changed after the audit."
+        c["status"], c["note"] = "audited", "Not open yet."
     elif c["status"] == "pending" and c["group"] in ("private", "launches", "drops", "token") and c["name"].split(" (")[0] in AUDITED:
         c["status"] = "audited"
         c["note"] = SINCE.get(c["name"].split(" (")[0], c["note"])
