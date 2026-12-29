@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { CloakOtc, DEAL_STATES, type DropState, type OtcOffer } from "@cloakely/sdk";
+import { CloakDrops, CloakOtc, DEAL_STATES, gloamHolderProver, type DropState, type HolderProver, type OtcOffer } from "@cloakely/sdk";
 import { formatUnits, getAddress, isAddress, parseEther, type Address, type Hex } from "viem";
-import { OTC, addrLink, txLink } from "../config";
+import { ASSETS, CLOAK_TOKEN, OTC, addrLink, txLink } from "../config";
 import { otcClient, otcSales, myPostIds, offerSecretOf, saveOfferSecret } from "../otc";
 import { useApp } from "../state";
 import { friendly, Hint } from "../errors";
@@ -13,6 +13,10 @@ import { erc20Abi } from "viem";
 import { once } from "../once";
 
 type Tab = "tokens" | "wanted";
+
+// Gloam's funds circuit (final keys, hash-checked) loads on the first holder bid
+let fundsProver: HolderProver | null = null;
+const getFundsProver = async () => (fundsProver ??= gloamHolderProver("funds"));
 
 interface SaleRow {
   s: DropState;
@@ -48,6 +52,20 @@ function phaseLine(s: DropState, t: number) {
   if (s.phase === "reveal" || s.phase === "settle" || s.phase === "numbering") return "Opening the sealed bids";
   if (s.failed) return "Ended with no sale, refunds open";
   return `Sold ${s.sold} of ${s.supply} lots`;
+}
+
+/** The tokens OTC takes today, read from its list on chain. */
+function ListedTokens() {
+  const [names, setNames] = useState<string[]>([]);
+  useEffect(() => {
+    let live = true;
+    const all = [...(CLOAK_TOKEN ? [{ symbol: "$CLOAK", token: CLOAK_TOKEN.token }] : []), ...ASSETS].filter((x, i, xs) => xs.findIndex((y) => y.token.toLowerCase() === x.token.toLowerCase()) === i);
+    Promise.all(all.map(async (x) => ((await otcClient().isListed(x.token)) ? x.symbol : "")))
+      .then((x) => live && setNames(x.filter(Boolean)))
+      .catch(() => {});
+    return () => void (live = false);
+  }, []);
+  return <span>{names.join(", ") || "Listed tokens"}</span>;
 }
 
 /** Shared OTC header: title, a line and the actions on the right. */
@@ -97,7 +115,7 @@ export function Otc() {
   if (!OTC) return <NotHere />;
   return (
     <>
-      <Head title="OTC" line="Sell a block without moving the chart. Bids stay sealed until bidding closes and every winner pays one price. $CLOAK holders bid 15% higher." />
+      <Head title="OTC" line="Sell a block without moving the chart. Bids stay sealed until bidding closes and every winner pays one price. $CLOAK holders' bids count 15% higher." />
       <div className="tabs otc-tabs">
         {(["tokens", "wanted"] as Tab[]).map((t) => (
           <button key={t} className={`tab ${tab === t ? "on" : ""}`} onClick={() => setTab(t)}>
@@ -115,7 +133,7 @@ export function OtcSell() {
   if (!OTC) return <NotHere />;
   return (
     <>
-      <Head title="Sell a block" line="A sealed auction for a block of tokens. Buyers can't see each other's bids, and the chart never moves." back />
+      <Head title="Sell a block" line="A sealed auction for a block of tokens. The sale never touches the pool." back />
       <div className="grid">
         <div className="col"><Sell /></div>
         <div className="col">
@@ -123,14 +141,14 @@ export function OtcSell() {
             title="How a block sale goes"
             steps={[
               <><b>You list it.</b> The tokens move into the sale and the floor is public.</>,
-              <><b>Buyers seal their bids.</b> Nobody can read a bid until bidding closes. $CLOAK holders bid 15% higher.</>,
+              <><b>Buyers seal their bids.</b> Price and lots stay hidden until bidding closes. $CLOAK holders' bids count 15% higher.</>,
               <><b>The bids open themselves.</b> The keeper opens them and every winner pays one price.</>,
               <><b>You get paid.</b> Winners get their lots, you get the HYPE and anything unsold comes back.</>,
             ]}
             foot={<>
               <div className="row"><span className="mute">Cloak's fee</span><span>1% of what you receive</span></div>
               <div className="row"><span className="mute">Cancel</span><span>any time before the first bid</span></div>
-              <div className="row"><span className="mute">Which tokens</span><span>Cloak launches and listed tokens</span></div>
+              <div className="row"><span className="mute">Which tokens</span><ListedTokens /></div>
             </>}
           />
         </div>
@@ -179,7 +197,7 @@ export function OtcWant() {
           <HowCard
             title="How a wanted post works"
             steps={[
-              <><b>You lock the HYPE.</b> Sellers can see you can pay, not what you'd pay per token.</>,
+              <><b>You lock the HYPE.</b> Sellers see the most you'd pay, so they know you can.</>,
               <><b>Sellers send sealed offers.</b> Only this browser can read them.</>,
               <><b>You pick one.</b> The seller has up to an hour to fill it, and you get the tokens.</>,
               <><b>The rest comes back.</b> Anything you didn't spend returns to you, and you can close the post any time it isn't being filled.</>,
@@ -253,7 +271,7 @@ function Sell() {
       if (!isAddress(f.token.trim())) throw new Hint("Paste the token's full 0x address.");
       const token = getAddress(f.token.trim());
       const o = otcClient(w);
-      if (!(await o.isListed(token))) throw new Hint("This token can't be sold on OTC yet. Only Cloak launches and listed tokens can.");
+      if (!(await o.isListed(token))) throw new Hint("This token can't be sold on OTC yet. Only listed tokens can.");
       const meta = await tokenMeta(token);
       const lots = Number(f.lots);
       if (!Number.isInteger(lots) || lots < 1 || lots > 10_000) throw new Hint("Sell 1 to 10,000 lots.");
@@ -396,7 +414,7 @@ function Wanted() {
   return (
     <div style={{ display: "grid", gap: 16 }}>
       <div className="card">
-        <div className="card-head"><h3>Who's buying</h3><span className="pill">prices stay sealed</span></div>
+        <div className="card-head"><h3>Who's buying</h3><span className="pill">offers stay sealed</span></div>
         {!posts ? <p className="mute">Loading…</p> : !posts.length ? <p className="mute">Nobody is asking for tokens right now. <Link to="/app/otc/want">Post what you want</Link>.</p> : (
           <div className="wlist">
             {posts.map((p) => (
@@ -540,6 +558,8 @@ export function OtcSale({ sale }: { sale: Address }) {
   const [price, setPrice] = useState("");
   const [lots, setLots] = useState("1");
   const [privately, setPrivately] = useState(false);
+  const [asHolder, setAsHolder] = useState(false);
+  const [extra, setExtra] = useState("");
   const [to, setTo] = useState("");
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
@@ -557,6 +577,14 @@ export function OtcSale({ sale }: { sale: Address }) {
   if (!s || !info) return <p className="mute">Loading the sale…</p>;
   const t = now();
   const perLot = Number(formatUnits(info.lotSize, info.decimals)).toLocaleString();
+  const boost = s.holder ? s.holder.boostBps / 100 : 0;
+  const holderBid = privately && asHolder && !!s.holder;
+  // what the bid really is: the sale takes prices in steps, so a price between two steps bids the lower one
+  const priceWei = readAmount(price, 18) ? toUnits(price, 18) : 0n;
+  const level = priceWei >= s.floor ? CloakDrops.priceAt(s, CloakDrops.tickFor(s, priceWei)) : 0n;
+  const cost = level * BigInt(Number(lots) || 0);
+  const extraWei = readAmount(extra, 18) ? toUnits(extra, 18) : 0n;
+  const mine = priv?.dropBids(sale).length ?? 0;
   const run = (...a: Parameters<typeof run_>) => () => once("Otc:run:519", run_(...a));
   const run_ = (label: string, fn: () => Promise<Hex | void>) => async () => {
     setErr("");
@@ -584,7 +612,7 @@ export function OtcSale({ sale }: { sale: Address }) {
           <div className="row"><span className="mute">Floor per lot</span><span className="mono">{hype(s.floor)} HYPE</span></div>
           <div className="row"><span className="mute">Status</span><span>{phaseLine(s, t)}</span></div>
           {s.settled && !s.failed && <div className="row"><span className="mute">Clearing price per lot</span><span className="mono">{hype(s.publicPrice)} HYPE</span></div>}
-          {s.holder && <div className="row"><span className="mute">$CLOAK holders</span><span>bid {s.holder.boostBps / 100}% higher</span></div>}
+          {s.holder && <div className="row"><span className="mute">$CLOAK holders</span><span>bids count {boost}% higher</span></div>}
         </div>
       </div>
       {s.phase === "bidding" && (
@@ -592,27 +620,53 @@ export function OtcSale({ sale }: { sale: Address }) {
           <div className="card-head"><h3>Place a sealed bid</h3></div>
           <div className="field"><label><span>Your price per lot, in HYPE</span></label><input className="input" value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" /></div>
           <div className="field"><label><span>Lots</span><span>up to {s.maxPerBid}</span></label><input className="input" value={lots} onChange={(e) => setLots(e.target.value.replace(/\D/g, ""))} inputMode="numeric" /></div>
+          <div className="field"><label><span>Extra HYPE to hide your bid</span><span>optional, comes back</span></label><input className="input" value={extra} onChange={(e) => setExtra(e.target.value)} inputMode="decimal" placeholder="0" /></div>
           <label className="small check-row"><input type="checkbox" checked={privately} onChange={(e) => setPrivately(e.target.checked)} /> Pay from my private balance</label>
+          {s.holder && <label className="small check-row"><input type="checkbox" checked={holderBid} onChange={(e) => { setAsHolder(e.target.checked); if (e.target.checked) setPrivately(true); }} /> Bid as a $CLOAK holder, counts {boost}% higher</label>}
+          {holderBid && s.holder && <p className="xs mute" style={{ margin: "6px 0 14px" }}>Needs {Number(formatUnits(s.holder.threshold, 18)).toLocaleString()} $CLOAK in your private balance. Leave it there until the bids open.</p>}
           {privately && <div className="field"><label><span>Where the tokens go</span><span>empty = your wallet</span></label><input className="input mono" value={to} onChange={(e) => setTo(e.target.value.trim())} placeholder="0x…" /></div>}
+          {privately && <p className="xs mute" style={{ margin: "6px 0 0" }}>Open Cloak in this browser after the sale. Your tokens and refund come through then.</p>}
+          {cost > 0n && (
+            <div className="summary" style={{ marginTop: 14 }}>
+              <div className="row"><span className="mute">Your bid, sealed</span><span className="mono">{hype(cost)} HYPE</span></div>
+              {level !== priceWei && <div className="row"><span className="mute">Closest price per lot</span><span className="mono">{hype(level)} HYPE</span></div>}
+              {holderBid && <div className="row"><span className="mute">Counts as</span><span className="mono">{hype((cost * BigInt(10_000 + (s.holder?.boostBps ?? 0))) / 10_000n)} HYPE</span></div>}
+              <div className="row"><span className="mute">You send, public</span><span className="mono">{hype(cost + extraWei)} HYPE</span></div>
+            </div>
+          )}
           <button className="btn btn-ink btn-lg btn-block" style={{ marginTop: 16 }} disabled={!!busy} onClick={run("Sealing your bid", async () => {
             const w = wallet ?? (await connect());
             if (!w) return;
             const p = toUnits(price, 18);
             const q = Number(lots);
+            const more = extra.trim() ? toUnits(extra, 18) : 0n;
             if (p < s.floor) throw new Hint(`Bid at least the floor, ${hype(s.floor)} HYPE a lot.`);
             if (!Number.isInteger(q) || q < 1 || q > s.maxPerBid) throw new Hint(`Bid for 1 to ${s.maxPerBid} lots.`);
+            const deposit = CloakDrops.priceAt(s, CloakDrops.tickFor(s, p)) * BigInt(q) + more;
             if (privately) {
               if (to && !isAddress(to)) throw new Hint("Paste the full 0x address the tokens go to, or leave it empty.");
               const g = priv ?? (await unlock(w));
               if (!g) throw new Hint("Unlock your private account to bid privately.");
-              const r = await g.bidDropPrivately(sale, { price: p, quantity: q, nftTo: getAddress(to || w.account.address) }, setBusy);
-              toast("Private bid placed");
+              if (holderBid) setBusy("Loading the proving files");
+              const r = await g.bidDropPrivately(sale, { price: p, quantity: q, deposit, nftTo: getAddress(to || w.account.address), ...(holderBid ? { holder: true, prover: await getFundsProver() } : {}) }, setBusy);
+              toast(holderBid ? "Holder bid placed" : "Private bid placed");
               return r.txHash;
             }
-            const r = await otcSales(w).bid(sale, { price: p, quantity: q });
+            const r = await otcSales(w).bid(sale, { price: p, quantity: q, deposit });
             toast("Sealed bid placed");
             return r.txHash;
           })}>{busy || (wallet ? `Seal a bid for ${lots || 0} lot${lots === "1" ? "" : "s"}` : "Sign in to bid")}</button>
+        </div>
+      )}
+      {mine > 0 && (
+        <div className="card" style={{ marginTop: 16 }}>
+          <div className="card-head"><h3>Your private bids</h3><span className="pill">{mine}</span></div>
+          <p className="small">{s.settled ? "Send your tokens to your wallet and your refund to your private balance." : "Come back once the sale ends to collect."}</p>
+          {s.settled && <button className="btn btn-ghost" style={{ marginTop: 14 }} disabled={!!busy} onClick={run("Collecting", async () => {
+            const r = await priv!.finishPending(setBusy);
+            if (r.errors.length) throw new Error(r.errors[0].error);
+            if (!priv!.dropBids(sale).length) toast("Collected");
+          })}>Collect</button>}
         </div>
       )}
       {s.phase === "settled" && wallet && (
@@ -642,12 +696,12 @@ export function OtcSale({ sale }: { sale: Address }) {
         <HowCard
           title="How bidding works"
           steps={[
-            <><b>Bids are sealed.</b> Nobody can read one until bidding closes{s.phase === "bidding" ? `, in ${duration(s.commitEnd - t)}` : ""}.</>,
+            <><b>Bids are sealed.</b> Price and lots stay hidden until bidding closes{s.phase === "bidding" ? `, in ${duration(s.commitEnd - t)}` : ""}. The HYPE you send is public.</>,
             <><b>One price for every winner.</b> It's the lowest winning bid, and anything above it comes back.</>,
             <><b>Pay privately if you like.</b> From your private balance, the sale only sees a one-time account.</>,
             <><b>Tokens arrive by themselves.</b> The keeper delivers lots and refunds about an hour after bidding closes.</>,
           ]}
-          foot={s.holder ? <div className="row"><span className="mute">$CLOAK holders</span><span>bid {s.holder.boostBps / 100}% higher</span></div> : undefined}
+          foot={s.holder ? <div className="row"><span className="mute">$CLOAK holders</span><span>bids count {boost}% higher</span></div> : undefined}
         />
       </div>
       </div>

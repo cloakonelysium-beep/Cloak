@@ -6,7 +6,7 @@
  * note), so the keeper can't do it. The app keeps a record per action and calls finishPending() on every open: a swap's
  * leftover comes back as a note. Records hold no secrets: the keys come back from the account seed.
  */
-import { encodeAbiParameters, encodeFunctionData, keccak256, parseAbi, toHex, zeroAddress, type Address, type Hex } from "viem";
+import { encodeAbiParameters, encodeFunctionData, erc20Abi, keccak256, parseAbi, toHex, zeroAddress, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import type { Status } from "../private/common.js";
 import type { GloamCore } from "./gloam.js";
@@ -521,6 +521,20 @@ async function finishDropBid(core: GloamCore, r: Extract<LaunchRecord, { kind: "
   const tokenIds: bigint[] = collection
     ? [...((await pub.readContract({ address: drop, abi: ESC, functionName: "tokensOf", args: [id] })) as readonly bigint[])]
     : (await pub.getContractEvents({ address: drop, abi: D, eventName: "Transfer", args: { to: r.account }, fromBlock: from })).map((ev) => ev.args.tokenId!);
+  // an OTC token sale delivers tokens, not NFTs (by the claim above, or by the keeper): the whole amount goes to the wallet
+  const LOTS = parseAbi(["function lotSize() view returns (uint256)", "function token() view returns (address)"]);
+  const isTokenSale = !collection && (await pub.readContract({ address: drop, abi: LOTS, functionName: "lotSize" }).then(() => true, () => false));
+  let tokensSent = 0n;
+  if (isTokenSale) {
+    const token = await pub.readContract({ address: drop, abi: LOTS, functionName: "token" });
+    tokensSent = await pub.readContract({ address: token, abi: erc20Abi, functionName: "balanceOf", args: [r.account] });
+    if (tokensSent > 0n) {
+      onStatus("Sending your tokens to your wallet");
+      const h = await gloamBidOwnerCall(core, r, { target: token, data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [r.nftTo, tokensSent] }) });
+      await pub.waitForTransactionReceipt({ hash: h });
+      txHashes.push(h);
+    }
+  }
   let sent = 0;
   for (const tokenId of tokenIds) {
     if ((await pub.readContract({ address: nftAt, abi: D, functionName: "ownerOf", args: [tokenId] })).toLowerCase() !== r.account.toLowerCase()) continue;
@@ -530,11 +544,14 @@ async function finishDropBid(core: GloamCore, r: Extract<LaunchRecord, { kind: "
     txHashes.push(h);
     sent++;
   }
-  onStatus("Bringing the refund back into your private balance");
   const DUST = 10n ** 12n;
   const back = [{ asset: "0x0000000000000000000000000000000000000000" as Address, amount: refund >= DUST ? refund : 0n }];
-  txHashes.push(...(await gloamFinishBid(core, r, back, onStatus, await hypeCoreOf(r.bids, core, cores))));
-  return { outcome: `${sent} NFTs to ${r.nftTo}, ${back[0].amount} wei of HYPE back as a note`, txHashes };
+  // a bid that paid its whole deposit has no refund to bring back, and the contract refuses an empty one
+  if (back[0].amount > 0n) {
+    onStatus("Bringing the refund back into your private balance");
+    txHashes.push(...(await gloamFinishBid(core, r, back, onStatus, await hypeCoreOf(r.bids, core, cores))));
+  }
+  return { outcome: `${isTokenSale ? `${tokensSent} token units` : `${sent} NFTs`} to ${r.nftTo}, ${back[0].amount} wei of HYPE back as a note`, txHashes };
 }
 
 /** The core of the launch vault that lists `token` (isLaunchToken), among `core` and `cores`; undefined until one does. */

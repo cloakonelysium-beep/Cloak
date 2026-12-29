@@ -1471,7 +1471,7 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
     "list_otc_sale",
     {
       title: "Sell a token block",
-      description: "List a block of tokens in a sealed auction from this wallet: lots of lot_size tokens each, a public floor in HYPE per lot. Only Cloak launches and listed tokens can be sold. The tokens move into the sale now; bidding opens in about 90 seconds.",
+      description: "List a block of tokens in a sealed auction from this wallet: lots of lot_size tokens each, a public floor in HYPE per lot. Only listed tokens can be sold. The tokens move into the sale now; bidding opens in about 90 seconds.",
       inputSchema: { token: addr, lots: z.number().int().min(1).max(10_000), lot_size: z.string().describe("Tokens per lot, in whole tokens"), floor_hype: z.string().describe("Lowest price per lot, in HYPE"), bidding_hours: z.number().min(0.05).max(168), name: z.string().max(64), symbol: z.string().max(16), dry_run: dry },
       annotations: WRITE,
     },
@@ -1479,7 +1479,7 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
       const { wallet: w } = needWallet();
       if (!isAddress(a.token)) throw new Error("That isn't a token address.");
       const o = otcFor(w);
-      if (!(await o.isListed(a.token as Address))) throw new Error("This token can't be sold on OTC yet. Only Cloak launches and listed tokens can.");
+      if (!(await o.isListed(a.token as Address))) throw new Error("This token can't be sold on OTC yet. Only listed tokens can.");
       const dec = await decimalsOf(a.token as Address);
       const plan = { token: a.token, symbol: await symbolOf(a.token as Address), lots: a.lots, perLot: a.lot_size, total: formatUnits(BigInt(a.lots) * parseUnits(a.lot_size, dec), dec), floorPerLot: `${a.floor_hype} HYPE`, biddingHours: a.bidding_hours, fee: "1% of proceeds" };
       if (isDry(a.dry_run)) return { dryRun: true, wouldList: plan };
@@ -1563,7 +1563,7 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
 
   server.registerTool(
     "wanted_posts",
-    { title: "Wanted posts", description: "Open wanted posts: which token and how much buyers are asking for, and until when. Prices stay sealed.", inputSchema: {}, annotations: READ },
+    { title: "Wanted posts", description: "Open wanted posts: which token and how much buyers are asking for, and until when. Offers stay sealed.", inputSchema: {}, annotations: READ },
     safe(async () => {
       const posts = await otcFor().openPosts(50);
       return { posts: await Promise.all(posts.map(async (p) => ({ post: p.id.toString(), token: p.token, symbol: await symbolOf(p.token), want: formatUnits(p.wantAmount, await decimalsOf(p.token)), state: p.state, until: iso(Number(p.expiry)) }))) };

@@ -105,7 +105,7 @@ Then ask, for example:
 | | `create_deal_link` | Hold tokens for one buyer at an agreed HYPE price, by wallet or by code |
 | | `take_deal` | Buy the tokens of a deal link |
 | | `post_wanted` | Ask for a block of tokens and lock the most you'll pay |
-| | `wanted_posts` | Open wanted posts. Prices stay sealed |
+| | `wanted_posts` | Open wanted posts. Offers stay sealed |
 | | `offer_on_wanted` | Send a sealed offer that only the buyer can read |
 | | `wanted_offers` | Read the offers on your own post |
 | | `accept_wanted_offer` | Accept one offer on your own post |

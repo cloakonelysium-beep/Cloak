@@ -196,6 +196,16 @@ const GOV_READ = parseAbi([
   "function positions(address) view returns (uint8 kind, uint8 choice, uint8 conviction, bool removed, uint256 proposalId, uint256 amount)",
 ]);
 const COLLECTION_ABI = parseAbi(["function collection() view returns (address)"]);
+const TOKEN_SALE_ABI = parseAbi(["function lotSize() view returns (uint256)", "function token() view returns (address)"]);
+const ERC20_TRANSFER_ABI = parseAbi(["function transfer(address to, uint256 amount) returns (bool)"]);
+/** Exactly transfer(to, amount), nothing appended. */
+const isPlainTransfer = (data) => {
+  try {
+    return encodeFunctionData({ abi: ERC20_TRANSFER_ABI, functionName: "transfer", args: decodeFunctionData({ abi: ERC20_TRANSFER_ABI, data }).args }).toLowerCase() === data.toLowerCase();
+  } catch {
+    return false;
+  }
+};
 const sel = (sig) => toFunctionSelector(`function ${sig}`);
 const BID_EXIT = sel("exitAfterTimeout((bytes32,uint256,address,address,address,uint256),address[])");
 const BID_OWNER_CALL = sel("ownerCall((bytes32,uint256,address,address,address,uint256),address,uint256,bytes,bytes)");
@@ -506,10 +516,14 @@ export function createGloamRelay({
           const done = !account ? true : fixed ? false : await publicClient.readContract({ address: t.address, abi: BIDS_READ, functionName: "closed", args: [account] }).catch(() => true);
           if (!placed || done) throw fail(400, "no open bid with this key");
           if (selector === BID_OWNER_CALL || selector === BID_NFT_EXIT) {
-            // only the bid's own sale: its claim, or its NFTs out of the sale's collection
+            // only the bid's own sale: its claim, its NFTs out of the sale's collection, or its won tokens out of an OTC
+            // token sale (a plain transfer of the token that sale sells, nothing else)
             const target = lc(args[1]);
             const collection = await publicClient.readContract({ address: k.auction, abi: COLLECTION_ABI, functionName: "collection" }).catch(() => k.auction);
-            if (target !== lc(k.auction) && target !== lc(collection)) throw fail(400, "a bid account's call goes only to its own sale");
+            const sold = selector === BID_OWNER_CALL && args[2] === 0n && isPlainTransfer(args[3])
+              ? await Promise.all(["lotSize", "token"].map((functionName) => publicClient.readContract({ address: k.auction, abi: TOKEN_SALE_ABI, functionName }))).then(([, t]) => lc(t), () => null)
+              : null;
+            if (target !== lc(k.auction) && target !== lc(collection) && target !== sold) throw fail(400, "a bid account's call goes only to its own sale");
           }
           const max = PER_ACCOUNT_DAY.get(selector);
           if (max !== undefined) {
