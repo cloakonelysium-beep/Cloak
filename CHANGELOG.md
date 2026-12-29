@@ -6,7 +6,11 @@ Newest first. Published with `pnpm publish` from each package.
 ## 1.1.2 (Dec 30, 2026), SDK and MCP
 
 - OTC is open on mainnet. The MCP server shows its OTC tools there: block sales, deal links and wanted posts. The
-  contracts and the SDK's calls are the same as in 1.1.1.
+  contracts are the same as in 1.1.1.
+- **OTC block sales work with a private balance from start to end.** `finishPending` sends the tokens a private bid won
+  to the wallet it named, and a bid with no refund due finishes cleanly.
+- `bidDropPrivately` takes `deposit`: more HYPE than the bid needs, so the public deposit doesn't show the bid's size.
+  The rest comes back.
 
 ## 1.1.1 (Dec 23, 2026), SDK and MCP
 

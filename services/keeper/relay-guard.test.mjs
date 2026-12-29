@@ -22,6 +22,8 @@ function clients({ balance = parseEther("1"), orders = [0n, 0n], bid = {}, gov =
       if (functionName === "bidIdPlus1") return bid.placed ? 1n : 0n;
       if (functionName === "closed") return !!bid.closed;
       if (functionName === "collection") throw new Error("not an escrow drop");
+      if (functionName === "lotSize" && bid.token) return 1n;
+      if (functionName === "token" && bid.token) return bid.token;
       if (functionName === "positions") return [0, 0, 0, false, 0n, gov.amount];
       throw new Error(`unexpected read ${functionName}`);
     },
@@ -114,6 +116,22 @@ test("a real bid's owner call goes only to its own sale", async () => {
   await assert.rejects(relayOf(clients({ bid: { placed: true } }))({ to: ESCROW, data: ownerCall(TOKEN) }, { sender: "a" }), /only to its own sale/);
   assert.equal(await relayOf(clients({ bid: { placed: true } }))({ to: ESCROW, data: ownerCall(AUCTION) }, { sender: "a", dryRun: true }), null);
   assert.equal(await relayOf(clients({ bid: { placed: true } }))({ to: ESCROW, data: bidExit }, { sender: "a", dryRun: true }), null);
+});
+
+test("a private bid that won an OTC token sale can send its tokens out, and nothing else", async () => {
+  const call = (target, data, value = 0n) => encodeFunctionData({ abi: parseAbi([`function ownerCall(${BID} k, address target, uint256 value, bytes data, bytes signature)`]), functionName: "ownerCall", args: [bidKey, target, value, data, "0x" + "11".repeat(65)] });
+  const send = encodeFunctionData({ abi: parseAbi(["function transfer(address,uint256)"]), functionName: "transfer", args: [ME, 5n] });
+  const approve = encodeFunctionData({ abi: parseAbi(["function approve(address,uint256)"]), functionName: "approve", args: [ME, 5n] });
+  const go = (bid, data) => relayOf(clients({ bid: { placed: true, ...bid } }))({ to: ESCROW, data }, { sender: "a", dryRun: true });
+  assert.equal(await go({ token: TOKEN }, call(TOKEN, send)), null);
+  const other = "0x0000000000000000000000000000000000000bad";
+  for (const [bid, data] of [
+    [{ token: TOKEN }, call(other, send)], // another token
+    [{ token: TOKEN }, call(TOKEN, approve)], // not a transfer
+    [{ token: TOKEN }, call(TOKEN, send + "00")], // something appended
+    [{ token: TOKEN }, call(TOKEN, send, 1n)], // HYPE along with it
+    [{}, call(TOKEN, send)], // not a token sale
+  ]) await assert.rejects(go(bid, data), /only to its own sale/);
 });
 
 test("a governor timeout exit for a key that holds nothing is refused; one that holds goes on", async () => {

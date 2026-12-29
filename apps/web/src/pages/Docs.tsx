@@ -115,7 +115,7 @@ export function Docs() {
             <li>A hosted keeper that reveals bids, settles launches and batch rounds, and relays private transactions.</li>
             <li>Payment links: send money to anyone with a link, or ask for a payment, privately.</li>
             <li><a href="/token">$CLOAK</a>, Cloak's token, with live numbers and a burn anyone can trigger on its page{CURRENT?.token?.buyback ? (shows("governance") ? ", a weekly buyback and burn, and private governance" : ", and a weekly buyback and burn") : ""}.</li>
-            {shows("otc") && CURRENT?.otc?.saleFactory && <li><Link to="/app/otc">OTC</Link>: private sales, one to one deals and buy requests for listed tokens.</li>}
+            {shows("otc") && CURRENT?.otc?.saleFactory && <li><Link to="/app/otc">OTC</Link>: sealed block sales, one to one deals and buy requests for listed tokens.</li>}
             <li>The <Link to="/sdk">SDK</Link> for launchpads, with all of the above.</li>
           </ul>
 

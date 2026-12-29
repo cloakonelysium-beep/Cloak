@@ -1541,9 +1541,11 @@ export class GloamPrivate {
    * `holder` makes it a $CLOAK holder's bid on a premium drop: the bid account first enters the drop's holder gate with a
    * funds proof from this account's private $CLOAK (the holding stays private, and is linked to this bid only). Keep
    * that $CLOAK unspent until the bid is opened, or it counts as a public bid. Won NFTs go to `nftTo` (a vault holds no
-   * NFTs), and the refund comes back as a note, both on a later open (finishPending).
+   * NFTs), and the refund comes back as a note, both on a later open (finishPending). On an OTC token sale the lots go to
+   * `nftTo` the same way. `deposit` may be more than the bid needs: the deposit is public until bids open, so extra HYPE
+   * hides the bid's size, and it comes back with the refund.
    */
-  async bidDropPrivately(drop: Address, o: { price: bigint; quantity: number; nftTo: Address; holder?: boolean; prover?: HolderProver }, onStatus: Status = () => {}): Promise<{ bidAccount: Address; txHash: Hex; gateTx?: Hex }> {
+  async bidDropPrivately(drop: Address, o: { price: bigint; quantity: number; nftTo: Address; holder?: boolean; prover?: HolderProver; deposit?: bigint }, onStatus: Status = () => {}): Promise<{ bidAccount: Address; txHash: Hex; gateTx?: Hex }> {
     const launch = this.launchCore;
     if (!launch || !this.cfg.bids) throw new Error(NOT_YET);
     const core = await hypeCoreOf(this.cfg.bids, launch, this.cores);
@@ -1555,9 +1557,11 @@ export class GloamPrivate {
     const tick = CloakDrops.tickFor(s, o.price);
     const cost = CloakDrops.priceAt(s, tick) * BigInt(o.quantity);
     const bps = await this.feeBpsOf(core);
-    const amount = (cost * 10_000n + (10_000n - bps) - 1n) / (10_000n - bps);
+    const deposit = o.deposit ?? cost;
+    if (deposit < cost) throw new Error("The deposit must cover the bid.");
+    const amount = (deposit * 10_000n + (10_000n - bps) - 1n) / (10_000n - bps);
     const fallbackTo = await this.fallbackAddress(drop, 0n);
-    const p = { bids: this.cfg.bids, auction: drop, tick, quantity: BigInt(o.quantity), tlockRound: s.tlockRound, amount, deposit: cost, fallbackTo, exitAfter: BigInt(s.revealEnd) + 30n * 86_400n };
+    const p = { bids: this.cfg.bids, auction: drop, tick, quantity: BigInt(o.quantity), tlockRound: s.tlockRound, amount, deposit, fallbackTo, exitAfter: BigInt(s.revealEnd) + 30n * 86_400n };
     const { dropBidCall, gloamBid, gloamHolderDropBid } = await import("./gloamBids.js");
     let rec;
     let gateTx: Hex | undefined;
