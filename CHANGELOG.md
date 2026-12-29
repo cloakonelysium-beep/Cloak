@@ -3,6 +3,11 @@
 Releases of the SDK (`@cloakely/sdk`) and the MCP server (`@cloakely/mcp`), and the contract baselines they point at.
 Newest first. Published with `pnpm publish` from each package.
 
+## 1.1.2 (Dec 30, 2026), SDK and MCP
+
+- OTC is open on mainnet. The MCP server shows its OTC tools there: block sales, deal links and wanted posts. The
+  contracts and the SDK's calls are the same as in 1.1.1.
+
 ## 1.1.1 (Dec 23, 2026), SDK and MCP
 
 - Mainnet's new Ramses launch contracts: the factory, the seeder and the backup hook. The ones in 1.1.0 take no more

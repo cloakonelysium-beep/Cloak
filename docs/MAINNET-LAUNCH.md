@@ -125,7 +125,7 @@ Hidden is not blocked: a page still opens at its own address, so nobody is ever 
 
 | Feature | Switch in `apps/web/src/features.ts` | Also needed |
 |---|---|---|
-| OTC | `otc` | MCP `shows.otc` (`packages/mcp/src/server.ts`), sitemap |
+| OTC (**on from Dec 30**) | `otc` | MCP `shows.otc` (`packages/mcp/src/server.ts`), sitemap, SDK and MCP 1.1.2 on npm |
 | Governance | `governance` | sitemap |
 | Passkey sign-in | `passkey` | |
 | Google sign-in | `google` | |
@@ -139,7 +139,7 @@ speed together, Ramses launches, the buyback.
 Short addresses (`shortAddresses`) are on from the start. The mainnet keeper needs `SHORT_ADDRESSES=1` and a little ETH on
 Base. Without them everyone gets their full address, and nothing breaks.
 
-## Ramses launches, a new set (deployed Dec 23, the last two changes apply from Dec 26)
+## Ramses launches, a new set (deployed Dec 23, the last two changes applied Dec 28)
 
 Mainnet's Ramses launch contracts are replaced before Ramses launches open. No launch was ever made on the first set, so
 nobody has anything to move. Everything else on mainnet stays as it is. Rehearsed on a copy of mainnet, Dec 23:
@@ -151,7 +151,7 @@ nobody has anything to move. Everything else on mainnet stays as it is. Rehearse
 | 2 | No further outside audit of the changed contracts (Bob, Dec 23). Done anyway: Shieldara's final report checked their fix and the live contracts, so `/security` shows them audited | Bob |
 | 3 | The owner wallet's six calls (`ownerCalls` in the record): own the new rules, close the old factory, drop the old factory and backup hook from the lists, queue the new ones. **Signed Dec 23** | Bob |
 | 4 | Records, SDK, security page, explorer and logbook, like steps 3 to 5 above. **Done Dec 23** | Claude |
-| 5 | Three days later anyone applies the two queued changes (`afterThreeDays` in the record), from Dec 26, 21:21:52 UTC | Claude |
+| 5 | Three days later anyone applies the two queued changes (`afterThreeDays` in the record), from Dec 26, 21:21:52 UTC. **Done Dec 28** | Bob |
 | 6 | Turn `ramsesLaunches` on and announce | Bob |
 
 **What the three days hold up:** only private trading of a Ramses launch's token, and its backup pool on Cloak's router.

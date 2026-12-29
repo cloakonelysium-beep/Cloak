@@ -100,6 +100,16 @@ Then ask, for example:
 | | `check_payment_link` | What a link still holds, and how many shares are left |
 | | `request_payment_link` | A link that asks to be paid HYPE or USDC, with an optional amount, note and name |
 | | `pay_payment_request` | Pay a request link from the private balance, the exact amount asked |
+| OTC | `list_otc_sales` | Token blocks for sale in sealed auctions. Bid with `place_drop_bid`, where the quantity is lots |
+| | `list_otc_sale` | Sell a block of a listed token in a sealed auction, with a public floor per lot |
+| | `create_deal_link` | Hold tokens for one buyer at an agreed HYPE price, by wallet or by code |
+| | `take_deal` | Buy the tokens of a deal link |
+| | `post_wanted` | Ask for a block of tokens and lock the most you'll pay |
+| | `wanted_posts` | Open wanted posts. Prices stay sealed |
+| | `offer_on_wanted` | Send a sealed offer that only the buyer can read |
+| | `wanted_offers` | Read the offers on your own post |
+| | `accept_wanted_offer` | Accept one offer on your own post |
+| | `fill_wanted` | As the accepted seller, deliver the tokens and get paid |
 
 Amounts are in whole units (`"0.5"` HYPE). `private_send`, `withdraw` and a `private_swap` sell accept `"max"`.
 

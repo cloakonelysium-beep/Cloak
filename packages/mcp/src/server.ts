@@ -65,7 +65,7 @@ import { Spending, show, type Budget } from "./limits.js";
 export { loadSettings, type Settings, type Limits } from "./config.js";
 export { Spending } from "./limits.js";
 
-export const VERSION = "1.1.1";
+export const VERSION = "1.1.2";
 export const HOSTED_URL = "https://oncloak.xyz/mcp";
 
 const INSTRUCTIONS = `Cloak: sealed-bid token launches and private trading on Kinetiq's Elysium (HYPE is the gas and base currency).
@@ -244,7 +244,7 @@ export function createCloakServer(settings: Settings, opts: { hosted?: boolean }
 
   /** What mainnet shows, the same switches as the site's (apps/web/src/features.ts): each is announced on its own. */
   const onMainnet = settings.chain.id === elysium.id;
-  const shows = { otc: !onMainnet, names: !onMainnet, shortAddresses: true };
+  const shows = { otc: true, names: !onMainnet, shortAddresses: true };
 
   /**
    * The address to share: the short one (gloamr3.…) once its public keys are on Base, else the full one. `make` asks
