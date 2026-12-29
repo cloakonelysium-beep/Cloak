@@ -8,7 +8,7 @@ import { IS_MAINNET } from "./config";
  * docs/MAINNET-LAUNCH.md, "Announcing features one by one".
  */
 const ON_MAINNET = {
-  otc: false,
+  otc: true,
   governance: false,
   passkey: false,
   google: false,

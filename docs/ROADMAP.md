@@ -159,8 +159,8 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
   exchanges and other chains, and the optional bridge-out off-ramp through Relay. To plan once the research lands.
 - [ ] **Every relay action under $1 (Bob, Dec 23, after mainnet):** the gas Cloak pays for one private action, trades
   included, always below $1. Costs, ideas and order in `docs/FEE-OPTIMIZATION.md`.
-- [ ] **Announce one by one after the mainnet deploy (Bob, Dec 23):** OTC, governance, passkey sign-in, Google sign-in and
-  names are hidden on mainnet until he says so (`docs/MAINNET-LAUNCH.md`, "Announcing features one by one").
+- [ ] **Announce one by one after the mainnet deploy (Bob, Dec 23):** governance, passkey sign-in, Google sign-in and
+  names are hidden on mainnet until he says so (OTC is on from Dec 30) (`docs/MAINNET-LAUNCH.md`, "Announcing features one by one").
 - [ ] **Buying a name on Cloak (built Dec 23, off until Bob sets the prices):** a Names page, paid in HYPE from the private
   balance. Cloak's relay buys it in Gloam's registry (`docs/specs/NAMES.md`). Left: renewing a name from Cloak, needed
   before the first one runs out in December 2027.

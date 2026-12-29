@@ -105,6 +105,11 @@ NFT drops and WL spot sales: `list_drops`, `get_drop`, `place_drop_bid` (sealed,
 automatic), `my_drop_bids`, `claim_drop` (NFTs to any wallet, refunds now), `set_whitelist_wallets` (for a WL spot
 sale you won: one Elysium wallet per spot, changeable until the deadline).
 
+OTC, for blocks of listed tokens: `list_otc_sales` and `list_otc_sale` (sealed auctions, bid with `place_drop_bid`,
+quantity in lots), `create_deal_link` and `take_deal` (one buyer at an agreed price), `post_wanted`, `wanted_posts`,
+`offer_on_wanted`, `wanted_offers`, `accept_wanted_offer` and `fill_wanted` (ask for a block, get sealed offers). These
+are public transactions from the wallet. Bids and offers stay sealed until they open or one is accepted.
+
 Good to know:
 
 - Amounts are whole units (`"0.1"` HYPE). Send, sell and withdraw accept `"max"`.
