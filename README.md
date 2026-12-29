@@ -103,16 +103,16 @@ post-quantum vault.
 |---|---|
 | Cloak's post-quantum test vault, from block 35722977 / its move router (from the test vault) | `0x7D52280545E1Ba80A057E7AA48d09567559Cc093` / `0x75751594F620A26b5Bb3B1626E5E570876654191` |
 | GloamProofStage (spends written in parts) / memo board | `0x2c00706190Ea23f8c56Fe6f8706e83b5F9D177d2` / `0x7612118bDE6e371a79A909dF6abCD981e5320cbC` |
-| CloakFactory (every launch premium), from block 35775431 / CloakConfig / CloakV4Hook | `0x7d8f788cdfeab0180410ce03600526619006314a` / `0x6cb407dc84fe1b9af402fefd8042f6064aeb8098` / `0xee04B45343b7da5212f8e206Fe57A65cDa556a80` |
-| CloakPremiumConfig (15% for 1M tCLOAK) | `0x9bfc63bdff5223ed1f0b60e356c1f01016c7b7fe` |
-| CloakLaunchVault / its guard | `0xbf261e0811f13dd8216fc1e29ecc2de89c266cc1` / `0x154b127f0138e131194fc4009c35c151d4e78ea1` |
-| CloakEcosystemVault / its guard | `0x4a584c5718f98b350075b458d621c49cc92b9ded` / `0x5f9fc26ee7053aab97181094cd1f503c6fbb893d` |
-| CloakRouter / CloakRouterSettings / CloakTradeFee / CloakQuoter | `0xdb273648647d8d42f79d4807ee1751cadb1a9a22` / `0x2409e3adadceffe1e9f52555d43799d62179af72` / `0x4ef34db07a3edeb4d05e819fc74d0e5be439ea9e` / `0x4d7eb44e930be7a570ca5c499534ecd36f94bf80` |
-| CloakBatcher / CloakBids / CloakReceive | `0x649d7ce6a1c2d704c1a05c15cd1429c7b6487e6c` / `0x03a4563a71a2c2c0397e4183211b8424cc719400` / `0x0b18720cd4f0a4a7308ae27bf932d3a9be8f30be` |
-| CloakFundsGate / CloakReceiptCheck | `0xfa6fc879788f4a447a791f8803b958ac929eb924` / `0x5b0c1155d9d9d8574c8dc9038891c6eb67a01eb0` |
-| CloakDropFactory / CloakEscrowDropFactory (premium) | `0x7b8234af92bee858348d92b7a1bf612c61d943d9` / `0x81620fb7b74e711ca9042cb4ff0149442f6d0b48` |
-| tCLOAK / CloakBurner / CloakBuyback / CloakGovernor | `0xf1d464a1588f2ecf0be4e83516f15bbc207b2c3d` / `0x17d958f94d5cfaf4536d4646c26d12b3b2f3237f` / `0x6c5ddaee0e48d6386f8517f701e2c51739b84b57` / `0x5043997e59ece60402cb4e176bfb885cf68341a8` |
-| Cloak OTC: token list / sale factory / deal links / wanted posts | `0x6c4927ee0fcfcbfb44974888db9a9cbb790d3fbd` / `0xba6b3518ba4a766668b6d65880e2b20e8f19c102` / `0xc021b387fb87f7a4f5fe7ca6867c63b9b758b133` / `0x4143da124c840694c5318b0013147a0ae0d1c106` |
+| CloakFactory (every launch premium), from block 37702708 / CloakConfig / CloakV4Hook | `0x86a19148347b1df97e15240b746f173b3007094f` / `0xcb6cbf9a7984492a11eedbbdd43eb808c6289595` / `0x70Bd68A2141743c6258B18FDfdB7cE8106aCaA80` |
+| CloakPremiumConfig (15% for 1M tCLOAK) | `0xd90df3968f1777c8310d8d2450bb590140452c4e` |
+| CloakLaunchVault / its guard | `0x110a43c550049fe3fb3ea43c9c1559060f307d65` / `0x988d108e10efdd5f56eaf2192e25186f27ea3633` |
+| CloakEcosystemVault / its guard | `0x17e0435cde5588b010d7f5811800afebab03225c` / `0x3448f1d4c2fdc652b2c8398f720a193c5c484cc2` |
+| CloakRouter / CloakRouterSettings / CloakTradeFee / CloakQuoter | `0x6e104863c64e99d3959e956e622bfb4c3655d1f5` / `0xb777801ad06ca045e06970ef6b24047e4674ae8d` / `0xc613bee2e7ba81bc7fbfcb6588627020dec58256` / `0x8438e50c019840ccbe3831c59fd7bf49c8dc8c54` |
+| CloakBatcher / CloakBids / CloakReceive | `0x301b2014efb35ee9b4d93209aa17252b0491168c` / `0x5adc2e175cbac0600747ad083161336e78488866` / `0x3b1c6cea6efc0df33026297e0bc9d5f5233d5cbc` |
+| CloakFundsGate / CloakReceiptCheck | `0x5af01e6200de0ef5e953204409f6859a58b56ecb` / `0xb090ce7dcf42e6118d7ae0ef5e104559f732e2bc` |
+| CloakDropFactory / CloakEscrowDropFactory (premium) | `0x53f48611326542ec52f67d97cecd0aac092d98ba` / `0xfb6a60a5050f708a7a1625a727d91f9c0d6f933a` |
+| tCLOAK / CloakBurner / CloakBuyback / CloakGovernor | `0xf1d464a1588f2ecf0be4e83516f15bbc207b2c3d` / `0x17d958f94d5cfaf4536d4646c26d12b3b2f3237f` / `0x7e12fef3232ec4f86a0624f4c3c73f46666fc8c6` / `0xf80e89f6b626b2f29e84e60172c0d1b8e5b6f1d3` |
+| Cloak OTC: token list / sale factory / deal links / wanted posts | `0xa9222f1808a7e4048d732433c85d5f219cc743c1` / `0xbb603e786812ea2ec8ecec80331dd55855cf37e0` / `0x906953c61a5066b672dfc6490acc449e4fed229d` / `0xd767ea258a5ede4d2fd4002f5b679d80c41948a9` |
 | Cloak's test vault (v2), **Legacy**: moves into the post-quantum vault | `0xA5ebd1F2e1F90d957C0459BA0dC892b0189B1678` |
 | Cloak v1's HYPE pool, **Legacy**: withdraws to a receive address, then moves in | `0x3ACB22829bb422446caaDd8546e65ab530A53031` |
 | PoolManager (Uniswap v4 on testnet) | `0x51027076df8416e42ea8438b27a0c433d9662e68` |
