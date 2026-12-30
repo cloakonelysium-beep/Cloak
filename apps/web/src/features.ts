@@ -8,7 +8,8 @@ import { IS_MAINNET } from "./config";
  * docs/MAINNET-LAUNCH.md, "Announcing features one by one".
  */
 const ON_MAINNET = {
-  otc: true,
+  /** Hidden again since Dec 30 (Bob), no date set. The contracts and the page stay. */
+  otc: false,
   governance: false,
   passkey: false,
   google: false,
