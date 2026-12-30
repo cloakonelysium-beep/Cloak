@@ -10,14 +10,19 @@
  * Loaded only when someone picks Google (or comes back having used it), so Privy's code never weighs on other visits.
  * Privy's wallet runs inside its provider, so the provider is mounted once in its own hidden root and stays mounted.
  *
+ * One tap: the button goes straight to Google (`useLoginWithOAuth`), without Privy's own window in between (Bob, Dec 30).
+ * Privy doesn't make the wallet by itself this way, so `Bridge` makes it at the first sign-in.
+ *
  * Google's sign-in leaves the page and comes back to it with a code in the address (`googleReturning`, googleReturn.ts).
  * The page that asked is gone by then, so the fresh one has to mount Privy and wait for it: `googleFinish`.
  */
 import { createRoot } from "react-dom/client";
-import { useEffect } from "react";
-import { PrivyProvider, useLogin, usePrivy, useWallets } from "@privy-io/react-auth";
+import { useEffect, useRef } from "react";
+import { PrivyProvider, useCreateWallet, useLoginWithOAuth, usePrivy, useWallets } from "@privy-io/react-auth";
 import { PRIVY_APP_ID, chain } from "./config";
 import type { Eip1193 } from "./wallet";
+
+const UNFINISHED = "Google sign-in didn't finish. Try again.";
 
 type Want = { login: boolean; asked?: boolean; returning?: boolean; resolve: (p: Eip1193 | null) => void; reject: (e: unknown) => void };
 let want: Want | null = null;
@@ -26,27 +31,37 @@ let mounted = false;
 let logoutNow: (() => Promise<void>) | null = null;
 
 function Bridge() {
-  const { ready, authenticated, logout } = usePrivy();
+  const { ready, authenticated, logout, user } = usePrivy();
   useEffect(() => {
     logoutNow = logout;
   }, [logout]);
-  // closing Google's window (or any failed sign-in) answers the picker at once
-  const { login } = useLogin({
-    onError: (e) => {
-      const w = want;
-      want = null;
-      w?.reject(new Error(String(e) === "exited_auth_flow" ? "Google sign-in was closed." : "Google sign-in didn't finish. Try again."));
-    },
-  });
+  const fail = (message: string) => {
+    const w = want;
+    want = null;
+    w?.reject(new Error(message));
+  };
+  // back from Google with a refusal, or a sign-in that failed: the picker or the page hears it at once
+  const { initOAuth } = useLoginWithOAuth({ onError: () => fail(UNFINISHED) });
+  // pressing Back on Google's page can bring this page back as it was, still waiting
+  useEffect(() => {
+    const back = (e: PageTransitionEvent) => {
+      if (e.persisted) fail("Google sign-in was closed.");
+    };
+    addEventListener("pageshow", back);
+    return () => removeEventListener("pageshow", back);
+  }, []);
   const { wallets, ready: walletsReady } = useWallets();
+  const { createWallet } = useCreateWallet();
+  const creating = useRef(false);
+  // somebody who has signed in before has a wallet on their Privy account, listed a moment before it can be used
+  const hasWallet = !!user?.linkedAccounts.some((a) => a.type === "wallet" && a.walletClientType === "privy" && a.chainType === "ethereum");
 
   useEffect(() => {
     poke = () => {
       const w = want;
       if (!w || !ready) return;
       if (!authenticated) {
-        // Privy's window is open: signing in, or closing it (onError), answers. This runs again whenever Privy's wallet
-        // list changes, which used to give up here and show an error behind the open window (Dec 30)
+        // on the way to Google: this runs again whenever Privy's wallet list changes, and must not give up then
         if (w.asked) return;
         if (w.returning) return; // back from Google: Privy is trading the code for a session, or onError answers
         if (!w.login) {
@@ -55,17 +70,21 @@ function Bridge() {
           return;
         }
         w.asked = true;
-        try {
-          login({ loginMethods: ["google"] });
-        } catch (e) {
-          want = null;
-          w.reject(e);
-        }
+        initOAuth({ provider: "google" }).catch(() => fail(UNFINISHED));
         return;
       }
       if (!walletsReady) return;
       const embedded = wallets.find((x) => x.walletClientType === "privy");
-      if (!embedded) return; // Privy makes it right after the first sign-in; this runs again when it appears
+      if (!embedded) {
+        // the first sign-in: make the wallet, and this runs again when it appears
+        if (!hasWallet && !creating.current) {
+          creating.current = true;
+          createWallet()
+            .catch(() => fail(UNFINISHED))
+            .finally(() => (creating.current = false));
+        }
+        return;
+      }
       want = null;
       embedded
         .getEthereumProvider()
@@ -73,7 +92,7 @@ function Bridge() {
         .catch(w.reject);
     };
     poke();
-  }, [ready, authenticated, walletsReady, wallets, login]);
+  }, [ready, authenticated, walletsReady, wallets, hasWallet, initOAuth, createWallet]);
   return null;
 }
 
@@ -88,7 +107,8 @@ function mount() {
       appId={PRIVY_APP_ID}
       config={{
         loginMethods: ["google"],
-        embeddedWallets: { ethereum: { createOnLogin: "users-without-wallets" } },
+        // no "Sign" windows from Privy: signing in is one tap, and Cloak's own button is the yes for a public payment
+        embeddedWallets: { ethereum: { createOnLogin: "off" }, showWalletUIs: false },
         supportedChains: [chain],
         defaultChain: chain,
         appearance: { theme: document.documentElement.dataset.theme === "light" ? "light" : "dark" },
@@ -104,12 +124,12 @@ function ask(login: boolean, returning = false): Promise<Eip1193 | null> {
   return new Promise((resolve, reject) => {
     want?.resolve(null); // a newer request replaces an older one
     want = { login, returning, resolve, reject };
-    // Privy's login window can be closed without signing in: give up after a while rather than hang the picker
+    // give up after a while rather than hang the picker
     const w = want;
     setTimeout(() => {
       if (want === w) {
         want = null;
-        reject(new Error("Google sign-in didn't finish. Try again."));
+        reject(new Error(UNFINISHED));
       }
     }, login ? 5 * 60_000 : returning ? 60_000 : 20_000);
     poke?.();
@@ -119,7 +139,7 @@ function ask(login: boolean, returning = false): Promise<Eip1193 | null> {
 /** Signs in with Google (Privy's window) and returns the embedded wallet's provider. */
 export const googleProvider = async (): Promise<Eip1193> => {
   const p = await ask(true);
-  if (!p) throw new Error("Google sign-in didn't finish. Try again.");
+  if (!p) throw new Error(UNFINISHED);
   return p;
 };
 

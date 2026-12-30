@@ -15,6 +15,8 @@ One **Sign in** picker, with no explanations on it:
    Dec 8 login spec. Privy said (Dec 18) it keeps no readable log of these signatures in our dashboard.
    Google's sign-in leaves the page and comes back to it, so the page finishes it on return and carries on to the
    account message (`apps/web/src/googleReturn.ts`, Dec 24).
+   **One tap (Bob, Dec 30):** the button goes straight to Google, Cloak makes the wallet at the first sign-in, and Privy
+   shows no window of its own. So a Google wallet also pays from Cloak's own button, without a second "confirm".
 3. **The wallets found in this browser**, and WalletConnect where it's set up.
 
 **No migration** of existing accounts unless the community asks (Bob, Dec 18).

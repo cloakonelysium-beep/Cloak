@@ -139,6 +139,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // finishes into nothing, so one account's private balance never shows under another
   const walletGen = useRef(0);
   const account = useRef("");
+  // a Google wallet signs without asking, so opening the account must not say "sign in your wallet"
+  const byGoogle = useRef(false);
 
   const attach = useCallback((eth: Eip1193, w: Wallet, info: { name: string; icon?: string }, id: string) => {
     const addr = w.account.address.toLowerCase();
@@ -149,6 +151,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setPrivAddress("");
     }
     account.current = addr;
+    byGoogle.current = id === "google";
     setProvider(eth);
     setWallet(w);
     setWalletInfo(info);
@@ -411,12 +414,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } catch {
       /* no storage: treat as the first time */
     }
-    setUnlockStep(firstTime ? "Sign in your wallet. The first time on this device it asks twice, to check it signs the same way each time" : "Sign in your wallet");
+    setUnlockStep(byGoogle.current ? "Opening your private account" : firstTime ? "Sign in your wallet. The first time on this device it asks twice, to check it signs the same way each time" : "Sign in your wallet");
     try {
       // one signature opens both vaults (Gloam's and Cloak's launch vault)
       // the record's vaults, routers and escrows (the post-quantum baseline, or the layout before it), Gloam's
       // post-quantum provers on the baseline (Groth16 final keys before it and for legacy vaults' moves)
-      const g = await GloamPrivate.unlock(w, privConfig(w.account.address, w), { forms: signatureFormStore(chain.id, w.account.address), onStatus: (m: string) => setUnlockStep(m) });
+      const g = await GloamPrivate.unlock(w, privConfig(w.account.address, w), { forms: signatureFormStore(chain.id, w.account.address), onStatus: (m: string) => !byGoogle.current && setUnlockStep(m) });
       // the wallet changed while this unlock ran: its private account belongs to the old wallet, so drop it
       if (!(await opened(g, gen))) return null;
       setAccountKind("wallet");
