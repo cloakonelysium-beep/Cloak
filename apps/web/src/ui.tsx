@@ -166,18 +166,20 @@ export function WalletButton({ up }: { up?: boolean }) {
   if (!wallet) return <button className="btn btn-ink btn-sm" disabled={unlocking} onClick={() => void unlock()}>{unlocking ? "Signing in…" : "Sign in"}</button>;
   if (wrongChain) return <button className="btn btn-sm wrong-net" onClick={switchNetwork}>Switch to Elysium</button>;
   const addr = wallet.account.address;
+  // a wallet added to a passkey account: the private account is still the passkey's
+  const byPasskey = accountKind === "passkey";
   return (
     <div className={`wallet-menu ${up ? "up" : ""}`}>
       <button className="btn btn-ghost btn-sm wallet-btn" onClick={() => setOpen(!open)} aria-expanded={open}>
-        {walletInfo?.icon ? <img src={walletInfo.icon} alt="" width={18} height={18} /> : <span className="dot" />}
-        <Who address={addr} />
+        {walletInfo?.icon && !byPasskey ? <img src={walletInfo.icon} alt="" width={18} height={18} /> : <span className="dot" />}
+        {byPasskey ? "Passkey account" : <Who address={addr} />}
         <Icon.chev size={13} />
       </button>
       {open && (
         <>
           <div className="menu-scrim" onClick={() => setOpen(false)} />
           <div className="menu wallet-dd" onClick={() => setOpen(false)}>
-            <div className="wallet-dd-head"><span className="xs mute">Signed in with {walletInfo?.name ?? "a wallet"}</span><span className="small"><Who address={addr} /></span></div>
+            <div className="wallet-dd-head"><span className="xs mute">{byPasskey ? `Signed in with a passkey. ${walletInfo?.name ?? "This wallet"} is for public actions.` : `Signed in with ${walletInfo?.name ?? "a wallet"}`}</span><span className="small"><Who address={addr} /></span></div>
             <button onClick={() => { navigator.clipboard?.writeText(addr).catch(() => {}); toast("Address copied"); }}><Icon.copy size={15} />Copy address</button>
             {EXPLORER && <a href={`${EXPLORER}/address/${addr}`} target="_blank" rel="noreferrer"><Icon.eye size={15} />View on explorer</a>}
             {provider && <button onClick={() => addElysium(provider).then(() => toast(`${chain.name} added to your wallet`)).catch(() => toast("Your wallet didn't add the network"))}><Icon.plus size={15} />Add {chain.name}</button>}

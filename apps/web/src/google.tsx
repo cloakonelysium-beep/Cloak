@@ -19,7 +19,7 @@ import { PrivyProvider, useLogin, usePrivy, useWallets } from "@privy-io/react-a
 import { PRIVY_APP_ID, chain } from "./config";
 import type { Eip1193 } from "./wallet";
 
-type Want = { login: boolean; returning?: boolean; resolve: (p: Eip1193 | null) => void; reject: (e: unknown) => void };
+type Want = { login: boolean; asked?: boolean; returning?: boolean; resolve: (p: Eip1193 | null) => void; reject: (e: unknown) => void };
 let want: Want | null = null;
 let poke: (() => void) | null = null;
 let mounted = false;
@@ -45,13 +45,16 @@ function Bridge() {
       const w = want;
       if (!w || !ready) return;
       if (!authenticated) {
+        // Privy's window is open: signing in, or closing it (onError), answers. This runs again whenever Privy's wallet
+        // list changes, which used to give up here and show an error behind the open window (Dec 30)
+        if (w.asked) return;
         if (w.returning) return; // back from Google: Privy is trading the code for a session, or onError answers
         if (!w.login) {
           want = null;
           w.resolve(null); // a quiet reconnect, and nobody is signed in: nothing to do
           return;
         }
-        w.login = false; // ask once; the effect runs again when authenticated changes
+        w.asked = true;
         try {
           login({ loginMethods: ["google"] });
         } catch (e) {

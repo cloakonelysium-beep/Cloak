@@ -154,6 +154,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setWalletInfo(info);
     setWrongChain(false);
     setError("");
+    // a wallet added to a passkey account isn't kept for the next visit: it would come back alone, and unlocking would
+    // open the wallet's own private account instead of the passkey's
+    if (passkeyOpen.current) return;
     try {
       localStorage.setItem("cloak.wallet", id);
     } catch {}
@@ -188,6 +191,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!provider?.on) return;
     const onAccounts = (accs: string[]) => {
+      if (!accs?.length && passkeyOpen.current) {
+        // the wallet locked or left: the passkey account doesn't depend on it, so only the wallet goes
+        account.current = "";
+        setProvider(null);
+        setWallet(null);
+        setWalletInfo(null);
+        return;
+      }
       if (!accs?.length) return disconnect();
       if (accs[0].toLowerCase() === account.current) return; // some wallets repeat the same account: nothing changed
       walletGen.current++;
@@ -358,6 +369,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setPasskeyEmpty(mode === "signin" && !active);
       setAccountKind("passkey");
       passkeyOpen.current = true;
+      try {
+        localStorage.removeItem("cloak.wallet"); // the next visit asks how to sign in, so the passkey is offered
+      } catch {}
       passkeyDone.current = g;
       return { ok: g };
     } catch (e) {
