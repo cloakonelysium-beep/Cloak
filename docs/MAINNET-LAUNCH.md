@@ -127,8 +127,8 @@ Hidden is not blocked: a page still opens at its own address, so nobody is ever 
 |---|---|---|
 | OTC (**hidden again since Dec 30, no date set**) | `otc` | sitemap, `roadmap.html`. The contracts, the SDK and the MCP tools stay on |
 | Governance (**on from Dec 30**) | `governance` | sitemap, `roadmap.html` |
-| Passkey sign-in | `passkey` | |
-| Google sign-in | `google` | |
+| Passkey sign-in (tested Dec 30) | `passkey` | `roadmap.html` |
+| Google sign-in (tested up to Google's own page Dec 30, finish it with a real Google account on testnet first) | `google` | `roadmap.html` |
 | Ramses launches | `ramsesLaunches` | the new set below, first |
 | Names | `names` | MCP `shows.names`; the keeper's `NAME_PRICES`, $GLOAM and a little ETH on Robinhood Chain (`docs/specs/NAMES.md`) |
 

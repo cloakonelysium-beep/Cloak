@@ -42,7 +42,9 @@ export function WalletModal({ onPick, onClose, onPasskey: offered }: { onPick: (
   const [wallets, setWallets] = useState<WalletOption[]>(installedWallets);
   const [busy, setBusy] = useState("");
   // what the passkey sign-in is doing right now (making the passkey, finding the account, reading the balance)
-  const { unlockStep } = useApp();
+  const { unlockStep, accountKind } = useApp();
+  // Google's sign-in leaves the page, which would close an open passkey account: that one adds a wallet app instead
+  const google = shows("google") && accountKind !== "passkey";
   const [err, setErr] = useState("");
   // one passkey button: it signs in first, and only when there's no passkey here (or the window was closed) does it
   // turn into "Create a passkey"
@@ -97,7 +99,7 @@ export function WalletModal({ onPick, onClose, onPasskey: offered }: { onPick: (
               {busy === "passkey" ? <span className="wm-tag">{unlockStep && !/passkey/i.test(unlockStep) ? `${unlockStep}…` : "Check your device…"}</span> : <span className="wm-pq">PQ</span>}
             </button>
           )}
-          {shows("google") && (
+          {google && (
             <button className="wm-item" disabled={!!busy} onClick={() => choose("google")}>
               <GoogleIcon />
               <span className="wm-name">Continue with Google</span>
@@ -120,7 +122,7 @@ export function WalletModal({ onPick, onClose, onPasskey: offered }: { onPick: (
           )}
         </div>
         {/* with the other sign-ins not shown, somebody without a wallet still needs to know what to do */}
-        {!wallets.length && !onPasskey && !shows("google") && (
+        {!wallets.length && !onPasskey && !google && (
           <p className="small mute" style={{ margin: "12px 0 0" }}>
             No wallet found in this browser. On a computer, install <a className="link" href="https://rabby.io" target="_blank" rel="noreferrer">Rabby</a> or <a className="link" href="https://metamask.io/download" target="_blank" rel="noreferrer">MetaMask</a> and reload. On a phone, open this page in your wallet's own browser.
           </p>

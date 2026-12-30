@@ -40,7 +40,7 @@
     <ul>
       <li><b>Beta software.</b> Cloak is new. Shieldara and Phage Security have reviewed its own contracts and the fixes are confirmed. Newer code hasn't been audited, so deposits stay capped. A review lowers risk and never removes it. Only use money you can afford to lose.</li>
       <li><b>Smart contracts can fail.</b> A bug in Cloak's contracts, in Gloam's vault, in a pool or in the chain itself could lock or lose funds.</li>
-      <li><b>Your keys, your notes.</b> Your private balance is opened by a signature from your wallet. Lose the wallet and nobody, Cloak included, can open it for you. A claim link is like cash, and anyone with it can take the money.</li>
+      <li><b>Your keys, your notes.</b> Your private balance is opened by how you sign in: your wallet, a passkey or Google. Lose that and nobody, Cloak included, can open it for you. A claim link is like cash, and anyone with it can take the money.</li>
       <li><b>Prices move.</b> Tokens bought at a launch or in a trade can lose all their value. Sealed bids, batch rounds and slippage limits change how you trade, not what the market does.</li>
       <li><b>Privacy has limits.</b> The chain still shows that a private action happened. Deposits and withdrawals to a public address are public on purpose. Timing, amounts and your own habits can still link actions together.</li>
       <li><b>Services can stop.</b> The relay, the keeper, the website and outside services such as Spicenet or Relay may pause or go down. Your funds stay in the contracts and can be reached with the SDK or your own transactions.</li>
@@ -65,7 +65,8 @@
     <span class="tag">Privacy</span>
     <h2>What Cloak collects</h2>
     <ul>
-      <li><b>No accounts.</b> No sign-up, no email, no name.</li>
+      <li><b>No accounts</b> with a wallet or a passkey. No sign-up, no email, no name.</li>
+      <li><b>Google sign-in goes through Privy.</b> Privy keeps your Google email and the wallet it makes for you, and Cloak can see both. Your private balance isn't part of that.</li>
       <li><b>Page views</b> on mainnet, counted by Vercel Web Analytics without cookies. Payment link secrets are never part of what it sees.</li>
       <li><b>Crash reports.</b> When a page breaks, the site sends the error, the page path, the browser and the chain, with addresses and secrets cut out first.</li>
       <li><b>Your notes stay on your device.</b> The records that open your private balance are kept in your browser and are never sent to Cloak.</li>
