@@ -126,7 +126,7 @@ Hidden is not blocked: a page still opens at its own address, so nobody is ever 
 | Feature | Switch in `apps/web/src/features.ts` | Also needed |
 |---|---|---|
 | OTC (**hidden again since Dec 30, no date set**) | `otc` | sitemap, `roadmap.html`. The contracts, the SDK and the MCP tools stay on |
-| Governance | `governance` | sitemap |
+| Governance (**on from Dec 30**) | `governance` | sitemap, `roadmap.html` |
 | Passkey sign-in | `passkey` | |
 | Google sign-in | `google` | |
 | Ramses launches | `ramsesLaunches` | the new set below, first |

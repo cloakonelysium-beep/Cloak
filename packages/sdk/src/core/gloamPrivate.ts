@@ -1658,12 +1658,27 @@ export class GloamPrivate {
     return (this.cfg.govRecords?.load() ?? []).filter((r) => lc(r.governor) === lc(governor));
   }
 
-  /** Vote on a proposal with `amount` of private $CLOAK (the governor counts it less the vault's cash-out fee). */
+  /**
+   * Finds this account's governance actions made on another device, or before this one's storage was cleared, and
+   * remembers them here (`govFind`). Returns how many were new.
+   */
+  async govRestore(governor: Address, fromBlock: bigint): Promise<number> {
+    const { govFind } = await import("./gloamGovern.js");
+    await this.mainCore.sync();
+    const found = await govFind(this.mainCore, governor, fromBlock, new Set(this.govMine(governor).map((r) => lc(r.account))));
+    // looked at again: one made here while the search ran is already kept
+    const have = new Set(this.govMine(governor).map((r) => lc(r.account)));
+    const fresh = found.filter((r) => !have.has(lc(r.account)));
+    if (fresh.length && this.cfg.govRecords) this.cfg.govRecords.save([...this.cfg.govRecords.load(), ...fresh]);
+    return fresh.length;
+  }
+
   /** The key this account signs comments with (one per account, the same on every device). */
   commentKey(): Hex {
     return this.mainCore.commentKey();
   }
 
+  /** Vote on a proposal with `amount` of private $CLOAK (the governor counts it less the vault's cash-out fee). */
   async govVote(governor: Address, id: bigint, choice: GovChoice, conviction: number, amount: bigint, onStatus: Status = () => {}): Promise<GovRecord> {
     const { govVote } = await import("./gloamGovern.js");
     const rec = await govVote(this.mainCore, { governor, amount, id, choice, conviction, ...(await this.govFallback(governor, id)) }, onStatus);

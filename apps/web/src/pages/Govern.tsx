@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatEther, parseAbiItem, parseEther, type Address } from "viem";
 import {
+  GOV_DUST,
+  GOV_MIN_HYPE_NOTE,
   GovChoice,
   PROPOSAL_LIMITS,
   govActivity,
   govPosition,
   govProposals,
+  govRewards,
   lockPeriods,
   COMMENT_MAX,
   commentMessage,
@@ -254,6 +257,19 @@ function Live({ governor }: { governor: Address }) {
   useEffect(() => {
     setMine(priv ? priv.govMine(governor) : []);
   }, [priv, governor, tick]);
+
+  // votes and deposits made on another device
+  useEffect(() => {
+    if (!priv) return;
+    let off = false;
+    priv
+      .govRestore(governor, GOVERNOR_BLOCK)
+      .then((found) => found && !off && setMine(priv.govMine(governor)))
+      .catch(() => {});
+    return () => {
+      off = true;
+    };
+  }, [priv, governor]);
 
   const shown = (list ?? []).filter((p) => {
     const tone = statusOf(p).tone;
@@ -830,16 +846,25 @@ export function GovernNew() {
 
 function MyLocks({ governor, recs, onDone }: { governor: Address; recs: GovRecord[]; onDone: () => void }) {
   const { priv } = useApp();
-  const [pos, setPos] = useState<Record<string, Awaited<ReturnType<typeof govPosition>>>>({});
+  const [pos, setPos] = useState<Record<string, Awaited<ReturnType<typeof govPosition>> & { hype: bigint }>>({});
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
 
+  // read again while the page stays open: a vote ends, a lock runs out
   useEffect(() => {
-    (async () => {
+    let off = false;
+    const read = async () => {
       const out: typeof pos = {};
-      for (const r of recs) out[r.account] = await govPosition(publicClient as never, r).catch(() => undefined as never);
-      setPos(out);
-    })();
+      for (const r of recs)
+        out[r.account] = await Promise.all([govPosition(publicClient as never, r), govRewards(publicClient as never, r)]).then(([x, h]) => ({ ...x, hype: h ?? 0n }), () => undefined as never);
+      if (!off) setPos(out);
+    };
+    read();
+    const every = setInterval(read, 30_000);
+    return () => {
+      off = true;
+      clearInterval(every);
+    };
   }, [recs]);
 
   function run(...a: Parameters<typeof run_>) {
@@ -858,11 +883,17 @@ function MyLocks({ governor, recs, onDone }: { governor: Address; recs: GovRecor
   };
 
   const t = BigInt(nowS());
+  // a proposal's own deposit is burned as it opens, so there's nothing to show for it unless it earned something
+  const rows = recs.filter((r) => {
+    const p = pos[r.account];
+    return p ? p.amount >= GOV_DUST || p.burned > 0n || p.hype >= GOV_MIN_HYPE_NOTE : r.kind !== "propose";
+  });
+  if (!rows.length) return null;
   return (
     <div className="card" style={{ marginBottom: 24 }}>
-      <div className="card-head"><h3>Your locks</h3><span className="xs mute">Kept on this device. Nobody else can see they are yours.</span></div>
+      <div className="card-head"><h3>Your locks</h3><span className="xs mute">Only you can see these are yours</span></div>
       <div className="wlist">
-        {recs.map((r) => {
+        {rows.map((r) => {
           const p = pos[r.account];
           const free = p && p.freeAt !== null && p.freeAt <= t;
           const label = r.kind === "vote" ? `Vote on proposal ${r.proposalId}` : r.kind === "decide" ? `Deposit seed on proposal ${r.proposalId}` : "Your proposal's deposit";
@@ -871,14 +902,14 @@ function MyLocks({ governor, recs, onDone }: { governor: Address; recs: GovRecor
               <div className="wrow-main">
                 <Link to={r.proposalId !== undefined ? `/app/govern/${r.proposalId}` : "/app/govern"}><b>{label}</b></Link>
                 <span className="mute small">
-                  {p ? `${tokens(p.amount)} $CLOAK · ${free ? "free now" : p.freeAt === null ? "locked while the proposal runs" : `locked for ${duration(Number(p.freeAt - t))}`}` : "Reading…"}
+                  {p ? `${p.burned > 0n ? `${tokens(p.burned)} $CLOAK burned, the vote didn't pass` : `${tokens(p.amount)} $CLOAK · ${free ? "free now" : p.freeAt === null ? "locked while the proposal runs" : `locked for ${duration(Number(p.freeAt - t))}`}`}${p.hype >= GOV_MIN_HYPE_NOTE ? ` · ${tokens(p.hype)} HYPE earned` : ""}` : "Reading…"}
                 </span>
               </div>
               <span className="row-flex" style={{ gap: 8 }}>
                 {r.kind === "vote" && p && !p.removed && p.freeAt === null && (
                   <button className="btn btn-ghost btn-sm" disabled={!!busy} onClick={() => run(() => priv!.govRemoveVote(r))}>Take back</button>
                 )}
-                {free && p!.amount > 0n && (
+                {free && (p!.amount >= GOV_DUST || p!.hype >= GOV_MIN_HYPE_NOTE) && (
                   <button className="btn btn-ink btn-sm" disabled={!!busy} onClick={() => run(() => priv!.govRelease(r, setBusy))}>{busy || "Bring back privately"}</button>
                 )}
                 {txLink(r.txHash) && <a className="xs link" href={txLink(r.txHash)} target="_blank" rel="noreferrer">tx ↗</a>}
@@ -945,7 +976,7 @@ function ProposeCard({ governor, onDone }: { governor: Address; onDone: () => vo
         <label><span>Also published at</span><span>optional</span></label>
         <input className="input" placeholder="https:// or ipfs://" value={link} onChange={(e) => setLink(e.target.value)} />
       </div>
-      <p className="note">The submission deposit is burned when the proposal opens. It's paid from your private $CLOAK.</p>
+      <p className="note">{deposit !== null ? `${tokens(deposit)} $CLOAK` : "The submission deposit"} from your private balance is burned when it opens, whatever the result.</p>
       <button className="btn btn-ink btn-lg btn-block" style={{ marginTop: 16 }} disabled={!!busy || deposit === null} onClick={propose}>{busy || "Propose privately"}</button>
       {err && <div className="err" style={{ marginTop: 10 }}>{err}</div>}
     </div>

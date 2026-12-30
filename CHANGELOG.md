@@ -3,6 +3,12 @@
 Releases of the SDK (`@cloakely/sdk`) and the MCP server (`@cloakely/mcp`), and the contract baselines they point at.
 Newest first. Published with `pnpm publish` from each package.
 
+## Next, SDK
+
+- **Governance: votes and deposits are found again on any device.** `GloamPrivate.govRestore(governor, fromBlock)` reads
+  this account's actions back from the chain, so one device's records are no longer needed to bring the $CLOAK home.
+- `govPosition` has `burned`: a decision deposit on a rejected or killed proposal shows there, not in `amount`.
+
 ## 1.1.2 (Dec 30, 2026), SDK and MCP
 
 - OTC is open on mainnet. The MCP server shows its OTC tools there: block sales, deal links and wanted posts. The

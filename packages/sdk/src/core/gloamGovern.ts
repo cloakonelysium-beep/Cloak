@@ -6,8 +6,9 @@
  * The owner key of each action is made from this account's seed and the note it spends (`exitKeyFor`), so any device
  * that holds the account can change a vote, take it back, or bring the $CLOAK home later.
  */
-import { encodeFunctionData, keccak256, zeroAddress, parseAbi, toBytes, toHex, type Address, type Hex, type PublicClient } from "viem";
+import { decodeFunctionData, encodeFunctionData, keccak256, zeroAddress, parseAbi, toBytes, toHex, type Address, type Hex, type PublicClient } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
+import { PROOF_STAGE_ABI, PROOF_STAGE_ADDRESS } from "@gloamtrade/sdk";
 import type { Status } from "../private/common.js";
 import type { GloamCore } from "./gloam.js";
 
@@ -147,6 +148,83 @@ export function voteWeight(amount: bigint, conviction: number): bigint {
 /** How many lock periods a winning vote stays locked after the end. */
 export const lockPeriods = (conviction: number): number => (conviction === 0 ? 0 : 1 << (conviction - 1));
 
+/** Which argument of each call holds the action's key. */
+const KEY_ARG: Record<string, number> = { propose: 1, placeDecisionDeposit: 1, vote: 1, revote: 0 };
+const UNSHIELDED = parseAbi(["event Unshielded(bytes32 indexed nullifier, address indexed asset, address indexed to, uint256 amount)"]);
+
+/**
+ * The call a transaction makes to `governor`, or null. A post-quantum proof doesn't fit one transaction, so the call
+ * usually goes through Gloam's proof stage (core/proofStage.ts): its middle is written as contract code first, and
+ * `forward()` puts it back. This puts it back the same way.
+ */
+async function governorCall(pub: PublicClient, governor: Address, hash: Hex): Promise<Hex | null> {
+  const tx = await pub.getTransaction({ hash });
+  if (tx.to?.toLowerCase() === governor.toLowerCase()) return tx.input;
+  if (tx.to?.toLowerCase() !== PROOF_STAGE_ADDRESS.toLowerCase()) return null;
+  const { functionName, args } = decodeFunctionData({ abi: PROOF_STAGE_ABI, data: tx.input }) as { functionName: string; args: readonly unknown[] };
+  if (functionName !== "forward") return null;
+  const [target, data, at, parts] = args as [Address, Hex, bigint, readonly Address[]];
+  if (target.toLowerCase() !== governor.toLowerCase()) return null;
+  const codes = await Promise.all(parts.map((address) => pub.getCode({ address })));
+  if (codes.some((c) => !c)) return null;
+  const cut = 2 + Number(at) * 2;
+  // each part is stored after one zero byte, so it can't run as code
+  return `0x${data.slice(2, cut)}${codes.map((c) => c!.slice(4)).join("")}${data.slice(cut)}`;
+}
+
+/**
+ * This account's actions found again from the chain, for a device that doesn't have their records: each action's key is
+ * public in the call that made it, and only this account's seed makes that key's owner. Actions with nothing left in
+ * the governor are left out. `skip` holds accounts already known. Sync `core` first: it goes by the notes it knows are
+ * spent.
+ */
+export async function govFind(core: GloamCore, governor: Address, fromBlock: bigint, skip: ReadonlySet<string> = new Set(), chunk = 5_000_000n): Promise<GovRecord[]> {
+  const pub = core.config.publicClient;
+  const to = await pub.getBlockNumber();
+  const first = new Map<string, { kind: GovRecord["kind"]; account: Address; id: bigint; txHash: Hex }>();
+  for (let from = fromBlock; from <= to; from += chunk) {
+    const end = from + chunk - 1n < to ? from + chunk - 1n : to;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const logs = (await pub.getContractEvents({ address: governor, abi: GOV, fromBlock: from, toBlock: end } as any)) as any[];
+    for (const l of logs) {
+      const kind = l.eventName === "Voted" ? "vote" : l.eventName === "DecisionDeposit" ? "decide" : l.eventName === "Proposed" ? "propose" : null;
+      const account = l.args?.account as Address | undefined;
+      if (!kind || !account || skip.has(account.toLowerCase()) || first.has(account.toLowerCase())) continue;
+      first.set(account.toLowerCase(), { kind, account, id: l.args.id, txHash: l.transactionHash });
+    }
+  }
+  // Which of them this account made: the ones its own spent notes paid for. The vault is asked about every account in
+  // the list, so the question says nothing about whose they are.
+  const all: { kind: GovRecord["kind"]; account: Address; id: bigint; txHash: Hex; paidIn: Hex }[] = [];
+  if (first.size) {
+    const cloak = (await pub.readContract({ address: governor, abi: GOV, functionName: "cloak", args: [] })) as Address;
+    const spent = new Set(core.spentNoteList(cloak).map((n) => toHex(n.nullifier, { size: 32 })));
+    const accounts = spent.size ? [...first.values()].map((a) => a.account) : [];
+    for (let i = 0; i < accounts.length; i += 200) {
+      const paid = await pub.getContractEvents({ address: core.config.pool, abi: UNSHIELDED, eventName: "Unshielded", args: { to: accounts.slice(i, i + 200) }, fromBlock, toBlock: to });
+      for (const l of paid) if (spent.has(l.args.nullifier!)) all.push({ ...first.get(l.args.to!.toLowerCase())!, paidIn: l.transactionHash });
+    }
+  }
+  const found: GovRecord[] = [];
+  for (let i = 0; i < all.length; i += 8) {
+    const part = await Promise.all(
+      all.slice(i, i + 8).map(async (a): Promise<GovRecord | null> => {
+        const at = { governor, account: a.account } as GovRecord;
+        const [pos, hype] = await Promise.all([govPosition(pub, at), govRewards(pub, at)]);
+        if (pos.amount < GOV_DUST && (hype ?? 0n) < GOV_MIN_HYPE_NOTE) return null; // brought back already, or burned
+        const data = await governorCall(pub, governor, a.paidIn);
+        if (!data) return null; // sent some other way: its own device still has it, and the fallback stands
+        const call = decodeFunctionData({ abi: GOV, data }) as { functionName: string; args: unknown[] };
+        const key = call.args[KEY_ARG[call.functionName]] as GovKey | undefined;
+        if (!key || privateKeyToAccount(core.exitKeyFor(key.nullifier)).address.toLowerCase() !== key.ownerKey.toLowerCase()) return null;
+        return { governor, kind: a.kind, key: { nullifier: key.nullifier, amount: key.amount, ownerKey: key.ownerKey, fallbackTo: key.fallbackTo, exitAfter: key.exitAfter, action: key.action }, account: a.account, proposalId: a.id, txHash: a.txHash };
+      }),
+    );
+    for (const r of part) if (r) found.push(r);
+  }
+  return found;
+}
+
 interface ActionParams {
   governor: Address;
   /** $CLOAK to spend from the private balance: the governor counts what arrives (less the vault's cash-out fee). */
@@ -227,7 +305,11 @@ export async function govRemoveVote(core: GloamCore, rec: GovRecord): Promise<He
   return core.config.submit({ kind: "escrow", to: rec.governor, data: encodeFunctionData({ abi: GOV, functionName: "removeVote", args: [rec.key, sig] }) });
 }
 
-/** What an action holds and when it's free (0: now; null: the proposal is still on). */
+/**
+ * What an action holds for its owner, and when it's free (0: now; null: the proposal is still on). A decision deposit on
+ * a rejected or killed proposal is burned: that part is `burned`, not in `amount`, whether or not it was sent to the
+ * burner yet (the contract does it before anything comes back).
+ */
 export async function govPosition(pub: PublicClient, rec: GovRecord) {
   const pos = (await pub.readContract({ address: rec.governor, abi: GOV, functionName: "positionOf", args: [rec.account] })) as {
     kind: number;
@@ -239,7 +321,18 @@ export async function govPosition(pub: PublicClient, rec: GovRecord) {
     votedAmount: bigint;
   };
   const at = (await pub.readContract({ address: rec.governor, abi: GOV, functionName: "freeAt", args: [rec.account] })) as bigint;
-  return { ...pos, freeAt: at === 2n ** 256n - 1n ? null : at };
+  let burned = 0n;
+  if (pos.kind === 2 && at === 0n) {
+    if (pos.removed) burned = pos.votedAmount; // sent to the burner already
+    else {
+      const p = (await pub.readContract({ address: rec.governor, abi: GOV, functionName: "proposal", args: [pos.proposalId] })) as { state: number };
+      if (["Rejected", "Killed"].includes(GOV_STATES[p.state])) {
+        burned = pos.votedAmount < pos.amount ? pos.votedAmount : pos.amount;
+        pos.amount -= burned;
+      }
+    }
+  }
+  return { ...pos, burned, freeAt: at === 2n ** 256n - 1n ? null : at };
 }
 
 /**
@@ -255,6 +348,9 @@ const GOV_BEFORE_REWARDS = parseAbi([
   `function release(${KEY} k, ${DEPOSIT}[] ds, bytes sig)`,
   `function finishDigest(address account, ${DEPOSIT}[] ds) view returns (bytes32)`,
 ]);
+
+/** Less $CLOAK than this is what rounding left of a deposit, not something to bring back. */
+export const GOV_DUST = 10n ** 15n;
 
 /** Below this, an action's HYPE waits for a later release instead of paying for a note of its own. */
 export const GOV_MIN_HYPE_NOTE = 10n ** 14n;

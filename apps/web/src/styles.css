@@ -1452,6 +1452,7 @@ button.asset-row { cursor: pointer; }
 .pk-four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 34px 30px; margin-top: 52px; }
 .pk-shots-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px 22px; margin-top: 40px; }
 .pk-shots-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (min-width: 1001px) { .pk-shots-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px; } }
 .pk-shots-6 figcaption { font-size: 16px; margin-top: 10px; display: flex; align-items: center; gap: 8px; }
 .pk-chip { display: inline-block; font: 500 10.5px/1 var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; padding: 4px 7px; border-radius: 99px; border: 1px solid var(--line-strong); color: var(--mute); vertical-align: middle; }
 .pk-model { display: grid; grid-template-columns: 1.05fr 1fr; gap: 56px; margin-top: 44px; align-items: start; }
