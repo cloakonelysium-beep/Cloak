@@ -10,7 +10,7 @@ import { IS_MAINNET } from "./config";
 const ON_MAINNET = {
   /** Hidden again since Dec 30 (Bob), no date set. The contracts and the page stay. */
   otc: false,
-  governance: false,
+  governance: true,
   passkey: false,
   google: false,
   /** Gloam @names: paying one, and the Names page. */

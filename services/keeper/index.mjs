@@ -520,6 +520,7 @@ if (GOVERNOR && GOV_UPKEEP_MIN > 0) {
   const upkeep = createGovUpkeep({
     publicClient,
     governor: GOVERNOR,
+    fromBlock: BigInt(knownDeployment.token.governorBlock ?? 0),
     account,
     now: () => chainClock(),
     // walletClient.writeContract is already in the one-at-a-time queue (above): wrapping it in serial again made the

@@ -4,7 +4,7 @@ import test from "node:test";
 import { createGovUpkeep } from "./govUpkeep.mjs";
 
 const GOV = "0x0000000000000000000000000000000000060000";
-function world(proposals, { queued = [], deciding = 0n, maxDeciding = 3, simulate = () => true } = {}) {
+function world(proposals, { queued = [], deciding = 0n, maxDeciding = 3, simulate = () => true, seeds = {} } = {}) {
   const sent = [];
   const publicClient = {
     readContract: async ({ functionName, args }) => {
@@ -15,6 +15,7 @@ function world(proposals, { queued = [], deciding = 0n, maxDeciding = 3, simulat
       if (functionName === "params") return { maxDeciding };
       throw new Error(functionName);
     },
+    getLogs: async ({ args }) => (seeds[args.id] ?? []).map((account) => ({ args: { account } })),
     simulateContract: async ({ functionName, args }) => {
       if (!simulate(functionName, args)) throw new Error("revert");
     },
@@ -50,4 +51,11 @@ test("advance only when a proposal waits and a slot is free", async () => {
   w = world([], { queued: [], deciding: 0n });
   await w.up.tick();
   assert.deepEqual(w.sent, []);
+});
+
+test("a rejected or killed proposal's deposits are burned, each seeder once, and not looked at again", async () => {
+  const { up, sent } = world([{ state: 5 }, { state: 8 }, { state: 4 }], { seeds: { 0: ["0xa", "0xb", "0xa"], 1: ["0xc"], 2: ["0xd"] } });
+  await up.tick();
+  await up.tick();
+  assert.deepEqual(sent, ["burnForfeited(0xa)", "burnForfeited(0xb)", "burnForfeited(0xc)"]);
 });

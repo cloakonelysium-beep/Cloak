@@ -170,7 +170,7 @@ export function Pitch() {
 
         <Slide i={2}>
           <h2 className="p-h">The private layer for Elysium</h2>
-          <p className="p-lede pk-lede">{shows("otc") && shows("governance") ? "One app to launch, trade, sell in size and decide, without anyone seeing who did what." : "One app to launch, trade and get paid, without anyone seeing who did what."}</p>
+          <p className="p-lede pk-lede">{shows("otc") && shows("governance") ? "One app to launch, trade, sell in size and decide, without anyone seeing who did what." : shows("governance") ? "One app to launch, trade, get paid and decide, without anyone seeing who did what." : "One app to launch, trade and get paid, without anyone seeing who did what."}</p>
           <div className="pk-four">
             <div className="pk-item"><Icon.launch /><h3>Launch sealed</h3><p>Tokens and NFT collections sell by sealed bid. Everyone pays one price, so speed buys nothing.</p></div>
             <div className="pk-item"><Icon.shield /><h3>Trade private</h3><p>Swap, hold, send and pay by link from a private balance on Gloam's vault.</p></div>
@@ -181,7 +181,7 @@ export function Pitch() {
 
         <Slide i={3}>
           <h2 className="p-h">One app, {["four", "five", "six"][+shows("otc") + +shows("governance")]} products</h2>
-          <div className={`pk-shots${shows("otc") || shows("governance") ? " pk-shots-6" : " pk-shots-4"}`}>
+          <div className={`pk-shots${shows("otc") || shows("governance") ? ` pk-shots-6${shows("otc") && shows("governance") ? "" : " pk-shots-5"}` : " pk-shots-4"}`}>
             <figure><img src="/pitch/create.webp" alt="Create a token launch" loading="lazy" /><figcaption>Token launches</figcaption></figure>
             <figure><img src="/pitch/dropcreate.webp" alt="Create an NFT drop" loading="lazy" /><figcaption>NFT drops</figcaption></figure>
             <figure><img src="/pitch/trade.webp" alt="Private swap" loading="lazy" /><figcaption>Private trading</figcaption></figure>
@@ -242,7 +242,7 @@ export function Pitch() {
         <Slide i={8}>
           <h2 className="p-h">What comes next</h2>
           <ol className="pk-road">
-            <li><span>Done</span>{shows("otc") && shows("governance") ? <><h3>Post-quantum, OTC, governance</h3><p>Every vault on Gloam's post-quantum vaults, with OTC and private votes live on mainnet</p></> : <><h3>Post-quantum, buyback</h3><p>Every private balance on post-quantum vaults, and a weekly buyback and burn, live on mainnet</p></>}</li>
+            <li><span>Done</span>{shows("otc") && shows("governance") ? <><h3>Post-quantum, OTC, governance</h3><p>Every vault on Gloam's post-quantum vaults, with OTC and private votes live on mainnet</p></> : shows("governance") ? <><h3>Post-quantum, governance</h3><p>Every private balance on post-quantum vaults, with private votes and a weekly buyback and burn live on mainnet</p></> : <><h3>Post-quantum, buyback</h3><p>Every private balance on post-quantum vaults, and a weekly buyback and burn, live on mainnet</p></>}</li>
             <li className="on"><span>01 · Now</span><h3>Newest code audited, higher caps</h3><p>Shieldara audited Cloak's contracts and confirmed the fixes. The newest code comes next, then bigger launches and deposits</p></li>
             <li><span>02</span><h3>Holder perks</h3><p>Drop lists for $CLOAK holders, and launch fees paid in $CLOAK</p></li>
             <li><span>03</span><h3>Grow</h3><p>Names, more pools and more chains on one site</p></li>

@@ -50,7 +50,7 @@ export function launchRecords(wallet: string): { load(): LaunchRecord[]; save(r:
 }
 
 /** This account's governance actions (votes, proposals, deposits), per wallet. No secrets: the keys come back from the
- *  account's one signature. Lost storage means the $CLOAK comes back through the action's fallback after 400 days. */
+ *  account's one signature, and the actions from the chain (`govRestore`) on a device that doesn't have them. */
 export function govRecords(wallet: string): { load(): GovRecord[]; save(r: GovRecord[]): void } {
   const k = `cloak.gov.v1.${CHAIN_ID}.${wallet.toLowerCase()}`;
   return {
