@@ -1,3 +1,4 @@
+import { readLogsOnce } from "./logCache";
 import { createPublicClient, createWalletClient, custom, fallback, http, numberToHex, type Address, type Transport } from "viem";
 import { Cloak, type BidSecret, type Wallet } from "@cloakely/sdk";
 import { chain, FACTORY, PREMIUM_LAUNCH_FACTORY, RAMSES_LAUNCH_FACTORY, RPC_URL, RPC_URLS } from "./config";
@@ -16,7 +17,7 @@ const logsRpc = (u: string) => http(u, { retryCount: 6, retryDelay: 800, timeout
 const logs = LOG_RPCS.length > 1 ? fallback(LOG_RPCS.map(logsRpc), { rank: false, retryCount: 1 }) : logsRpc(LOG_RPCS[0] ?? RPC_URL);
 const transport: Transport = (opts) => {
   const a = anyRpc(opts), l = logs(opts);
-  return { ...a, request: (args: { method: string; params?: unknown }) => (args.method === "eth_getLogs" ? l.request(args as never) : a.request(args as never)) } as ReturnType<Transport>;
+  return { ...a, request: readLogsOnce((args) => (args.method === "eth_getLogs" ? l.request(args as never) : a.request(args as never)) as Promise<unknown>) } as ReturnType<Transport>;
 };
 // receipts checked every 250 ms: Elysium makes a block every 0.15 s on mainnet and 0.36 s on testnet (FAST, Dec 19)
 export const publicClient = createPublicClient({ chain, transport, batch: { multicall: { wait: 16 } }, pollingInterval: 250 });

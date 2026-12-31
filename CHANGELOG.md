@@ -7,6 +7,8 @@ Newest first. Published with `pnpm publish` from each package.
 
 - **Governance: votes and deposits are found again on any device.** `GloamPrivate.govRestore(governor, fromBlock)` reads
   this account's actions back from the chain, so one device's records are no longer needed to bring the $CLOAK home.
+- **Accounts open faster.** `loadMarkets` reads each vault's tokens side by side. `GloamPrivate.unlock` takes `standard`,
+  for an embedded wallet that writes one standard signature: it opens that account without searching other forms.
 - `govPosition` has `burned`: a decision deposit on a rejected or killed proposal shows there, not in `amount`.
 
 ## 1.1.2 (Dec 30, 2026), SDK and MCP
