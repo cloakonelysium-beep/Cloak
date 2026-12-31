@@ -1,0 +1,52 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:'Inter Tight';src:url('../../apps/web/public/brand/fonts/inter-tight-latin-wght-normal.woff2') format('woff2');font-weight:100 900}
+@font-face{font-family:'JetBrains Mono';src:url('../../apps/web/public/brand/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2');font-weight:100 900}
+html,body{margin:0}
+.card{position:relative;width:1200px;height:675px;overflow:hidden;background:#0b1013 url('../../apps/web/public/brand/kit/texture/cloak-fractal-glass.jpg') right center/cover no-repeat;font-family:'Inter Tight',sans-serif;color:#eef1f0}
+.card:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(11,16,19,.93) 0%,rgba(11,16,19,.85) 55%,rgba(11,16,19,.68) 100%)}
+.card>*{position:absolute}
+.logo{top:64px;right:72px;height:34px}
+.url{left:100px;bottom:56px;font-family:'JetBrains Mono',monospace;font-size:20px;letter-spacing:.04em;color:rgba(238,241,240,.7)}
+h1{left:0;right:0;top:112px;margin:0;text-align:center;font-size:84px;line-height:1;letter-spacing:-.045em;font-weight:500}
+h1 span{color:#6cb6cb;text-shadow:0 0 40px rgba(108,182,203,.5)}
+svg{left:0;top:0;width:1200px;height:675px}
+.lab{transform:translateX(-50%);text-align:center}
+.lab b{display:block;font-size:30px;font-weight:500;letter-spacing:-.02em}
+.lab em{display:block;margin-top:8px;font-style:normal;font-family:'JetBrains Mono',monospace;font-size:16px;letter-spacing:.12em;text-transform:uppercase}
+.old b{color:rgba(238,241,240,.6)} .old em{color:#e3a95a}
+.new em{color:#6cb6cb}
+</style></head><body><div class="card">
+<img class="logo" src="../../apps/web/public/brand/kit/cloak-wordmark-white.svg">
+<h1>Time to <span>move.</span></h1>
+<svg viewBox="0 0 1200 675" fill="none">
+ <defs>
+  <radialGradient id="gNew" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#6cb6cb" stop-opacity=".45"/><stop offset=".55" stop-color="#2d7388" stop-opacity=".18"/><stop offset="1" stop-color="#2d7388" stop-opacity="0"/></radialGradient>
+  <linearGradient id="arc" x1="0" x2="1"><stop offset="0" stop-color="#e3a95a" stop-opacity=".15"/><stop offset=".5" stop-color="#a9dbe7" stop-opacity=".7"/><stop offset="1" stop-color="#6cb6cb"/></linearGradient>
+  <filter id="glow"><feGaussianBlur stdDeviation="4"/></filter>
+ </defs>
+ <!-- old vault: worn, broken rings -->
+ <g transform="translate(330 400)" stroke="#e3a95a">
+  <circle r="92" stroke-opacity=".35" stroke-width="1.5" stroke-dasharray="40 14 8 18 60 22"/>
+  <circle r="64" stroke-opacity=".45" stroke-width="1.5" stroke-dasharray="30 10 70 16"/>
+  <circle r="36" stroke-opacity=".6" stroke-width="2" stroke-dasharray="18 9"/>
+  <circle r="6" fill="#e3a95a" fill-opacity=".5" stroke="none"/>
+ </g>
+ <!-- new vault: whole, glowing -->
+ <circle cx="870" cy="400" r="150" fill="url(#gNew)"/>
+ <g transform="translate(870 400)" stroke="#6cb6cb">
+  <circle r="92" stroke-opacity=".5" stroke-width="1.5"/>
+  <circle r="64" stroke-opacity=".75" stroke-width="2"/>
+  <circle r="36" stroke="#a9dbe7" stroke-width="2.5"/>
+  <circle r="36" stroke="#a9dbe7" stroke-width="6" filter="url(#glow)" stroke-opacity=".7"/>
+  <circle r="9" fill="#eef1f0" stroke="none"/>
+ </g>
+ <!-- the move -->
+ <path d="M430 392 C 560 300, 650 300, 770 392" stroke="url(#arc)" stroke-width="2.5" stroke-linecap="round"/>
+ <path d="M430 392 C 560 300, 650 300, 770 392" stroke="url(#arc)" stroke-width="8" stroke-linecap="round" filter="url(#glow)" stroke-opacity=".5"/>
+ <g fill="#a9dbe7"><circle cx="512" cy="342" r="3" opacity=".45"/><circle cx="600" cy="322" r="3.5" opacity=".7"/><circle cx="688" cy="342" r="4" opacity=".95"/></g>
+ <path d="M758 374 L772 393 L750 398" stroke="#6cb6cb" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+<div class="lab old" style="left:330px;top:515px"><b>Old vault</b><em>BN254</em></div>
+<div class="lab new" style="left:870px;top:515px"><b>New vault</b><em>Hash-based proofs</em></div>
+<div class="url">oncloak.xyz</div>
+</div></body></html>
