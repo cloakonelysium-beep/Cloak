@@ -128,6 +128,11 @@ export function WalletModal({ onPick, onClose, onPasskey: offered }: { onPick: (
           </p>
         )}
 
+        {/* on a phone's own browser no wallet shows, and a passkey or Google would open a new, empty account */}
+        {!wallets.length && !WC_PROJECT_ID && (onPasskey || google) && (
+          <p className="small mute" style={{ margin: "12px 0 0" }}>Used a wallet before? Open Cloak in your wallet's browser.</p>
+        )}
+
         {onPasskey && pkCreate && (
           <button className="btn btn-text btn-sm wm-new" disabled={!!busy} onClick={() => passkey("signin")}>
             Have a passkey? Try again

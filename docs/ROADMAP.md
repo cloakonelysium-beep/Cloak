@@ -102,13 +102,13 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
 
 ## Next: product
 
-- [ ] **Sign in (decided, Bob Dec 18):** Google through Privy, the C1 way (Privy's embedded wallet makes the private
+- [x] **Sign in (on mainnet Dec 31; decided, Bob Dec 18):** Google through Privy, the C1 way (Privy's embedded wallet makes the private
   account), plus the post-quantum passkey option, both per the Dec 8 login spec (research note 20). No migration of
   existing accounts unless the community asks. Before building C1: Privy confirms it keeps no readable record of the
   embedded wallet's signatures. Passkey: nothing stored, the passkey syncs through Google or Apple (spec decision 3).
   Built on `logins` (Dec 19), spec `docs/specs/LOGINS.md`; its two optional recovery paths (an encrypted passkey backup and
   a recovery phrase) wait on what testnet shows.
-- [ ] **Sign in with Google (priority, build fast).** Open a Cloak private account without a wallet app: Google sign-in
+- [x] **Sign in with Google (on mainnet Dec 31).** Open a Cloak private account without a wallet app: Google sign-in
   makes an embedded wallet (Privy is already in the site for Spicenet; it needs Cloak's own Privy app id), and that
   wallet signs the usual account message, so it's the same private account on every device that signs in. Say plainly
   on the page that Google and the wallet provider know who signed in (they can't see what the private account holds or
@@ -159,8 +159,8 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
   exchanges and other chains, and the optional bridge-out off-ramp through Relay. To plan once the research lands.
 - [ ] **Every relay action under $1 (Bob, Dec 23, after mainnet):** the gas Cloak pays for one private action, trades
   included, always below $1. Costs, ideas and order in `docs/FEE-OPTIMIZATION.md`.
-- [ ] **Announce one by one after the mainnet deploy (Bob, Dec 23):** governance is on from Dec 30. Passkey sign-in, Google sign-in and
-  names are hidden on mainnet until he says so. OTC is hidden again since Dec 30, no date set; its contracts and page stay (`docs/MAINNET-LAUNCH.md`, "Announcing features one by one").
+- [ ] **Announce one by one after the mainnet deploy (Bob, Dec 23):** governance is on from Dec 30, passkey and Google sign-in from
+  Dec 31. Names are hidden on mainnet until he says so. OTC is hidden again since Dec 30, no date set; its contracts and page stay (`docs/MAINNET-LAUNCH.md`, "Announcing features one by one").
 - [ ] **Buying a name on Cloak (built Dec 23, off until Bob sets the prices):** a Names page, paid in HYPE from the private
   balance. Cloak's relay buys it in Gloam's registry (`docs/specs/NAMES.md`). Left: renewing a name from Cloak, needed
   before the first one runs out in December 2027.
