@@ -444,8 +444,10 @@ export class GloamPrivate {
    *   3. an account with nothing anywhere is made from the standard form (low s, v 27/28), so later sign-ins agree;
    *   4. the form found is kept in `opts.forms`, and later sign-ins on the device ask once and use it directly.
    * `opts.checkStable: false` skips step 1 (one prompt), `opts.search: false` skips step 2 (the signature as given).
+   * `standard`: for a wallet known to write one standard signature (an embedded one, such as Google sign-in's), opens
+   * that form's account without searching the others.
    */
-  static async unlock(wallet: WalletClient, cfg: GloamPrivateConfig, opts: { forms?: SignatureFormStore; checkStable?: boolean; search?: boolean; onStatus?: Status } = {}): Promise<GloamPrivate> {
+  static async unlock(wallet: WalletClient, cfg: GloamPrivateConfig, opts: { forms?: SignatureFormStore; checkStable?: boolean; search?: boolean; standard?: boolean; onStatus?: Status } = {}): Promise<GloamPrivate> {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const sign = async () => (await wallet.signTypedData({ account: wallet.account!, ...ACCOUNT_TYPED_DATA(cfg.chainId) } as any)) as Hex;
     const sig = await sign();
@@ -457,7 +459,7 @@ export class GloamPrivate {
     }
     if (remembered && SIGNATURE_FORMS.includes(remembered)) return new GloamPrivate(cfg, signatureInForm(sig, remembered));
     if (opts.checkStable !== false && !sameSigner(sig, await sign())) throw new UnstableSignatureError();
-    const found: { account: GloamPrivate; form: SignatureForm; sure?: boolean } = opts.search === false ? { account: new GloamPrivate(cfg, sig), form: "as-signed" } : await GloamPrivate.findAccount(cfg, sig, opts.onStatus);
+    const found: { account: GloamPrivate; form: SignatureForm; sure?: boolean } = opts.standard ? { account: new GloamPrivate(cfg, canonicalSignature(sig)), form: "low-s/27" } : opts.search === false ? { account: new GloamPrivate(cfg, sig), form: "as-signed" } : await GloamPrivate.findAccount(cfg, sig, opts.onStatus);
     try {
       if (found.sure !== false) opts.forms?.set(found.form);
     } catch {
@@ -518,6 +520,8 @@ export class GloamPrivate {
   // ── markets ────────────────────────────────────────────────────────────
 
   async loadMarkets(): Promise<GloamMarket[]> {
+    // each vault's tokens side by side (one by one took 3 s on mainnet, Dec 30), listed in the vault's order
+    const indices = (n: bigint) => Array.from({ length: Number(n) }, (_, i) => BigInt(i));
     const pub = this.cfg.publicClient;
     const out: GloamMarket[] = [{ token: this.cfg.whype, pool: zeroAddress, pair: null, symbol: "HYPE", decimals: 18 }];
     const lv = this.cfg.launchVault?.pool;
@@ -528,34 +532,36 @@ export class GloamPrivate {
       if (this.cfg.launchSwap) factory = await pub.readContract({ address: this.cfg.launchSwap, abi: V2, functionName: "factory" }).catch(() => null);
       // v4: each launch token's market is its auction's CloakV4Market
       const v4Markets = this.cfg.launchSwapV4 ? await this.launchMarkets(lv) : new Map<string, Address>();
-      for (let i = 0n; i < n; i++) {
+      const read = async (i: bigint): Promise<GloamMarket> => {
         const token = await pub.readContract({ address: lv, abi: VAULT, functionName: "launchTokens", args: [i] });
         const [symbol, decimals] = await Promise.all([pub.readContract({ address: token, abi: ERC20, functionName: "symbol" }).catch(() => "token"), pub.readContract({ address: token, abi: ERC20, functionName: "decimals" }).catch(() => 18)]);
         const v4 = v4Markets.get(lc(token));
         const pair = v4 ?? (factory ? await pub.readContract({ address: factory, abi: V2, functionName: "getPair", args: [this.cfg.whype, token] }).catch(() => null) : null);
-        out.push({ token, pool: token, pair: pair && pair !== zeroAddress ? pair : null, symbol, decimals: Number(decimals), v4: !!v4 });
-      }
+        return { token, pool: token, pair: pair && pair !== zeroAddress ? pair : null, symbol, decimals: Number(decimals), v4: !!v4 };
+      };
+      out.push(...(await Promise.all(indices(n).map(read))));
     }
     // outside tokens admitted to the ecosystem vault, each with its plain HYPE pool
     const ev = this.cfg.ecosystemVault?.pool;
     if (ev && (this.cfg.router || this.cfg.routerV5)) {
       const n = await pub.readContract({ address: ev, abi: ECO, functionName: "ecosystemTokensCount" }).catch(() => 0n);
-      for (let i = 0n; i < n; i++) {
+      const read = async (i: bigint): Promise<GloamMarket> => {
         const token = await pub.readContract({ address: ev, abi: ECO, functionName: "ecosystemTokens", args: [i] });
         const [symbol, decimals, ecoKey] = await Promise.all([
           pub.readContract({ address: token, abi: ERC20, functionName: "symbol" }).catch(() => "token"),
           pub.readContract({ address: token, abi: ERC20, functionName: "decimals" }).catch(() => 18),
           pub.readContract({ address: ev, abi: ECO, functionName: "poolKeyOf", args: [token] }),
         ]);
-        out.push({ token, pool: token, pair: null, symbol, decimals: Number(decimals), v4: true, ecoKey });
-      }
+        return { token, pool: token, pair: null, symbol, decimals: Number(decimals), v4: true, ecoKey };
+      };
+      out.push(...(await Promise.all(indices(n).map(read))));
     }
     // launch vault 2 (premium launches, through router V5): each token's pool from its launch hook
     const lv2 = this.cfg.launchVault2?.pool;
     if (lv2 && this.cfg.routerV5 && this.cfg.launchHooks?.length) {
       const KEY = parseAbi(["function keyFor(address token) view returns ((address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks))"]);
       const n = await pub.readContract({ address: lv2, abi: VAULT, functionName: "launchTokensCount" }).catch(() => 0n);
-      for (let i = 0n; i < n; i++) {
+      const read = async (i: bigint): Promise<GloamMarket> => {
         const token = await pub.readContract({ address: lv2, abi: VAULT, functionName: "launchTokens", args: [i] });
         // a launch that settled into Ramses first: the seeder that opened its pool knows it
         let cl: { clPool: Address; clSpacing: number } | undefined;
@@ -568,7 +574,7 @@ export class GloamPrivate {
         }
         // else its launch hook's pool, from a hook that listed it (keyFor builds a key for any token, listed or not)
         let v4Key: PoolKeyV4 | undefined;
-        for (const h of cl ? [] : this.cfg.launchHooks) {
+        for (const h of cl ? [] : this.cfg.launchHooks ?? []) {
           const id = (await pub.readContract({ address: h, abi: POOL_ID_OF, functionName: "poolIdOf", args: [token] }).catch(() => null)) as Hex | null;
           if (!id || BigInt(id) === 0n) continue;
           const k = (await pub.readContract({ address: h, abi: KEY, functionName: "keyFor", args: [token] }).catch(() => null)) as PoolKeyV4 | null;
@@ -578,8 +584,9 @@ export class GloamPrivate {
           }
         }
         const [symbol, decimals] = await Promise.all([pub.readContract({ address: token, abi: ERC20, functionName: "symbol" }).catch(() => "token"), pub.readContract({ address: token, abi: ERC20, functionName: "decimals" }).catch(() => 18)]);
-        out.push({ token, pool: token, pair: null, symbol, decimals: Number(decimals), v4: !cl, ...(v4Key ? { v4Key } : {}), ...(cl ?? {}) });
-      }
+        return { token, pool: token, pair: null, symbol, decimals: Number(decimals), v4: !cl, ...(v4Key ? { v4Key } : {}), ...(cl ?? {}) };
+      };
+      out.push(...(await Promise.all(indices(n).map(read))));
     }
     for (const m of this.markets) if (!out.some((x) => lc(x.token) === lc(m.token))) out.push(m);
     this.markets = out;

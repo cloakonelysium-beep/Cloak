@@ -229,6 +229,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (googleReturning()) {
       // back from Google: the page that asked is gone, so this one finishes the sign-in and carries on with it
       const forPrivate = googleWasForPrivate();
+      if (forPrivate) warmHistory.current();
       setUnlocking(true);
       setUnlockStep("Signing in with Google");
       import("./google")
@@ -271,11 +272,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(t);
   }, [attach]);
 
+  /**
+   * A head start: the vaults' history is the same for everybody, so it's read while the person is still choosing how to
+   * sign in, by an account made up on the spot. Wallet.ts keeps what was read, and the real account finds it there.
+   */
+  const warmed = useRef(false);
+  const warmHistory = useRef(() => {
+    if (warmed.current || !GLOAM) return;
+    warmed.current = true;
+    // the reads only: their answers go to the cache, and nobody's copy sees an empty chain, so it does no work on them
+    const readOnly = {
+      ...publicClient,
+      getLogs: async (a: never) => (await publicClient.getLogs(a), []),
+      getContractEvents: async (a: never) => (await publicClient.getContractEvents(a), []),
+    } as unknown as typeof publicClient;
+    const nobody = new GloamPrivate({ ...privConfig("nobody"), publicClient: readOnly, pendingStore: undefined, records: undefined, govRecords: undefined }, passkeyAccountKeys(crypto.getRandomValues(new Uint8Array(32))));
+    nobody.hasActivity().catch(() => {});
+  });
+
   // the picker offers the passkey only when it opens to sign in privately (a public action needs a real wallet)
   const [pickerPasskey, setPickerPasskey] = useState(false);
   const openPicker = useCallback(async (withPasskey: boolean) => {
     return new Promise<Wallet | null>((res) => {
       pending.current = res;
+      if (withPasskey) warmHistory.current();
       setPickerPasskey(withPasskey);
       setModal(true);
     });
@@ -419,7 +439,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // one signature opens both vaults (Gloam's and Cloak's launch vault)
       // the record's vaults, routers and escrows (the post-quantum baseline, or the layout before it), Gloam's
       // post-quantum provers on the baseline (Groth16 final keys before it and for legacy vaults' moves)
-      const g = await GloamPrivate.unlock(w, privConfig(w.account.address, w), { forms: signatureFormStore(chain.id, w.account.address), onStatus: (m: string) => !byGoogle.current && setUnlockStep(m) });
+      const g = await GloamPrivate.unlock(w, privConfig(w.account.address, w), { forms: signatureFormStore(chain.id, w.account.address), standard: byGoogle.current, onStatus: (m: string) => !byGoogle.current && setUnlockStep(m) });
       // the wallet changed while this unlock ran: its private account belongs to the old wallet, so drop it
       if (!(await opened(g, gen))) return null;
       setAccountKind("wallet");
