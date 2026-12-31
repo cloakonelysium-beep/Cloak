@@ -11,8 +11,8 @@ const ON_MAINNET = {
   /** Hidden again since Dec 30 (Bob), no date set. The contracts and the page stay. */
   otc: false,
   governance: true,
-  passkey: false,
-  google: false,
+  passkey: true,
+  google: true,
   /** Gloam @names: paying one, and the Names page. */
   names: false,
   /** Short addresses (gloamr3.…). The mainnet keeper also needs SHORT_ADDRESSES=1 and a little ETH on Base; without
