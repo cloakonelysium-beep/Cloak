@@ -80,7 +80,7 @@ No launch was ever made on it.
 | Gloam's old vault | `0x89d3042390204f57b8b4F8949D3c2203E4002164` | Gloam's, not Cloak's. Holds users' HYPE, USDC, $CLOAK and KNTQ (5.63 HYPE on Dec 12) until they move it with Gloam's move router. Gloam decides when it closes | Gloam's post-quantum vault `0x10c4…87e1` |
 | CloakLaunchVault (old) | `0x849097aa6081aa9977ceaf30b6d1cd8467b01726` | Holds 10.02 ECASH of users' notes until they move them (CloakVaultMove). Deposit limits go to zero on launch day; withdrawals and moves never stop | the new CloakLaunchVault |
 | CloakFactory (Nov 13) | `0x01BbBA502E4a9bef60F261Cf04d8D04e48F2fB12` | Its 4 launches stay listed. New launches use the premium factory (Bob, Dec 12) | CloakFactory (premium launches) |
-| CloakConfig | `0xbf9d133d2be0572c9ab94adcdb2d00ac8f0e3080` | The 4 launches' settings and where their trading fees go (moving to CloakBuyback after a 3-day wait, launch step 8c) | CloakConfig (premium launches) |
+| CloakConfig | `0xbf9d133d2be0572c9ab94adcdb2d00ac8f0e3080` | The 4 launches' settings and where their trading fees go (to CloakBuyback since Jan 1, 2027) | CloakConfig (premium launches) |
 | CloakV4Hook | `0x0df8E5771Cad0DEb29b7544b3bDe5A993D342a80` | Runs the pools of ECASH and RLY (GLOAK and CCAT have none). The new router approves it, so they keep trading | CloakV4Hook (premium launches) |
 
 ## Before Dec 12: retired (17)
