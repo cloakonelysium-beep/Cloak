@@ -57,6 +57,7 @@ const NEXT_PAGES: Record<string, ReturnType<typeof nextPage>> = {
   "/app/portfolio/withdraw": nextPage((m) => m.SendWallet),
   "/app/links": nextPage((m) => m.SendLink),
   "/app/transactions": nextPage((m) => m.Transactions),
+  "/app/ecosystem": nextPage((m) => m.EcoPage),
   "/app/more": nextPage((m) => m.MorePage),
 };
 
