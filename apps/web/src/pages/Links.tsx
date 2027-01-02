@@ -1,5 +1,5 @@
 import { readAmount } from "../format";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { RetiredNote } from "../recipient";
 import { GloamPrivate, buildClaimLinkV2, buildRequestLink, checkPayee, ensureShortAddress, LINK_SHARES_MAX, LINK_TOKENS, linkV2Base, linkV2Check, linkV2Notes, newLinkSeed, normalizeLinkAmount, parseClaimLink, type LinkToken } from "@cloakely/sdk";
 import { formatUnits, parseUnits, type Hex } from "viem";
@@ -12,12 +12,12 @@ import { KEEPER_URL, txLink } from "../config";
 import { shows } from "../features";
 import { CLOAK_SYMBOL } from "../cloakAsset";
 import { ago } from "./Claim";
-import { useApp } from "../state";
+import { useApp, type Priv } from "../state";
 import { Icon } from "../ui";
 import { Who } from "../who";
 import { once } from "../once";
 
-type Tab = "send" | "request";
+export type Tab = "send" | "request";
 
 /** One link, ready to share: copy, QR, share buttons, and the passcode to send separately. */
 export function LinkResult({ url, title, passcode, shareText }: { url: string; title: string; passcode?: string; shareText: string }) {
@@ -48,7 +48,7 @@ export function LinkResult({ url, title, passcode, shareText }: { url: string; t
   );
 }
 
-const IDEAS: { id: string; tab: Tab; title: string; text: string; preset: Partial<SendForm & ReqForm> }[] = [
+export const IDEAS: { id: string; tab: Tab; title: string; text: string; preset: Partial<SendForm & ReqForm> }[] = [
   { id: "gift", tab: "send", title: "Gift a friend", text: "They don't need Cloak or even gas. One click claims it to any wallet.", preset: { token: "HYPE", amt: "0.05", message: "A little something for you" } },
   { id: "riddle", tab: "send", title: "Riddle drop", text: "Post a locked link in public with a riddle. The first person to answer it takes the prize.", preset: { token: "HYPE", amt: "0.02", lock: true, hint: "What chain does Cloak live on?", code: "elysium", message: "Solve it to claim it" } },
   { id: "envelope", tab: "send", title: "Red envelope", text: "Split one link into equal shares and drop it in a group chat. The first few people to open it each get one.", preset: { token: "HYPE", amt: "0.05", shares: "5", message: "Lucky envelope! First come, first served" } },
@@ -61,9 +61,10 @@ const IDEAS: { id: string; tab: Tab; title: string; text: string; preset: Partia
 interface SendForm { token: LinkToken; amt: string; message: string; from: string; cover: boolean; lock: boolean; code: string; hint: string; shares: string }
 interface ReqForm { token: LinkToken; amt: string; note: string; name: string; payTo: "me" | "wallet"; wallet: string }
 
-export function Links() {
+/** Making a claim link or a payment request. Both designs draw this same state. */
+export function useLinks(start: Tab = "send") {
   const { wallet, priv, unlock, unlocking, privAddress } = useApp();
-  const [tab, setTab] = useState<Tab>("send");
+  const [tab, setTab] = useState<Tab>(start);
   const [picked, setPicked] = useState("");
   const [sf, setSf] = useState<SendForm>({ token: "HYPE", amt: "", message: "", from: "", cover: true, lock: false, code: "", hint: "", shares: "1" });
   const [rf, setRf] = useState<ReqForm>({ token: "USDC", amt: "", note: "", name: "", payTo: "me", wallet: "" });
@@ -80,7 +81,6 @@ export function Links() {
       .then((r) => setBals(Object.fromEntries(r.filter(([, v]) => v !== undefined)) as Partial<Record<LinkToken, bigint>>));
   }, [priv, made]);
 
-  useEffect(() => { document.title = "Cloak · Payment links"; }, []);
   useEffect(() => { if (priv) loadLinks(priv.keys).then(setList); }, [priv, made]);
   useEffect(() => { if (wallet && !rf.wallet) setRf((f) => ({ ...f, wallet: wallet.account.address })); }, [wallet]);
   // what the claim will cost the person who opens the link, so the sender can cover it
@@ -221,6 +221,12 @@ export function Links() {
 
   const setS = <K extends keyof SendForm>(k: K, v: SendForm[K]) => setSf((f) => ({ ...f, [k]: v }));
   const setR = <K extends keyof ReqForm>(k: K, v: ReqForm[K]) => setRf((f) => ({ ...f, [k]: v }));
+  return { wallet, priv, unlocking, privAddress, tab, setTab, picked, setPicked, sf, setS, rf, setR, busy, err, setErr, made, setMade, list, reload: () => priv && loadLinks(priv.keys).then(setList), fee, bals, pickIdea, createClaim, createRequest };
+}
+
+export function Links() {
+  const { wallet, priv, unlocking, privAddress, tab, setTab, picked, setPicked, sf, setS, rf, setR, busy, err, setErr, made, setMade, list, reload, fee, bals, pickIdea, createClaim, createRequest } = useLinks();
+  useEffect(() => { document.title = "Cloak · Payment links"; }, []);
   const dec = TOKEN_DECIMALS[sf.token];
 
   return (
@@ -339,19 +345,24 @@ export function Links() {
           </div>
         </div>
       </div>
-      <YourLinks list={list} onChange={() => priv && loadLinks(priv.keys).then(setList)} />
+      <YourLinks list={list} onChange={reload} />
     </>
   );
 }
 
-/** The tokens a link can carry, as a dropdown with logos. Shows the private balance of each once unlocked. */
-function LinkTokenPicker({ value, onChange, bals }: { value: LinkToken; onChange: (t: LinkToken) => void; bals: Partial<Record<LinkToken, bigint>> }) {
+/** The tokens a link can carry here, with the private balance of each once unlocked. */
+export function useLinkTokens(value: LinkToken, bals: Partial<Record<LinkToken, bigint>>): PickerOption<LinkToken>[] {
   const [here, setHere] = useState<LinkToken[]>(["HYPE", "USDC"]);
   useEffect(() => void linkTokens().then(setHere).catch(() => {}), []);
-  const options: PickerOption<LinkToken>[] = LINK_TOKENS.filter((t) => here.includes(t) || t === value).map((t) => ({
+  return LINK_TOKENS.filter((t) => here.includes(t) || t === value).map((t) => ({
     a: { key: t, symbol: t === "CLOAK" ? CLOAK_SYMBOL : t, name: TOKEN_NAMES[t] },
     sub: bals[t] === undefined ? "" : `${trim(formatUnits(bals[t]!, TOKEN_DECIMALS[t]))} private`,
   }));
+}
+
+/** The tokens a link can carry, as a dropdown with logos. */
+function LinkTokenPicker({ value, onChange, bals }: { value: LinkToken; onChange: (t: LinkToken) => void; bals: Partial<Record<LinkToken, bigint>> }) {
+  const options = useLinkTokens(value, bals);
   return (
     <div className="field">
       <label><span>Token</span></label>
@@ -366,8 +377,8 @@ const trim = (s: string) => (s.includes(".") ? s.replace(/(\.\d{0,6})\d*$/, "$1"
 
 type Filter = "all" | "waiting" | "claimed" | "back" | "requests";
 const FILTERS: [Filter, string][] = [["all", "All"], ["waiting", "Waiting"], ["claimed", "Claimed"], ["back", "Taken back"], ["requests", "Requests"]];
-const sharesOf = (l: LinkRecord) => { if (l.kind !== "claim") return 1; try { return parseClaimLink(l.url).shares ?? 1; } catch { return 1; } };
-const groupOf = (l: LinkRecord): Filter => l.kind === "request" ? "requests" : l.status === "claimed" ? "claimed" : l.status === "back" || l.status === "unfunded" ? "back" : "waiting";
+export const sharesOf = (l: LinkRecord) => { if (l.kind !== "claim") return 1; try { return parseClaimLink(l.url).shares ?? 1; } catch { return 1; } };
+export const groupOf = (l: LinkRecord): Filter => l.kind === "request" ? "requests" : l.status === "claimed" ? "claimed" : l.status === "back" || l.status === "unfunded" ? "back" : "waiting";
 
 /** What state a link is in, in a few words, with the tone of its badge. */
 function statusOf(l: SentLink, shares: number): { text: string; tone: "ok" | "warn" | "done" | "wait"; line: string } {
@@ -382,44 +393,51 @@ function statusOf(l: SentLink, shares: number): { text: string; tone: "ok" | "wa
   }
 }
 
-function YourLinks({ list, onChange }: { list: LinkRecord[]; onChange: () => void }) {
+/** Reads a link from the chain (what's still waiting, and every claim so far) and keeps what it found. */
+export async function checkLink(priv: Priv, l: SentLink): Promise<void> {
+  const parsed = parseClaimLink(l.url);
+  const back = new Set((l.backTx ?? []).map((h) => h.toLowerCase()));
+  if (parsed.version === 2 && parsed.token) {
+    // a v2 link: every share's state in one read, and its claims looked up by nullifier
+    const L = await openLinkV2Account(parsed, l.passcode);
+    const states = await linkV2States(L);
+    const claims = (await linkV2Claims(parsed.token, L, states)).filter((c) => !back.has(c.tx.toLowerCase()));
+    const status: SentLink["status"] =
+      states.every((x) => x === "unfunded") ? (l.status === "funding" && Date.now() - l.created < 5 * 60_000 ? "funding" : "unfunded")
+      : states.includes("waiting") ? (claims.length ? "partly" : "open")
+      : claims.length ? "claimed" : "back";
+    await updateLink(priv.keys, l.id, { status, claims, checked: Date.now() });
+    return;
+  }
+  const acct = await openLinkAccount(parsed, l.passcode);
+  const st = await linkState(acct);
+  const notes = LINK_TOKENS.reduce((a, t) => a + st[t].notes.length, 0);
+  const waiting = LINK_TOKENS.some((t) => st[t].waiting > 0n);
+  const all = await linkClaims(acct, st);
+  const claims = all.filter((c) => !back.has(c.tx.toLowerCase()));
+  const status: SentLink["status"] =
+    notes === 0 ? (l.status === "funding" && Date.now() - l.created < 5 * 60_000 ? "funding" : "unfunded")
+    : waiting ? (claims.length ? "partly" : "open")
+    : claims.length ? "claimed" : "back";
+  await updateLink(priv.keys, l.id, { status, claims, checked: Date.now() });
+}
+
+/** In the new design's list, links nobody claimed yet come first, then open requests, then what's finished. */
+const RANK: Record<Filter, number> = { all: 0, waiting: 0, requests: 1, claimed: 2, back: 2 };
+const HEADS = ["Not claimed yet", "Requests", "Finished"];
+
+export function YourLinks({ list, onChange, grouped }: { list: LinkRecord[]; onChange: () => void; grouped?: boolean }) {
   const { priv, toast } = useApp();
   const [busy, setBusy] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<Record<string, string>>({});
   const auto = useRef(new Set<string>());
 
-  /** Reads a link from the chain: what's still waiting, and every claim so far. */
   async function refresh(l: SentLink, quiet = false) {
     if (!priv) return;
     if (!quiet) setBusy((b) => ({ ...b, [l.id]: "Checking…" }));
     setMsg((m) => ({ ...m, [l.id]: "" }));
     try {
-      const parsed = parseClaimLink(l.url);
-      const back = new Set((l.backTx ?? []).map((h) => h.toLowerCase()));
-      if (parsed.version === 2 && parsed.token) {
-        // a v2 link: every share's state in one read, and its claims looked up by nullifier
-        const L = await openLinkV2Account(parsed, l.passcode);
-        const states = await linkV2States(L);
-        const claims = (await linkV2Claims(parsed.token, L, states)).filter((c) => !back.has(c.tx.toLowerCase()));
-        const status: SentLink["status"] =
-          states.every((x) => x === "unfunded") ? (l.status === "funding" && Date.now() - l.created < 5 * 60_000 ? "funding" : "unfunded")
-          : states.includes("waiting") ? (claims.length ? "partly" : "open")
-          : claims.length ? "claimed" : "back";
-        await updateLink(priv.keys, l.id, { status, claims, checked: Date.now() });
-        onChange();
-        return;
-      }
-      const acct = await openLinkAccount(parsed, l.passcode);
-      const st = await linkState(acct);
-      const notes = LINK_TOKENS.reduce((a, t) => a + st[t].notes.length, 0);
-      const waiting = LINK_TOKENS.some((t) => st[t].waiting > 0n);
-      const all = await linkClaims(acct, st);
-      const claims = all.filter((c) => !back.has(c.tx.toLowerCase()));
-      const status: SentLink["status"] =
-        notes === 0 ? (l.status === "funding" && Date.now() - l.created < 5 * 60_000 ? "funding" : "unfunded")
-        : waiting ? (claims.length ? "partly" : "open")
-        : claims.length ? "claimed" : "back";
-      await updateLink(priv.keys, l.id, { status, claims, checked: Date.now() });
+      await checkLink(priv, l);
       onChange();
     } catch (e) {
       if (!quiet) setMsg((m) => ({ ...m, [l.id]: friendly(e) }));
@@ -536,7 +554,8 @@ function YourLinks({ list, onChange }: { list: LinkRecord[]; onChange: () => voi
   }
 
   const count = (f: Filter) => (f === "all" ? list.length : list.filter((l) => groupOf(l) === f).length);
-  const shown = filter === "all" ? list : list.filter((l) => groupOf(l) === filter);
+  const some = filter === "all" ? list : list.filter((l) => groupOf(l) === filter);
+  const shown = grouped ? [...some].sort((a, b) => RANK[groupOf(a)] - RANK[groupOf(b)]) : some;
   const waiting = list.filter((l): l is SentLink => l.kind === "claim" && groupOf(l) === "waiting");
   return (
     <div className="card your-links">
@@ -560,13 +579,16 @@ function YourLinks({ list, onChange }: { list: LinkRecord[]; onChange: () => voi
           </div>
           <div className="yl-list">
             {shown.length === 0 && <p className="small mute">Nothing here.</p>}
-            {shown.map((l) => {
+            {shown.map((l, i) => {
+              const head = grouped && (!i || RANK[groupOf(shown[i - 1])] !== RANK[groupOf(l)]) ? HEADS[RANK[groupOf(l)]] : "";
               const shares = sharesOf(l);
               const st = l.kind === "claim" ? statusOf(l, shares) : null;
               const live = l.kind === "claim" && groupOf(l) === "waiting";
               const claimed = l.kind === "claim" ? l.claims?.length ?? 0 : 0;
               return (
-                <div key={l.id} className={`yl-row ${st?.tone ?? "req"}`}>
+                <Fragment key={l.id}>
+                {head && <h3 className="yl-head">{head}</h3>}
+                <div className={`yl-row ${st?.tone ?? "req"}`}>
                   <span className="yl-ico" aria-hidden>{l.kind === "request" ? <Icon.arrowDown size={16} /> : st!.tone === "done" ? <Icon.check size={16} /> : l.passcode ? <Icon.lock size={15} /> : <Icon.send size={15} />}</span>
                   <div className="yl-main">
                     <div className="yl-top">
@@ -613,6 +635,7 @@ function YourLinks({ list, onChange }: { list: LinkRecord[]; onChange: () => voi
                     {msg[l.id] && <div className="err" style={{ marginTop: 2 }}>{msg[l.id]}</div>}
                   </div>
                 </div>
+                </Fragment>
               );
             })}
           </div>

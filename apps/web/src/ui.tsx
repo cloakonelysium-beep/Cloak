@@ -6,6 +6,7 @@ import { useApp, type Theme } from "./state";
 import { addElysium } from "./wallet";
 import { EXPLORER, IS_MAINNET, chain } from "./config";
 import { shows } from "./features";
+import { useGoogleEmail } from "./googleEmail";
 
 /** The explorer for this network (from the chain), re-exported for pages that link to it. */
 export { EXPLORER };
@@ -139,7 +140,15 @@ export function ThemeToggle() {
   );
 }
 
-export function WalletButton({ up }: { up?: boolean }) {
+/** Light or dark, as a line in the account menu. */
+function ThemeRow() {
+  const { setTheme } = useApp();
+  const dark = document.documentElement.dataset.theme === "dark";
+  return <button onClick={() => setTheme(dark ? "light" : "dark")}>{dark ? <Icon.sun size={15} /> : <Icon.moon size={15} />}{dark ? "Light mode" : "Dark mode"}</button>;
+}
+
+export function WalletButton({ up, next }: { up?: boolean; /** in the new design's top bar: shows the Google email, and the theme lives in this menu */ next?: boolean }) {
+  const email = useGoogleEmail();
   const { wallet, walletInfo, connect, disconnect, provider, wrongChain, switchNetwork, toast, accountKind, unlock, unlocking } = useApp();
   const [open, setOpen] = useState(false);
   // a passkey account has no public wallet: it shows as the passkey, with a way to add a wallet for public actions
@@ -148,7 +157,7 @@ export function WalletButton({ up }: { up?: boolean }) {
       <div className={`wallet-menu ${up ? "up" : ""}`}>
         <button className="btn btn-ghost btn-sm wallet-btn" onClick={() => setOpen(!open)} aria-expanded={open}>
           <span className="dot" />
-          Passkey account
+          <span className="wallet-label">Passkey account</span>
           <Icon.chev size={13} />
         </button>
         {open && (
@@ -157,6 +166,7 @@ export function WalletButton({ up }: { up?: boolean }) {
             <div className="menu wallet-dd" onClick={() => setOpen(false)}>
               <div className="wallet-dd-head"><span className="xs mute">Signed in with a passkey. Quantum-safe, and only you hold it.</span></div>
               <button onClick={() => connect()}><Icon.wallet size={15} />Use a wallet for public actions</button>
+              {next && <ThemeRow />}
               <button onClick={disconnect}><Icon.arrowDown size={15} />Sign out</button>
             </div>
           </>
@@ -168,22 +178,24 @@ export function WalletButton({ up }: { up?: boolean }) {
   const addr = wallet.account.address;
   // a wallet added to a passkey account: the private account is still the passkey's
   const byPasskey = accountKind === "passkey";
+  const byEmail = next && walletInfo?.name === "Google" ? email : "";
   return (
     <div className={`wallet-menu ${up ? "up" : ""}`}>
       <button className="btn btn-ghost btn-sm wallet-btn" onClick={() => setOpen(!open)} aria-expanded={open}>
         {walletInfo?.icon && !byPasskey ? <img src={walletInfo.icon} alt="" width={18} height={18} /> : <span className="dot" />}
-        {byPasskey ? "Passkey account" : <Who address={addr} />}
+        <span className="wallet-label">{byPasskey ? "Passkey account" : byEmail || <Who address={addr} />}</span>
         <Icon.chev size={13} />
       </button>
       {open && (
         <>
           <div className="menu-scrim" onClick={() => setOpen(false)} />
           <div className="menu wallet-dd" onClick={() => setOpen(false)}>
-            <div className="wallet-dd-head"><span className="xs mute">{byPasskey ? `Signed in with a passkey. ${walletInfo?.name ?? "This wallet"} is for public actions.` : `Signed in with ${walletInfo?.name ?? "a wallet"}`}</span><span className="small"><Who address={addr} /></span></div>
+            <div className="wallet-dd-head"><span className="xs mute">{byPasskey ? `Signed in with a passkey. ${walletInfo?.name ?? "This wallet"} is for public actions.` : `Signed in with ${walletInfo?.name ?? "a wallet"}`}</span>{byEmail && <b className="small">{byEmail}</b>}<span className="small"><Who address={addr} /></span></div>
             <button onClick={() => { navigator.clipboard?.writeText(addr).catch(() => {}); toast("Address copied"); }}><Icon.copy size={15} />Copy address</button>
             {EXPLORER && <a href={`${EXPLORER}/address/${addr}`} target="_blank" rel="noreferrer"><Icon.eye size={15} />View on explorer</a>}
             {provider && <button onClick={() => addElysium(provider).then(() => toast(`${chain.name} added to your wallet`)).catch(() => toast("Your wallet didn't add the network"))}><Icon.plus size={15} />Add {chain.name}</button>}
             {!IS_MAINNET && <a href={FAUCET_URL} target="_blank" rel="noreferrer"><Icon.wallet size={15} />Get testnet HYPE</a>}
+            {next && <ThemeRow />}
             <button onClick={disconnect}><Icon.arrowDown size={15} />Sign out</button>
           </div>
         </>

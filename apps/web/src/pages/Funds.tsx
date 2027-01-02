@@ -5,6 +5,7 @@ import { decodeFundsProof, encodeFundsProof, gloamHolderProver, verifyFundsProof
 import { ASSETS } from "../config";
 import { publicClient } from "../wallet";
 import { useApp } from "../state";
+import { shows } from "../features";
 import { Link } from "../router";
 import { friendly } from "../errors";
 import { Icon, Select } from "../ui";
@@ -72,7 +73,7 @@ export function ProveFunds() {
   }
 
   const link = proof ? `${location.origin}/proof#${encodeFundsProof(proof)}` : "";
-  const back = <Link to="/app" className="back-btn"><span aria-hidden>←</span>Back to Portfolio</Link>;
+  const back = <Link to="/app" className="back-btn"><span aria-hidden>←</span>{shows("newApp") ? "Back" : "Back to Portfolio"}</Link>;
   if (!priv) return <>{back}<div className="page-head"><div><h1>Prove what you hold</h1><p>Show you hold at least an amount, without showing your balance or your wallet.</p></div></div><Gate what="prove what you hold" /></>;
   return (
     <>

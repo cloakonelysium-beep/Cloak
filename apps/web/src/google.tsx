@@ -21,6 +21,7 @@ import { useEffect, useRef } from "react";
 import { PrivyProvider, useCreateWallet, useLoginWithOAuth, usePrivy, useWallets } from "@privy-io/react-auth";
 import { PRIVY_APP_ID, chain } from "./config";
 import type { Eip1193 } from "./wallet";
+import { setGoogleEmail } from "./googleEmail";
 
 const UNFINISHED = "Google sign-in didn't finish. Try again.";
 
@@ -35,6 +36,7 @@ function Bridge() {
   useEffect(() => {
     logoutNow = logout;
   }, [logout]);
+  useEffect(() => setGoogleEmail(authenticated ? user?.google?.email ?? "" : ""), [authenticated, user]);
   const fail = (message: string) => {
     const w = want;
     want = null;

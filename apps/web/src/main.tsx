@@ -7,6 +7,7 @@ import "@fontsource-variable/jetbrains-mono";
 import "@fontsource-variable/geist";
 import "./styles.css";
 import "./polish.css";
+import "./next/next.css";
 import { App } from "./App";
 import { ErrorBoundary, reloadForNewBuild } from "./boundary";
 import { watchErrors } from "./report";

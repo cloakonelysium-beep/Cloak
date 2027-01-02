@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
+import { shows } from "./features";
 
 /** The "Getting started" checklist: its steps, which are done, and whether it's hidden. Kept in this browser only. */
-export type Step = "unlock" | "shield" | "swap" | "bid";
-export const STEPS: Step[] = ["unlock", "shield", "swap", "bid"];
+export type Step = "walk" | "unlock" | "shield" | "swap" | "bid";
+// the walkthrough is a step in the new design (Bob, Jan 2)
+export const STEPS: Step[] = [...(shows("newApp") ? (["walk"] as Step[]) : []), "unlock", "shield", "swap", "bid"];
 type State = { done: Step[]; hidden: boolean; shown: boolean };
 
 const KEY = "cloak.guide";

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { INSTEAD_OF_PASSKEY } from "./features";
+import { INSTEAD_OF_PASSKEY, shows } from "./features";
+import { watchActivity } from "./activity";
 import { googleLeaving, googleReturning, googleWasForPrivate } from "./googleReturn";
 import { GloamPrivate, warmPrivateCode, gloamRelaySubmitter, passkeyAccountKeys, privateConfigFor, walletCoreSubmitter, type GloamPrivateConfig, type SignatureForm, type SignatureFormStore, type Wallet } from "@cloakely/sdk";
 import { keccak256, toHex } from "viem";
@@ -103,9 +104,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [toastMsg, setToast] = useState("");
   const [theme, setThemeState] = useState<Theme>(() => {
     try {
-      return (localStorage.getItem("cloak.theme") as Theme) || "auto";
+      return (localStorage.getItem("cloak.theme") as Theme) || (shows("newApp") ? "dark" : "auto");
     } catch {
-      return "auto";
+      return shows("newApp") ? "dark" : "auto";
     }
   });
 
@@ -356,6 +357,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const addr = await g.address();
     if (gen !== walletGen.current) return false;
     setPrivAddress(addr);
+    if (shows("newApp")) watchActivity(g); // the Transactions page: kept encrypted on this device
     setPriv(g);
     setSdkQuote((a, b, x) => g.quoteTrade(a, b, x)); // $CLOAK's Montra pool is quoted by running the swap
     warmPrivateCode().catch(() => {}); // so a deploy can't pull the prover out from under the first private action

@@ -11,6 +11,7 @@ import { MAINNET, SITES, TESTNET } from "../../api/_net.js";
 import { deployments } from "@cloakely/sdk";
 import { Bell } from "../bell";
 import { ErrorBoundary } from "../boundary";
+import { NextFrame } from "../next/Frame";
 
 // kept for this visit too, so the welcome doesn't come back on a browser that blocks storage
 let welcomedThisVisit = false;
@@ -73,6 +74,7 @@ const LEARN: Item[] = [
 ];
 
 const GUIDE: Record<Step, { title: string; text: string; go: string }> = {
+  walk: { title: "Watch the walkthrough", text: "See how Cloak works before you move any money.", go: "/docs#walkthrough" },
   unlock: { title: "Open your private account", text: `Sign in with ${SIGN_INS}. Free, no transaction.`, go: "/app" },
   shield: { title: "Add money privately", text: "Shield HYPE, USDC or CLOAK. It moves into your private balance and stops showing in your wallet.", go: "/app/portfolio/shield" },
   swap: { title: "Swap privately", text: "Trade launch tokens from your private balance. Your wallet never appears on the trade.", go: "/app/trade" },
@@ -87,6 +89,12 @@ function GettingStarted({ onClose }: { onClose: () => void }) {
   const go = (x: Step) => {
     onClose();
     if (x === "unlock" && !priv) unlock();
+    if (x === "walk") {
+      // the section is drawn after the page loads, so the browser takes the person there
+      markDone("walk");
+      location.href = GUIDE.walk.go;
+      return;
+    }
     navigate(GUIDE[x].go);
   };
   return (
@@ -149,7 +157,7 @@ const NETWORKS = [
 
 /** The network menu: Elysium Mainnet and Elysium Testnet. Each network is its own address (api/_net.js), so picking the
  *  other one opens that site on the same page; its tab, storage and private account stay apart. */
-function Network() {
+export function Network({ compact }: { compact?: boolean }) {
   const { wrongChain, switchNetwork } = useApp();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -173,9 +181,9 @@ function Network() {
   return (
     <div className="side-net-wrap" ref={box}>
       {wrongChain && <button className="side-net bad" onClick={switchNetwork}><span className="dot" />Switch wallet to {here.label}</button>}
-      <button className="side-net side-net-pick" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <button className="side-net side-net-pick" aria-haspopup="menu" aria-label={`Network, ${here.label}`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <img src="/brand/elysium.svg" alt="" width={18} height={18} className="net-logo" />
-        <span>{here.label}</span>
+        <span>{compact ? here.label.replace("Elysium ", "") : here.label}</span>
         <svg className="net-chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>
       {open && (
@@ -193,7 +201,7 @@ function Network() {
   );
 }
 
-function Status({ keeper }: { keeper: "up" | "down" | "?" }) {
+export function Status({ keeper }: { keeper: "up" | "down" | "?" }) {
   const { priv } = useApp();
   return (
     <div className="side-status">
@@ -245,6 +253,46 @@ export function AppShell({ children }: { children: ReactNode }) {
     check();
     return every(check, 60_000);
   }, []);
+  const notices = (
+    <>
+      {error && (
+        <div className="summary" style={{ background: "var(--danger-soft)", marginBottom: 16, display: "flex", justifyContent: "space-between", gap: 12 }}>
+          <span className="err" style={{ margin: 0 }}>{error}</span>
+          <button className="btn btn-text xs" onClick={() => setError("")}>Dismiss</button>
+        </div>
+      )}
+      {passkeyLocal && !localOk && (
+        <div className="summary" style={{ background: "var(--seal-soft)", marginBottom: 16, display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+          <span>This passkey is only on this device. Lose the device and you lose this account.</span>
+          <button className="btn btn-ghost btn-sm" onClick={() => setLocalOk(true)}>I understand</button>
+        </div>
+      )}
+      {passkeyEmpty && !emptyOk && (
+        <div className="summary" style={{ marginBottom: 16, display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+          <span>This passkey opened a new, empty account. Have you used Cloak with another passkey? Sign in with that one instead.</span>
+          <span className="row-flex" style={{ gap: 8 }}>
+            <button className="btn btn-ghost btn-sm" onClick={() => setEmptyOk(true)}>This is right</button>
+            <button
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                disconnect();
+                void unlockPasskey("signin");
+              }}
+            >
+              Try another passkey
+            </button>
+          </span>
+        </div>
+      )}
+    </>
+  );
+  const dialogs = (
+    <>
+      {guideOpen && !welcome && <GettingStarted onClose={() => setGuideOpen(false)} />}
+      {welcome && !arrival && <Welcome onClose={() => { setWelcome(false); welcomedThisVisit = true; try { localStorage.setItem("cloak.welcomed", "1"); } catch {} }} />}
+    </>
+  );
+  if (shows("newApp")) return <NextFrame path={path} keeper={keeper} notices={notices} dialogs={dialogs} openGuide={() => setGuideOpen(true)}>{children}</NextFrame>;
   return (
     <div className="app">
       <aside className="side" aria-label="App">
@@ -291,57 +339,35 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       <main className="main">
-        {error && (
-          <div className="summary" style={{ background: "var(--danger-soft)", marginBottom: 16, display: "flex", justifyContent: "space-between", gap: 12 }}>
-            <span className="err" style={{ margin: 0 }}>{error}</span>
-            <button className="btn btn-text xs" onClick={() => setError("")}>Dismiss</button>
-          </div>
-        )}
-        {passkeyLocal && !localOk && (
-          <div className="summary" style={{ background: "var(--seal-soft)", marginBottom: 16, display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
-            <span>This passkey is only on this device. Lose the device and you lose this account.</span>
-            <button className="btn btn-ghost btn-sm" onClick={() => setLocalOk(true)}>I understand</button>
-          </div>
-        )}
-        {passkeyEmpty && !emptyOk && (
-          <div className="summary" style={{ marginBottom: 16, display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-            <span>This passkey opened a new, empty account. Have you used Cloak with another passkey? Sign in with that one instead.</span>
-            <span className="row-flex" style={{ gap: 8 }}>
-              <button className="btn btn-ghost btn-sm" onClick={() => setEmptyOk(true)}>This is right</button>
-              <button
-                className="btn btn-primary btn-sm"
-                onClick={() => {
-                  disconnect();
-                  void unlockPasskey("signin");
-                }}
-              >
-                Try another passkey
-              </button>
-            </span>
-          </div>
-        )}
+        {notices}
         <ErrorBoundary at={path}><Suspense fallback={<div className="skel" style={{ height: 240 }} aria-busy="true" />}>{children}</Suspense></ErrorBoundary>
-        <footer className="app-foot">
-          <span>Cloak on Elysium. Beta. Not investment advice. <a href="/legal#risks">Risks</a></span>
-          <span className="row-flex" style={{ gap: 16 }}>
-            <Link to="/docs">Docs</Link>
-            <a href="/docs#walkthrough">Walkthrough</a>
-            <Link to="/security">Security</Link>
-            <a href="/roadmap">Roadmap</a>
-            <a href="/legal">Terms and risks</a>
-            <a href="/legal#privacy">Privacy</a>
-            <Link to="/pitch">Pitch</Link>
-            <a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>
-            <a href={X_URL} target="_blank" rel="noreferrer">X</a>
-            <a href={TELEGRAM} target="_blank" rel="noreferrer" aria-label="Cloak's Telegram channel" className="row-flex" style={{ gap: 6 }}><SocialIcon.telegram size={14} />Telegram</a>
-            <a href={LINKEDIN} target="_blank" rel="noreferrer" aria-label="Cloak on LinkedIn" className="row-flex" style={{ gap: 6 }}><SocialIcon.linkedin size={13} />LinkedIn</a>
-            <a href={FOMO} target="_blank" rel="noreferrer" aria-label="Cloak on FOMO" className="row-flex" style={{ gap: 6 }}><SocialIcon.fomo size={16} />FOMO</a>
-            <a href={`mailto:${EMAIL}`}>{EMAIL}</a>
-          </span>
-        </footer>
+        <AppFooter />
       </main>
-      {guideOpen && !welcome && <GettingStarted onClose={() => setGuideOpen(false)} />}
-      {welcome && !arrival && <Welcome onClose={() => { setWelcome(false); welcomedThisVisit = true; try { localStorage.setItem("cloak.welcomed", "1"); } catch {} }} />}
+      {dialogs}
     </div>
+  );
+}
+
+/** The footer on every page of the app. */
+export function AppFooter() {
+  return (
+    <footer className="app-foot">
+      <span>Cloak on Elysium. Beta. Not investment advice. <a href="/legal#risks">Risks</a></span>
+      <span className="row-flex" style={{ gap: 16 }}>
+        <Link to="/docs">Docs</Link>
+        <a href="/docs#walkthrough">Walkthrough</a>
+        <Link to="/security">Security</Link>
+        <a href="/roadmap">Roadmap</a>
+        <a href="/legal">Terms and risks</a>
+        <a href="/legal#privacy">Privacy</a>
+        <Link to="/pitch">Pitch</Link>
+        <a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>
+        <a href={X_URL} target="_blank" rel="noreferrer">X</a>
+        <a href={TELEGRAM} target="_blank" rel="noreferrer" aria-label="Cloak's Telegram channel" className="row-flex" style={{ gap: 6 }}><SocialIcon.telegram size={14} />Telegram</a>
+        <a href={LINKEDIN} target="_blank" rel="noreferrer" aria-label="Cloak on LinkedIn" className="row-flex" style={{ gap: 6 }}><SocialIcon.linkedin size={13} />LinkedIn</a>
+        <a href={FOMO} target="_blank" rel="noreferrer" aria-label="Cloak on FOMO" className="row-flex" style={{ gap: 6 }}><SocialIcon.fomo size={16} />FOMO</a>
+        <a href={`mailto:${EMAIL}`}>{EMAIL}</a>
+      </span>
+    </footer>
   );
 }

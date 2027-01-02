@@ -6,6 +6,8 @@ import { ASSETS, KEEPER_URL } from "./config";
 import { useApp } from "./state";
 import { useMarkets, type Market } from "./pages/markets";
 import { every } from "./every";
+import { noteReceived } from "./activity";
+import { shows } from "./features";
 
 /**
  * Private balances, the way big wallets show them: the last balance this device saw appears the moment the account
@@ -135,7 +137,8 @@ async function sync(p: Priv, markets: Market[], queue = false) {
       s.sweeping = true;
       p.syncAll(() => {}, { sweep: true })
         .catch((e) => console.error(`[balance] sweep: ${(e as Error)?.message ?? e}`))
-        .finally(() => {
+        .finally(async () => {
+          if (shows("newApp")) await noteReceived(p, arriving, jobs).catch(() => {});
           s.sweeping = false;
           sync(p, markets, true);
         });

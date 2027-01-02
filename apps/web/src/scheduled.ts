@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { parseAbi } from "viem";
+import { formatUnits, parseAbi } from "viem";
 import { fromJson, scheduleRelay, scheduleStatus, toJson, type ScheduledPiece, type ScheduledStatus } from "@cloakely/sdk";
 import type { Priv } from "./state";
 import { publicClient } from "./wallet";
@@ -7,6 +7,8 @@ import { RELAYER_URL } from "./config";
 import { openBox, sealBox } from "./deviceBox";
 import { useApp } from "./state";
 import { every } from "./every";
+import { addActivity } from "./activity";
+import { shows } from "./features";
 
 /** A split-withdrawal piece as this device keeps it (encrypted): the proved call, so it can be handed back to the
  * relayer if the relayer restarted and lost its queue. */
@@ -41,6 +43,7 @@ export async function schedule(p: Priv, pieces: ScheduledPiece[], symbol: string
   const ids = await scheduleRelay(RELAYER_URL, pieces);
   const mine = pieces.map((piece, i) => ({ id: ids[i], piece, symbol, decimals }));
   await saveScheduled(p, [...(await loadScheduled(p)), ...mine]);
+  if (shows("newApp")) await addActivity(p, [{ kind: "withdraw", title: "Withdrawal in pieces", amount: formatUnits(pieces.reduce((a, x) => a + x.amount, 0n), decimals), symbol, to: pieces[0]?.to, dir: "out" }]).catch(() => {});
   return mine;
 }
 

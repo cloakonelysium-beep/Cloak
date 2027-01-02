@@ -20,6 +20,9 @@ const ON_MAINNET = {
   shortAddresses: true,
   /** Picking a Ramses pool when making a launch. Shown as coming soon until it opens (Bob, Dec 23). */
   ramsesLaunches: false,
+  /** The new app design (src/next): a top bar with Simple and Pro, the glass balance card, Transactions. Off, the site
+   *  is the sidebar design, unchanged. Turning it on also makes dark the first-visit theme: public/theme.js. */
+  newApp: false,
 };
 
 export type Feature = keyof typeof ON_MAINNET;
