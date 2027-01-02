@@ -25,11 +25,11 @@ import { GloakWithdrawNote, useGloak } from "../gloak";
 import { gloakArrives } from "@cloakely/sdk";
 import { once } from "../once";
 
-type Kind = "shield" | "send" | "withdraw";
-type Key = "HYPE" | Address;
+export type Kind = "shield" | "send" | "withdraw";
+export type Key = "HYPE" | Address;
 
 /** One asset as the portfolio shows it: HYPE, a dollar stablecoin (USDC) or a launch token. */
-interface Asset {
+export interface Asset {
   key: Key;
   symbol: string;
   name: string;
@@ -51,7 +51,7 @@ let pxCache: { at: number; px: number } | null = (() => {
   }
 })();
 /** HYPE's dollar price (Hyperliquid's mid, the same price the relayer uses), refreshed every minute. */
-function useHypeUsd(): number | null {
+export function useHypeUsd(): number | null {
   const [px, setPx] = useState<number | null>(pxCache?.px ?? null);
   useEffect(() => {
     let alive = true;
@@ -79,7 +79,7 @@ function useHypeUsd(): number | null {
   return px;
 }
 
-function useAssets(): Asset[] {
+export function useAssets(): Asset[] {
   const { markets } = useMarkets();
   return [
     { key: "HYPE", symbol: "HYPE", name: "Hyperliquid", decimals: 18, kind: "hype" },
@@ -91,14 +91,14 @@ function useAssets(): Asset[] {
 }
 
 /** Dollar value of an amount (null when there's no price for it). */
-function valueUsd(a: Asset, amount: bigint, px: number | null): number | null {
+export function valueUsd(a: Asset, amount: bigint, px: number | null): number | null {
   if (a.kind === "stable") return Number(formatUnits(amount, a.decimals));
   if (px === null) return null;
   if (a.kind === "hype") return Number(formatEther(amount)) * px;
   return a.market && a.market.price > 0n ? Number(formatUnits(amount, a.decimals)) * Number(formatEther(a.market.price)) * px : null;
 }
-const dollars = (n: number) => `$${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const amountOf = (a: Asset, x: bigint) => (a.kind === "hype" ? hype(x) : a.kind === "stable" ? usd(x, a.decimals) : a.kind === "token" ? tokens(x * 10n ** BigInt(18 - a.decimals)) : tokens(x));
+export const dollars = (n: number) => `$${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export const amountOf = (a: Asset, x: bigint) => (a.kind === "hype" ? hype(x) : a.kind === "stable" ? usd(x, a.decimals) : a.kind === "token" ? tokens(x * 10n ** BigInt(18 - a.decimals)) : tokens(x));
 
 /** Shielding from a wallet, for an account without one (a passkey account): connect a wallet, or receive instead. */
 function NeedWallet({ title }: { title: string }) {
@@ -143,7 +143,7 @@ function Locked({ title, sub, back }: { title: string; sub?: string; back?: bool
  * moves every note into the post-quantum vault through Gloam's move router (the relay sends it, the wallet never shows).
  * Shown only to an account that has money in an old vault, like Gloam's own card (Bob, Dec 12).
  */
-function LegacyMove({ onMoved }: { onMoved: () => void }) {
+export function LegacyMove({ onMoved }: { onMoved: () => void }) {
   const { priv, toast } = useApp();
   const [rows, setRows] = useState<{ vault: Address; asset: Address; amount: bigint; notes: number }[] | null>(null);
   const [busy, setBusy] = useState("");
@@ -303,7 +303,7 @@ export function Portfolio() {
 }
 
 /** Withdrawals sent in pieces: what's still waiting, what went out. */
-function ScheduledCard() {
+export function ScheduledCard() {
   const items = useScheduled();
   if (!items.length) return null;
   const at = (t: number) => new Date(t * 1000).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
@@ -329,7 +329,7 @@ function ScheduledCard() {
   );
 }
 
-function Tips() {
+export function Tips() {
   return (
     <div className="card flat">
       <h3>Tips for staying private</h3>
@@ -350,13 +350,14 @@ type Option = PickerOption<Key>;
 
 // ───────────── shield, send, withdraw ─────────────
 
-const TITLES: Record<Kind, [string, string]> = {
+export const TITLES: Record<Kind, [string, string]> = {
   shield: ["Shield", "Move HYPE, USDC or any token Cloak trades privately from your wallet into your private balance."],
   send: ["Send privately", `Pay a private address${shows("names") ? " or a Gloam @name" : ""} from your private balance. Nobody can see who paid whom, or how much.`],
   withdraw: ["Withdraw", "Move funds from your private balance to a normal wallet address."],
 };
 
-export function PortfolioAction({ kind }: { kind: Kind }) {
+/** What the three pages do: pick a token, read an amount, prove and send. Both designs draw this same state. */
+export function useMove(kind: Kind) {
   const { wallet, priv } = useApp();
   const { query } = useRoute();
   const assets = useAssets();
@@ -411,10 +412,6 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
     if (kind !== "shield" || !priv || !cur) return;
     priv.depositCaps(cur.key === "HYPE" ? priv.hypeMarket.token : (cur.key as Address)).then(setCaps).catch(() => {});
   }, [kind, cur?.key, priv]);
-
-  if (!priv) return <Locked title={TITLES[kind][0]} sub={TITLES[kind][1]} back />;
-  // shielding moves money in from a public wallet: a passkey account connects one, or uses its receive address
-  if (kind === "shield" && !wallet) return <NeedWallet title={TITLES[kind][0]} />;
 
   // the amount as it was read, named on the button, so a misread amount shows before anything is signed (review U-1)
   const readAmt = (() => {
@@ -529,8 +526,18 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
     }
   }
 
-  const [title, lede] = TITLES[kind];
   const have = cur ? balOf(cur.key) : undefined;
+  return { kind, priv, wallet, list, options, cur, have, setAsset, amt, setAmt, to, setTo, payee, spread, setSpread, windowSecs, setWindowSecs, busy, res, setRes, gloak, feePct, caps, readAmt, useMax, act };
+}
+export type Move = ReturnType<typeof useMove>;
+
+export function PortfolioAction({ kind }: { kind: Kind }) {
+  const m = useMove(kind);
+  const { priv, wallet, list, options, cur, have, setAsset, amt, setAmt, to, setTo, payee, spread, setSpread, windowSecs, setWindowSecs, busy, res, setRes, gloak, caps, readAmt, useMax, act } = m;
+  if (!priv) return <Locked title={TITLES[kind][0]} sub={TITLES[kind][1]} back />;
+  // shielding moves money in from a public wallet: a passkey account connects one, or uses its receive address
+  if (kind === "shield" && !wallet) return <NeedWallet title={TITLES[kind][0]} />;
+  const [title, lede] = TITLES[kind];
   return (
     <>
       <Link to="/app" className="back-btn"><span aria-hidden>←</span>Back to Portfolio</Link>
@@ -596,17 +603,7 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
               </button>
               {res.err && <div className="err">{res.err}</div>}
               {res.ok && <div className="okmsg">{res.ok} {res.tx && txLink(res.tx) && <a href={txLink(res.tx)} target="_blank" rel="noreferrer">View tx ↗</a>}</div>}
-              <p className="note">
-                {kind === "shield" && cur && gloak.is(cur.key)
-                  ? "Shielding GLOAK is free: the vault receives exactly what you send, and from there you trade it privately for free. Only taking it back out to a wallet burns 10%."
-                  : kind === "shield"
-                  ? `Shielding is the one public step: your wallet deposits ${cur?.symbol ?? "it"}. It lands on a one-time key, so it can't be linked to anything you do next.${cur && cur.key !== "HYPE" ? ` ${cur.symbol} needs two confirmations the first time: an approval, then the deposit.` : ""} Then swap privately into other tokens on Trade.${caps && cur && caps.perDeposit > 0n ? ` For now the private vault takes up to ${amountOf(cur, caps.perDeposit)} ${cur.symbol} per deposit, so a bigger amount goes in parts, one signature each, and has room for ${amountOf(cur, caps.left)} more in total. These caps rise as Cloak and Gloam grow.` : ""}`
-                  : kind === "send"
-                    ? <>A transfer inside the vault. The chain only sees that a private transaction happened. No private address to send to? <Link to="/app/links" className="link">Send it as a link</Link> they can claim to any wallet.</>
-                    : cur && gloak.is(cur.key)
-                      ? "GLOAK is meant to stay private: a withdrawal burns 10% on the way out, and every move between wallets after that burns 10% again. Shielding it back in is free. The relayer pays the gas."
-                      : `Withdrawing is public on purpose: funds land in a normal wallet. A brand-new address keeps the most privacy. The vault keeps ${feePct} of a withdrawal, and the relayer pays the gas.`}
-              </p>
+              <p className="note"><MoveNote m={m} /></p>
             </>
           )}
         </div>
@@ -616,3 +613,21 @@ export function PortfolioAction({ kind }: { kind: Kind }) {
   );
 }
 
+
+/** What a shield, a send or a withdrawal does and costs, under its button. */
+export function MoveNote({ m }: { m: Move }) {
+  const { kind, cur, gloak, caps, feePct } = m;
+  return (
+    <>
+      {kind === "shield" && cur && gloak.is(cur.key)
+                  ? "Shielding GLOAK is free: the vault receives exactly what you send, and from there you trade it privately for free. Only taking it back out to a wallet burns 10%."
+                  : kind === "shield"
+                  ? `Shielding is the one public step: your wallet deposits ${cur?.symbol ?? "it"}. It lands on a one-time key, so it can't be linked to anything you do next.${cur && cur.key !== "HYPE" ? ` ${cur.symbol} needs two confirmations the first time: an approval, then the deposit.` : ""} Then swap privately into other tokens on Trade.${caps && cur && caps.perDeposit > 0n ? ` For now the private vault takes up to ${amountOf(cur, caps.perDeposit)} ${cur.symbol} per deposit, so a bigger amount goes in parts, one signature each, and has room for ${amountOf(cur, caps.left)} more in total. These caps rise as Cloak and Gloam grow.` : ""}`
+                  : kind === "send"
+                    ? <>A transfer inside the vault. The chain only sees that a private transaction happened. No private address to send to? <Link to="/app/links" className="link">Send it as a link</Link> they can claim to any wallet.</>
+                    : cur && gloak.is(cur.key)
+                      ? "GLOAK is meant to stay private: a withdrawal burns 10% on the way out, and every move between wallets after that burns 10% again. Shielding it back in is free. The relayer pays the gas."
+                      : `Withdrawing is public on purpose: funds land in a normal wallet. A brand-new address keeps the most privacy. The vault keeps ${feePct} of a withdrawal, and the relayer pays the gas.`}
+    </>
+  );
+}

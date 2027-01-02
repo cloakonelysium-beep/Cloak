@@ -6,6 +6,7 @@ import { useApp, type Theme } from "./state";
 import { addElysium } from "./wallet";
 import { EXPLORER, IS_MAINNET, chain } from "./config";
 import { shows } from "./features";
+import { useGoogleEmail } from "./googleEmail";
 
 /** The explorer for this network (from the chain), re-exported for pages that link to it. */
 export { EXPLORER };
@@ -95,6 +96,11 @@ export const EMAIL = "team@oncloak.xyz";
 
 /** Brand marks for the social links: Telegram's paper plane in its circle, X's logo, and LinkedIn's "in". */
 export const SocialIcon = {
+  github: ({ size = 18 }: { size?: number }) => (
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden>
+      <path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
+    </svg>
+  ),
   telegram: ({ size = 18 }: { size?: number }) => (
     <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden>
       {/* the plane is cut out of the circle, so it shows whatever is behind it in any theme */}
@@ -139,7 +145,15 @@ export function ThemeToggle() {
   );
 }
 
-export function WalletButton({ up }: { up?: boolean }) {
+/** Light or dark, as a line in the account menu. */
+function ThemeRow() {
+  const { setTheme } = useApp();
+  const dark = document.documentElement.dataset.theme === "dark";
+  return <button onClick={() => setTheme(dark ? "light" : "dark")}>{dark ? <Icon.sun size={15} /> : <Icon.moon size={15} />}{dark ? "Light mode" : "Dark mode"}</button>;
+}
+
+export function WalletButton({ up, next }: { up?: boolean; /** in the new design's top bar: shows the Google email, and the theme lives in this menu */ next?: boolean }) {
+  const email = useGoogleEmail();
   const { wallet, walletInfo, connect, disconnect, provider, wrongChain, switchNetwork, toast, accountKind, unlock, unlocking } = useApp();
   const [open, setOpen] = useState(false);
   // a passkey account has no public wallet: it shows as the passkey, with a way to add a wallet for public actions
@@ -148,7 +162,7 @@ export function WalletButton({ up }: { up?: boolean }) {
       <div className={`wallet-menu ${up ? "up" : ""}`}>
         <button className="btn btn-ghost btn-sm wallet-btn" onClick={() => setOpen(!open)} aria-expanded={open}>
           <span className="dot" />
-          Passkey account
+          <span className="wallet-label">Passkey account</span>
           <Icon.chev size={13} />
         </button>
         {open && (
@@ -157,6 +171,7 @@ export function WalletButton({ up }: { up?: boolean }) {
             <div className="menu wallet-dd" onClick={() => setOpen(false)}>
               <div className="wallet-dd-head"><span className="xs mute">Signed in with a passkey. Quantum-safe, and only you hold it.</span></div>
               <button onClick={() => connect()}><Icon.wallet size={15} />Use a wallet for public actions</button>
+              {next && <ThemeRow />}
               <button onClick={disconnect}><Icon.arrowDown size={15} />Sign out</button>
             </div>
           </>
@@ -168,22 +183,24 @@ export function WalletButton({ up }: { up?: boolean }) {
   const addr = wallet.account.address;
   // a wallet added to a passkey account: the private account is still the passkey's
   const byPasskey = accountKind === "passkey";
+  const byEmail = next && walletInfo?.name === "Google" ? email : "";
   return (
     <div className={`wallet-menu ${up ? "up" : ""}`}>
       <button className="btn btn-ghost btn-sm wallet-btn" onClick={() => setOpen(!open)} aria-expanded={open}>
         {walletInfo?.icon && !byPasskey ? <img src={walletInfo.icon} alt="" width={18} height={18} /> : <span className="dot" />}
-        {byPasskey ? "Passkey account" : <Who address={addr} />}
+        <span className="wallet-label">{byPasskey ? "Passkey account" : byEmail || <Who address={addr} />}</span>
         <Icon.chev size={13} />
       </button>
       {open && (
         <>
           <div className="menu-scrim" onClick={() => setOpen(false)} />
           <div className="menu wallet-dd" onClick={() => setOpen(false)}>
-            <div className="wallet-dd-head"><span className="xs mute">{byPasskey ? `Signed in with a passkey. ${walletInfo?.name ?? "This wallet"} is for public actions.` : `Signed in with ${walletInfo?.name ?? "a wallet"}`}</span><span className="small"><Who address={addr} /></span></div>
+            <div className="wallet-dd-head"><span className="xs mute">{byPasskey ? `Signed in with a passkey. ${walletInfo?.name ?? "This wallet"} is for public actions.` : `Signed in with ${walletInfo?.name ?? "a wallet"}`}</span>{byEmail && <b className="small">{byEmail}</b>}<span className="small"><Who address={addr} /></span></div>
             <button onClick={() => { navigator.clipboard?.writeText(addr).catch(() => {}); toast("Address copied"); }}><Icon.copy size={15} />Copy address</button>
             {EXPLORER && <a href={`${EXPLORER}/address/${addr}`} target="_blank" rel="noreferrer"><Icon.eye size={15} />View on explorer</a>}
             {provider && <button onClick={() => addElysium(provider).then(() => toast(`${chain.name} added to your wallet`)).catch(() => toast("Your wallet didn't add the network"))}><Icon.plus size={15} />Add {chain.name}</button>}
             {!IS_MAINNET && <a href={FAUCET_URL} target="_blank" rel="noreferrer"><Icon.wallet size={15} />Get testnet HYPE</a>}
+            {next && <ThemeRow />}
             <button onClick={disconnect}><Icon.arrowDown size={15} />Sign out</button>
           </div>
         </>

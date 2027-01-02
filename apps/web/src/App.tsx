@@ -7,6 +7,7 @@ import { Landing } from "./pages/Landing";
 import { navigate, useRoute } from "./router";
 import { AppProvider } from "./state";
 import { Nav } from "./ui";
+import { shows } from "./features";
 
 // every page but the landing loads on first visit, so the first download is only what that page needs
 const Create = lazy(() => import("./pages/Create").then((m) => ({ default: m.Create })));
@@ -42,6 +43,24 @@ const Token = lazy(() => import("./pages/token/Token").then((m) => ({ default: m
 const Security = lazy(() => import("./pages/security/Security").then((m) => ({ default: m.Security })));
 const Govern = lazy(() => import("./pages/Govern").then((m) => ({ default: m.Govern })));
 
+// the new design's pages (src/next): the same actions behind a simpler look. Every other page is shared by both designs
+const NEXT = shows("newApp");
+const nextPage = (pick: (m: typeof import("./next/pages")) => () => JSX.Element) => lazy(() => import("./next/pages").then((m) => ({ default: pick(m) })));
+const NEXT_PAGES: Record<string, ReturnType<typeof nextPage>> = {
+  "/app": nextPage((m) => m.Home),
+  "/app/portfolio": nextPage((m) => m.Home),
+  "/app/deposit": nextPage((m) => m.Deposit),
+  "/app/deposit/private": nextPage((m) => m.PrivateAddress),
+  "/app/deposit/request": nextPage((m) => m.Request),
+  "/app/portfolio/shield": nextPage((m) => m.Shield),
+  "/app/portfolio/send": nextPage((m) => m.SendPrivate),
+  "/app/portfolio/withdraw": nextPage((m) => m.SendWallet),
+  "/app/links": nextPage((m) => m.SendLink),
+  "/app/transactions": nextPage((m) => m.Transactions),
+  "/app/ecosystem": nextPage((m) => m.EcoPage),
+  "/app/more": nextPage((m) => m.MorePage),
+};
+
 function Routes() {
   const { path, query } = useRoute();
   // old links: /?a=0x… → the launch page
@@ -70,6 +89,10 @@ function Routes() {
   }
   if (path === "/claim") return <AppShell><Claim /></AppShell>;
   if (path === "/pay") return <AppShell><Pay /></AppShell>;
+  const Next = NEXT ? NEXT_PAGES[path] : undefined;
+  // pages both designs share that read best in the new one's narrow column
+  const narrow = NEXT && /^\/app\/(deposit\/(receive|bridge|card)|portfolio\/(receive|prove)|bridge)$/.test(path);
+  if (Next) return <AppShell><Next /></AppShell>;
   if (path.startsWith("/app")) {
     const m = path.match(/^\/app\/launch\/(0x[0-9a-fA-F]{40})$/);
     const dm = path.match(/^\/app\/drop\/(0x[0-9a-fA-F]{40})$/);
@@ -104,7 +127,7 @@ function Routes() {
       : path === "/app/names" ? <Names />
       : path === "/app" || path === "/app/portfolio" ? <Portfolio />
       : <div className="nf"><b>404</b><h3>Nothing is hidden here</h3><p className="mute">This page doesn't exist. The link may be old or mistyped.</p><div className="row"><a className="btn btn-ink" href="/app">Go to your portfolio</a></div></div>;
-    return <AppShell>{page}</AppShell>;
+    return <AppShell>{narrow ? <div className="nx-col nx-way-page">{page}</div> : page}</AppShell>;
   }
   return (
     <>

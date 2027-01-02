@@ -21,6 +21,9 @@ The public roadmap is `apps/web/public/roadmap.html` (and the pitch's roadmap sl
 - **The audit** covers the deployed commit (`docs/AUDIT-SCOPE.md`).
 - **Gloam:** their post-quantum vault and move router are live with $CLOAK listed. Ask them to raise the vault's caps
   if users will pass them (600 HYPE in total, 12 per deposit).
+- **The new app design** (`apps/web/src/next`, switch `newApp`) is built for testnet: a top bar, the glass balance card,
+  Simple and Pro, every deposit and send way on its own page, Transactions. It draws the same actions as the sidebar
+  design, which mainnet keeps until Bob switches it on. Launches, NFT drops and Governance keep their own look.
 - Still open: Cloak v1's HYPE pool move on the site, the pitch page rework, the first Ramses launch, the owner wallet's
   move to a 2-of-3 Safe.
 

@@ -130,6 +130,7 @@ Hidden is not blocked: a page still opens at its own address, so nobody is ever 
 | Passkey sign-in (**on from Dec 31**) | `passkey` | `roadmap.html` |
 | Google sign-in (**on from Dec 31**) | `google` | `roadmap.html` |
 | Ramses launches | `ramsesLaunches` | the new set below, first |
+| The new app design (testnet from Jan 2) | `newApp` | `public/theme.js` starts a first visit dark on testnet only: take its hostname check out |
 | Names | `names` | MCP `shows.names`; the keeper's `NAME_PRICES`, $GLOAM and a little ETH on Robinhood Chain (`docs/specs/NAMES.md`) |
 
 To announce one: turn its line to `true`, do what the last column says, move its card on `public/roadmap.html` to Live,
